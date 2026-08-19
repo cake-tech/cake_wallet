@@ -229,8 +229,9 @@ torch_ver="$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.torch $REPO_R
 reown_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.reown $REPO_ROOT/scripts/functions.sh $REPO_ROOT/scripts/prepare_reown.sh $REPO_ROOT/scripts/android/build_reown_deps.sh)
 monero_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.monero $REPO_ROOT/scripts/prepare_moneroc.sh $REPO_ROOT/scripts/linux/build_monero_all.sh)
 mwebd_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.mwebd $REPO_ROOT/pubspec_overrides.yaml $(find $REPO_ROOT/cw_mweb/go -type f | sort))
+sqlite_ver=$(tinysha $SCRIPT_DIR/Dockerfile.sqlite $REPO_ROOT/scripts/prepare_sqlite.sh)
 zcash_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.zcash $REPO_ROOT/scripts/prepare_zcash.sh $REPO_ROOT/scripts/linux/build_zcash.sh)
-echo $base_ver $torch_ver $reown_ver $monero_ver $mwebd_ver $zcash_ver "$(monero_assembled_extra)" > /tmp/docker_build_versions
+echo $base_ver $torch_ver $reown_ver $monero_ver $mwebd_ver $sqlite_ver $zcash_ver "$(monero_assembled_extra)" > /tmp/docker_build_versions
 final_ver=$(tinysha /tmp/docker_build_versions)
 
 extract_final() {
@@ -276,6 +277,10 @@ build_zcash() {
   build zcash "$zcash_ver" --build-arg BASE_IMAGE="$(img base "$base_ver")"
 }
 
+build_sqlite() {
+  build sqlite "$sqlite_ver" --build-arg BASE_IMAGE="$(img base "$base_ver")"
+}
+
 build_torch() {
   build torch "$torch_ver" \
     --build-arg BASE_IMAGE="$(img base "$base_ver")" \
@@ -307,6 +312,7 @@ build_final() {
     --build-arg REOWN_IMAGE="$(img reown "$reown_ver")" \
     --build-arg MONERO_IMAGE="$(img monero "$monero_ver" "$(monero_assembled_extra)")" \
     --build-arg MWEBD_IMAGE="$(img mwebd "$mwebd_ver")" \
+    --build-arg SQLITE_IMAGE="$(img sqlite "$sqlite_ver")" \
     --build-arg ZCASH_IMAGE="$(img zcash "$zcash_ver")"
   echo "done: $(img final $final_ver)"
   echo "$(img final $final_ver)" > /tmp/cakewallet_docker
@@ -316,6 +322,7 @@ run_one() {
   case "$1" in
     base) build_base ;;
     mwebd) build_mwebd ;;
+    sqlite) build_sqlite ;;
     reown) build_reown ;;
     zcash) build_zcash ;;
     torch) build_torch ;;
@@ -340,6 +347,7 @@ if [[ -z "$ONLY" ]]; then
   COIN=""
   MERGE=false
   build_base
+  build_sqlite
   build_mwebd
   build_reown
   build_monero
