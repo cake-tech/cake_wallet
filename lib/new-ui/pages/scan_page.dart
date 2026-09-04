@@ -1,20 +1,23 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
 import 'package:cake_wallet/entities/qr_scanner.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import 'package:cake_wallet/new-ui/pages/scan_ur.dart';
 import 'package:cake_wallet/new-ui/widgets/modern_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/new-ui/widgets/scan_page/network_list.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
+import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:fast_scanner/fast_scanner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:ur/ur_decoder.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key, this.showHelp = false, this.showManualInput = true});
@@ -33,11 +36,9 @@ class _ScanPageState extends State<ScanPage> {
   bool _textInputMode = false;
   final TextEditingController textController = TextEditingController();
   final FocusNode textFocusNode = FocusNode();
-  List<String> urCodes = [];
-  late var ur = URQRToURQRData(urCodes);
-  final decoder = URDecoder();
+  final UrScanSession _ur = UrScanSession();
   bool popped = false;
-  Barcode? _barcode;
+  bool _galleryBusy = false;
 
   @override
   void initState() {
@@ -66,7 +67,7 @@ class _ScanPageState extends State<ScanPage> {
     const Duration textModeSwitchDuration = Duration(milliseconds: 300);
     final buttonColor = _frontFlashMode ? Colors.black.withAlpha(40) : Colors.white.withAlpha(40);
     final buttonIconColor = _frontFlashMode ? Colors.black : Colors.white;
-    final isScanningURQR = decoder.processedPartsCount() > 0;
+    final isScanningURQR = _ur.decoder.processedPartsCount() > 0;
     final double targetRadius = isScanningURQR ? (cutoutSize / 2) : cutoutRadius;
 
     return Material(
@@ -297,26 +298,14 @@ class _ScanPageState extends State<ScanPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 8,
                     children: [
-                      // "not mvp"
-                      // ScanPageButton(
-                      //     onTap: () async {
-                      //       FilePickerResult? res = await FilePicker.platform.pickFiles(
-                      //         type: FileType.image,
-                      //         allowMultiple: false,
-                      //         withData: false,
-                      //       );
-                      //
-                      //       if (res != null && res.paths.isNotEmpty && res.paths.first != null) {
-                      //         final capture = await controller.analyzeImage(res.paths.first!);
-                      //         if (capture != null) {
-                      //           _handleBarcode(capture);
-                      //         }
-                      //       }
-                      //     },
-                      //     icon: Icons.photo_outlined,
-                      //     label: S.of(context).gallery,
-                      //     buttonColor: buttonColor,
-                      //     buttonIconColor: buttonIconColor),
+                      if (widget.showManualInput && DeviceInfo.instance.isMobile)
+                        ScanPageButton(
+                            onTap: _scanFromGallery,
+                            icon: Icons.photo_outlined,
+                            semanticsLabel: S.of(context).gallery,
+                            buttonColor: buttonColor,
+                            buttonIconColor: buttonIconColor,
+                          ),
                       if (widget.showManualInput)
                         ScanPageButton(
                             onTap: () {
@@ -360,10 +349,10 @@ class _ScanPageState extends State<ScanPage> {
             child: Center(
               child: SegmentedCircularProgress(
                   progress: URQrProgress(
-                    expectedPartCount: decoder.expectedPartCount() ?? 0,
-                    processedPartsCount: decoder.processedPartsCount(),
-                    receivedPartIndexes: decoder.receivedPartIndexes().toList(),
-                    percentage: decoder.estimatedPercentComplete(),
+                    expectedPartCount: _ur.decoder.expectedPartCount() ?? 0,
+                    processedPartsCount: _ur.decoder.processedPartsCount(),
+                    receivedPartIndexes: _ur.decoder.receivedPartIndexes().toList(),
+                    percentage: _ur.decoder.estimatedPercentComplete(),
                   ),
                   size: cutoutSize + 20,
                   activeColor: Theme.of(context).colorScheme.primary,
@@ -385,14 +374,14 @@ class _ScanPageState extends State<ScanPage> {
                   child: Semantics(
                     container: true,
                     liveRegion: true,
-                    label: S.of(context).qr_parts_scanned(
-                        "${decoder.processedPartsCount()}", "${decoder.expectedPartCount() ?? 0}"),
+                    label: S.of(context).qr_parts_scanned("${_ur.decoder.processedPartsCount()}",
+                        "${_ur.decoder.expectedPartCount() ?? 0}"),
                     excludeSemantics: true,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          "${decoder.processedPartsCount()}",
+                          "${_ur.decoder.processedPartsCount()}",
                           style: TextStyle(
                               fontSize: 45,
                               fontWeight: FontWeight.w500,
@@ -404,7 +393,7 @@ class _ScanPageState extends State<ScanPage> {
                               fontSize: 45, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         Text(
-                          "${decoder.expectedPartCount()}",
+                          "${_ur.decoder.expectedPartCount()}",
                           style: TextStyle(
                               fontSize: 45, color: Theme.of(context).colorScheme.onSurface),
                         ),
@@ -420,7 +409,85 @@ class _ScanPageState extends State<ScanPage> {
     );
   }
 
-  void _handleBarcode(BarcodeCapture barcodes) {
+  bool get _canPopScan => mounted && ModalRoute.of(context)?.isCurrent == true;
+
+  Future<void> _scanFromGallery() async {
+    if (_textInputMode || _galleryBusy) {
+      return;
+    }
+    _galleryBusy = true;
+    String? pickedPath;
+    try {
+      await controller.stop();
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 4096,
+        maxHeight: 4096,
+      );
+      if (!mounted || image == null) {
+        return;
+      }
+      pickedPath = image.path;
+      await controller.stop();
+      final capture = await controller.analyzeImage(image.path);
+      if (!mounted) {
+        return;
+      }
+      final choice = classifyGalleryScan(
+        capture?.barcodes.map((barcode) => barcode.rawValue) ?? const <String?>[],
+      );
+      if (choice.hasMultiple) {
+        await _showErrorNoCode(S.of(context).multiple_qr_codes_found);
+        return;
+      }
+      if (choice.isEmpty) {
+        await _showErrorNoCode();
+        return;
+      }
+      if (choice.isIncompleteUr) {
+        await _showErrorNoCode(S.of(context).incomplete_qr_code);
+        return;
+      }
+      if (choice.completedUr != null) {
+        _popScanResult(choice.completedUr!);
+        return;
+      }
+      _handleBarcode(capture!, fromGallery: true);
+    } catch (e, st) {
+      printV("$e\n$st");
+      if (mounted) {
+        await _showErrorNoCode();
+      }
+    } finally {
+      if (pickedPath != null) {
+        try {
+          await File(pickedPath).delete();
+        } catch (e) {
+          printV(e);
+        }
+      }
+      _galleryBusy = false;
+      if (mounted && !popped) {
+        await controller.start();
+      }
+    }
+  }
+
+  Future<void> _showErrorNoCode([String? message]) => showPopUp<void>(
+        context: context,
+        useRootNavigator: false,
+        builder: (context) => AlertWithOneAction(
+          alertTitle: S.of(context).error,
+          alertContent: message ?? S.of(context).no_qr_code_found,
+          buttonText: S.of(context).ok,
+          buttonAction: () => Navigator.of(context).pop(),
+        ),
+      );
+
+  void _handleBarcode(BarcodeCapture barcodes, {bool fromGallery = false}) {
+    if (_galleryBusy && !fromGallery) {
+      return;
+    }
     try {
       _handleBarcodeInternal(barcodes);
     } catch (e, st) {
@@ -445,38 +512,39 @@ class _ScanPageState extends State<ScanPage> {
     if (popped) {
       return;
     }
-    for (final barcode in barcodes.barcodes) {
-      if (barcode.rawValue?.trim().isEmpty ?? false == false) continue;
-      if (barcode.rawValue!.startsWith("ur:")) {
-        if (urCodes.contains(barcode.rawValue)) continue;
-        decoder.receivePart(barcode.rawValue!);
-        setState(() {
-          urCodes.add(barcode.rawValue!);
-          ur = URQRToURQRData(urCodes);
-        });
-        if (decoder.isSuccess()) {
-          popped = true;
-          final value = ur.inputs.join("\n");
-          SchedulerBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            Navigator.of(context).pop(value);
-          });
+    final resolution = resolveScan(
+      _ur,
+      barcodes.barcodes.map((barcode) => barcode.rawValue),
+    );
+    if (resolution.addedUrPart && mounted) {
+      setState(() {});
+    }
+    if (resolution.kind == ScanPopKind.ur) {
+      final joined = resolution.value!;
+      if (!_canPopScan) {
+        return;
+      }
+      popped = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+          popped = false;
           return;
         }
-      }
-    }
-    if (urCodes.isNotEmpty) return;
-    if (mounted) {
-      setState(() {
-        _barcode = barcodes.barcodes.firstOrNull;
+        Navigator.of(context).pop(joined);
       });
-      if (_barcode != null && popped != true) {
-        setState(() {
-          popped = true;
-        });
-        Navigator.of(context).pop(_barcode!.rawValue ?? _barcode!.rawBytes);
-      }
+      return;
     }
+    if (resolution.kind == ScanPopKind.plain) {
+      _popScanResult(resolution.value!);
+    }
+  }
+
+  void _popScanResult(String value) {
+    if (popped || !_canPopScan) {
+      return;
+    }
+    popped = true;
+    Navigator.of(context).pop(value);
   }
 }
 
