@@ -72,6 +72,10 @@ rm -f scripts/ios/.build_decred_sim.sh
   dart run ffigen --config ffigen_config.yaml
   mv ffigen_config.yaml.ci.bak ffigen_config.yaml )
 
+# 4b. cw_pivx: its pod copies the simulator slice of cw_pivx_sapling.xcframework
+#     before compile and fails without it; build_pivx.sh builds both slices.
+( cd scripts/ios && ./build_pivx.sh )
+
 # 5. Configure the app the way the app's CI does: reown sources, per-coin API
 #    keys (13 client-side keys when set in env; no MAIN_SECRETS_FILE),
 #    pubspec + per-coin configuration, generated code, localization, graphics.
