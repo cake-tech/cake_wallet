@@ -298,6 +298,7 @@ import 'buy/meld/meld_buy_provider.dart';
 import 'dogecoin/dogecoin.dart';
 import 'new-ui/viewmodels/card_customizer/card_customizer_bloc.dart';
 import 'new-ui/widgets/addresses_page/address_info.dart';
+import 'pivx/pivx.dart';
 
 
 final getIt = GetIt.instance;
@@ -1183,6 +1184,8 @@ Future<void> setup({
         return bitcoinCash!.createBitcoinCashWalletService(SettingsStoreBase.walletPasswordDirectInput);
       case WalletType.dogecoin:
         return dogecoin!.createDogeCoinWalletService(SettingsStoreBase.walletPasswordDirectInput);
+      case WalletType.pivx:
+        return pivx!.createPivxWalletService(SettingsStoreBase.walletPasswordDirectInput);
       case WalletType.nano:
       case WalletType.banano:
         return nano!.createNanoWalletService(SettingsStoreBase.walletPasswordDirectInput);

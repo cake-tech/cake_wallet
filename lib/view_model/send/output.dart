@@ -27,6 +27,9 @@ import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_type.dart';
+import 'package:cw_core/unspent_coin_type.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
+import 'package:cake_wallet/pivx/pivx.dart';
 import 'package:flutter/material.dart';
 import 'package:mobx/mobx.dart';
 
@@ -37,7 +40,8 @@ const String cryptoNumberPattern = '0.0';
 class Output = OutputBase with _$Output;
 
 abstract class OutputBase with Store {
-  OutputBase(this._wallet, this._appStore, this._fiatConversationStore, this.cryptoCurrencyHandler)
+  OutputBase(this._wallet, this._appStore, this._fiatConversationStore, this.cryptoCurrencyHandler,
+      {this.coinTypeToSpendFrom, this.coinSelection})
       : key = UniqueKey(),
         sendAll = false,
         cryptoAmount = '',
@@ -56,9 +60,32 @@ abstract class OutputBase with Store {
       }
       calculateEstimatedFee();
     });
+    // Installed for every wallet: updateWallet can turn this output into a
+    // PIVX one. Other wallets keep their previous triggers.
+    reaction(
+        (_) => [
+              address,
+              extractedAddress,
+              cryptoAmount,
+              sendAll,
+              coinTypeToSpendFrom?.call(),
+              coinSelection?.call(),
+            ],
+        (_) {
+      if (_wallet.type == WalletType.pivx) calculateEstimatedFee();
+    });
   }
 
   Key key;
+
+  int _pivxFeeGeneration = 0;
+
+  // PIVX prices transparent and shielded routes differently; the reaction in
+  // the constructor re-prices the preview when the source changes.
+  final UnspentCoinType Function()? coinTypeToSpendFrom;
+
+  // PIVX plans the preview over the coins the send may spend.
+  final CoinSelection Function()? coinSelection;
 
   bool get useSatoshi => _appStore.amountParsingProxy.useSatoshi(cryptoCurrencyHandler());
 
@@ -151,6 +178,20 @@ abstract class OutputBase with Store {
         case WalletType.decred:
         case WalletType.zano:
           estimatedFee = Money.fromInt(fee, walletTypeToCryptoCurrency(_wallet.type));
+          break;
+        case WalletType.pivx:
+          final priority = _settingsStore.getPriority(_wallet.type);
+          // A slower earlier estimate must not overwrite a newer one.
+          final generation = ++_pivxFeeGeneration;
+          if (priority != null) {
+            fee = await pivx!.estimatedSendFee(_wallet, priority, cryptoAmountMoney.amount.toInt(),
+                toAddress: isParsedAddress ? extractedAddress : address,
+                source: coinTypeToSpendFrom?.call() ?? UnspentCoinType.any,
+                sendAll: sendAll,
+                selection: coinSelection?.call() ?? const AllCoinSelection());
+          }
+          if (generation != _pivxFeeGeneration) return;
+          estimatedFee = Money.fromInt(fee, CryptoCurrency.pivx);
           break;
         case WalletType.bitcoin:
           if (cryptoCurrencyHandler() == CryptoCurrency.btcln) {
