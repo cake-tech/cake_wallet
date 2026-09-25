@@ -883,8 +883,13 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     switch (coinType) {
       case UnspentCoinType.mweb:
         return isMweb;
+      // PIVX's sources; for Litecoin transparent means non-MWEB, as before
+      // this hook moved out of _createUTXOS.
       case UnspentCoinType.nonMweb:
+      case UnspentCoinType.transparent:
         return !isMweb;
+      case UnspentCoinType.sapling:
+        return false;
       case UnspentCoinType.any:
       case UnspentCoinType.lightning:
         return true;
