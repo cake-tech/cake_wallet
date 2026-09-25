@@ -208,6 +208,15 @@ jobs:
             ./app_config.sh
           popd
 
+      # The Docker dependency image has no PIVX; without this the APK ships
+      # without libcw_pivx_sapling.so and PIVX fails to load.
+      - name: Build PIVX Sapling Lib
+        run: |
+          set -x -e
+          pushd scripts/android
+            ./build_pivx.sh
+          popd
+
       - name: Install Flutter dependencies
         run: |
           flutter pub get
