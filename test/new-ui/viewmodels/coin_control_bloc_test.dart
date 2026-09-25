@@ -89,7 +89,10 @@ class _FakeWallet extends WalletBase<Balance, _History, TransactionInfo>
       case UnspentCoinType.mweb:
         return isMweb;
       case UnspentCoinType.nonMweb:
+      case UnspentCoinType.transparent:
         return !isMweb;
+      case UnspentCoinType.sapling:
+        return false;
       case UnspentCoinType.any:
       case UnspentCoinType.lightning:
         return true;
