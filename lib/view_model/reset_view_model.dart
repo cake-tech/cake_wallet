@@ -53,6 +53,8 @@ class ResetViewModel {
     final settingsStore = _appStore.settingsStore;
     final wasBuiltinTorEnabled = settingsStore.currentBuiltinTor;
     final wasMwebEnabled = wallet.type == WalletType.litecoin && bitcoin!.getMwebEnabled(wallet);
+    final wasMwebNodeCustom = wallet.type == WalletType.litecoin &&
+        settingsStore.mwebNodeUri != SettingsStoreBase.defaultMwebNodeUri;
 
     if (wallet.type == WalletType.litecoin) {
       // Sync the app-wide setting to this wallet first, as only a change updates the dashboard.
@@ -75,7 +77,10 @@ class ResetViewModel {
 
     settingsStore.currentBuiltinTor = SettingsStoreBase.defaultBuiltinTor;
     await ensureTorStopped(context: null);
-    await _resetCurrentNodesToDefault(wallet, reconnect: wasBuiltinTorEnabled || wasMwebEnabled);
+    await _resetCurrentNodesToDefault(
+      wallet,
+      reconnect: wasBuiltinTorEnabled || wasMwebEnabled || wasMwebNodeCustom,
+    );
 
     settingsStore.exchangeStatus = SettingsStoreBase.defaultExchangeStatus;
     settingsStore.disableAutomaticExchangeStatusUpdates =
@@ -193,7 +198,7 @@ class ResetViewModel {
       }
     }
 
-    // reconnect after disabling Tor or MWEB even if the node hasn't changed.
+    // reconnect after resetting Tor or MWEB settings, even if the node hasn't changed.
     if (reconnect) {
       final chainId = isEVMCompatibleChain(walletType) ? evm!.getSelectedChainId(wallet) : null;
       await wallet.connectToNode(
