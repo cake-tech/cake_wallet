@@ -282,6 +282,11 @@ abstract class MoneroWalletBase
 
   @override
   Future<void> close({bool shouldCleanup = false}) async {
+    _listener?.stop();
+    _onAccountChangeReaction?.reaction.dispose();
+    _onTxHistoryChangeReaction?.reaction.dispose();
+    _autoSaveTimer?.cancel();
+
     if (isHardwareWallet) {
       disableLedgerExchange();
       final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
@@ -290,18 +295,47 @@ abstract class MoneroWalletBase
         final wmaddr = wmPtr.ffiAddress();
         final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
         openedWalletsByPath.remove("$currentWalletDirPath/$name");
+        monero_wallet.forgetWallet(waddr);
+        releaseWalletListener(waddr);
         closeWalletAwaitIfShould(wmaddr, waddr);
         if (currentWallet?.ffiAddress() == waddr) {
           currentWallet = null;
         }
         printV("wallet closed");
       }
+      return;
     }
 
-    _listener?.stop();
-    _onAccountChangeReaction?.reaction.dispose();
-    _onTxHistoryChangeReaction?.reaction.dispose();
-    _autoSaveTimer?.cancel();
+    if (!shouldCleanup) return;
+
+    final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
+    final opened = openedWalletsByPath["$currentWalletDirPath/$name"];
+    if (opened == null) return;
+
+    printV("closing wallet");
+    final wmaddr = wmPtr.ffiAddress();
+    final waddr = opened.ffiAddress();
+    openedWalletsByPath.remove("$currentWalletDirPath/$name");
+    monero_wallet.forgetWallet(waddr);
+    releaseWalletListener(waddr);
+    if (currentWallet?.ffiAddress() == waddr) {
+      currentWallet = null;
+    }
+    try {
+      opened.pauseRefresh();
+    } catch (e) {
+      printV(e);
+    }
+
+    await Isolate.run(() {
+      try {
+        monero.Wallet_store(Pointer.fromAddress(waddr));
+      } catch (_) {}
+      monero.WalletManager_closeWallet(
+          Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
+      monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
+    });
+    printV("wallet closed");
   }
 
   @override
