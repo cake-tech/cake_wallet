@@ -17,5 +17,5 @@ fi
 
 cd "$SIMPLYBS_DIR"
 git fetch origin
-git checkout "$SIMPLYBS_HASH"
+git checkout "$SIMPLYBS_HASH" --force
 git pull origin "$SIMPLYBS_HASH"
