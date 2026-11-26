@@ -252,4 +252,8 @@ class AddedNetworkCurrency extends CryptoCurrency {
 
   @override
   String? get chainIconPath => evmNetwork.iconUrl?.isNotEmpty == true ? evmNetwork.iconUrl : null;
+
+  // The symbol and tag can repeat a built-in coin's, so only the chain ID finds this one again
+  @override
+  String get serialized => "evmnative^$chainId";
 }

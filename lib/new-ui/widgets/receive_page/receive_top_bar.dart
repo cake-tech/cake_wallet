@@ -19,7 +19,8 @@ class ModalTopBar extends StatelessWidget {
       this.titleLeadingWidget,
       this.leadingSemanticLabel,
       this.trailingSemanticLabel,
-      this.titleStyle}) {
+      this.titleStyle,
+      this.testId}) {
     if (leadingIcon != null && leadingWidget != null) {
       throw ArgumentError("Cannot have both leadingIcon and leadingWidget");
     }
@@ -51,6 +52,7 @@ class ModalTopBar extends StatelessWidget {
   /// non-empty) whenever a [trailingIcon] is supplied. Must be localized by
   /// the caller.
   final String? trailingSemanticLabel;
+  final String? testId;
 
   static const buttonSize = 36.0;
 
@@ -59,6 +61,7 @@ class ModalTopBar extends StatelessWidget {
     final hasBottomText = bottomText != null && bottomText!.isNotEmpty;
     final titleTextStyle = titleStyle ??
         Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: hasBottomText ? 16 : 18);
+    final baseTestId = testId ?? "modal_top_bar";
     final titleContent = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -66,6 +69,8 @@ class ModalTopBar extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           child: Semantics(
             key: ValueKey(title),
+            container: title.isNotEmpty,
+            identifier: title.isNotEmpty ? "${baseTestId}_title_key" : null,
             header: title.isNotEmpty,
             // Android reads the heading from headingLevel since the
             // Flutter 3.41 engine; header: alone only covers iOS.
@@ -136,6 +141,7 @@ class ModalTopBar extends StatelessWidget {
                         onPressed: onLeadingPressed,
                         icon: leadingIcon!,
                         semanticLabel: leadingSemanticLabel,
+                        testId: "${baseTestId}_leading_key",
                         iconColor: Theme.of(context).colorScheme.onSurfaceVariant)
                     : leadingWidget!
               else
@@ -150,6 +156,7 @@ class ModalTopBar extends StatelessWidget {
                           onPressed: onTrailingPressed,
                           icon: trailingIcon!,
                           semanticLabel: trailingSemanticLabel,
+                          testId: "${baseTestId}_trailing_key",
                         )
                       : trailingWidget!,
                 )

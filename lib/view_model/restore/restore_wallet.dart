@@ -22,7 +22,8 @@ class RestoredWallet {
       this.recipientName,
       this.height,
       this.privateKey,
-      this.chainId});
+      this.chainId,
+      this.accountIndex});
 
   final WalletRestoreMode restoreMode;
   final WalletType type;
@@ -41,6 +42,7 @@ class RestoredWallet {
   final int? height;
   final String? privateKey;
   final int? chainId;
+  final int? accountIndex;
 
   factory RestoredWallet.fromKey(Map<String, dynamic> json) {
     try {

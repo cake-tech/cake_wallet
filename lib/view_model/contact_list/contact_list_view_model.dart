@@ -114,6 +114,7 @@ abstract class ContactListViewModelBase with Store {
                 ),
                 walletType: info.type,
                 chainId: info.chainId,
+                label: label,
               ));
             });
           }
@@ -180,9 +181,7 @@ abstract class ContactListViewModelBase with Store {
 
   bool _isValidForCurrency(ContactBase element, bool isWalletContact) {
     if (_currency == null) return true;
-    if (!element.name.contains('Active') &&
-        isWalletContact &&
-        (element.type == CryptoCurrency.btc || element.type == CryptoCurrency.ltc)) return false;
+    if (isWalletContact && element is WalletContact && !element.isPickable) return false;
 
     final currencyMatches = element.type == _currency;
 

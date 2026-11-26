@@ -52,7 +52,6 @@ class ChainIcon extends StatelessWidget {
                         color: progressColor,
                         strokeWidth: 2,
                         semanticsLabel: S.of(context).synchronizing,
-                        semanticsValue: "${(progress * 100).round()}%",
                       ),
               ),
             ),

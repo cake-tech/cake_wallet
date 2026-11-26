@@ -25,9 +25,7 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
     exchange: {
       ExchangeProviderDescription.changeNow: "op",
       ExchangeProviderDescription.exolix: "OPTIMISM",
-      ExchangeProviderDescription.letsExchange: "OPTIMISM",
       ExchangeProviderDescription.nearIntents: "op",
-      ExchangeProviderDescription.sideShift: "optimism",
     },
     buy: {
       ProviderType.dfx: "Optimism",
@@ -39,8 +37,6 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
   999: EvmNetworkProviderCodes(
     exchange: {
       ExchangeProviderDescription.changeNow: "hyperevm",
-      ExchangeProviderDescription.letsExchange: "HYPEEVM",
-      ExchangeProviderDescription.sideShift: "hyperevm",
     },
     buy: {
       ProviderType.robinhood: "HYPEREVM",
@@ -50,16 +46,13 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
   5042: EvmNetworkProviderCodes(
     exchange: {
       ExchangeProviderDescription.changeNow: "arc",
-      ExchangeProviderDescription.sideShift: "arc",
     },
   ),
   // Monad
   143: EvmNetworkProviderCodes(
     exchange: {
       ExchangeProviderDescription.changeNow: "mon",
-      ExchangeProviderDescription.letsExchange: "MONAD",
       ExchangeProviderDescription.nearIntents: "monad",
-      ExchangeProviderDescription.sideShift: "monad",
     },
     nativeTickers: {
       ExchangeProviderDescription.changeNow: "monad",
@@ -72,9 +65,7 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
   9745: EvmNetworkProviderCodes(
     exchange: {
       ExchangeProviderDescription.changeNow: "xpl",
-      ExchangeProviderDescription.letsExchange: "XPL",
       ExchangeProviderDescription.nearIntents: "plasma",
-      ExchangeProviderDescription.sideShift: "plasma",
     },
     buy: {
       ProviderType.dfx: "Plasma",
@@ -91,8 +82,6 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
   25: EvmNetworkProviderCodes(
     exchange: {
       ExchangeProviderDescription.changeNow: "croevm",
-      ExchangeProviderDescription.letsExchange: "CROEVM",
-      ExchangeProviderDescription.sideShift: "cronos",
     },
   ),
   // Avalanche C-Chain
@@ -100,10 +89,7 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
     exchange: {
       ExchangeProviderDescription.changeNow: "cchain",
       ExchangeProviderDescription.exolix: "AVAXC",
-      ExchangeProviderDescription.letsExchange: "AVAXC",
       ExchangeProviderDescription.nearIntents: "avax",
-      ExchangeProviderDescription.sideShift: "avax",
-      ExchangeProviderDescription.thorChain: "AVAX",
     },
   ),
   // Ink

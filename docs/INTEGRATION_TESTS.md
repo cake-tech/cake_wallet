@@ -114,7 +114,7 @@ stable history. funds_suites run only from the manual funds workflow.
 
 ## What is covered today
 
-Twenty seven suites. Add a line here when you add one.
+Twenty eight suites. Add a line here when you add one.
 
 ### tier0, no network needed
 
@@ -138,6 +138,7 @@ Twenty seven suites. Add a line here when you add one.
 | `language_test` | Changing the language changes what the settings screen shows |
 | `fiat_currency_test` | Turning the fiat api off hides the currency setting, turning it back on returns it and the currency can be changed |
 | `wallet_network_picker_test` | A hidden built-in network leaves the picker and comes back when shown, the last visible one cannot be hidden, and the Add EVM Networks disclaimer only lets the user through on Continue |
+| `semantics_identifiers_test` | Home, settings, receive, set amount and send controls expose the semantics identifiers Appium and UIAutomator select on |
 
 ### tier1, needs a node or a provider
 

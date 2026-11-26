@@ -21,13 +21,12 @@ class CurrencyPickerSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+
     return Padding(
       padding: padding,
       child: Container(
-        height: isCompact ? 44 : 48,
-        padding: isCompact
-            ? const EdgeInsets.only(left: 14, right: 16)
-            : const EdgeInsets.symmetric(horizontal: 14),
+        height: 44,
+        padding: const EdgeInsets.only(right: 16),
         decoration: BoxDecoration(
           color: colors.surfaceContainer,
           border: Border.all(
@@ -39,9 +38,13 @@ class CurrencyPickerSearchField extends StatelessWidget {
         child: Row(
           children: [
             ExcludeSemantics(
-              child: Icon(Icons.search, size: isCompact ? 22 : 20, color: colors.primary),
+              child: SizedBox(
+                width: 44,
+                child: Center(
+                  child: Icon(Icons.search, size: isCompact ? 22 : 20, color: colors.primary),
+                ),
+              ),
             ),
-            SizedBox(width: isCompact ? 8 : 10),
             Expanded(
               // The hint names the field only while it is empty, so the label is
               // supplied once there is text to keep exactly one announcement.
@@ -50,21 +53,17 @@ class CurrencyPickerSearchField extends StatelessWidget {
                   label: controller.text.isEmpty ? null : hintText,
                   child: TextFormField(
                     controller: controller,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12.8),
                     decoration: InputDecoration(
                       isCollapsed: true,
                       border: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       hintText: hintText,
-                      hintStyle: isCompact
-                          ? Theme.of(context).textTheme.labelMedium?.copyWith(
-                                fontSize: 12.8,
-                                fontWeight: FontWeight.w700,
-                                color: colors.onSurfaceVariant,
-                              )
-                          : Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
+                      hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontSize: 12.8,
+                            fontWeight: isCompact ? FontWeight.w700 : null,
+                            color: colors.onSurfaceVariant,
+                          ),
                     ),
                   ),
                 ),

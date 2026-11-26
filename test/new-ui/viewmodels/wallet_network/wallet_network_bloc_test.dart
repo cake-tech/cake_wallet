@@ -168,8 +168,10 @@ void main() {
           WalletType.monero,
           WalletType.bitcoin,
           WalletType.litecoin,
+          WalletType.bitcoinCash,
           WalletType.ethereum,
           WalletType.polygon,
+          WalletType.zcash,
         },
       );
       expect(state.addedRows.map((row) => row.network.chainId), [57073]);

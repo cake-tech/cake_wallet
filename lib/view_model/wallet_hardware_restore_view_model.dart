@@ -10,6 +10,7 @@ import 'package:cake_wallet/view_model/hardware_wallet/trezor_connect_view_model
 import 'package:cake_wallet/view_model/seed_settings_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_creation_vm.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cake_wallet/zcash/zcash.dart";
 import 'package:cw_core/hardware/hardware_account_data.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_base.dart';
@@ -55,7 +56,7 @@ abstract class WalletHardwareRestoreViewModelBase extends WalletCreationVM with 
   @action
   Future<void> getNextAvailableAccounts(int limit) async {
     try {
-      final service = await hardwareWalletVM.getHardwareWalletService(type);
+      final service = hardwareWalletVM.getHardwareWalletService(type);
       final accounts = await service.getAvailableAccounts(index: _nextIndex, limit: limit);
 
       availableAccounts.addAll(accounts);
@@ -75,6 +76,7 @@ abstract class WalletHardwareRestoreViewModelBase extends WalletCreationVM with 
     switch (type) {
       case WalletType.bitcoin:
       case WalletType.litecoin:
+      case WalletType.bitcoinCash:
         credentials = bitcoin!
             .createBitcoinHardwareWalletCredentials(name: name, accountData: selectedAccount!);
         break;
@@ -85,6 +87,13 @@ abstract class WalletHardwareRestoreViewModelBase extends WalletCreationVM with 
           name: name,
           hwAccountData: selectedAccount!,
           chainId: chainId,
+        );
+        break;
+      case WalletType.zcash:
+        credentials = zcash!.createZcashHardwareWalletCredentials(
+          name: name,
+          hardwareWalletService: hardwareWalletVM.getHardwareWalletService(type),
+          height: _options["height"] as int? ?? 0,
         );
         break;
       case WalletType.monero:

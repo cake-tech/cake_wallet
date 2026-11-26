@@ -598,8 +598,8 @@ class EVMChainClient {
     String filteredSymbol = symbol.replaceFirst(RegExp('^\\\$'), '');
 
     final name = (decodedResponse['name'] ?? '').toString();
-    final decimal = decodedResponse['decimals'] ?? '0';
-    final iconPath = decodedResponse['logo'] ?? '';
+    final decimal = (decodedResponse['decimals'] ?? '0') as String;
+    final iconPath = (decodedResponse['logo'] ?? '') as String;
 
     return Erc20Token(
       name: name,

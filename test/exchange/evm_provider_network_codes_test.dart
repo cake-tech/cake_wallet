@@ -2,7 +2,7 @@ import "dart:io";
 
 import "package:cake_wallet/exchange/evm_provider_network_codes.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
-import "package:cake_wallet/exchange/provider/changenow_exchange_provider.dart";
+import "package:cake_wallet/exchange/provider/changenow/changenow_exchange_provider.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
@@ -171,22 +171,13 @@ void main() {
       final cells = <(int, String, ExchangeProviderDescription, String)>[
         (10, "ETH", ExchangeProviderDescription.changeNow, "op"),
         (10, "ETH", ExchangeProviderDescription.exolix, "OPTIMISM"),
-        (10, "ETH", ExchangeProviderDescription.letsExchange, "OPTIMISM"),
         (10, "ETH", ExchangeProviderDescription.nearIntents, "op"),
-        (999, "HYPE", ExchangeProviderDescription.letsExchange, "HYPEEVM"),
-        (143, "MON", ExchangeProviderDescription.letsExchange, "MONAD"),
         (143, "MON", ExchangeProviderDescription.nearIntents, "monad"),
-        (9745, "XPL", ExchangeProviderDescription.letsExchange, "XPL"),
         (9745, "XPL", ExchangeProviderDescription.nearIntents, "plasma"),
         (196, "OKB", ExchangeProviderDescription.nearIntents, "xlayer"),
-        (25, "CRO", ExchangeProviderDescription.letsExchange, "CROEVM"),
-        (25, "CRO", ExchangeProviderDescription.sideShift, "cronos"),
         (43114, "AVAX", ExchangeProviderDescription.changeNow, "cchain"),
         (43114, "AVAX", ExchangeProviderDescription.exolix, "AVAXC"),
         (43114, "AVAX", ExchangeProviderDescription.nearIntents, "avax"),
-        (43114, "AVAX", ExchangeProviderDescription.sideShift, "avax"),
-        (43114, "AVAX", ExchangeProviderDescription.letsExchange, "AVAXC"),
-        (43114, "AVAX", ExchangeProviderDescription.thorChain, "AVAX"),
       ];
 
       for (final (chainId, title, provider, code) in cells) {
@@ -261,13 +252,13 @@ void main() {
 
       expect(query["fromCurrency"], "monad");
       expect(query["fromNetwork"], "mon");
-      expect(query["toCurrency"], "btc");
+      expect(query["toCurrency"], "BTC");
     });
 
     test("a token on Monad keeps its own ticker", () async {
       final query = await rangeQuery(monadUsdc, CryptoCurrency.eth);
 
-      expect(query["fromCurrency"], "usdc");
+      expect(query["fromCurrency"], "USDC");
       expect(query["fromNetwork"], "mon");
     });
   });

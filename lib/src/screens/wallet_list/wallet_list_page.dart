@@ -95,7 +95,7 @@ class WalletListPage extends BasePage {
                 );
               },
               child: Semantics(
-                label: 'Transaction Filter',
+                label: S.of(context).order_by,
                 button: true,
                 enabled: true,
                 child: Container(
@@ -108,6 +108,7 @@ class WalletListPage extends BasePage {
                   child: Image.asset(
                     'assets/images/filter_icon.png',
                     color: Theme.of(context).colorScheme.primary,
+                    excludeFromSemantics: true,
                   ),
                 ),
               ),
@@ -195,7 +196,7 @@ class WalletListBodyState extends State<WalletListBody> {
                                 shouldShowCurrentWalletPointer: true,
                                 borderRadius: BorderRadius.all(Radius.circular(18)),
                                 title: groupName,
-                                tileKey: ValueKey('group_wallets_expansion_tile_widget_$index'),
+                                tileKey: ValueKey('wallet_list_group_${index}_key'),
                                 leadingWidget: CakeImageWidget(
                                   imageUrl: "assets/new-ui/navbar/wallets.svg",
                                   width: 28,
@@ -232,7 +233,8 @@ class WalletListBodyState extends State<WalletListBody> {
                                   return item.isCurrent
                                       ? SizedBox.shrink()
                                       : EditWalletButtonWidget(
-                                          key: ValueKey("wallet_list_edit_${item.name}_button_key"),
+                                          key: ValueKey(
+                                              "wallet_list_group_${index}_wallet_${group.wallets.indexWhere((info) => info.name == item.name)}_edit_button_key"),
                                           width: 64,
                                           onTap: () => Navigator.of(context).pushNamed(
                                             Routes.walletEdit,
@@ -280,7 +282,7 @@ class WalletListBodyState extends State<WalletListBody> {
                               final addedNetwork =
                                   AddedNetworkCurrency.tryFromChainId(wallet.chainId);
                               return GroupedWalletExpansionTile(
-                                tileKey: ValueKey('single_wallets_expansion_tile_widget_$index'),
+                                tileKey: ValueKey('wallet_list_single_wallet_${index}_key'),
                                 isCurrentlySelectedWallet: wallet.isCurrent,
                                 leadingWidget: SizedBox(
                                   width: wallet.isCurrent ? 56 : 40,
@@ -315,14 +317,16 @@ class WalletListBodyState extends State<WalletListBody> {
                                   ),
                                 ),
                                 title: wallet.name,
+                                titleSemanticsLabel:
+                                    '${wallet.name}, ${addedNetwork?.fullName ?? walletTypeToDisplayName(wallet.type)}',
                                 isSelected: false,
                                 borderRadius: BorderRadius.all(Radius.circular(18)),
                                 margin: EdgeInsets.only(left: 20, right: 20, bottom: 12),
-                                onTitleTapped: () => wallet.isCurrent ? null : _loadWallet(wallet),
+                                onTitleTapped: wallet.isCurrent ? null : () => _loadWallet(wallet),
                                 trailingWidget: wallet.isCurrent
                                     ? null
                                     : EditWalletButtonWidget(
-                                        key: ValueKey("wallet_list_edit_${wallet.name}_button_key"),
+                                        key: ValueKey("wallet_list_single_wallet_${index}_edit_button_key"),
                                         width: 64,
                                         onTap: () {
                                           Navigator.of(context).pushNamed(
@@ -370,7 +374,7 @@ class WalletListBodyState extends State<WalletListBody> {
                 ),
                 Container(
                   height: 240,
-                  width: MediaQuery.of(context).size.width,
+                  width: MediaQuery.sizeOf(context).width,
                   margin: EdgeInsets.only(bottom: 24),
                   padding: EdgeInsets.only(left: 16, right: 16),
                   child: Column(

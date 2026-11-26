@@ -1,3 +1,4 @@
+import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 
 class ListItemStyleWrapper extends StatelessWidget {
@@ -12,6 +13,8 @@ class ListItemStyleWrapper extends StatelessWidget {
     this.height,
     this.hasLeading = false,
     this.isDense = false,
+    this.testId,
+    this.mergeTestId = true,
   });
 
   final bool hasLeading;
@@ -23,6 +26,8 @@ class ListItemStyleWrapper extends StatelessWidget {
   final Widget Function(BuildContext context, TextStyle textStyle, TextStyle labelStyle) builder;
   final EdgeInsets? contentPadding;
   final bool isDense;
+  final String? testId;
+  final bool mergeTestId;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +58,7 @@ class ListItemStyleWrapper extends StatelessWidget {
       borderRadius: radius,
       child: Column(
         children: [
-          Container(
+          (mergeTestId ? TestId.merge : TestId.container)(testId, child: Container(
               height: height,
               decoration: ShapeDecoration(
                 shape: RoundedSuperellipseBorder(
@@ -69,6 +74,7 @@ class ListItemStyleWrapper extends StatelessWidget {
                           padding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: height == null ? 11 : 0),
                           child: builder(context, textStyle, labelStyle))))),
+          ),
           if (hasLeading && isLastInSection == false)
             Container(
               color: theme.colorScheme.surfaceContainer,

@@ -1,6 +1,8 @@
 import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_supported_methods.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/solana/solana_chain_id.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/solana/solana_supported_methods.dart';
+import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/tron/tron_chain_id.dart";
+import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/tron/tron_supported_methods.dart";
 import 'package:cw_core/wallet_type.dart';
 import 'package:cake_wallet/evm/evm.dart';
 
@@ -13,6 +15,7 @@ const List<WalletType> walletConnectCompatibleChains = [
   WalletType.robinhood,
   WalletType.evm,
   WalletType.solana,
+  WalletType.tron,
 ];
 
 String walletConnectCompatibleChainsLabel() {
@@ -79,6 +82,10 @@ String getChainNameSpaceAndIdBasedOnWalletType(WalletType walletType, {int? chai
     return SolanaChainId.mainnet.chain();
   }
 
+  if (walletType == WalletType.tron) {
+    return TronChainId.mainnet.chain();
+  }
+
   if (!isEVMCompatibleChain(walletType)) {
     return "";
   }
@@ -94,6 +101,10 @@ List<String> getChainSupportedMethodsOnWalletType(WalletType walletType) {
 
   if (walletType == WalletType.solana) {
     return SolanaSupportedMethods.values.map((e) => e.name).toList();
+  }
+
+  if (walletType == WalletType.tron) {
+    return TronSupportedMethods.values.map((e) => e.name).toList();
   }
 
   return [];

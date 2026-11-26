@@ -6,15 +6,21 @@ class NewSimpleCheckbox extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.checkIconSize = 20,
+    this.semanticLabel,
   });
 
   final bool value;
   final ValueChanged<bool> onChanged;
   final double checkIconSize;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      container: true,
+      checked: value,
+      label: semanticLabel,
+      child: GestureDetector(
       onTap: () {
         onChanged(!value);
       },
@@ -36,6 +42,7 @@ class NewSimpleCheckbox extends StatelessWidget {
                 size: checkIconSize,
               )
             : const SizedBox.shrink(),
+      ),
       ),
     );
   }

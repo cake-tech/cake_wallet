@@ -21,6 +21,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
       this.showArrow = true,
       this.trailingIconPath,
       this.truncateTrailingText = false,
+      this.truncateLabel = false,
       this.foregroundColor,
       this.trailingIconSize,
       this.bottomWidget,
@@ -33,7 +34,8 @@ class ListItemRegularRowWidget extends StatelessWidget {
       this.iconColor,
       this.secondaryLabel,
       this.leadingWidget,
-      this.isDense = false});
+      this.isDense = false,
+      this.testId});
 
   final String keyValue;
   final String label;
@@ -51,6 +53,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
   final Widget? bottomWidget;
   final Widget? trailingWidget;
   final bool truncateTrailingText;
+  final bool truncateLabel;
   final Color? foregroundColor;
   final double? trailingIconSize;
   final String? copyableText;
@@ -60,6 +63,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
   final Color? iconColor;
   final Widget? leadingWidget;
   final bool isDense;
+  final String? testId;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +79,8 @@ class ListItemRegularRowWidget extends StatelessWidget {
         duration: Duration(milliseconds: 150),
         child: ListItemStyleWrapper(
             key: ValueKey(copied),
+            testId: testId,
+            mergeTestId: trailingWidget == null && bottomWidget == null,
             backgroundColor: copied ? Theme.of(context).colorScheme.surfaceContainerHigh : null,
             onTap: onTap,
             hasLeading: iconPath != null || leadingWidget != null,
@@ -83,6 +89,9 @@ class ListItemRegularRowWidget extends StatelessWidget {
             isFirstInSection: isFirstInSection,
             isLastInSection: isLastInSection,
             builder: (context, textStyle, labelStyle) {
+              final labelTextStyle = foregroundColor == null
+                  ? textStyle
+                  : textStyle.copyWith(color: foregroundColor);
               final leadingIcon = leadingWidget ??
                   (iconPath != null
                       ? CakeImageWidget(
@@ -134,11 +143,9 @@ class ListItemRegularRowWidget extends StatelessWidget {
 
               final labelText = Text(
                 label,
-                maxLines: isDense ? 1 : null,
-                overflow: isDense ? TextOverflow.ellipsis : null,
-                style: foregroundColor == null
-                    ? textStyle
-                    : textStyle.copyWith(color: foregroundColor),
+                maxLines: isDense || truncateLabel ? 1 : null,
+                overflow: isDense || truncateLabel ? TextOverflow.ellipsis : null,
+                style: labelTextStyle,
               );
 
               return Column(
@@ -171,7 +178,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
                                     Row(
                                       spacing: 4,
                                       children: [
-                                        isDense ? Flexible(child: labelText) : labelText,
+                                        Flexible(child: labelText),
                                         if (secondaryLabel != null)
                                           Text(
                                             secondaryLabel!,

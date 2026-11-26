@@ -5,6 +5,7 @@ class ListItemRegularRow extends ListItem {
   const ListItemRegularRow({
     required super.keyValue,
     required super.label,
+    super.testId,
     this.subtitle,
     this.trailingText,
     this.iconPath,
@@ -15,6 +16,7 @@ class ListItemRegularRow extends ListItem {
     this.bottomWidget,
     this.trailingWidget,
     this.truncateTrailingText = false,
+    this.truncateLabel = false,
     this.foregroundColor,
     this.trailingIconSize,
     this.copyableText,
@@ -39,6 +41,7 @@ class ListItemRegularRow extends ListItem {
   final Widget? bottomWidget;
   final Widget? trailingWidget;
   final bool truncateTrailingText;
+  final bool truncateLabel;
   final Color? subtitleColor;
   final Widget? leadingWidget;
   final Color? foregroundColor;

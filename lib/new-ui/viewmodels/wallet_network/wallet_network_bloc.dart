@@ -58,7 +58,7 @@ class WalletNetworkBloc extends Bloc<WalletNetworkEvent, WalletNetworkState> {
 
     bool isSupportedByHardwareWallet(WalletType type) =>
         hardwareType == null ||
-        DeviceConnectionType.supportedConnectionTypes(type, hardwareType, Platform.isIOS)
+        DeviceConnectionType.supportedConnectionTypes(type, hardwareType, isIOS: Platform.isIOS)
             .isNotEmpty;
 
     final builtinRows = builtinNetworkTypes

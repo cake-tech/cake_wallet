@@ -366,26 +366,26 @@ Future<void> main() async {
   );
 
   group(
-    "sqlite v16 migration",
+    "sqlite v17 migration",
     () {
-      final v15Root = Directory("./test/data/sqlite_v16_migration");
+      final v16Root = Directory("./test/data/sqlite_v17_migration");
 
       setUpAll(() async {
-        if (v15Root.existsSync()) {
-          v15Root.deleteSync(recursive: true);
+        if (v16Root.existsSync()) {
+          v16Root.deleteSync(recursive: true);
         }
-        v15Root.createSync(recursive: true);
-        Directory("${v15Root.path}/cake_wallet").createSync(recursive: true);
+        v16Root.createSync(recursive: true);
+        Directory("${v16Root.path}/cake_wallet").createSync(recursive: true);
 
-        PathProviderPlatform.instance = _FakePathProviderPlatform(v15Root.absolute.path);
+        PathProviderPlatform.instance = _FakePathProviderPlatform(v16Root.absolute.path);
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
 
-        // The two tables the v16 step alters, in their v15 shape
-        final v15 = await databaseFactoryFfi.openDatabase(
+        // The tables the v17 step reads or alters, in their v16 shape
+        final v16 = await databaseFactoryFfi.openDatabase(
           "${(await getAppDir()).path}/cake.db",
           options: OpenDatabaseOptions(
-            version: 15,
+            version: 16,
             onCreate: (db, version) async {
               await db.execute("""
 CREATE TABLE WalletInfo (
@@ -435,11 +435,12 @@ isBuiltin BOOLEAN DEFAULT FALSE,
 isDefault BOOLEAN DEFAULT FALSE
 );
 """);
+              await createTradeTable(db);
             },
           ),
         );
 
-        await v15.insert("WalletInfo", {
+        await v16.insert("WalletInfo", {
           "id": "ethereum_Upgrade Wallet",
           "name": "Upgrade Wallet",
           "type": WalletType.ethereum.index,
@@ -458,7 +459,7 @@ isDefault BOOLEAN DEFAULT FALSE
           "favoriteTokenAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7",
         });
 
-        await v15.insert("Node", {
+        await v16.insert("Node", {
           "NodeId": 41,
           "uri": "ethereum-rpc.publicnode.com",
           "path": "",
@@ -471,7 +472,7 @@ isDefault BOOLEAN DEFAULT FALSE
           "isDefault": 1,
         });
 
-        await v15.close();
+        await v16.close();
 
         await initDb();
       });
@@ -479,14 +480,14 @@ isDefault BOOLEAN DEFAULT FALSE
       tearDownAll(() async {
         await db?.close();
         db = null;
-        if (v15Root.existsSync()) {
-          v15Root.deleteSync(recursive: true);
+        if (v16Root.existsSync()) {
+          v16Root.deleteSync(recursive: true);
         }
       });
 
-      test("upgrades to version 16 with the EvmNetwork table", () async {
+      test("upgrades to version 17 with the EvmNetwork table", () async {
         final version = await db!.rawQuery("PRAGMA user_version");
-        expect(version.single.values.single, 16);
+        expect(version.single.values.single, 17);
 
         final tables = await db!.rawQuery(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'EvmNetwork'");
