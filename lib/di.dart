@@ -67,11 +67,14 @@ import 'package:cake_wallet/new-ui/pages/coin_control_page.dart';
 import 'package:cake_wallet/new-ui/pages/addresses_page.dart';
 import 'package:cake_wallet/new-ui/pages/home_page.dart';
 import 'package:cake_wallet/new-ui/pages/send_page.dart';
+import "package:cake_wallet/new-ui/services/address_network_service.dart";
+import "package:cake_wallet/new-ui/services/contact_lookup_service.dart";
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
 import 'package:cake_wallet/new-ui/pages/lightning_username_page.dart';
 import 'package:cake_wallet/new-ui/pages/receive_page.dart';
 import "package:cake_wallet/new-ui/pages/seed/pre_seed_page.dart";
 import "package:cake_wallet/new-ui/pages/seed/show_keys_disclaimer_page.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/address_lookup/address_lookup_bloc.dart";
 import 'package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart';
 import "package:cake_wallet/new-ui/services/transaction_service.dart";
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
@@ -1671,6 +1674,22 @@ Future<void> setup({
       bridgeHistoryViewModel: getIt.get<BridgeHistoryViewModel>(),
       initialToken: initialToken,
     ),
+  );
+
+  //-- New Contact Flow
+
+  getIt.registerLazySingleton<AddressNetworkService>(AddressNetworkService.new);
+
+  getIt.registerLazySingleton<ContactLookupService>(
+        () => ContactLookupService(
+      networkService: getIt.get<AddressNetworkService>(),
+      resolver: getIt.get<AddressResolverService>(),
+      appStore: getIt.get<AppStore>(),
+    ),
+  );
+
+  getIt.registerFactory<AddressLookupBloc>(
+        () => AddressLookupBloc(getIt.get<ContactLookupService>()),
   );
 
   _isSetupFinished = true;

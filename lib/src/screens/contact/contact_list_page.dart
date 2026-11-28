@@ -7,6 +7,7 @@ import 'package:cake_wallet/entities/wallet_contact.dart';
 import 'package:cake_wallet/entities/wallet_list_order_types.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/page_open_listener.dart";
+import "package:cake_wallet/new-ui/pages/address_book/contact_flow.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/widgets/filter_list_widget.dart';
@@ -74,14 +75,17 @@ class ContactListPage extends BasePage implements PageOpenListener {
                   //shape: CircleBorder(),
                   onPressed: () async {
                     if (contactListViewModel.shouldRequireTOTP2FAForAddingContacts) {
-                      authService.authenticateAction(
+                      await authService.authenticateAction(
                         context,
-                        route: Routes.addressBookAddContact,
-                        conditionToDetermineIfToUse2FA:
-                            contactListViewModel.shouldRequireTOTP2FAForAddingContacts,
+                        conditionToDetermineIfToUse2FA: true,
+                        onAuthSuccess: (isAuthenticated) {
+                          if (isAuthenticated && context.mounted) {
+                            NewContactFlow.open(context);
+                          }
+                        },
                       );
                     } else {
-                      await Navigator.of(context).pushNamed(Routes.addressBookAddContact);
+                      await NewContactFlow.open(context);
                     }
                   },
                   child: Offstage(),
