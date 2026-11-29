@@ -104,6 +104,7 @@ void main() {
         any(),
         any(),
         useBlinkProtection: any(named: "useBlinkProtection"),
+        gasReserve: any(named: "gasReserve"),
       ),
     ).thenAnswer((_) async => signed);
     when(() => evm.getTransactionReceipt(any(), any()))
@@ -139,6 +140,7 @@ void main() {
           any(),
           any(),
           useBlinkProtection: any(named: "useBlinkProtection"),
+          gasReserve: 100000,
         ),
       ).called(1);
 
@@ -196,6 +198,7 @@ void main() {
           any(),
           any(),
           useBlinkProtection: any(named: "useBlinkProtection"),
+          gasReserve: any(named: "gasReserve"),
         ),
       );
     });

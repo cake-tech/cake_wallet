@@ -215,6 +215,7 @@ class MorphoBloc extends Bloc<MorphoEvent, MorphoState> {
       Money.zero(CryptoCurrency.eth),
       _settingsStore.getPriority(_wallet.type, chainId: MorphoVault.chainId),
       useBlinkProtection: _settingsStore.useBlinkProtection,
+      gasReserve: MorphoVault.gasReserve,
     );
     if (transaction.fee.isZero) {
       throw TransactionNoFeeException();

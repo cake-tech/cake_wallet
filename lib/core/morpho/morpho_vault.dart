@@ -13,6 +13,8 @@ class MorphoVault {
   MorphoVault(this._ethCall);
 
   static const chainId = 1;
+  // headroom for interest accrual the gas estimate can miss
+  static const gasReserve = 100000;
   static const _usdcDecimals = 6;
   // lowercase: Erc20Token equality is case-sensitive
   static const _usdcAddress = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
