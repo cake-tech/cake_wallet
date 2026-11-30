@@ -753,16 +753,11 @@ class ElectrumClient {
   void _resetInternalStateCompletely() {
     _tasks.forEach((id, task) {
       final completer = task.completer;
-      if (completer == null || completer.isCompleted) {
+      if (completer == null || completer.isCompleted || id.startsWith("batch_")) {
         return;
       }
 
-      if (id.startsWith("batch_")) {
-        completer.completeError(
-            RequestFailedTimeoutException(id, int.tryParse(id.substring("batch_".length)) ?? 0));
-      } else {
-        completer.complete(null);
-      }
+      completer.complete(null);
     });
 
     _id = 0;
