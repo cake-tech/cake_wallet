@@ -48,6 +48,7 @@ abstract final class ChartsStateWithData extends ChartsState {
         range: range,
         sortCriterium: sortCriterium,
         latestPrices: latestPrices,
+        fiatTicker: fiatTicker,
       );
 }
 
@@ -58,10 +59,14 @@ final class ChartsLoading extends ChartsStateWithData {
     required super.range,
     required super.sortCriterium,
     super.latestPrices,
+    this.fiatTicker = "",
   });
 
   @override
   final List<CryptoCurrency> currencies;
+
+  @override
+  final String fiatTicker;
 
   @override
   ChartsLoading copyWith({
@@ -76,6 +81,7 @@ final class ChartsLoading extends ChartsStateWithData {
         range: range ?? this.range,
         sortCriterium: sortCriterium ?? this.sortCriterium,
         latestPrices: latestPrices,
+        fiatTicker: fiatTicker,
       );
 }
 
