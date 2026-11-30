@@ -127,7 +127,7 @@ class MorphoBloc extends Bloc<MorphoEvent, MorphoState> {
     final (shares, walletBalance, availableLiquidity) = await (
       _vault.getShareBalance(_address),
       _vault.getUsdcBalance(_address),
-      _vault.getAvailableLiquidity(),
+      _optional(_vault.getAvailableLiquidity()),
     ).wait;
     final (positionValue, earned) = await (
       _vault.previewRedeem(shares),
