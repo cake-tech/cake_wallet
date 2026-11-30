@@ -10,6 +10,7 @@ import "package:cake_wallet/core/anypay/anypay_parser.dart";
 import "package:cake_wallet/core/anypay/anypay_service.dart";
 import "package:cake_wallet/core/auth_service.dart";
 import "package:cake_wallet/core/execution_state.dart";
+import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/contact_base.dart";
 import "package:cake_wallet/entities/contact_record.dart";
@@ -20,6 +21,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/recipient_dot_row.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_address_input.dart";
@@ -325,6 +327,9 @@ class _SendPage {
     when(() => settings.shouldRequireTOTP2FAForSendsToContact).thenReturn(false);
     when(() => settings.shouldRequireTOTP2FAForSendsToNonContact).thenReturn(false);
     when(() => settings.shouldRequireTOTP2FAForSendsToInternalWallets).thenReturn(false);
+    when(() => settings.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
+    when(() => settings.displayAmountsInSatoshi)
+        .thenReturn(BitcoinAmountDisplayMode.satoshiForLightning);
 
     when(() => wallet.type).thenReturn(type);
     when(() => wallet.currency).thenReturn(currency);
@@ -406,6 +411,7 @@ class _SendPage {
         theme: DarkTheme().themeData,
         localizationsDelegates: localizationDelegates,
         supportedLocales: S.delegate.supportedLocales,
+        builder: (_, child) => MoneySettingsProvider(settingsStore: settings, child: child!),
         home: Scaffold(
           body: NewSendPage(
             sendViewModel: viewModel,
@@ -414,6 +420,7 @@ class _SendPage {
             walletSwitcherViewModel: _MockWalletSwitcherViewModel(),
             contactListViewModel: contacts,
             authService: auth,
+            settingsStore: settings,
             params: SendPageParams(
               initialPaymentRequest: scanned,
               unspentCoinType: viewModel.coinTypeToSpendFrom,
