@@ -1623,7 +1623,7 @@
   "withdraw_all_or_partial": "Դուք կարող եք հանել բոլոր կամ մասնակի գումարները",
   "withdrawal_pending": "Սպասվում է դուրսբերում",
   "withdrawal_queue": "Կանխիկացման հերթ",
-  "withdrawal_queue_note": "Հերթագրված ETH-ը կարող է պահանջվել այստեղ, երբ Everstake-ը մշակի դուրսբերումը:",
+  "withdrawal_queue_note": "Հերթագրված ETH-ը կարող է պահանջվել այստեղ, երբ Everstake-ը մշակի դուրսբերումը։",
   "withdrawal_time": "Կանխիկացման ժամանակ",
   "withdrawn_instantly": "Անմիջապես հանվել է",
   "wouoldLikeToConnect": "ցանկանում է միանալ",
