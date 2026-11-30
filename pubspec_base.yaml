@@ -47,7 +47,7 @@ dependencies:
   app_links:
     git:
       url: https://github.com/malik1004x/app_links
-      ref: c27a3af2f0ef3ea54e1b757743fd084aff86db88
+      ref: cd6a9c0dd6cde93df6088a68e9bafd4b5748e9b5
       path: app_links
   lottie: ^3.3.1
   animate_do: ^2.1.0
