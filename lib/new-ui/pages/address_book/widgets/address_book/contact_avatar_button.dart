@@ -1,51 +1,32 @@
-import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/address_book/contact_avatar.dart";
 import "package:flutter/material.dart";
 
 // TODO(serhii): localization.
 const _editAvatarText = "Edit";
 
-const _avatarSize = 64.0;
-const _avatarIconScale = 0.55;
-const _photoCornerRadius = 14.0;
+const _avatarSize = 60.0;
 const _editPillSpacing = 8.0;
-const _editPillPadding = EdgeInsets.symmetric(horizontal: 10, vertical: 4);
+const _editPillPadding = EdgeInsets.symmetric(horizontal: 10, vertical: 2);
 const _editPillRadius = 12.0;
 
 class ContactAvatarButton extends StatelessWidget {
   const ContactAvatarButton({
-    required this.imageUrl, required this.onTap, super.key,
+    required this.imageUrl,
+    required this.onTap,
+    super.key,
     this.buttonKey,
+    this.shape = ContactAvatarShape.circle,
   });
 
   final String? imageUrl;
   final VoidCallback onTap;
   final Key? buttonKey;
+  final ContactAvatarShape shape;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-
-    final defaultAvatar = Container(
-      width: _avatarSize,
-      height: _avatarSize,
-      decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
-      child: Icon(Icons.person, color: colors.onPrimary, size: _avatarSize * _avatarIconScale),
-    );
-
-    final url = imageUrl;
-    final avatar = url == null || url.isEmpty
-        ? defaultAvatar
-        : ClipRSuperellipse(
-      borderRadius: BorderRadius.circular(_photoCornerRadius),
-      child: CakeImageWidget(
-        imageUrl: url,
-        width: _avatarSize,
-        height: _avatarSize,
-        fit: BoxFit.cover,
-        errorWidget: defaultAvatar,
-      ),
-    );
 
     return Semantics(
       button: true,
@@ -57,7 +38,7 @@ class ContactAvatarButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            avatar,
+            ContactAvatar(imageUrl: imageUrl, size: _avatarSize, shape: shape),
             const SizedBox(height: _editPillSpacing),
             Container(
               padding: _editPillPadding,

@@ -3,12 +3,14 @@ import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/model/address_book/lookup_result.dart";
 import "package:cake_wallet/new-ui/pages/address_book/alias_addresses_page.dart";
-import "package:cake_wallet/new-ui/pages/address_book/contact_flow.dart";
 import "package:cake_wallet/new-ui/pages/address_book/supported_services_page.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/compact_icon_button.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/currency_icon_stack.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/sheet/sheet_flow.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/sheet/sheet_page_scaffold.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/sheet/sheet_top_bar.dart";
 import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/address_lookup/address_lookup_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
-import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
-import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_item_text_field_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -39,18 +41,12 @@ const _descriptionToInputSpacing = 48.0;
 const _inputHeight = 58.0;
 const _inputCornerRadius = 24.0;
 const _inputToContentSpacing = 12.0;
-const _bottomPadding = EdgeInsets.fromLTRB(18, 12, 18, 12);
-const _linkPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 4);
 const _linkRadius = 8.0;
 const _chevronSize = 18.0;
+const _chevronOffsetY = 1.0;
 const _infoIconSize = 24.0;
 const _trailingSpacing = 8.0;
-
-const _chevronOffsetY = 1.0;
 const _infoTextPadding = EdgeInsets.symmetric(horizontal: 8);
-const _currencyIconSize = 24.0;
-const _currencyIconOverlap = 6.0;
-const _maxCurrencyIcons = 3;
 
 abstract final class AddressLookupKeys {
   static const input = ValueKey("address_lookup_input");
@@ -97,19 +93,13 @@ class _AddressLookupViewState extends State<_AddressLookupView> {
   void _onOptionSelected(int index) =>
       context.read<AddressLookupBloc>().add(LookupOptionSelected(index));
 
-  void _close() => Navigator.of(context, rootNavigator: true).pop();
-
-  bool get _canGoBack => Navigator.of(context).canPop();
-
   void _openHelp() {
-    // TODO: help sheet.
+    // TODO(serhii): help sheet.
   }
 
   void _openSupportedServices() {
     final sources = context.read<AddressLookupBloc>().supportedSources;
-    Navigator.of(context).push(
-      sheetPageRoute((_) => SupportedServicesPage(sources: sources)),
-    );
+    Navigator.of(context).push(sheetPageRoute((_) => SupportedServicesPage(sources: sources)));
   }
 
   void _openAliasAddresses(int index) {
@@ -119,9 +109,7 @@ class _AddressLookupViewState extends State<_AddressLookupView> {
     final selection = state.result.selectionAt(index);
     if (selection is! AliasSelection) return;
 
-    Navigator.of(context).push(
-      sheetPageRoute((_) => AliasAddressesPage(alias: selection)),
-    );
+    Navigator.of(context).push(sheetPageRoute((_) => AliasAddressesPage(alias: selection)));
   }
 
   LookupDone? _currentDone(AddressLookupState state) {
@@ -153,85 +141,73 @@ class _AddressLookupViewState extends State<_AddressLookupView> {
         final current = _currentDone(state);
         final selection = current?.selection;
 
-        return Column(
-          children: [
-            ModalTopBar(
-              title: "",
-              leadingIcon: Icon(_canGoBack ? Icons.arrow_back : Icons.close),
-              leadingSemanticLabel: _canGoBack ? "Back" : S.of(context).close,
-              onLeadingPressed: _canGoBack ? () => Navigator.of(context).pop() : _close,
-              trailingIcon: const Icon(Icons.question_mark),
-              trailingSemanticLabel: S.of(context).help,
-              onTrailingPressed: _openHelp,
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: _contentPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: _topSpacing),
-                    Center(
-                      child: Image.asset(
-                        _headerImagePath,
-                        width: _headerWidth,
-                        height: _headerHeight,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    const SizedBox(height: _headerToDescriptionSpacing),
-                    Text(
-                      _descriptionText,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: _descriptionToInputSpacing),
-                    ListItemTextFieldWidget(
-                      key: AddressLookupKeys.input,
-                      keyValue: AddressLookupKeys.input.value,
-                      testId: AddressLookupKeys.input.value,
-                      label: _inputLabelText,
-                      controller: _controller,
-                      onChanged: _onQueryChanged,
-                      onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
-                      isFirstInSection: true,
-                      isLastInSection: true,
-                      height: _inputHeight,
-                      cornerRadius: _inputCornerRadius,
-                      backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                      labelStyle: theme.textTheme.bodyLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textStyle: theme.textTheme.titleMedium,
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.done,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      unfocusOnTapOutside: true,
-                      suffix: state is LookupLoading
-                          ? const CupertinoActivityIndicator()
-                          : null,
-                    ),
-                    const SizedBox(height: _inputToContentSpacing),
-                    _buildResultArea(state, current),
-                  ],
-                ),
+        return SheetPageScaffold(
+          topBar: SheetTopBar(
+            actions: [
+              SheetTopBarButton(
+                icon: Icons.question_mark,
+                semanticLabel: S.of(context).help,
+                onPressed: _openHelp,
               ),
-            ),
-            if (selection != null)
-              Padding(
-                padding: _bottomPadding,
-                child: NewPrimaryButton(
+            ],
+          ),
+          topSpacing: _topSpacing,
+          contentPadding: _contentPadding,
+          bottom: selection == null
+              ? null
+              : NewPrimaryButton(
                   key: AddressLookupKeys.continueButton,
                   onPressed: () => widget.onContinue(selection),
                   text: S.of(context).continue_text,
                   color: theme.colorScheme.primary,
                   textColor: theme.colorScheme.onPrimary,
                 ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Image.asset(
+                  _headerImagePath,
+                  width: _headerWidth,
+                  height: _headerHeight,
+                  fit: BoxFit.contain,
+                ),
               ),
-          ],
+              const SizedBox(height: _headerToDescriptionSpacing),
+              Text(
+                _descriptionText,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurface),
+              ),
+              const SizedBox(height: _descriptionToInputSpacing),
+              ListItemTextFieldWidget(
+                key: AddressLookupKeys.input,
+                keyValue: AddressLookupKeys.input.value,
+                testId: AddressLookupKeys.input.value,
+                label: _inputLabelText,
+                controller: _controller,
+                onChanged: _onQueryChanged,
+                onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
+                isFirstInSection: true,
+                isLastInSection: true,
+                height: _inputHeight,
+                cornerRadius: _inputCornerRadius,
+                backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                labelStyle: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textStyle: theme.textTheme.titleMedium,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                autocorrect: false,
+                enableSuggestions: false,
+                unfocusOnTapOutside: true,
+                suffix: state is LookupLoading ? const CupertinoActivityIndicator() : null,
+              ),
+              const SizedBox(height: _inputToContentSpacing),
+              _buildResultArea(state, current),
+            ],
+          ),
         );
       },
     );
@@ -257,6 +233,7 @@ class _LookupSections extends StatelessWidget {
       return ListItemRegularRow(
         keyValue: key,
         testId: key,
+        height: 48,
         label: option.label,
         secondaryLabel: option.secondaryLabel,
         iconPath: option.iconPath,
@@ -301,75 +278,17 @@ class _AliasTrailing extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      if (currencies.isNotEmpty) _CurrencyIcons(currencies: currencies),
+      CurrencyIconStack(currencies: currencies),
       const SizedBox(width: _trailingSpacing),
-      IconButton(
-        onPressed: onInfo,
+      CompactIconButton(
+        icon: Icons.info_outline,
         tooltip: _showAddressesText,
-        icon: Icon(
-          Icons.info_outline,
-          size: _infoIconSize,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-        padding: EdgeInsets.zero,
-        // Same size as the icon, so the row keeps its normal height.
-        constraints: const BoxConstraints.tightFor(
-          width: _infoIconSize,
-          height: _infoIconSize,
-        ),
-        // Without this, Material pads the button to a 48×48 tap target.
-        style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        onPressed: onInfo,
+        size: _infoIconSize,
+        iconSize: _infoIconSize,
       ),
     ],
   );
-}
-
-class _CurrencyIcons extends StatelessWidget {
-  const _CurrencyIcons({required this.currencies});
-
-  final List<CryptoCurrency> currencies;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = currencies.where((c) => c.iconPath != null).take(_maxCurrencyIcons).toList();
-    final extra = currencies.length - shown.length;
-    const step = _currencyIconSize - _currencyIconOverlap;
-
-    return ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (shown.isNotEmpty)
-            SizedBox(
-              width: _currencyIconSize + (shown.length - 1) * step,
-              height: _currencyIconSize,
-              child: Stack(
-                children: [
-                  for (var i = 0; i < shown.length; i++)
-                    Positioned(
-                      left: i * step,
-                      child: CakeImageWidget(
-                        imageUrl: shown[i].iconPath,
-                        width: _currencyIconSize,
-                        height: _currencyIconSize,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (extra > 0) ...[
-            const SizedBox(width: 4),
-            Text(
-              "+$extra",
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _SupportedServicesLink extends StatelessWidget {
@@ -387,25 +306,22 @@ class _SupportedServicesLink extends StatelessWidget {
         key: AddressLookupKeys.supportedServices,
         onTap: onTap,
         borderRadius: BorderRadius.circular(_linkRadius),
-        child: Padding(
-          padding: _linkPadding,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _supportedServicesText,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color, height: 1),
-                textHeightBehavior: const TextHeightBehavior(
-                  applyHeightToFirstAscent: false,
-                  applyHeightToLastDescent: false,
-                ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _supportedServicesText,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color, height: 1),
+              textHeightBehavior: const TextHeightBehavior(
+                applyHeightToFirstAscent: false,
+                applyHeightToLastDescent: false,
               ),
-              Transform.translate(
-                offset: const Offset(0, _chevronOffsetY),
-                child: Icon(Icons.chevron_right, size: _chevronSize, color: color),
-              ),
-            ],
-          ),
+            ),
+            Transform.translate(
+              offset: const Offset(0, _chevronOffsetY),
+              child: Icon(Icons.chevron_right, size: _chevronSize, color: color),
+            ),
+          ],
         ),
       ),
     );

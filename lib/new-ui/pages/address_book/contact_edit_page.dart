@@ -1,11 +1,13 @@
-import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/model/address_book/contact_profile.dart";
 import "package:cake_wallet/new-ui/pages/address_book/address_lookup_page.dart";
-import "package:cake_wallet/new-ui/pages/address_book/contact_avatar_button.dart";
-import "package:cake_wallet/new-ui/pages/address_book/contact_flow.dart";
-import "package:cake_wallet/new-ui/pages/address_book/create_contact_page.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/address_book/contact_avatar_button.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/compact_icon_button.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/inline_progress_indicator.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/sheet/sheet_flow.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/sheet/sheet_page_scaffold.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/sheet/sheet_top_bar.dart";
 import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/contact_edit/contact_edit_cubit.dart";
-import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
+import "package:cake_wallet/new-ui/widgets/list_section_header.dart";
 import "package:cake_wallet/src/screens/contact/contact_list_page.dart" show DialogService;
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_Item_style_wrapper.dart";
@@ -32,18 +34,10 @@ const _clipboardEmptyText = "Clipboard is empty";
 
 String _invalidAddressText(CryptoCurrency c) => "Not a valid ${c.title} address";
 
-const _contentPadding = EdgeInsets.fromLTRB(18, 0, 18, 18);
 const _topSpacing = 8.0;
 const _avatarSpacing = 20.0;
 const _sectionSpacing = 20.0;
-const _sectionHeaderSpacing = 12.0;
-const _sectionHeaderFontSize = 12.0;
 const _nameFieldHeight = 58.0;
-const _topBarTrailingPadding = 18.0;
-const _topBarIconSize = 20.0;
-const _topBarIconSpacing = 4.0;
-const _actionIconSize = 18.0;
-const _actionButtonSize = 32.0;
 const _currencyIconSize = 24.0;
 const _currencyChevronSize = 16.0;
 const _currencyPickerPadding = EdgeInsets.symmetric(horizontal: 6, vertical: 4);
@@ -52,9 +46,9 @@ const _addressRowPadding = EdgeInsets.symmetric(vertical: 4);
 const _addressTextSpacing = 12.0;
 const _currencyLabelFontSize = 11.0;
 const _deleteRowHeight = 52.0;
-const _savingIndicatorSize = 18.0;
 
 abstract final class ContactEditKeys {
+  static const avatar = ValueKey("contact_edit_avatar");
   static const add = ValueKey("contact_edit_add");
   static const save = ValueKey("contact_edit_save");
   static const name = "contact_edit_name";
@@ -87,136 +81,8 @@ class _ContactEditPageState extends State<ContactEditPage> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => BlocBuilder<ContactEditCubit, ContactEditState>(
-    builder: (context, state) {
-      final cubit = context.read<ContactEditCubit>();
-
-      return Column(
-        children: [
-          _buildTopBar(context, state),
-          const SizedBox(height: _topSpacing),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: _contentPadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: ContactAvatarButton(
-                      buttonKey: CreateContactKeys.avatar,
-                      imageUrl: state.imageUrl,
-                      onTap: () {
-                        // TODO(serhii): avatar picker.
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: _avatarSpacing),
-                  ListItemTextFieldWidget(
-                    keyValue: ContactEditKeys.name,
-                    label: _nameLabelText,
-                    controller: _nameController,
-                    onChanged: cubit.setName,
-                    isFirstInSection: true,
-                    isLastInSection: true,
-                    height: _nameFieldHeight,
-                  ),
-                  if (state.aliases.isNotEmpty) ...[
-                    const SizedBox(height: _sectionSpacing),
-                    const _SectionHeader(_aliasesSectionText),
-                    for (var i = 0; i < state.aliases.length; i++)
-                      _aliasRow(context, state.aliases[i], i, state.aliases.length),
-                  ],
-                  if (state.addresses.isNotEmpty) ...[
-                    const SizedBox(height: _sectionSpacing),
-                    const _SectionHeader(_manualAddressesSectionText),
-                    for (var i = 0; i < state.addresses.length; i++)
-                      _EditableAddressRow(
-                        key: ContactEditKeys.address(i),
-                        address: state.addresses[i],
-                        options: cubit.currencyOptions(i),
-                        isFirst: i == 0,
-                        isLast: i == state.addresses.length - 1,
-                        onCurrencyChanged: (c) => cubit.setAddressCurrency(i, c),
-                        onPaste: () => _pasteAddress(i, state.addresses[i].currency),
-                        onRemove: () => cubit.removeAddress(i),
-                      ),
-                  ],
-                  const SizedBox(height: _sectionSpacing),
-                  _DeleteContactRow(
-                    isLoading: state.status == ContactEditStatus.deleting,
-                    onTap: state.isBusy ? null : _delete,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
-    },
-  );
-
-  Widget _buildTopBar(BuildContext context, ContactEditState state) {
-    final isSaving = state.status == ContactEditStatus.saving;
-
-    return Stack(
-      alignment: Alignment.centerRight,
-      children: [
-        ModalTopBar(
-          title: "",
-          leadingIcon: const Icon(Icons.close),
-          leadingSemanticLabel: S.of(context).close,
-          // Discards changes and returns to the details page.
-          onLeadingPressed: () => Navigator.of(context).pop(),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: _topBarTrailingPadding),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _TopBarIcon(
-                key: ContactEditKeys.add,
-                icon: const Icon(Icons.add, size: _topBarIconSize),
-                tooltip: _addText,
-                onTap: state.isBusy ? null : _add,
-              ),
-              const SizedBox(width: _topBarIconSpacing),
-              _TopBarIcon(
-                key: ContactEditKeys.save,
-                icon: isSaving
-                    ? const SizedBox.square(
-                        dimension: _savingIndicatorSize,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check, size: _topBarIconSize),
-                tooltip: _saveText,
-                onTap: state.canSave ? _save : null,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _aliasRow(BuildContext context, ContactAlias alias, int index, int count) {
-    final cubit = context.read<ContactEditCubit>();
-
-    return ListItemRegularRowWidget(
-      keyValue: ContactEditKeys.alias(index),
-      label: alias.source.label,
-      subtitle: alias.handle,
-      iconPath: alias.source.iconPath,
-      showArrow: false,
-      isFirstInSection: index == 0,
-      isLastInSection: index == count - 1,
-      trailingWidget: _RowActionButton(
-        icon: Icons.delete_outline,
-        tooltip: _removeText,
-        color: Theme.of(context).colorScheme.error,
-        onTap: () => cubit.removeAlias(index),
-      ),
-    );
+  void _editAvatar() {
+    // TODO(serhii): avatar picker.
   }
 
   void _add() {
@@ -252,7 +118,7 @@ class _ContactEditPageState extends State<ContactEditPage> {
     if (!mounted) return;
 
     if (saved) {
-      Navigator.of(context).pop(); // back to details; it reloads via ContactService.changes
+      Navigator.of(context).pop();
     } else {
       await showBar<void>(context, _saveFailedText);
     }
@@ -267,24 +133,102 @@ class _ContactEditPageState extends State<ContactEditPage> {
 
     if (!deleted) await showBar<void>(context, _deleteFailedText);
   }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.text);
-
-  final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: _sectionHeaderSpacing),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: _sectionHeaderFontSize,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    ),
+  Widget build(BuildContext context) => BlocBuilder<ContactEditCubit, ContactEditState>(
+    builder: (context, state) {
+      final cubit = context.read<ContactEditCubit>();
+
+      return SheetPageScaffold(
+        topBar: SheetTopBar(
+          leading: SheetTopBarLeading.closePage,
+          actions: [
+            SheetTopBarButton(
+              key: ContactEditKeys.add,
+              icon: Icons.add,
+              semanticLabel: _addText,
+              onPressed: state.isBusy ? null : _add,
+            ),
+            SheetTopBarButton(
+              key: ContactEditKeys.save,
+              icon: Icons.check,
+              semanticLabel: _saveText,
+              isLoading: state.status == ContactEditStatus.saving,
+              onPressed: state.canSave ? _save : null,
+            ),
+          ],
+        ),
+        topSpacing: _topSpacing,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: ContactAvatarButton(
+                buttonKey: ContactEditKeys.avatar,
+                imageUrl: state.imageUrl,
+                onTap: _editAvatar,
+              ),
+            ),
+            const SizedBox(height: _avatarSpacing),
+            ListItemTextFieldWidget(
+              keyValue: ContactEditKeys.name,
+              testId: ContactEditKeys.name,
+              label: _nameLabelText,
+              controller: _nameController,
+              onChanged: cubit.setName,
+              isFirstInSection: true,
+              isLastInSection: true,
+              height: _nameFieldHeight,
+            ),
+            if (state.aliases.isNotEmpty) ...[
+              const SizedBox(height: _sectionSpacing),
+              const ListSectionHeader(_aliasesSectionText),
+              for (var i = 0; i < state.aliases.length; i++)
+                _aliasRow(context, state.aliases[i], i, state.aliases.length),
+            ],
+            if (state.addresses.isNotEmpty) ...[
+              const SizedBox(height: _sectionSpacing),
+              const ListSectionHeader(_manualAddressesSectionText),
+              for (var i = 0; i < state.addresses.length; i++)
+                _EditableAddressRow(
+                  key: ContactEditKeys.address(i),
+                  address: state.addresses[i],
+                  options: cubit.currencyOptions(i),
+                  isFirst: i == 0,
+                  isLast: i == state.addresses.length - 1,
+                  onCurrencyChanged: (c) => cubit.setAddressCurrency(i, c),
+                  onPaste: () => _pasteAddress(i, state.addresses[i].currency),
+                  onRemove: () => cubit.removeAddress(i),
+                ),
+            ],
+            const SizedBox(height: _sectionSpacing),
+            _DeleteContactRow(
+              isLoading: state.status == ContactEditStatus.deleting,
+              onTap: state.isBusy ? null : _delete,
+            ),
+          ],
+        ),
+      );
+    },
   );
+
+  Widget _aliasRow(BuildContext context, ContactAlias alias, int index, int count) =>
+      ListItemRegularRowWidget(
+        keyValue: ContactEditKeys.alias(index),
+        testId: ContactEditKeys.alias(index),
+        label: alias.source.label,
+        subtitle: alias.handle,
+        iconPath: alias.source.iconPath,
+        showArrow: false,
+        isFirstInSection: index == 0,
+        isLastInSection: index == count - 1,
+        trailingWidget: CompactIconButton(
+          icon: Icons.delete_outline,
+          tooltip: _removeText,
+          color: Theme.of(context).colorScheme.error,
+          onPressed: () => context.read<ContactEditCubit>().removeAlias(index),
+        ),
+      );
 }
 
 class _EditableAddressRow extends StatelessWidget {
@@ -336,17 +280,17 @@ class _EditableAddressRow extends StatelessWidget {
                 ],
               ),
             ),
-            _RowActionButton(
+            CompactIconButton(
               icon: Icons.content_paste,
               tooltip: _pasteText,
               color: colors.primary,
-              onTap: onPaste,
+              onPressed: onPaste,
             ),
-            _RowActionButton(
+            CompactIconButton(
               icon: Icons.delete_outline,
               tooltip: _removeText,
               color: colors.error,
-              onTap: onRemove,
+              onPressed: onRemove,
             ),
           ],
         ),
@@ -362,18 +306,18 @@ class _CurrencyPicker extends StatelessWidget {
   final List<CryptoCurrency> options;
   final ValueChanged<CryptoCurrency> onSelected;
 
+  Widget _icon(CryptoCurrency currency) => currency.iconPath != null
+      ? CakeImageWidget(
+          imageUrl: currency.iconPath,
+          width: _currencyIconSize,
+          height: _currencyIconSize,
+        )
+      : const SizedBox.square(dimension: _currencyIconSize);
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final canChange = options.length > 1;
-
-    final icon = current.iconPath != null
-        ? CakeImageWidget(
-            imageUrl: current.iconPath!,
-            width: _currencyIconSize,
-            height: _currencyIconSize,
-          )
-        : const SizedBox.square(dimension: _currencyIconSize);
 
     final pill = Container(
       padding: _currencyPickerPadding,
@@ -384,7 +328,7 @@ class _CurrencyPicker extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          icon,
+          _icon(current),
           if (canChange)
             Icon(
               Icons.keyboard_arrow_down,
@@ -407,12 +351,7 @@ class _CurrencyPicker extends StatelessWidget {
             value: option,
             child: Row(
               children: [
-                if (option.iconPath != null)
-                  CakeImageWidget(
-                    imageUrl: option.iconPath!,
-                    width: _currencyIconSize,
-                    height: _currencyIconSize,
-                  ),
+                _icon(option),
                 const SizedBox(width: _addressTextSpacing),
                 Text(option.fullName ?? option.title),
               ],
@@ -445,59 +384,9 @@ class _DeleteContactRow extends StatelessWidget {
           Expanded(
             child: Text(_deleteContactText, style: textStyle.copyWith(color: colors.error)),
           ),
-          if (isLoading)
-            const SizedBox.square(
-              dimension: _savingIndicatorSize,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+          if (isLoading) const InlineProgressIndicator(),
         ],
       ),
-    );
-  }
-}
-
-class _RowActionButton extends StatelessWidget {
-  const _RowActionButton({
-    required this.icon,
-    required this.tooltip,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: onTap,
-    icon: Icon(icon, size: _actionIconSize, color: color),
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: _actionButtonSize, height: _actionButtonSize),
-    style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-  );
-}
-
-class _TopBarIcon extends StatelessWidget {
-  const _TopBarIcon({required this.icon, required this.tooltip, super.key, this.onTap});
-
-  final Widget icon;
-  final String tooltip;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      icon: icon,
-      color: colors.primary,
-      disabledColor: colors.onSurfaceVariant,
-      style: IconButton.styleFrom(backgroundColor: colors.surfaceContainer),
     );
   }
 }

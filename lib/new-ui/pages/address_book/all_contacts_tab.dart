@@ -1,4 +1,5 @@
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/new-ui/pages/address_book/widgets/address_book/contact_avatar.dart";
 import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/all_contacts/all_contacts_cubit.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_Item_style_wrapper.dart";
@@ -148,6 +149,13 @@ class _ContactRow extends StatelessWidget {
   final bool isLast;
   final VoidCallback? onTap;
 
+  Widget _buildAvatar() => switch (entry) {
+    ProfileEntry(:final imageUrl) => ContactAvatar(imageUrl: imageUrl, size: _avatarSize),
+    LegacyContactEntry(:final contact) when contact.type.iconPath?.isNotEmpty ?? false =>
+      CakeImageWidget(imageUrl: contact.type.iconPath, width: _avatarSize, height: _avatarSize),
+    LegacyContactEntry() => const ContactAvatar(imageUrl: null, size: _avatarSize),
+  };
+
   @override
   Widget build(BuildContext context) => ListItemStyleWrapper(
     isFirstInSection: isFirst,
@@ -156,7 +164,7 @@ class _ContactRow extends StatelessWidget {
     onTap: onTap,
     builder: (context, textStyle, labelStyle) => Row(
       children: [
-        _ContactAvatar(entry: entry),
+        _buildAvatar(),
         const SizedBox(width: _avatarTextSpacing),
         Expanded(
           child: Text(entry.name, style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -164,45 +172,6 @@ class _ContactRow extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _ContactAvatar extends StatelessWidget {
-  const _ContactAvatar({required this.entry});
-
-  final ContactEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    final fallback = Container(
-      width: _avatarSize,
-      height: _avatarSize,
-      decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
-      child: Icon(Icons.person, color: colors.onPrimary, size: _avatarSize * _avatarIconScale),
-    );
-
-    return switch (entry) {
-      ProfileEntry(:final imageUrl) when imageUrl != null && imageUrl.isNotEmpty => ClipOval(
-        child: CakeImageWidget(
-          imageUrl: imageUrl,
-          width: _avatarSize,
-          height: _avatarSize,
-          fit: BoxFit.cover,
-          errorWidget: fallback,
-        ),
-      ),
-      ProfileEntry() => fallback,
-      LegacyContactEntry(:final contact) =>
-        (contact.type.iconPath?.isNotEmpty ?? false)
-            ? CakeImageWidget(
-                imageUrl: contact.type.iconPath!,
-                width: _avatarSize,
-                height: _avatarSize,
-              )
-            : fallback,
-    };
-  }
 }
 
 class _StatusText extends StatelessWidget {
