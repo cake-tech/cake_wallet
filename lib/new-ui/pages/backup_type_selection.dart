@@ -76,7 +76,7 @@ class BackupTypeSelectionPageState extends State<BackupTypeSelectionPage> {
               if (state case final KeychainCreationStateWithUseKeychain s) {
                 useKeychain = s.useKeychain;
               } else {
-                useKeychain = true;
+                useKeychain = false;
               }
               return SafeArea(
                 child: Column(

@@ -30,7 +30,7 @@ class KeychainCreationBloc extends Bloc<KeychainCreationEvent, KeychainCreationS
 
   Future<void> _init(_Init evnet, Emitter<KeychainCreationState> emit,) async {
       if(await _keychain.available()) {
-        emit(const KeychainStateInput(useKeychain: true));
+        emit(const KeychainStateInput(useKeychain: false));
       } else {
         // keychain unavailable, we say it's complete so ui goes straight to seed page
         emit(const KeychainStateComplete(redirectToSeed: true));
