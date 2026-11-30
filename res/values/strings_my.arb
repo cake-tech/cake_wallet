@@ -870,7 +870,7 @@
   "payments": "ပေးချေမှုများ",
   "pending": " (စောင့်ဆိုင်းဆဲ)",
   "pending_activation": "အသက်သွင်းခြင်းကို ဆိုင်းငံ့ထားသည်။",
-  "percent_apr": "နှစ်စဉ် ${percent}",
+  "percent_apr": "နှစ်စဉ် ${percent} (APR)",
   "percent_apy": "နှစ်စဉ် ${percent} (APY)",
   "percent_of_rewards": "ဆုလာဘ်များ၏ ${percent}",
   "percentageOf": "${amount} ၏",

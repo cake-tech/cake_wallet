@@ -870,7 +870,7 @@
   "payments": "支付",
   "pending": "（待处理）",
   "pending_activation": "待激活",
-  "percent_apr": "年化 ${percent}",
+  "percent_apr": "年化 ${percent}（APR）",
   "percent_apy": "年化 ${percent}（APY）",
   "percent_of_rewards": "奖励的 ${percent}",
   "percentageOf": "${amount} 的",

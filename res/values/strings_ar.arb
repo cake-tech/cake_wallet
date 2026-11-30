@@ -870,7 +870,7 @@
   "payments": "المدفوعات",
   "pending": " (معلّق)",
   "pending_activation": "في انتظار التنشيط",
-  "percent_apr": "${percent} سنويًا",
+  "percent_apr": "${percent} سنويًا (APR)",
   "percent_apy": "${percent} سنويًا (APY)",
   "percent_of_rewards": "${percent} من المكافآت",
   "percentageOf": "من ${amount}",

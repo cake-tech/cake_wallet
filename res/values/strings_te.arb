@@ -916,7 +916,7 @@
   "payments": "చెల్లింపులు",
   "pending": " (పెండింగ్)",
   "pending_activation": "సక్రియం పెండింగ్‌లో ఉంది",
-  "percent_apr": "${percent} వార్షికంగా",
+  "percent_apr": "${percent} వార్షికంగా (APR)",
   "percent_apy": "${percent} వార్షికంగా (APY)",
   "percent_of_rewards": "రివార్డ్‌లలో ${percent}",
   "percentageOf": "${amount}లో",

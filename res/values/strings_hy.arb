@@ -870,7 +870,7 @@
   "payments": "Վճարումներ",
   "pending": " (սպասման մեջ)",
   "pending_activation": "Սպասվում է ակտիվացում",
-  "percent_apr": "${percent} տարեկան",
+  "percent_apr": "${percent} տարեկան (APR)",
   "percent_apy": "${percent} տարեկան (APY)",
   "percent_of_rewards": "${percent} պարգևներ",
   "percentageOf": "${amount}-ից",

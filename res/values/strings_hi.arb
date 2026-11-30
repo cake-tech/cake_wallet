@@ -917,7 +917,7 @@
   "payments": "भुगतान",
   "pending": " (लंबित)",
   "pending_activation": "लंबित सक्रियण",
-  "percent_apr": "${percent} वार्षिक",
+  "percent_apr": "${percent} वार्षिक (APR)",
   "percent_apy": "${percent} वार्षिक (APY)",
   "percent_of_rewards": "${percent} पुरस्कार",
   "percentageOf": "${amount} का",

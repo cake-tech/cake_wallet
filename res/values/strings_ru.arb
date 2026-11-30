@@ -871,7 +871,7 @@
   "payments": "Платежи",
   "pending": " (в ожидании)",
   "pending_activation": "Ожидает активации",
-  "percent_apr": "${percent} годовых",
+  "percent_apr": "${percent} годовых (APR)",
   "percent_apy": "${percent} годовых (APY)",
   "percent_of_rewards": "${percent} вознаграждений",
   "percentageOf": "из ${amount}",
