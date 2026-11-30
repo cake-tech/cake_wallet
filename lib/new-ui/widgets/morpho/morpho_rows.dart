@@ -26,9 +26,9 @@ ListItemRegularRow morphoVariableYieldRow(
       subtitle: subtitle,
       trailingText: S.of(context).variable,
       trailingWidget: CakeImageWidget(
-        imageUrl: "assets/new-ui/info_outline.svg",
-        width: 16,
-        height: 16,
+        imageUrl: "assets/new-ui/info.svg",
+        width: 13,
+        height: 13,
         color: Theme.of(context).colorScheme.primary,
       ),
       onTap: onTap,

@@ -18,6 +18,14 @@ class DefiEarnedText extends StatelessWidget {
   final TextStyle style;
   final bool? isHiddenAmount;
 
+  static bool shouldShow(Money earned, ExchangeRate? fiatRate) {
+    final fiat = fiatRate?.convert(earned);
+    final shown = fiat ?? earned;
+    return shown.abs() >= Money(BigInt.one, shown.currency, _fractionalDigits(fiat));
+  }
+
+  static int _fractionalDigits(Money? fiat) => fiat == null ? 8 : 2;
+
   @override
   Widget build(BuildContext context) {
     final fiat = fiatRate?.convert(earned);
@@ -31,7 +39,7 @@ class DefiEarnedText extends StatelessWidget {
         if (!earned.isNegative) Text("+", style: earnedStyle),
         MoneyText(
           fiat ?? earned,
-          fractionalDigits: fiat == null ? 8 : 2,
+          fractionalDigits: _fractionalDigits(fiat),
           trimZeros: fiat == null,
           isHiddenAmount: isHiddenAmount,
           style: earnedStyle,

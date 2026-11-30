@@ -72,7 +72,8 @@ class MorphoDefiTile extends StatelessWidget {
                   children: [
                     if (amountFiat != null)
                       MoneyText(amountFiat, fractionalDigits: 2, trimZeros: false, style: style),
-                    if (earned != null) DefiEarnedText(earned, fiatRate: fiatRate, style: style),
+                    if (earned != null && DefiEarnedText.shouldShow(earned, fiatRate))
+                      DefiEarnedText(earned, fiatRate: fiatRate, style: style),
                   ],
                 ),
                 onTap: () => _open(
