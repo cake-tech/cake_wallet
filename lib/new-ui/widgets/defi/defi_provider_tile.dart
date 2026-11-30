@@ -36,12 +36,13 @@ class DefiProviderTile extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 4,
                     children: [
-                      Text(name, style: textStyle),
-                      if (subtitle != null) subtitle!(labelStyle.copyWith(fontSize: 12)),
+                      Text(name, style: textStyle.copyWith(fontWeight: FontWeight.w500)),
+                      if (subtitle != null)
+                        subtitle!(labelStyle.copyWith(fontWeight: FontWeight.w400)),
                     ],
                   ),
                 ),
-                trailing(labelStyle),
+                trailing(textStyle),
                 if (onTap != null)
                   CakeImageWidget(
                     imageUrl: "assets/new-ui/arrow_forward.svg",
