@@ -2,6 +2,8 @@ import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/model/address_book/lookup_result.dart";
+import "package:cake_wallet/new-ui/pages/address_book/alias_addresses_page.dart";
+import "package:cake_wallet/new-ui/pages/address_book/contact_flow.dart";
 import "package:cake_wallet/new-ui/pages/address_book/supported_services_page.dart";
 import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/address_lookup/address_lookup_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
@@ -25,12 +27,13 @@ const _addressDetectedText = "Address detected";
 const _chooseNetworkText = "Choose a network";
 const _aliasDetectedText = "Alias detected";
 const _chooseAliasText = "Choose an alias";
+const _showAddressesText = "Show addresses";
 
 const _headerImagePath = "assets/images/contact_coins_img.png";
 const _headerWidth = 210.0;
 const _headerHeight = 117.0;
 const _contentPadding = EdgeInsets.symmetric(horizontal: 28);
-const _topSpacing = 12.0;
+const _topSpacing = 18.0;
 const _headerToDescriptionSpacing = 24.0;
 const _descriptionToInputSpacing = 48.0;
 const _inputHeight = 58.0;
@@ -40,6 +43,8 @@ const _bottomPadding = EdgeInsets.fromLTRB(18, 12, 18, 12);
 const _linkPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 4);
 const _linkRadius = 8.0;
 const _chevronSize = 18.0;
+const _infoIconSize = 24.0;
+const _trailingSpacing = 8.0;
 
 const _chevronOffsetY = 1.0;
 const _infoTextPadding = EdgeInsets.symmetric(horizontal: 8);
@@ -94,15 +99,29 @@ class _AddressLookupViewState extends State<_AddressLookupView> {
 
   void _close() => Navigator.of(context, rootNavigator: true).pop();
 
+  bool get _canGoBack => Navigator.of(context).canPop();
+
   void _openHelp() {
     // TODO: help sheet.
   }
 
   void _openSupportedServices() {
     final sources = context.read<AddressLookupBloc>().supportedSources;
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => SupportedServicesPage(sources: sources)));
+    Navigator.of(context).push(
+      sheetPageRoute((_) => SupportedServicesPage(sources: sources)),
+    );
+  }
+
+  void _openAliasAddresses(int index) {
+    final state = context.read<AddressLookupBloc>().state;
+    if (state is! LookupDone) return;
+
+    final selection = state.result.selectionAt(index);
+    if (selection is! AliasSelection) return;
+
+    Navigator.of(context).push(
+      sheetPageRoute((_) => AliasAddressesPage(alias: selection)),
+    );
   }
 
   LookupDone? _currentDone(AddressLookupState state) {
@@ -114,15 +133,16 @@ class _AddressLookupViewState extends State<_AddressLookupView> {
   }
 
   Widget _buildResultArea(AddressLookupState state, LookupDone? current) => switch (state) {
-      LookupIdle() || LookupLoading() => _SupportedServicesLink(onTap: _openSupportedServices),
-      LookupFailed() => const _InfoText(_lookupFailedText),
-      LookupDone(:final result) when result.isEmpty => const _InfoText(_nothingFoundText),
-      LookupDone() when current != null => _LookupSections(
-        done: current,
-        onSelected: _onOptionSelected,
-      ),
-      LookupDone() => _SupportedServicesLink(onTap: _openSupportedServices),
-    };
+    LookupIdle() || LookupLoading() => _SupportedServicesLink(onTap: _openSupportedServices),
+    LookupFailed() => const _InfoText(_lookupFailedText),
+    LookupDone(:final result) when result.isEmpty => const _InfoText(_nothingFoundText),
+    LookupDone() when current != null => _LookupSections(
+      done: current,
+      onSelected: _onOptionSelected,
+      onInfo: _openAliasAddresses,
+    ),
+    LookupDone() => _SupportedServicesLink(onTap: _openSupportedServices),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -133,94 +153,85 @@ class _AddressLookupViewState extends State<_AddressLookupView> {
         final current = _currentDone(state);
         final selection = current?.selection;
 
-        return Material(
-          color: theme.colorScheme.surface,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-              child: Column(
-                children: [
-                  ModalTopBar(
-                    title: "",
-                    leadingIcon: const Icon(Icons.close),
-                    leadingSemanticLabel: S.of(context).close,
-                    onLeadingPressed: _close,
-                    trailingIcon: const Icon(Icons.question_mark),
-                    trailingSemanticLabel: S.of(context).help,
-                    onTrailingPressed: _openHelp,
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: _contentPadding,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: _topSpacing),
-                          Center(
-                            child: Image.asset(
-                              _headerImagePath,
-                              width: _headerWidth,
-                              height: _headerHeight,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                          const SizedBox(height: _headerToDescriptionSpacing),
-                          Text(
-                            _descriptionText,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: _descriptionToInputSpacing),
-                          ListItemTextFieldWidget(
-                            key: AddressLookupKeys.input,
-                            keyValue: AddressLookupKeys.input.value,
-                            testId: AddressLookupKeys.input.value,
-                            label: _inputLabelText,
-                            controller: _controller,
-                            onChanged: _onQueryChanged,
-                            onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
-                            isFirstInSection: true,
-                            isLastInSection: true,
-                            height: _inputHeight,
-                            cornerRadius: _inputCornerRadius,
-                            backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                            labelStyle: theme.textTheme.bodyLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            textStyle: theme.textTheme.titleMedium,
-                            keyboardType: TextInputType.url,
-                            textInputAction: TextInputAction.done,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            unfocusOnTapOutside: true,
-                            suffix: state is LookupLoading
-                                ? const CupertinoActivityIndicator()
-                                : null,
-                          ),
-                          const SizedBox(height: _inputToContentSpacing),
-                          _buildResultArea(state, current),
-                        ],
+        return Column(
+          children: [
+            ModalTopBar(
+              title: "",
+              leadingIcon: Icon(_canGoBack ? Icons.arrow_back : Icons.close),
+              leadingSemanticLabel: _canGoBack ? "Back" : S.of(context).close,
+              onLeadingPressed: _canGoBack ? () => Navigator.of(context).pop() : _close,
+              trailingIcon: const Icon(Icons.question_mark),
+              trailingSemanticLabel: S.of(context).help,
+              onTrailingPressed: _openHelp,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: _contentPadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: _topSpacing),
+                    Center(
+                      child: Image.asset(
+                        _headerImagePath,
+                        width: _headerWidth,
+                        height: _headerHeight,
+                        fit: BoxFit.contain,
                       ),
                     ),
-                  ),
-                  if (selection != null)
-                    Padding(
-                      padding: _bottomPadding,
-                      child: NewPrimaryButton(
-                        key: AddressLookupKeys.continueButton,
-                        onPressed: () => widget.onContinue(selection),
-                        text: S.of(context).continue_text,
-                        color: theme.colorScheme.primary,
-                        textColor: theme.colorScheme.onPrimary,
+                    const SizedBox(height: _headerToDescriptionSpacing),
+                    Text(
+                      _descriptionText,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
-                ],
+                    const SizedBox(height: _descriptionToInputSpacing),
+                    ListItemTextFieldWidget(
+                      key: AddressLookupKeys.input,
+                      keyValue: AddressLookupKeys.input.value,
+                      testId: AddressLookupKeys.input.value,
+                      label: _inputLabelText,
+                      controller: _controller,
+                      onChanged: _onQueryChanged,
+                      onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
+                      isFirstInSection: true,
+                      isLastInSection: true,
+                      height: _inputHeight,
+                      cornerRadius: _inputCornerRadius,
+                      backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                      labelStyle: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textStyle: theme.textTheme.titleMedium,
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.done,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      unfocusOnTapOutside: true,
+                      suffix: state is LookupLoading
+                          ? const CupertinoActivityIndicator()
+                          : null,
+                    ),
+                    const SizedBox(height: _inputToContentSpacing),
+                    _buildResultArea(state, current),
+                  ],
+                ),
               ),
             ),
-          ),
+            if (selection != null)
+              Padding(
+                padding: _bottomPadding,
+                child: NewPrimaryButton(
+                  key: AddressLookupKeys.continueButton,
+                  onPressed: () => widget.onContinue(selection),
+                  text: S.of(context).continue_text,
+                  color: theme.colorScheme.primary,
+                  textColor: theme.colorScheme.onPrimary,
+                ),
+              ),
+          ],
         );
       },
     );
@@ -228,10 +239,11 @@ class _AddressLookupViewState extends State<_AddressLookupView> {
 }
 
 class _LookupSections extends StatelessWidget {
-  const _LookupSections({required this.done, required this.onSelected});
+  const _LookupSections({required this.done, required this.onSelected, required this.onInfo});
 
   final LookupDone done;
   final ValueChanged<int> onSelected;
+  final ValueChanged<int> onInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +252,7 @@ class _LookupSections extends StatelessWidget {
     final networkOptions = result.networkOptions;
     final aliasOptions = result.aliasOptions;
 
-    ListItemRegularRow row(LookupOption option, int index) {
+    ListItemRegularRow row(LookupOption option, int index, {Widget? trailing}) {
       final key = AddressLookupKeys.option(index);
       return ListItemRegularRow(
         keyValue: key,
@@ -251,8 +263,7 @@ class _LookupSections extends StatelessWidget {
         showArrow: false,
         leadingAccessory: isChoice ? done.selectedIndex == index : null,
         onTap: isChoice ? () => onSelected(index) : null,
-        trailingWidget:
-        option.currencies.isEmpty ? null : _CurrencyIcons(currencies: option.currencies),
+        trailingWidget: trailing,
       );
     }
 
@@ -266,11 +277,51 @@ class _LookupSections extends StatelessWidget {
         if (aliasOptions.isNotEmpty)
           aliasOptions.length > 1 ? _chooseAliasText : _aliasDetectedText: [
             for (var i = 0; i < aliasOptions.length; i++)
-              row(aliasOptions[i], networkOptions.length + i),
+              row(
+                aliasOptions[i],
+                networkOptions.length + i,
+                trailing: _AliasTrailing(
+                  currencies: aliasOptions[i].currencies,
+                  onInfo: () => onInfo(networkOptions.length + i),
+                ),
+              ),
           ],
       },
     );
   }
+}
+
+class _AliasTrailing extends StatelessWidget {
+  const _AliasTrailing({required this.currencies, required this.onInfo});
+
+  final List<CryptoCurrency> currencies;
+  final VoidCallback onInfo;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (currencies.isNotEmpty) _CurrencyIcons(currencies: currencies),
+      const SizedBox(width: _trailingSpacing),
+      IconButton(
+        onPressed: onInfo,
+        tooltip: _showAddressesText,
+        icon: Icon(
+          Icons.info_outline,
+          size: _infoIconSize,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        padding: EdgeInsets.zero,
+        // Same size as the icon, so the row keeps its normal height.
+        constraints: const BoxConstraints.tightFor(
+          width: _infoIconSize,
+          height: _infoIconSize,
+        ),
+        // Without this, Material pads the button to a 48×48 tap target.
+        style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      ),
+    ],
+  );
 }
 
 class _CurrencyIcons extends StatelessWidget {

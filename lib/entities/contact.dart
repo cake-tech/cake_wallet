@@ -13,6 +13,7 @@ class Contact with Keyable {
     DateTime? lastChange,
     this.displayName = "",
     this.sortOrder = 0,
+    this.profileId,
   }) : assert(type != null || currencyRaw != null, "Contact needs a currency"),
        currencyRaw = currencyRaw ?? type!.raw,
        lastChange = lastChange ?? DateTime.now();
@@ -24,6 +25,7 @@ class Contact with Keyable {
   DateTime lastChange;
   String displayName;
   int sortOrder;
+  int? profileId;
 
   static String get tableName => "Contact";
 
@@ -53,6 +55,7 @@ class Contact with Keyable {
     "lastChange": lastChange.millisecondsSinceEpoch,
     "displayName": displayName,
     "sortOrder": sortOrder,
+    "profileId": profileId,
   };
 
   factory Contact.fromJson(Map<String, dynamic> json) => Contact(
@@ -64,6 +67,7 @@ class Contact with Keyable {
     lastChange: DateTime.fromMillisecondsSinceEpoch(json["lastChange"] as int),
     displayName: json["displayName"] as String? ?? "",
     sortOrder: json["sortOrder"] as int? ?? 0,
+    profileId: json["profileId"] as int?,
   );
 
   Future<int> save() async {

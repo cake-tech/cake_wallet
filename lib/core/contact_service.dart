@@ -1,5 +1,9 @@
+import "dart:async";
+
+import "package:cake_wallet/core/address_resolver/address_sources.dart";
 import "package:cake_wallet/entities/contact.dart";
 import "package:cake_wallet/entities/contact_record.dart";
+import "package:cake_wallet/new-ui/model/address_book/contact_profile.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:mobx/mobx.dart";
 
@@ -7,6 +11,9 @@ class ContactService {
   ContactService();
 
   final ObservableList<ContactRecord> contacts = ObservableList<ContactRecord>();
+  final _changes = StreamController<void>.broadcast();
+
+  Stream<void> get changes => _changes.stream;
 
   Future<void>? _loading;
   bool _loaded = false;
@@ -16,11 +23,56 @@ class ContactService {
 
   Future<void> ensureLoaded() => _loading ??= _load();
 
+  void _notifyChanged() => _changes.add(null);
+
   void invalidate() {
     _generation++;
     _loading = null;
     _loaded = false;
     contacts.clear();
+  }
+
+  Future<List<ContactProfile>> loadProfiles() => ContactProfile.getAll();
+
+  Future<List<Contact>> loadUnlinkedContacts() => Contact.selectList("profileId IS NULL", []);
+
+  Future<ContactProfile> createProfile({
+    required String name,
+    String? imageUrl,
+    List<({CryptoCurrency currency, String address})> addresses = const [],
+    List<({AddressSource source, String handle})> aliases = const [],
+  }) async {
+    await ensureLoaded();
+
+    final profile = await ContactProfile.create(
+      name: name,
+      imageUrl: imageUrl,
+      addresses: [
+        for (final a in addresses) Contact(name: name, address: a.address, type: a.currency),
+      ],
+      aliases: [for (final a in aliases) ContactAlias(source: a.source, handle: a.handle)],
+    );
+
+    contacts.addAll(profile.addresses.map(ContactRecord.new));
+    _notifyChanged();
+    return profile;
+  }
+
+  Future<void> updateProfile(ContactProfile profile) async {
+    await ensureLoaded();
+    await ContactProfile.update(profile);
+
+    contacts
+      ..removeWhere((record) => record.original.profileId == profile.id)
+      ..addAll(profile.addresses.map(ContactRecord.new));
+    _notifyChanged();
+  }
+
+  Future<void> deleteProfile(ContactProfile profile) async {
+    await ContactProfile.delete(profile.id);
+    final ids = profile.addresses.map((c) => c.id).toSet();
+    contacts.removeWhere((record) => ids.contains(record.original.id));
+    _notifyChanged();
   }
 
   Future<void> _load() async {

@@ -13,6 +13,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
     this.subtitle,
     this.trailingText,
     this.iconPath,
+    this.height,
     this.badgeIconPath,
     this.onTap,
     this.isFirstInSection = false,
@@ -45,6 +46,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
   final String? trailingText;
   final String? secondaryLabel;
   final String? iconPath;
+  final double? height;
   final String? badgeIconPath;
   final VoidCallback? onTap;
   final bool isFirstInSection;
@@ -88,6 +90,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
         child: ListItemStyleWrapper(
           key: ValueKey(copied),
           testId: testId,
+          height: height,
           mergeTestId: trailingWidget == null && bottomWidget == null,
           backgroundColor: copied ? theme.colorScheme.surfaceContainerHigh : null,
           onTap: isEnabled ? onTap : null,

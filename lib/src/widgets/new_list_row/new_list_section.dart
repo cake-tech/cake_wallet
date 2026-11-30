@@ -14,14 +14,16 @@ import 'package:cake_wallet/src/widgets/new_list_row/list_item_toggle_widget.dar
 import 'package:flutter/material.dart';
 
 class NewListSections extends StatelessWidget {
-  const NewListSections(
-      {super.key,
-        required this.sections,
-        this.controllers = const {},
-        this.tapHandlers = const {},
-        this.getCheckboxValue,
-        this.updateCheckboxValue,
-        this.showHeader = false});
+  const NewListSections({
+    required this.sections,
+    super.key,
+    this.controllers = const {},
+    this.tapHandlers = const {},
+    this.getCheckboxValue,
+    this.updateCheckboxValue,
+    this.showHeader = false,
+    this.sectionSpacing = defaultSectionSpacing,
+  });
 
   final Map<String, List<ListItem>> sections;
   final Map<String, TextEditingController> controllers;
@@ -29,8 +31,9 @@ class NewListSections extends StatelessWidget {
   final void Function(String key, bool value)? updateCheckboxValue;
   final Map<String, VoidCallback> tapHandlers;
   final bool showHeader;
+  final double sectionSpacing;
 
-  static const double sectionSpacing = 20.0;
+  static const double defaultSectionSpacing = 20;
 
   @override
   Widget build(BuildContext context) {
@@ -39,29 +42,27 @@ class NewListSections extends StatelessWidget {
     return Column(
       children: [
         for (int i = 0; i < entries.length; i++) ...[
-          if (i > 0) const SizedBox(height: sectionSpacing),
+          if (i > 0) SizedBox(height: sectionSpacing),
           _buildSection(entries[i].key, entries[i].value, context),
         ],
       ],
     );
   }
 
-  Widget _buildSection(String headerText, List<ListItem> items, BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (showHeader && headerText.isNotEmpty && items.length > 0) ...[
-          Text(
-            headerText,
-            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
-          ),
-          SizedBox(height: 12)
-        ],
-        for (int index = 0; index < items.length; index++)
-          _withSectionFlags(items[index], index, items.length),
+  Widget _buildSection(String headerText, List<ListItem> items, BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (showHeader && headerText.isNotEmpty && items.isNotEmpty) ...[
+        Text(
+          headerText,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 12),
       ],
-    );
-  }
+      for (int index = 0; index < items.length; index++)
+        _withSectionFlags(items[index], index, items.length),
+    ],
+  );
 
   Widget _withSectionFlags(ListItem item, int index, int length) {
     final isFirst = index == 0;
@@ -71,9 +72,10 @@ class NewListSections extends StatelessWidget {
       final controller = controllers[item.keyValue];
 
       assert(
-      controller != null,
-      'No controller provided for key ${item.keyValue}. '
-          'Please provide a TextEditingController for this key.');
+        controller != null,
+        "No controller provided for key ${item.keyValue}. "
+        "Please provide a TextEditingController for this key.",
+      );
 
       return ListItemTextFieldWidget(
         testId: item.testId,
@@ -96,6 +98,7 @@ class NewListSections extends StatelessWidget {
         keyValue: item.keyValue,
         label: item.label,
         subtitle: item.subtitle,
+        height: item.height,
         trailingText: item.trailingText,
         iconPath: item.iconPath,
         badgeIconPath: item.badgeIconPath,
@@ -117,7 +120,7 @@ class NewListSections extends StatelessWidget {
         leadingIconSize: item.leadingIconSize,
         badgeIconSize: item.badgeIconSize,
         iconColor: item.iconColor,
-        leadingAccessory: item.leadingAccessory
+        leadingAccessory: item.leadingAccessory,
       );
     }
 

@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 
 class ListItemStyleWrapper extends StatelessWidget {
   const ListItemStyleWrapper({
-    super.key,
-    required this.isFirstInSection,
-    required this.isLastInSection,
-    required this.builder,
+    required this.isFirstInSection, required this.isLastInSection, required this.builder, super.key,
     this.backgroundColor,
     this.onTap,
     this.iconPath,

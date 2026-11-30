@@ -7,6 +7,7 @@ import "package:flutter/material.dart";
 const _titleText = "Supported services";
 const _backText = "Back";
 
+const _topSpacing = 18.0;
 const _contentPadding = EdgeInsets.fromLTRB(18, 0, 18, 18);
 
 abstract final class SupportedServicesKeys {
@@ -19,42 +20,37 @@ class SupportedServicesPage extends StatelessWidget {
   final List<AddressSource> sources;
 
   @override
-  Widget build(BuildContext context) => Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            ModalTopBar(
-              title: _titleText,
-              leadingIcon: const Icon(Icons.arrow_back),
-              leadingSemanticLabel: _backText,
-              onLeadingPressed: () => Navigator.of(context).pop(),
-            ),
-            Expanded(
-              child: ListView.builder(
-                padding: _contentPadding,
-                itemCount: sources.length,
-                itemBuilder: (context, index) {
-                  final source = sources[index];
-                  final key = SupportedServicesKeys.row(source);
+  Widget build(BuildContext context) => Column(
+    children: [
+      ModalTopBar(
+        title: _titleText,
+        leadingIcon: const Icon(Icons.arrow_back),
+        leadingSemanticLabel: _backText,
+        onLeadingPressed: () => Navigator.of(context).pop(),
+      ),
+      const SizedBox(height: _topSpacing),
+      Expanded(
+        child: ListView.builder(
+          padding: _contentPadding,
+          itemCount: sources.length,
+          itemBuilder: (context, index) {
+            final source = sources[index];
+            final key = SupportedServicesKeys.row(source);
 
-                  return ListItemRegularRowWidget(
-                    key: ValueKey(key),
-                    keyValue: key,
-                    testId: key,
-                    label: source.label,
-                    iconPath: source.iconPath,
-                    trailingText: source.alias,
-                    showArrow: false,
-                    isFirstInSection: index == 0,
-                    isLastInSection: index == sources.length - 1,
-                  );
-                },
-              ),
-            ),
-          ],
+            return ListItemRegularRowWidget(
+              key: ValueKey(key),
+              keyValue: key,
+              testId: key,
+              label: source.label,
+              iconPath: source.iconPath,
+              trailingText: source.alias,
+              showArrow: false,
+              isFirstInSection: index == 0,
+              isLastInSection: index == sources.length - 1,
+            );
+          },
         ),
       ),
-    );
+    ],
+  );
 }

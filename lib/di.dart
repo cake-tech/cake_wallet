@@ -53,6 +53,7 @@ import 'package:cake_wallet/exchange/trade.dart';
 import 'package:cake_wallet/haven/cw_haven.dart';
 import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/nano/nano.dart';
+import "package:cake_wallet/new-ui/model/address_book/contact_profile.dart";
 import 'package:cake_wallet/new-ui/model/charts/price_store.dart';
 import 'package:cake_wallet/new-ui/new_dashboard.dart';
 import 'package:cake_wallet/new-ui/pages/about_page.dart';
@@ -75,6 +76,10 @@ import 'package:cake_wallet/new-ui/pages/receive_page.dart';
 import "package:cake_wallet/new-ui/pages/seed/pre_seed_page.dart";
 import "package:cake_wallet/new-ui/pages/seed/show_keys_disclaimer_page.dart";
 import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/address_lookup/address_lookup_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/all_contacts/all_contacts_cubit.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/contact_details/contact_details_cubit.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/contact_edit/contact_edit_cubit.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/new_contact/contact_draft_cubit.dart";
 import 'package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart';
 import "package:cake_wallet/new-ui/services/transaction_service.dart";
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
@@ -1690,6 +1695,29 @@ Future<void> setup({
 
   getIt.registerFactory<AddressLookupBloc>(
         () => AddressLookupBloc(getIt.get<ContactLookupService>()),
+  );
+
+  getIt.registerFactory<ContactDraftCubit>(
+        () => ContactDraftCubit(getIt.get<ContactService>()),
+  );
+
+  getIt.registerFactory<AllContactsCubit>(
+          () => AllContactsCubit(getIt.get<ContactService>()));
+
+  getIt.registerFactoryParam<ContactDetailsCubit, ContactProfile, void>(
+        (profile, _) => ContactDetailsCubit(
+      profile,
+      getIt.get<ContactService>(),
+      getIt.get<ContactLookupService>(),
+    ),
+  );
+
+  getIt.registerFactoryParam<ContactEditCubit, ContactProfile, void>(
+        (profile, _) => ContactEditCubit(
+      profile,
+      getIt.get<ContactService>(),
+      getIt.get<AddressNetworkService>(),
+    ),
   );
 
   _isSetupFinished = true;

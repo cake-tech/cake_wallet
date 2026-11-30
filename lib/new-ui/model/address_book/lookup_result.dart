@@ -71,6 +71,7 @@ final class AliasSelection extends LookupSelection {
   final ParsedAddress alias;
 
   AddressSource get source => alias.addressSource;
+  String get handle => alias.handle.isNotEmpty ? alias.handle : query;
 
   Map<CryptoCurrency, String> get addresses => {
     for (final entry in alias.parsedAddressByCurrencyMap.entries)
