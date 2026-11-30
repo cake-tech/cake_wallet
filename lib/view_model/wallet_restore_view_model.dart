@@ -117,10 +117,14 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
   WalletRestoreMode mode;
 
   @computed
-  bool get passphraseAvailable => mode == WalletRestoreMode.seed;
+  bool get passphraseAvailable =>
+      mode == WalletRestoreMode.seed &&
+      !(type == WalletType.nano && seedSettingsViewModel.nanoSeedType.type == DerivationType.nano);
 
   @observable
   bool hasPassphrase;
+
+  bool get usePassphrase => passphraseAvailable && hasPassphrase;
 
   @observable
   bool isButtonEnabled;
