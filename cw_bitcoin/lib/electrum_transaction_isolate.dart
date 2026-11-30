@@ -44,7 +44,15 @@ Future<Map<String, BtcTransaction>> parseTransactions(
   final failed = <String>[];
   for (final entry in hexByTxId.entries) {
     try {
-      parsed[entry.key] = BtcTransaction.fromRaw(entry.value);
+      final transaction = BtcTransaction.fromRaw(entry.value);
+
+      // A hex that doesn't hash to its own key is left out, so a node answering
+      // with the wrong transaction is never returned.
+      if (transaction.txId() == entry.key) {
+        parsed[entry.key] = transaction;
+      } else {
+        failed.add(entry.key);
+      }
     } catch (_) {
       failed.add(entry.key);
     }

@@ -2799,10 +2799,6 @@ abstract class ElectrumWalletBase
       confirmations = verboseTransaction['confirmations'] as int?;
     }
 
-    if (transactionHex.isNotEmpty) {
-      _transactionResolver.cacheRawTxHex(hash, transactionHex);
-    }
-
     if (height != null) {
       if (time == null && height > 0) {
         time = (getDateByBitcoinHeight(height).millisecondsSinceEpoch / 1000).round();
@@ -2818,6 +2814,7 @@ abstract class ElectrumWalletBase
     }
 
     final original = BtcTransaction.fromRaw(transactionHex);
+    _transactionResolver.cacheRawTxHex(hash, transactionHex, parsed: original);
     final ins = <BtcTransaction?>[];
     final insHex = <String?>[];
 
@@ -2846,8 +2843,9 @@ abstract class ElectrumWalletBase
         if (inputTransactionHex.isEmpty) {
           return (null, null);
         }
-        _transactionResolver.cacheRawTxHex(parentTxId, inputTransactionHex);
-        return (BtcTransaction.fromRaw(inputTransactionHex), inputTransactionHex);
+        final parent = BtcTransaction.fromRaw(inputTransactionHex);
+        _transactionResolver.cacheRawTxHex(parentTxId, inputTransactionHex, parsed: parent);
+        return (parent, inputTransactionHex);
       } catch (_) {
         return (null, null);
       }
@@ -3724,9 +3722,8 @@ abstract class ElectrumWalletBase
     if (hashes.isEmpty) return bundles;
 
     final verboseByHash = await fetchTransactionVerboseBatch(hashes);
-    _transactionResolver.cacheVerboseHexes(verboseByHash);
-
     final originalByHash = await parseTransactions(verboseByHash);
+    _transactionResolver.cacheParsedHexes(verboseByHash, originalByHash);
 
     final inputTxIdsByHash =
         _collectInputTxIdsByHash(originalByHash, forceResolveInputs: forceResolveInputs);
@@ -3751,7 +3748,7 @@ abstract class ElectrumWalletBase
     }
     final parsedInputTxById = await parseTransactions(cachedHexByTxid);
 
-    // Fetched in groups so cacheVerboseHexes checkpoints progress per
+    // Fetched in groups so cacheParsedHexes checkpoints progress per
     // group - if a later group times out, earlier groups' fetches are
     // still cached and don't need re-fetching next time.
     for (var i = 0; i < uncachedInputTxids.length; i += _inputResolutionChunkSize) {
@@ -3761,8 +3758,9 @@ abstract class ElectrumWalletBase
       final chunk = uncachedInputTxids.sublist(i, end);
 
       final inputVerboseByTxId = await fetchTransactionVerboseBatch(chunk);
-      _transactionResolver.cacheVerboseHexes(inputVerboseByTxId);
-      parsedInputTxById.addAll(await parseTransactions(inputVerboseByTxId));
+      final parsedChunk = await parseTransactions(inputVerboseByTxId);
+      _transactionResolver.cacheParsedHexes(inputVerboseByTxId, parsedChunk);
+      parsedInputTxById.addAll(parsedChunk);
     }
 
     return _buildTransactionBundlesBatch(

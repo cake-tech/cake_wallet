@@ -73,14 +73,15 @@ class ElectrumTransactionResolver {
 
   /// Caches [hex] only when it really is the transaction [txid]. The cache
   /// outlives a node switch, so one node's wrong data would otherwise be
-  /// reused for every later rebuild.
-  void cacheRawTxHex(String txid, String hex) {
+  /// reused for every later rebuild. Pass [parsed] when the caller already
+  /// has it, to avoid parsing the hex again.
+  void cacheRawTxHex(String txid, String hex, {BtcTransaction? parsed}) {
     if (hex.isEmpty) {
       return;
     }
 
     try {
-      if (BtcTransaction.fromRaw(hex).txId() == txid) {
+      if ((parsed ?? BtcTransaction.fromRaw(hex)).txId() == txid) {
         _putRawTxHex(txid, hex);
       }
     } catch (_) {
@@ -88,11 +89,16 @@ class ElectrumTransactionResolver {
     }
   }
 
-  void cacheVerboseHexes(Map<String, Map<String, dynamic>> verboseByHash) {
-    for (final entry in verboseByHash.entries) {
-      final hex = entry.value["hex"] as String?;
-      if (hex != null) {
-        cacheRawTxHex(entry.key, hex);
+  /// Caches the hex of every tx in [parsedByHash], which [parseTransactions]
+  /// already checked against its txid off the UI isolate.
+  void cacheParsedHexes(
+    Map<String, Map<String, dynamic>> verboseByHash,
+    Map<String, BtcTransaction> parsedByHash,
+  ) {
+    for (final txid in parsedByHash.keys) {
+      final hex = verboseByHash[txid]?["hex"] as String?;
+      if (hex != null && hex.isNotEmpty) {
+        _putRawTxHex(txid, hex);
       }
     }
   }
@@ -482,8 +488,10 @@ class ElectrumTransactionResolver {
       return existingTxInfo;
     }
 
-    cacheVerboseHexes(targetVerbose);
-    final targetOriginal = (await parseTransactions(targetVerbose))[txId];
+    final parsedTarget = await parseTransactions(targetVerbose);
+    cacheParsedHexes(targetVerbose, parsedTarget);
+    final targetOriginal = parsedTarget[txId];
+
     if (targetOriginal == null) {
       _consecutiveFailures[txId] = (_consecutiveFailures[txId] ?? 0) + 1;
       return existingTxInfo;
@@ -617,8 +625,8 @@ class ElectrumTransactionResolver {
         return latestResolvedInfo;
       }
 
-      cacheVerboseHexes(chunkVerbose);
       final parsedThisChunk = await parseTransactions(chunkVerbose);
+      cacheParsedHexes(chunkVerbose, parsedThisChunk);
       parsedInputTxById.addAll(parsedThisChunk);
 
       if (chunk.any((t) => !parsedThisChunk.containsKey(t))) {
