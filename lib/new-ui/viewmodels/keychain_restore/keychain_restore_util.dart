@@ -16,7 +16,7 @@ import "package:cw_core/wallet_credentials.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:cw_keychain/cw_keychain.dart";
-import "package:cw_zcash/cw_zcash.dart";
+import "package:cake_wallet/zcash/zcash_network_type.dart";
 
 class KeychainRestoreUtilities {
   static Future<WalletCredentials> credentialsFromKeychainData(KeychainDataV1 data) async {
@@ -111,7 +111,7 @@ class KeychainRestoreUtilities {
           password: password,
           passphrase: data.passphrase,
           height: data.blockHeight,
-          network: ZcashNetwork.mainnet.networkIndex,
+          network: ZcashNetworkType.mainnet,
         );
       case WalletType.none:
       case WalletType.haven:
