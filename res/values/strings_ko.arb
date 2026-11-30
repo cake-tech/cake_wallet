@@ -862,7 +862,7 @@
   "payments": "결제",
   "pending": " (보류 중)",
   "pending_activation": "활성화 보류 중",
-  "percent_apr": "연 ${percent}",
+  "percent_apr": "연 ${percent} (APR)",
   "percent_of_rewards": "보상의 ${percent}",
   "percentageOf": "${amount}의",
   "picker_chip_all": "모두",

@@ -862,7 +862,7 @@
   "payments": "การชำระเงิน",
   "pending": " (รอดำเนินการ)",
   "pending_activation": "รอการเปิดใช้งาน",
-  "percent_apr": "${percent} ต่อปี",
+  "percent_apr": "${percent} ต่อปี (APR)",
   "percent_of_rewards": "${percent} ของรางวัล",
   "percentageOf": "จาก ${amount}",
   "picker_chip_all": "ทั้งหมด",

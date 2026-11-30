@@ -863,7 +863,7 @@
   "payments": "支払い",
   "pending": " (保留中)",
   "pending_activation": "有効化待ち",
-  "percent_apr": "年利${percent}",
+  "percent_apr": "年利${percent}（APR）",
   "percent_of_rewards": "報酬の ${percent}",
   "percentageOf": "${amount}の",
   "picker_chip_all": "全て",

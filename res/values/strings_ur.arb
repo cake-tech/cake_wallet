@@ -864,7 +864,7 @@
   "payments": "ادائیگیاں",
   "pending": " (زیرِ التواء)",
   "pending_activation": "زیر التواء ایکٹیویشن",
-  "percent_apr": "${percent} سالانہ",
+  "percent_apr": "${percent} سالانہ (APR)",
   "percent_of_rewards": "${percent} انعامات",
   "percentageOf": "${amount} کا",
   "picker_chip_all": "تمام",

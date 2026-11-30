@@ -863,7 +863,7 @@
   "payments": "Платежи",
   "pending": " (в ожидании)",
   "pending_activation": "Ожидает активации",
-  "percent_apr": "${percent} годовых",
+  "percent_apr": "${percent} годовых (APR)",
   "percent_of_rewards": "${percent} вознаграждений",
   "percentageOf": "из ${amount}",
   "picker_chip_all": "Все",

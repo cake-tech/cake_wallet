@@ -862,7 +862,7 @@
   "payments": "Платежі",
   "pending": " (в очікуванні)",
   "pending_activation": "Очікує на активацію",
-  "percent_apr": "${percent} річних",
+  "percent_apr": "${percent} річних (APR)",
   "percent_of_rewards": "${percent} винагород",
   "percentageOf": "з ${amount}",
   "picker_chip_all": "все",

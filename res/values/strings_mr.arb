@@ -908,7 +908,7 @@
   "payments": "पेमेंट",
   "pending": " (प्रलंबित)",
   "pending_activation": "सक्रियकरण प्रलंबित",
-  "percent_apr": "${percent} वार्षिक",
+  "percent_apr": "${percent} वार्षिक (APR)",
   "percent_of_rewards": "रिवॉर्ड्सपैकी ${percent}",
   "percentageOf": "${amount} पैकी",
   "picker_chip_all": "सर्व",

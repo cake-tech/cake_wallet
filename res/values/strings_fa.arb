@@ -862,7 +862,7 @@
   "payments": "پرداخت‌ها",
   "pending": " (در انتظار)",
   "pending_activation": "در انتظار فعال سازی",
-  "percent_apr": "${percent} سالانه",
+  "percent_apr": "${percent} سالانه (APR)",
   "percent_of_rewards": "${percent} از پاداش‌ها",
   "percentageOf": "از ${amount}",
   "picker_chip_all": "همه",

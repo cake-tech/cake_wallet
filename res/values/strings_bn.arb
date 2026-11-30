@@ -908,7 +908,7 @@
   "payments": "পেমেন্টসমূহ",
   "pending": " (মুলতুবি)",
   "pending_activation": "সক্রিয়করণ মুলতুবি",
-  "percent_apr": "${percent} বার্ষিক",
+  "percent_apr": "${percent} বার্ষিক (APR)",
   "percent_of_rewards": "পুরস্কারের ${percent}",
   "percentageOf": "${amount} এর",
   "picker_chip_all": "সব",

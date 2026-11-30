@@ -908,7 +908,7 @@
   "payments": "கட்டணங்கள்",
   "pending": " (நிலுவையில்)",
   "pending_activation": "செயல்படுத்தல் நிலுவையில்",
-  "percent_apr": "${percent} ஆண்டுக்கு",
+  "percent_apr": "${percent} ஆண்டுக்கு (APR)",
   "percent_of_rewards": "வெகுமதிகளில் ${percent}",
   "percentageOf": "${amount} இல்",
   "picker_chip_all": "அனைத்தும்",
