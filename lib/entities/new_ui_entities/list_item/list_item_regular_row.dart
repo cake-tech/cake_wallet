@@ -7,6 +7,7 @@ class ListItemRegularRow extends ListItem {
     this.tickable = false,
     required super.keyValue,
     required super.label,
+    super.testId,
     this.subtitle,
     this.trailingText,
     this.iconPath,
