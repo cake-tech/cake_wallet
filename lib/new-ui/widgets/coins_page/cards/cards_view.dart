@@ -1,7 +1,7 @@
 import 'dart:math';
+import 'package:cake_wallet/core/utilities.dart';
+import 'package:cw_core/balance_card_layout.dart';
 
-import 'package:cake_wallet/bitcoin/bitcoin.dart';
-import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/bitcoin_amount_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -9,21 +9,18 @@ import 'package:cake_wallet/new-ui/modal_navigator.dart';
 import 'package:cake_wallet/new-ui/pages/send_page.dart';
 import 'package:cake_wallet/new-ui/widgets/buy_sell/buy_sell_selector_modal.dart';
 import 'package:cake_wallet/routes.dart';
-import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/payment_request.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
 import 'package:cw_core/card_design.dart';
 import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
-import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 
 import 'balance_card.dart';
 
@@ -60,9 +57,9 @@ class _CardsViewState extends State<CardsView> {
     _selectedIndex = _fallbackSelectedIndex;
     _cardOrderReaction = reaction(
           (_) => widget.dashboardViewModel.cardOrder.values.toList(),
-          (_) => setState(() {
-        _selectedIndex = _fallbackSelectedIndex;
-      }),
+          (_) {
+        if (mounted) setState(() => _selectedIndex = _fallbackSelectedIndex);
+      },
     );
   }
 
@@ -96,20 +93,18 @@ class _CardsViewState extends State<CardsView> {
 
     final isSelected = _selectedIndex == visualIndex;
     final accounts = widget.accountListViewModel?.accounts;
-    final cardLabel = (!_hideAccountInfo && accounts != null && realIndex < accounts.length)
-        ? accounts[realIndex].label
-        : S.of(context).balance;
+    final account = accounts?.firstWhereOrNull((account) => account.id == realIndex);
+    final cardLabel = !_hideAccountInfo && account != null ? account.label : S.of(context).balance;
 
-    void onCardTap() {
+    Future<void> onCardTap() async {
       // printV(visualIndex);
       if (compactMode && visualIndex != 0) {
         widget.onCompactModeBackgroundCardsTapped();
       } else if (!compactMode) {
-        setState(() {
-          if (widget.accountListViewModel != null && !widget.lightningMode)
-            widget.accountListViewModel!.select(widget.accountListViewModel!.accounts[realIndex]);
-          _selectedIndex = visualIndex;
-        });
+        if (account != null && !_hideAccountInfo) {
+          await widget.accountListViewModel!.select(account);
+        }
+        if (mounted) setState(() => _selectedIndex = visualIndex);
       }
     }
 
@@ -133,6 +128,9 @@ class _CardsViewState extends State<CardsView> {
         // The card is the tap target; the balances and the card's own buttons stay
         // reachable as children of this node.
         child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          identifier: "home_page_balance_card_${realIndex}_key",
           button: true,
           selected: isSelected,
           label: cardLabel,
@@ -149,10 +147,8 @@ class _CardsViewState extends State<CardsView> {
             onTap: onCardTap,
             onLongPress: onCardLongPress,
             child: Observer(builder: (_) {
-              if (realIndex >= (widget.accountListViewModel?.accounts.length ?? 1)) {
-                return Container();
-              }
-              final account = widget.accountListViewModel?.accounts[realIndex];
+              final account = widget.accountListViewModel?.accounts
+                  .firstWhereOrNull((account) => account.id == realIndex);
 
               // The second balance should always be the lightning balance
               // printV(widget.dashboardViewModel.balanceViewModel.formattedBalances.first.availableBalance);
@@ -180,58 +176,25 @@ class _CardsViewState extends State<CardsView> {
 
               // the card designs is empty if widget gets built before it loads.
               // should get populated before user sees anything
-              final CardDesign cardDesign;
-              if (widget.dashboardViewModel.cardDesigns.isEmpty ||
-                  realIndex >= widget.dashboardViewModel.cardDesigns.length)
-                cardDesign = CardDesign.genericDefault;
-              else if (widget.lightningMode)
-                // the lightning design is always the last one (after all bitcoin accounts)
-                cardDesign = widget.dashboardViewModel.cardDesigns.last;
-              else
-                cardDesign = widget.dashboardViewModel.cardDesigns[realIndex];
+              final designIndex = widget.dashboardViewModel.cardAccountIndices.indexOf(
+                widget.lightningMode ? -2 : realIndex,
+              );
+              final cardDesign = designIndex < 0 ||
+                      designIndex >= widget.dashboardViewModel.cardDesigns.length
+                  ? CardDesign.genericDefault
+                  : widget.dashboardViewModel.cardDesigns[designIndex];
 
-              final String accountName;
-              final String accountBalance;
-              if (account == null || _hideAccountInfo) {
-                accountName = "";
-                accountBalance = "";
-              } else {
-                accountName = account.label;
-                accountBalance = account.balance ?? "0.00";
-              }
+              final showAccount = account != null && !_hideAccountInfo;
+              final accountName = showAccount ? account.label : "";
+              final accountBalance = showAccount ? account.balance : null;
 
               final assetName = widget.dashboardViewModel.balanceViewModel.showCombinedBalance
                   ? ""
                   : walletBalanceRecord?.formattedAssetTitle ?? assetTitleFallback;
 
-              final List<BalanceCardAction> actions = widget.lightningMode
-                  ? [
-                BalanceCardAction(
-                  label: S.current.bitcoin_lightning_deposit,
-                  icon: Icons.arrow_downward,
-                  onTap: depositToL2,
-                ),
-                BalanceCardAction(
-                  label: S.current.bitcoin_lightning_withdraw,
-                  icon: Icons.arrow_upward,
-                  onTap: withdrawFromL2,
-                )
-              ]
-                  : widget.dashboardViewModel.isEnabledTradeAction
-                  ? [
-                BalanceCardAction(
-                  label: S.current.buy,
-                  icon: Icons.arrow_forward_ios_rounded,
-                  iconSize: 12,
-                  onTap: () {
-                    showModalBottomSheet(
-                        context: context, builder: (context) => BuySellSelectorModal());
-                  },
-                )
-              ]
-                  : [];
 
               return BalanceCard(
+                excludeAccountName: true,
                 width: effectiveCardWidth,
                 accountName: accountName,
                 accountBalance: accountBalance,
@@ -246,7 +209,6 @@ class _CardsViewState extends State<CardsView> {
                 selected: _selectedIndex == visualIndex,
                 onCustomizeTapped: _selectedIndex == visualIndex ? widget.onCustomizeTapped : null,
                 design: cardDesign,
-                actions: actions,
               );
             }),
           ),
@@ -276,7 +238,7 @@ class _CardsViewState extends State<CardsView> {
     }
   }
 
-  double get effectiveCardWidth => min(MediaQuery.of(context).size.width * 0.878,
+  double get effectiveCardWidth => min(MediaQuery.sizeOf(context).width * 0.878,
       responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
 
   double _getBoxHeight(int numCards, double overlapAmount) {
@@ -288,58 +250,31 @@ class _CardsViewState extends State<CardsView> {
   }
 
 
-  int _visibleCardsCount() {
-    if (widget.dashboardViewModel.wallet.type != WalletType.bitcoin) {
-      return widget.dashboardViewModel.cardDesigns.length;
-    }
-
-    if (widget.lightningMode || !widget.dashboardViewModel.isMultiAccountsEnabled) {
-      return 1;
-    }
-
-    return widget.accountListViewModel?.accounts.length ?? 1;
-  }
-
   int? _visualIndexForSelectedAccount(Map<int, int> order) {
     final vm = widget.accountListViewModel;
     if (vm == null || _hideAccountInfo) return null;
 
     final selectedId = vm.selectedAccount?.id;
-    final realIndex = vm.accounts.indexWhere((a) => a.id == selectedId);
-    if (realIndex < 0) return null;
-
     for (final entry in order.entries) {
-      if (entry.value == realIndex) return entry.key;
+      if (entry.value == selectedId) return entry.key;
     }
     return null;
   }
 
   @override
   Widget build(BuildContext context) => Observer(builder: (context) {
-      final parentWidth = MediaQuery.of(context).size.width;
+      final parentWidth = MediaQuery.sizeOf(context).width;
       final children = <Widget>[];
 
-      int numCards = _visibleCardsCount();
-      if (numCards == 0) numCards = 1;
-
-      if (_selectedIndex >= numCards) {
-        _selectedIndex = 0;
+      final stack = _hideAccountInfo
+          ? const [0]
+          : BalanceCardLayout.stackFromOrder(widget.dashboardViewModel.cardOrder);
+      if (stack.isEmpty) return const SizedBox.shrink();
+      final numCards = stack.length;
+      if (_selectedIndex < 0 || _selectedIndex >= numCards) {
+        _selectedIndex = numCards - 1;
       }
-
-      Map<int, int> order = widget.dashboardViewModel.cardOrder.length != numCards
-          ? Map<int, int>.fromEntries(
-        List.generate(numCards, (i) => MapEntry(i, i)),
-      )
-          : widget.dashboardViewModel.cardOrder;
-
-      for (int i = min(numCards - 1, maxCards); i >= 0; i--) {
-        int visualIndex = (_selectedIndex - i + numCards) % numCards;
-        if (order[visualIndex] == null) {
-          order = Map<int, int>.fromEntries(
-            List.generate(numCards, (i) => MapEntry(i, i)),
-          );
-        }
-      }
+      final order = {for (int i = 0; i < stack.length; i++) i: stack[i]};
 
       final followIndex = _visualIndexForSelectedAccount(order);
       if (followIndex != null) _selectedIndex = followIndex;
@@ -368,97 +303,4 @@ class _CardsViewState extends State<CardsView> {
         ),
       );
     });
-
-  Future<void> depositToL2() async {
-    PaymentRequest? paymentRequest = null;
-
-    if (widget.dashboardViewModel.type == WalletType.litecoin) {
-      final depositAddress = bitcoin!.getUnusedMwebAddress(widget.dashboardViewModel.wallet);
-      if ((depositAddress?.isNotEmpty ?? false)) {
-        paymentRequest = PaymentRequest.fromUri(Uri.parse("litecoin:$depositAddress"));
-      }
-    } else if (widget.dashboardViewModel.type == WalletType.bitcoin) {
-      final depositAddress =
-      await bitcoin!.getUnusedSpakDepositAddress(widget.dashboardViewModel.wallet);
-      if ((depositAddress?.isNotEmpty ?? false)) {
-        paymentRequest = PaymentRequest.fromUri(Uri.parse("bitcoin:$depositAddress"));
-      }
-    }
-
-    if (widget.dashboardViewModel.type == WalletType.bitcoin) {
-      final page = getIt.get<NewSendPage>(
-          param1: SendPageParams(
-            initialPaymentRequest: paymentRequest,
-            unspentCoinType: UnspentCoinType.nonMweb,
-            mode: SendPageModes.lightningDeposit,
-          ));
-      showCupertinoModalBottomSheet(
-          context: context,
-          barrierColor: Colors.black.withAlpha(128),
-          builder: (context) {
-            return Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-              child: SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.6,
-                  child: ModalNavigator(parentContext: context, rootPage: Material(child: page))),
-            );
-          });
-    } else {
-      Navigator.pushNamed(
-        context,
-        Routes.send,
-        arguments: {
-          'paymentRequest': paymentRequest,
-          'coinTypeToSpendFrom': UnspentCoinType.nonMweb,
-        },
-      );
-    }
   }
-
-  Future<void> withdrawFromL2() async {
-    PaymentRequest? paymentRequest = null;
-    UnspentCoinType unspentCoinType = UnspentCoinType.any;
-    final withdrawAddress = bitcoin!.getUnusedSegwitAddress(widget.dashboardViewModel.wallet);
-
-    if (widget.dashboardViewModel.type == WalletType.litecoin) {
-      if ((withdrawAddress?.isNotEmpty ?? false)) {
-        paymentRequest = PaymentRequest.fromUri(Uri.parse("litecoin:$withdrawAddress"));
-      }
-      unspentCoinType = UnspentCoinType.mweb;
-    } else if (widget.dashboardViewModel.type == WalletType.bitcoin) {
-      if ((withdrawAddress?.isNotEmpty ?? false)) {
-        paymentRequest = PaymentRequest.fromUri(Uri.parse("bitcoin:$withdrawAddress"));
-      }
-      unspentCoinType = UnspentCoinType.lightning;
-    }
-
-    if (widget.dashboardViewModel.type == WalletType.bitcoin) {
-      final page = getIt.get<NewSendPage>(
-          param1: SendPageParams(
-            initialPaymentRequest: paymentRequest,
-            unspentCoinType: unspentCoinType,
-            mode: SendPageModes.lightningWithdrawal,
-          ));
-      showCupertinoModalBottomSheet(
-          context: context,
-          barrierColor: Colors.black.withAlpha(128),
-          builder: (context) {
-            return Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-              child: SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.6,
-                  child: ModalNavigator(parentContext: context, rootPage: Material(child: page))),
-            );
-          });
-    } else {
-      Navigator.pushNamed(
-        context,
-        Routes.send,
-        arguments: {
-          'paymentRequest': paymentRequest,
-          'coinTypeToSpendFrom': unspentCoinType,
-        },
-      );
-    }
-  }
-}
