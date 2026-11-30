@@ -31,7 +31,7 @@ void main() {
 
   setUp(() {
     settingsStore = _FakeSettingsStore();
-    fiatConversionStore = FiatConversionStore();
+    fiatConversionStore = FiatConversionStore(settingsStore);
   });
 
   FiatRateCubit ethRate() {
