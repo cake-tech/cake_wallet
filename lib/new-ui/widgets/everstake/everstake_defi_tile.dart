@@ -12,6 +12,7 @@ import "package:cake_wallet/new-ui/widgets/defi/defi_provider_tile.dart";
 import "package:cake_wallet/new-ui/widgets/everstake/everstake_rows.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cw_core/amount/exchange_rate.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
@@ -64,6 +65,10 @@ class EverstakeDefiTile extends StatelessWidget {
 
               final amount = data.positionAmount;
               final amountFiat = fiatRate?.convert(amount);
+              final earnedFiat = fiatRate?.convert(data.earned);
+              final earned = earnedFiat ?? data.earned;
+              final earnedDigits = earnedFiat == null ? 8 : 2;
+              final showEarned = earned.abs() >= Money(BigInt.one, earned.currency, earnedDigits);
 
               return _tile(
                 subtitle: (style) => MoneyText(amount, style: style),
@@ -78,8 +83,12 @@ class EverstakeDefiTile extends StatelessWidget {
                         style: style.copyWith(color: Theme.of(context).colorScheme.primary),
                       )
                     else if (data.stakedBalance.isZero)
-                      Text(S.of(context).withdrawal_pending, style: style)
-                    else
+                      Text(
+                        S.of(context).withdrawal_pending,
+                        style:
+                            style.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      )
+                    else if (showEarned)
                       DefiEarnedText(data.earned, fiatRate: fiatRate, style: style),
                   ],
                 ),
