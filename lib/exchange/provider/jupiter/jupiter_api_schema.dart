@@ -434,6 +434,9 @@ class JupiterToken {
     this.name,
     this.icon,
     required this.tags,
+    this.organicScore = JupiterOrganicScore.low,
+    this.liquidity,
+    this.audit,
   });
 
   factory JupiterToken.fromJson(Map<String, dynamic> json) => _$JupiterTokenFromJson(json);
@@ -451,6 +454,35 @@ class JupiterToken {
   final String? icon;
   @JsonKey(name: "tags", defaultValue: [])
   final List<String> tags;
+  @JsonKey(
+    name: "organicScoreLabel",
+    defaultValue: JupiterOrganicScore.low,
+    unknownEnumValue: JupiterOrganicScore.low,
+  )
+  final JupiterOrganicScore organicScore;
+  @JsonKey(name: "liquidity")
+  final double? liquidity;
+  @JsonKey(name: "audit")
+  final JupiterTokenAudit? audit;
 
   bool get isStock => tags.contains("stocks") || tags.contains("xstocks");
+}
+
+enum JupiterOrganicScore {
+  @JsonValue("high")
+  high,
+  @JsonValue("medium")
+  medium,
+  @JsonValue("low")
+  low,
+}
+
+@JsonSerializable(createToJson: false)
+class JupiterTokenAudit {
+  const JupiterTokenAudit({this.isSus = false});
+
+  factory JupiterTokenAudit.fromJson(Map<String, dynamic> json) => _$JupiterTokenAuditFromJson(json);
+
+  @JsonKey(name: "isSus", defaultValue: false)
+  final bool isSus;
 }

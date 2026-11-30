@@ -72,6 +72,9 @@ class JupiterExchangeProvider extends ExchangeProvider
   // Wrapped SOL address (native SOL)
   static const _nativeSolMint = "So11111111111111111111111111111111111111112";
 
+  static const _trustedTags = {"strict", "lst", "stable", "major"};
+  static const _minTrustedLiquidityUsd = 100000;
+
   @override
   bool get supportsFixedRate => false;
 
@@ -83,20 +86,29 @@ class JupiterExchangeProvider extends ExchangeProvider
     for (final token in await _api.send(
       const JupiterTokensByTagRequest(query: JupiterTokenTag.verified),
     ))
-      ProviderListing(
-        provider: description,
-        tag: CryptoCurrency.sol.title,
-        ticker: token.symbol,
-        network: "solana",
-        contractAddress: token.id == _nativeSolMint ? null : token.id,
-        assetId: token.id,
-        decimals: token.decimals,
-        fullName: token.name,
-        iconUrl: token.icon,
-        isNative: token.id == _nativeSolMint,
-        isStock: token.isStock,
-      ),
+      if (_isListable(token))
+        ProviderListing(
+          provider: description,
+          tag: CryptoCurrency.sol.title,
+          ticker: token.symbol,
+          network: "solana",
+          contractAddress: token.id == _nativeSolMint ? null : token.id,
+          assetId: token.id,
+          decimals: token.decimals,
+          fullName: token.name,
+          iconUrl: token.icon,
+          isNative: token.id == _nativeSolMint,
+          isStock: token.isStock,
+        ),
   ];
+
+  // jupiter is REALLY bad at spam filtering.
+  static bool _isListable(JupiterToken token) =>
+      token.audit?.isSus != true &&
+      (token.id == _nativeSolMint ||
+          token.isStock ||
+          token.organicScore != .low ||
+          (token.tags.any(_trustedTags.contains) && (token.liquidity ?? 0) >= _minTrustedLiquidityUsd));
 
   BigInt _toChainUnits(Money amount, CryptoCurrency currency) =>
       switch ((assetFor(currency)?.decimals ?? amount.decimals) - amount.decimals) {
