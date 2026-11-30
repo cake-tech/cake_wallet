@@ -441,7 +441,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @computed
   bool get isReadyForSend =>
-      canSendWithoutSync || wallet.syncStatus is SyncedSyncStatus ||
+      (canSendWithoutSync && wallet.syncStatus is! NotConnectedSyncStatus) || wallet.syncStatus is SyncedSyncStatus ||
       // If silent payments scanning, can still send payments
       (wallet.type == WalletType.bitcoin && wallet.syncStatus is SyncingSyncStatus);
 
