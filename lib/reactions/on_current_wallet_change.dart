@@ -89,6 +89,8 @@ void startCurrentWalletChangeReaction(
 
       if (wallet.type == WalletType.bitcoin) {
         bitcoin!.updatePayjoinState(wallet, settingsStore.usePayjoin);
+        await bitcoin!.setRecoverReusedSilentPaymentOutputs(
+            wallet, enabled: settingsStore.silentPaymentsRecoverReusedOutputs);
       }
 
       if (settingsStore.currentBuiltinTor) {

@@ -1228,6 +1228,7 @@
   "silent_payments_disclaimer": "Las nuevas direcciones no son nuevas identidades. Es la reutilización de una identidad existente con una etiqueta diferente.",
   "silent_payments_display_card": "Mostrar la tarjeta de Silent Payments",
   "silent_payments_logs": "Registros de pagos silenciosos",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Escanear desde la fecha",
   "silent_payments_scan_from_date_or_blockheight": "Introduce la altura de bloque desde la que quieres empezar a escanear los Silent Payments entrantes, o usa una fecha en su lugar. Puedes elegir si la cartera continúa escaneando cada bloque o si solo comprueba la altura especificada.",
   "silent_payments_scan_from_height": "Escanear desde la altura del bloque",

@@ -150,6 +150,7 @@ abstract class SettingsStoreBase with Store {
       required this.showPayjoinCard,
       required this.customBitcoinFeeRate,
       required this.silentPaymentsCardDisplay,
+      required this.silentPaymentsRecoverReusedOutputs,
       required this.mwebAlwaysScan,
       required this.mwebCardDisplay,
       required this.showZcashMissingFundsCard,
@@ -744,6 +745,12 @@ abstract class SettingsStoreBase with Store {
         (int customBitcoinFeeRate) =>
             _sharedPreferences.setInt(PreferencesKey.customBitcoinFeeRate, customBitcoinFeeRate));
 
+    reaction(
+        (_) => silentPaymentsRecoverReusedOutputs,
+        (bool silentPaymentsRecoverReusedOutputs) => _sharedPreferences.setBool(
+            PreferencesKey.silentPaymentsRecoverReusedOutputs,
+            silentPaymentsRecoverReusedOutputs));
+
     reaction((_) => silentPaymentsCardDisplay, (bool silentPaymentsCardDisplay) {
       _sharedPreferences.setBool(
           PreferencesKey.silentPaymentsCardDisplay, silentPaymentsCardDisplay);
@@ -1100,6 +1107,9 @@ abstract class SettingsStoreBase with Store {
   bool silentPaymentsCardDisplay;
 
   @observable
+  bool silentPaymentsRecoverReusedOutputs;
+
+  @observable
   bool mwebAlwaysScan;
 
   @observable
@@ -1421,6 +1431,8 @@ abstract class SettingsStoreBase with Store {
     final customBitcoinFeeRate = sharedPreferences.getInt(PreferencesKey.customBitcoinFeeRate) ?? 1;
     final silentPaymentsCardDisplay =
         sharedPreferences.getBool(PreferencesKey.silentPaymentsCardDisplay) ?? true;
+    final silentPaymentsRecoverReusedOutputs =
+        sharedPreferences.getBool(PreferencesKey.silentPaymentsRecoverReusedOutputs) ?? false;
     final mwebAlwaysScan = sharedPreferences.getBool(PreferencesKey.mwebAlwaysScan) ?? false;
     final mwebCardDisplay = sharedPreferences.getBool(PreferencesKey.mwebCardDisplay) ?? true;
     final showZcashMissingFundsCard =
@@ -1780,6 +1792,7 @@ abstract class SettingsStoreBase with Store {
       showPayjoinCard: showPayjoinCard,
       customBitcoinFeeRate: customBitcoinFeeRate,
       silentPaymentsCardDisplay: silentPaymentsCardDisplay,
+      silentPaymentsRecoverReusedOutputs: silentPaymentsRecoverReusedOutputs,
       mwebAlwaysScan: mwebAlwaysScan,
       mwebCardDisplay: mwebCardDisplay,
       showZcashMissingFundsCard: showZcashMissingFundsCard,
@@ -2035,6 +2048,8 @@ abstract class SettingsStoreBase with Store {
     customBitcoinFeeRate = sharedPreferences.getInt(PreferencesKey.customBitcoinFeeRate) ?? 1;
     silentPaymentsCardDisplay =
         sharedPreferences.getBool(PreferencesKey.silentPaymentsCardDisplay) ?? true;
+    silentPaymentsRecoverReusedOutputs =
+        sharedPreferences.getBool(PreferencesKey.silentPaymentsRecoverReusedOutputs) ?? false;
     mwebAlwaysScan = sharedPreferences.getBool(PreferencesKey.mwebAlwaysScan) ?? false;
     mwebCardDisplay = sharedPreferences.getBool(PreferencesKey.mwebCardDisplay) ?? true;
     showZcashMissingFundsCard =

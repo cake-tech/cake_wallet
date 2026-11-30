@@ -1229,6 +1229,7 @@
   "silent_payments_disclaimer": "Umi dirección pyahu ndaha’éi identidad pyahu. Ha’e peteĩ identidad oĩmavavoi ojepurujeyva peteĩ teratee ambuéva ndive.",
   "silent_payments_display_card": "Ehechauka Silent Payments tarjeta.",
   "silent_payments_logs": "Silent Payment Logs",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Eñepyrũ je-escaneo arange guive",
   "silent_payments_scan_from_date_or_blockheight": "Emoinge pe bloque yvate térã pe arange reipuru hag̃uáicha reñepyrũ hag̃ua re-escanea hag̃ua umi Silent Payments oikéva. Ikatu reiporavo pe billetera ocontinua hag̃ua oescanea bloque peteĩteĩva, térã ohecha hag̃ua pe yvate añoite oñemohendáva.",
   "silent_payments_scan_from_height": "Ehecha hag̃ua yvatekuéra bloque guive",

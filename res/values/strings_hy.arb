@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "Նոր հասցեները նոր ինքնություններ չեն։ Սա գոյություն ունեցող ինքնության վերօգտագործում է՝ այլ պիտակով։",
   "silent_payments_display_card": "Ցուցադրել Silent Payments քարտը",
   "silent_payments_logs": "Լուռ վճարումների մատյաններ",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Սկանավորել ամսաթվից սկսած",
   "silent_payments_scan_from_date_or_blockheight": "Խնդրում ենք մուտքագրել բլոկի բարձրությունը, որից ցանկանում եք սկսել մուտքային Silent Payments-ի սկանավորումը, կամ դրա փոխարեն օգտագործեք ամսաթիվը։ Կարող եք ընտրել՝ արդյոք դրամապանակը կշարունակի սկանավորել յուրաքանչյուր բլոկ, թե կստուգի միայն նշված բարձրությունը։",
   "silent_payments_scan_from_height": "Սկանավորել բլոկի բարձրությունից",

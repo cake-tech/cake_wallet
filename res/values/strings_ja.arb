@@ -1228,6 +1228,7 @@
   "silent_payments_disclaimer": "新しいアドレスは新しいアイデンティティではありません。異なるラベルを付けた、既存のアイデンティティの再利用です。",
   "silent_payments_display_card": "サイレントペイメントカードを表示",
   "silent_payments_logs": "サイレントペイメントログ",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "指定した日付からスキャン",
   "silent_payments_scan_from_date_or_blockheight": "着信のSilent Paymentsをスキャンし始めるブロック高を入力するか、代わりに日付を使用してください。ウォレットが各ブロックを継続的にスキャンするか、指定したブロック高のみを確認するかを選択できます。",
   "silent_payments_scan_from_height": "ブロック高からスキャン",

@@ -1229,6 +1229,7 @@
   "silent_payments_disclaimer": "نئے پتے نئی شناختیں نہیں ہیں۔ یہ ایک مختلف لیبل کے ساتھ موجودہ شناخت کا دوبارہ استعمال ہے۔",
   "silent_payments_display_card": "سائلنٹ پیمنٹس کارڈ دکھائیں",
   "silent_payments_logs": "Silent Payment لاگز",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "تاریخ سے اسکین کریں",
   "silent_payments_scan_from_date_or_blockheight": "براہ کرم وہ بلاک ہائٹ درج کریں جس سے آپ آنے والی Silent Payments کے لیے اسکیننگ شروع کرنا چاہتے ہیں، یا اس کے بجائے تاریخ استعمال کریں۔ آپ یہ منتخب کر سکتے ہیں کہ آیا والٹ ہر بلاک پر اسکیننگ جاری رکھے، یا صرف مخصوص ہائٹ کو چیک کرے۔",
   "silent_payments_scan_from_height": "بلاک ہائٹ سے اسکین کریں",

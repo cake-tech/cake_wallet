@@ -1275,6 +1275,7 @@
   "silent_payments_disclaimer": "Neue Adressen sind keine neuen Identitäten. Es ist eine Wiederverwendung einer bestehenden Identität mit einer anderen Bezeichnung.",
   "silent_payments_display_card": "Karte für Silent Payments anzeigen",
   "silent_payments_logs": "Protokolle für Silent Payments",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Ab Datum scannen",
   "silent_payments_scan_from_date_or_blockheight": "Bitte geben Sie die Blockhöhe ein, ab der Sie nach eingehenden Silent Payments scannen möchten, oder verwenden Sie stattdessen das Datum. Sie können wählen, ob die Wallet weiterhin jeden Block scannt oder nur die angegebene Höhe überprüft.",
   "silent_payments_scan_from_height": "Ab Blockhöhe scannen",

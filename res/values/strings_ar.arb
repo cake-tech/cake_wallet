@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "العناوين الجديدة ليست هويات جديدة. إنها إعادة استخدام لهوية موجودة مع تسمية مختلفة.",
   "silent_payments_display_card": "إظهار بطاقة Silent Payments",
   "silent_payments_logs": "سجلات المدفوعات الصامتة",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "المسح بدءًا من تاريخ",
   "silent_payments_scan_from_date_or_blockheight": "يرجى إدخال ارتفاع الكتلة الذي تريد بدء مسح Silent Payments الواردة منه، أو استخدام التاريخ بدلًا من ذلك. يمكنك اختيار ما إذا كانت المحفظة ستستمر في المسح عند كل كتلة، أو ستتحقق فقط من الارتفاع المحدد.",
   "silent_payments_scan_from_height": "المسح بدءًا من ارتفاع الكتلة",

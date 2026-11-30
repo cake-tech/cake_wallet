@@ -1276,6 +1276,7 @@
   "silent_payments_disclaimer": "కొత్త చిరునామాలు కొత్త గుర్తింపులు కావు. ఇది వేరే లేబుల్‌తో ఉన్న ఇప్పటికే ఉన్న గుర్తింపును తిరిగి ఉపయోగించడం.",
   "silent_payments_display_card": "నిశ్శబ్ద చెల్లింపుల కార్డును చూపించండి",
   "silent_payments_logs": "నిశ్శబ్ద చెల్లింపు లాగ్లు",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "తేదీ నుండి స్కాన్ చేయండి",
   "silent_payments_scan_from_date_or_blockheight": "వచ్చే నిశ్శబ్ద చెల్లింపుల కోసం స్కానింగ్ ప్రారంభించాలనుకుంటున్న బ్లాక్ ఎత్తును దయచేసి నమోదు చేయండి లేదా బదులుగా తేదీని ఉపయోగించండి. వాలెట్ ప్రతి బ్లాక్ను స్కాన్ చేయడం కొనసాగించాలా లేదా పేర్కొన్న ఎత్తును మాత్రమే తనిఖీ చేయాలా మీరు ఎంచుకోవచ్చు.",
   "silent_payments_scan_from_height": "బ్లాక్ ఎత్తు నుండి స్కాన్ చేయండి",

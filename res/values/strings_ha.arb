@@ -1229,6 +1229,7 @@
   "silent_payments_disclaimer": "Sabbin adireshi ba sabbin shaida ba ne. Sake amfani ne da shaida ta yanzu tare da lakabi daban.",
   "silent_payments_display_card": "Nuna katin Silent Payments",
   "silent_payments_logs": "Rajistan biyan kuɗi na Silent",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Duba daga kwanan wata",
   "silent_payments_scan_from_date_or_blockheight": "Da fatan za a shigar da tsayin toshe (block height) da kake son fara bincika don karɓar Silent Payments masu shigowa, ko kuma ka yi amfani da kwanan wata maimakon haka. Zaka iya zaɓar ko walat ɗin zai ci gaba da bincika kowane toshe, ko kuma ya duba tsayin da aka ƙayyade kawai.",
   "silent_payments_scan_from_height": "Duba daga tsayin bulok",

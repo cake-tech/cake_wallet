@@ -1276,6 +1276,7 @@
   "silent_payments_disclaimer": "नवीन पत्ते नवीन ओळख नाहीत। हे वेगळ्या लेबलसह विद्यमान ओळखीचा पुनर्वापर आहे।",
   "silent_payments_display_card": "सायलेंट पेमेंट्स कार्ड दाखवा",
   "silent_payments_logs": "सायलेंट पेमेंट लॉग",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "तारखेपासून स्कॅन करा",
   "silent_payments_scan_from_date_or_blockheight": "कृपया येणाऱ्या सायलेंट पेमेंट्ससाठी स्कॅन सुरू करण्यासाठी ब्लॉकची उंची प्रविष्ट करा किंवा त्याऐवजी तारीख वापरा. वॉलेट प्रत्येक ब्लॉक स्कॅन करत राहील की केवळ निर्दिष्ट उंची तपासेल, हे तुम्ही निवडू शकता.",
   "silent_payments_scan_from_height": "ब्लॉकच्या उंचीपासून स्कॅन करा",

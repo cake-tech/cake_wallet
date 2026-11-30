@@ -320,6 +320,9 @@ class FakeSettingsStore implements SettingsStore {
   late bool silentPaymentsCardDisplay;
 
   @override
+  late bool silentPaymentsRecoverReusedOutputs;
+
+  @override
   late SortBalanceBy sortBalanceBy;
 
   @override

@@ -58,6 +58,8 @@ abstract class BaseBitcoinAddressRecord {
 
   String get derivationPath;
 
+  String getScriptHash(BasedUtxoNetwork network);
+
   String toJSON();
 }
 
@@ -154,6 +156,7 @@ class BitcoinAddressRecord extends BaseBitcoinAddressRecord {
     }
   }
 
+  @override
   String getScriptHash(BasedUtxoNetwork network) {
     if (scriptHash != null) return scriptHash!;
     try {
@@ -210,7 +213,8 @@ class BitcoinSilentPaymentAddressRecord extends BaseBitcoinAddressRecord {
     required super.network,
     required super.type,
     this.spendDerivationPath = SILENT_PAYMENTS_SPEND_PATH_TESTNET,
-  });
+    String? scriptHash,
+  }) : _scriptHash = scriptHash;
 
   factory BitcoinSilentPaymentAddressRecord.fromJSON(String jsonSource,
       {BasedUtxoNetwork? network}) {
@@ -235,6 +239,7 @@ class BitcoinSilentPaymentAddressRecord extends BaseBitcoinAddressRecord {
           : SilentPaymentsAddresType.p2sp,
       spendDerivationPath:
           decoded['spend_derivation_path'] as String? ?? SILENT_PAYMENTS_SPEND_PATH_TESTNET,
+      scriptHash: decoded['scriptHash'] as String?,
     );
   }
 
@@ -246,6 +251,7 @@ class BitcoinSilentPaymentAddressRecord extends BaseBitcoinAddressRecord {
   @override
   String get derivationPath => spendDerivationPath;
 
+  @override
   String getScriptHash(BasedUtxoNetwork network) {
     if (_scriptHash != null) {
       return _scriptHash!;
@@ -274,5 +280,6 @@ class BitcoinSilentPaymentAddressRecord extends BaseBitcoinAddressRecord {
         'network': network?.value,
         'silent_payment_tweak': silentPaymentTweak,
         'spend_derivation_path': spendDerivationPath,
+        'scriptHash': _scriptHash,
       });
 }

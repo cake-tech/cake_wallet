@@ -1276,6 +1276,7 @@
   "silent_payments_disclaimer": "নতুন ঠিকানাগুলো নতুন পরিচয় নয়। এটি একটি ভিন্ন লেবেলের সাথে বিদ্যমান পরিচয়ের পুনঃব্যবহার।",
   "silent_payments_display_card": "সাইলেন্ট পেমেন্টস কার্ড দেখান",
   "silent_payments_logs": "সাইলেন্ট পেমেন্ট লগ",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "তারিখ থেকে স্ক্যান করুন",
   "silent_payments_scan_from_date_or_blockheight": "অনুগ্রহ করে আপনি যে ব্লক উচ্চতা থেকে আগত সাইলেন্ট পেমেন্টস স্ক্যান করা শুরু করতে চান তা লিখুন অথবা এর পরিবর্তে তারিখ ব্যবহার করুন। আপনি বেছে নিতে পারেন যে ওয়ালেট প্রতিটি ব্লক স্ক্যান করা চালিয়ে যাবে, নাকি শুধুমাত্র নির্দিষ্ট উচ্চতা পরীক্ষা করবে।",
   "silent_payments_scan_from_height": "ব্লক উচ্চতা থেকে স্ক্যান করুন",

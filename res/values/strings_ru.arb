@@ -1228,6 +1228,7 @@
   "silent_payments_disclaimer": "Новые адреса — это не новые личности. Это повторное использование существующей идентичности с другой меткой.",
   "silent_payments_display_card": "Показать карточку Silent Payments",
   "silent_payments_logs": "Журналы Silent Payments",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Сканировать с даты",
   "silent_payments_scan_from_date_or_blockheight": "Пожалуйста, введите высоту блока, с которой вы хотите начать сканирование входящих Silent Payments, или вместо этого укажите дату. Вы можете выбрать, будет ли кошелек продолжать сканирование каждого блока или проверять только указанную высоту.",
   "silent_payments_scan_from_height": "Сканировать с высоты блока",

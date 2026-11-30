@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "Nowe adresy nie oznaczają nowej tożsamości. To ponowne użycie istniejącej tożsamości z inną etykietą.",
   "silent_payments_display_card": "Pokaż kartę Silent Payments",
   "silent_payments_logs": "Dzienniki Silent Payment",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Skanuj od daty",
   "silent_payments_scan_from_date_or_blockheight": "Wprowadź wysokość bloku, od której chcesz rozpocząć skanowanie w poszukiwaniu przychodzących Silent Payments, lub zamiast tego użyj daty. Możesz wybrać, czy portfel ma kontynuować skanowanie każdego bloku, czy sprawdzać tylko wskazaną wysokość.",
   "silent_payments_scan_from_height": "Skanuj od wysokości bloku",

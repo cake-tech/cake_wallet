@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "Nove adrese nisu novi identiteti. To je ponovna upotreba postojećeg identiteta s drugačijom oznakom.",
   "silent_payments_display_card": "Prikaži karticu Silent Payments",
   "silent_payments_logs": "Silent Payment zapisi",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Skeniraj od datuma",
   "silent_payments_scan_from_date_or_blockheight": "Unesite visinu bloka od koje želite započeti skeniranje dolaznih Silent Payments ili umjesto toga upotrijebite datum. Možete odabrati hoće li novčanik nastaviti skenirati svaki blok ili provjeravati samo navedenu visinu.",
   "silent_payments_scan_from_height": "Skeniraj od visine bloka",

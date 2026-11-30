@@ -39,6 +39,15 @@ class SilentPaymentsSettingsPage extends StatelessWidget {
                           _silentPaymentsSettingsViewModel.setSilentPaymentsAlwaysScan(value);
                         },
                       ),
+                      SettingsSwitcherCell(
+                        key: ValueKey("silent_payments_recover_reused_outputs_switch"),
+                        title: S.current.silent_payments_recover_reused_outputs,
+                        value: _silentPaymentsSettingsViewModel.silentPaymentsRecoverReusedOutputs,
+                        onValueChange: (_, bool value) {
+                          _silentPaymentsSettingsViewModel
+                              .setSilentPaymentsRecoverReusedOutputs(value);
+                        },
+                      ),
                       SettingsCellWithArrow(
                         title: S.current.silent_payments_scanning,
                         handler: (BuildContext context) =>

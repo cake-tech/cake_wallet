@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "新地址并不代表新身份，而是对现有身份的重复使用，只是标签不同。",
   "silent_payments_display_card": "显示 Silent Payments 卡片",
   "silent_payments_logs": "静默支付记录",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "从指定日期开始扫描",
   "silent_payments_scan_from_date_or_blockheight": "请输入您要开始扫描接收 Silent Payments 的区块高度，或改用日期。您可以选择让钱包继续逐块扫描，或仅检查指定的高度。",
   "silent_payments_scan_from_height": "从区块高度开始扫描",

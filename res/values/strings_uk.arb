@@ -1228,6 +1228,7 @@
   "silent_payments_disclaimer": "Нові адреси — це не нові ідентичності. Це повторне використання наявної ідентичності з іншою міткою.",
   "silent_payments_display_card": "Показати картку Silent Payments",
   "silent_payments_logs": "Журнали Silent Payment",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Сканувати з дати",
   "silent_payments_scan_from_date_or_blockheight": "Будь ласка, введіть висоту блоку, з якої ви хочете почати сканування вхідних Silent Payments, або замість цього використайте дату. Ви можете вибрати, чи гаманець продовжуватиме сканувати кожен блок, чи перевірятиме лише вказану висоту.",
   "silent_payments_scan_from_height": "Сканувати з висоти блоку",

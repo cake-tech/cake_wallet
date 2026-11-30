@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "လိပ်စာအသစ်များသည် အထောက်အထားအသစ်များ မဟုတ်ပါ။ ၎င်းသည် တံဆိပ်အမည်ကွဲပြားသော်လည်း ရှိပြီးသား အထောက်အထားတစ်ခုကို ပြန်လည်အသုံးပြုခြင်း ဖြစ်သည်။",
   "silent_payments_display_card": "Silent Payments ကတ်ကို ပြပါ",
   "silent_payments_logs": "Silent Payment မှတ်တမ်းများ",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "ရက်စွဲမှ စကင်ဖတ်ပါ",
   "silent_payments_scan_from_date_or_blockheight": "ကျေးဇူးပြု၍ ဝင်လာသော Silent Payments များကို စကင်ဖတ်ရန် စတင်လိုသည့် block height ကို ထည့်ပါ၊ သို့မဟုတ် အစားထိုးအနေဖြင့် ရက်စွဲကို အသုံးပြုပါ။ Wallet သည် block တိုင်းကို ဆက်လက်စကင်ဖတ်မလား၊ သို့မဟုတ် သတ်မှတ်ထားသော height ကိုသာ စစ်ဆေးမလားကို သင်ရွေးချယ်နိုင်သည်။",
   "silent_payments_scan_from_height": "ဘလော့ခ်အမြင့်မှ စကန်ဖတ်ရန်",

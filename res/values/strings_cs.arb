@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "Nové adresy nejsou nové identity. Jde o opětovné použití existující identity s jiným štítkem.",
   "silent_payments_display_card": "Zobrazit kartu Silent Payments",
   "silent_payments_logs": "Protokoly tichých plateb",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Skenovat od data",
   "silent_payments_scan_from_date_or_blockheight": "Zadejte výšku bloku, od které chcete začít skenovat příchozí Silent Payments, nebo místo toho použijte datum. Můžete si vybrat, zda peněženka bude pokračovat ve skenování každého bloku, nebo zkontroluje pouze zadanou výšku.",
   "silent_payments_scan_from_height": "Skenovat od výšky bloku",

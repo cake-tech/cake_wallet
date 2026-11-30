@@ -262,6 +262,7 @@ abstract class Bitcoin {
   Future<void> setScanningActive(Object wallet, bool active);
   Future<void> setIsAlwaysScanningSP(Object wallet, bool active);
   bool getIsAlwaysScanningSP(Object wallet);
+  Future<void> setRecoverReusedSilentPaymentOutputs(Object wallet, {required bool enabled});
   bool isTestnet(Object wallet);
 
   Future<PendingTransaction> replaceByFee(Object wallet, String transactionHash, String fee);
@@ -354,10 +355,10 @@ import 'package:hive/hive.dart';
 import 'package:ledger_flutter_plus/ledger_flutter_plus.dart' as ledger;
 import 'package:trezor_flutter/trezor_flutter.dart' as trezor;
 import "package:cw_core/hardware/hardware_wallet_service.dart";
+import 'package:cw_core/wallet_base.dart';
 import 'package:polyseed/polyseed.dart';""";
   const moneroCWHeaders = """
 import 'package:cw_core/account.dart' as monero_account;
-import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/get_height_by_date.dart';
 import 'package:cw_core/monero_amount_format.dart';
 import 'package:cw_core/monero_transaction_priority.dart';

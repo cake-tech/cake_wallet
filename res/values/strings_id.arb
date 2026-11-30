@@ -1230,6 +1230,7 @@
   "silent_payments_disclaimer": "Alamat baru bukanlah identitas baru. Ini adalah penggunaan ulang identitas yang sudah ada dengan label yang berbeda.",
   "silent_payments_display_card": "Tampilkan kartu Silent Payments",
   "silent_payments_logs": "Log Silent Payment",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Pindai mulai tanggal",
   "silent_payments_scan_from_date_or_blockheight": "Harap masukkan ketinggian blok tempat Anda ingin mulai memindai Silent Payments masuk, atau gunakan tanggal sebagai gantinya. Anda dapat memilih apakah dompet akan terus memindai setiap blok, atau hanya memeriksa pada ketinggian yang ditentukan.",
   "silent_payments_scan_from_height": "Pindai dari ketinggian blok",

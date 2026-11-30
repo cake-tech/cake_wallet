@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "새 주소가 새 신원을 의미하는 것은 아닙니다. 다른 라벨을 붙인 기존 신원을 재사용하는 것입니다.",
   "silent_payments_display_card": "Silent Payments 카드 표시",
   "silent_payments_logs": "사일런트 결제 로그",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "날짜부터 스캔",
   "silent_payments_scan_from_date_or_blockheight": "들어오는 Silent Payments 스캔을 시작할 블록 높이를 입력하거나, 대신 날짜를 사용하세요. 지갑이 매 블록마다 계속 스캔할지, 또는 지정한 높이만 확인할지 선택할 수 있습니다.",
   "silent_payments_scan_from_height": "블록 높이에서부터 스캔",

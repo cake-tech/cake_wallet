@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "ที่อยู่ใหม่ไม่ใช่ตัวตนใหม่ แต่เป็นการใช้ซ้ำตัวตนเดิมโดยใช้ป้ายกำกับที่แตกต่างกัน",
   "silent_payments_display_card": "แสดงการ์ด Silent Payments",
   "silent_payments_logs": "บันทึกการทำธุรกรรม Silent Payment",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "สแกนจากวันที่",
   "silent_payments_scan_from_date_or_blockheight": "โปรดป้อนความสูงของบล็อกที่คุณต้องการเริ่มสแกนหา Silent Payments ขาเข้า หรือใช้วันที่แทนก็ได้ คุณสามารถเลือกได้ว่ากระเป๋าเงินจะสแกนต่อเนื่องทุกบล็อก หรือจะตรวจสอบเฉพาะความสูงที่ระบุเท่านั้น",
   "silent_payments_scan_from_height": "สแกนจากความสูงบล็อก",

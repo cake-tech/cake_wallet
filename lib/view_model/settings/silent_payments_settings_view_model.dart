@@ -23,6 +23,9 @@ abstract class SilentPaymentsSettingsViewModelBase with Store {
   @computed
   bool get silentPaymentsAlwaysScan => bitcoin!.getIsAlwaysScanningSP(_wallet);
 
+  @computed
+  bool get silentPaymentsRecoverReusedOutputs => _settingsStore.silentPaymentsRecoverReusedOutputs;
+
   @action
   void setSilentPaymentsCardDisplay(bool value) {
     _settingsStore.silentPaymentsCardDisplay = value;
@@ -32,6 +35,12 @@ abstract class SilentPaymentsSettingsViewModelBase with Store {
   void setSilentPaymentsAlwaysScan(bool value) {
     bitcoin!.setIsAlwaysScanningSP(_wallet, value);
     bitcoin!.setScanningActive(_wallet, value);
+  }
+
+  @action
+  void setSilentPaymentsRecoverReusedOutputs(bool value) {
+    _settingsStore.silentPaymentsRecoverReusedOutputs = value;
+    bitcoin!.setRecoverReusedSilentPaymentOutputs(_wallet, enabled: value);
   }
 
   Future<String> getAbbreviatedLogs() async {

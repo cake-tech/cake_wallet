@@ -1228,6 +1228,7 @@
   "silent_payments_disclaimer": "I nuovi indirizzi non sono nuove identità. Si tratta del riutilizzo di un'identità esistente con un'etichetta diversa.",
   "silent_payments_display_card": "Mostra la scheda Silent Payments",
   "silent_payments_logs": "Registri dei pagamenti silenziosi",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Scansiona dalla data",
   "silent_payments_scan_from_date_or_blockheight": "Inserisci l'altezza del blocco da cui vuoi iniziare la scansione dei Silent Payments in arrivo, oppure usa la data. Puoi scegliere se il wallet continua a scansionare ogni blocco o se controlla solo l'altezza specificata.",
   "silent_payments_scan_from_height": "Scansiona dall'altezza del blocco",

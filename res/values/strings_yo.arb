@@ -1228,6 +1228,7 @@
   "silent_payments_disclaimer": "Awọn adirẹsi tuntun kii ṣe idanimọ tuntun. O jẹ lílo-tún idanimọ tó wà tẹ́lẹ̀ pẹ̀lú aami tó yàtọ̀.",
   "silent_payments_display_card": "Ṣàfihàn kaadi Silent Payments",
   "silent_payments_logs": "Àwọn àkọọlẹ ìsanwó ipalọlọ",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "Ṣàwárí láti ọjọ́",
   "silent_payments_scan_from_date_or_blockheight": "Jọwọ tẹ gíga bulọọki tí o fẹ́ bẹ̀rẹ̀ ìṣàwárí fún àwọn Silent Payments tí ń wọlé, tàbí lo ọjọ́ dípò rẹ̀. O lè yan bóyá apamọwọ náà máa tẹ̀síwájú ní ṣíṣe ìṣàwárí ní gbogbo bulọọki, tàbí kí ó ṣàyẹ̀wò gíga tí o sọ pàtó nìkan.",
   "silent_payments_scan_from_height": "Ṣàwárí láti gíga bulọọki",

@@ -1227,6 +1227,7 @@
   "silent_payments_disclaimer": "آدرس‌های جدید هویت‌های جدید نیستند.\nاین استفادهٔ مجدد از یک هویت موجود با برچسبی متفاوت است.",
   "silent_payments_display_card": "نمایش کارت پرداخت‌های بی‌صدا",
   "silent_payments_logs": "گزارش‌های پرداخت بی‌صدا",
+  "silent_payments_recover_reused_outputs": "Recover re-used Silent Payment outputs",
   "silent_payments_scan_from_date": "اسکن از تاریخ",
   "silent_payments_scan_from_date_or_blockheight": "لطفاً ارتفاع بلاکی را که می‌خواهید اسکن پرداخت‌های بی‌صدای ورودی از آن شروع شود وارد کنید، یا به‌جای آن از تاریخ استفاده کنید.\nمی‌توانید انتخاب کنید که کیف پول هر بلاک را اسکن کند یا فقط همان ارتفاع مشخص‌شده را بررسی کند.",
   "silent_payments_scan_from_height": "اسکن از ارتفاع بلاک",
