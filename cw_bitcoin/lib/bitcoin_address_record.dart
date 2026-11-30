@@ -241,8 +241,24 @@ class BitcoinSilentPaymentAddressRecord extends BaseBitcoinAddressRecord {
   final String? silentPaymentTweak;
   final String spendDerivationPath;
 
+  String? _scriptHash;
+
   @override
   String get derivationPath => spendDerivationPath;
+
+  String getScriptHash(BasedUtxoNetwork network) {
+    if (_scriptHash != null) {
+      return _scriptHash!;
+    }
+
+    try {
+      _scriptHash = BitcoinAddressUtils.scriptHash(address, network: network);
+    } catch (_) {
+      return '';
+    }
+
+    return _scriptHash!;
+  }
 
   @override
   String toJSON() => json.encode({
