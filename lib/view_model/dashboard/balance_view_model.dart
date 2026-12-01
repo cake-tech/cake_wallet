@@ -18,6 +18,7 @@ import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/transaction_history.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cake_wallet/store/app_store.dart';
+import "package:cake_wallet/store/dashboard/defi_balance_store.dart";
 import 'package:cake_wallet/store/dashboard/fiat_conversion_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cw_core/balance.dart';
@@ -106,7 +107,10 @@ class BalanceViewModel = BalanceViewModelBase with _$BalanceViewModel;
 
 abstract class BalanceViewModelBase with Store {
   BalanceViewModelBase(
-      {required this.appStore, required this.settingsStore, required this.fiatConversionStore})
+      {required this.appStore,
+      required this.settingsStore,
+      required this.fiatConversionStore,
+      required this.defiBalanceStore})
       : isReversing = false,
         isShowCard = appStore.wallet?.walletInfo.isShowIntroCakePayCard ?? false,
         wallet = appStore.wallet! {
@@ -129,6 +133,7 @@ abstract class BalanceViewModelBase with Store {
   final AppStore appStore;
   final SettingsStore settingsStore;
   final FiatConversionStore fiatConversionStore;
+  final DefiBalanceStore defiBalanceStore;
 
   @observable
   bool isReversing;
@@ -503,6 +508,12 @@ abstract class BalanceViewModelBase with Store {
       ret += double.tryParse(calculateFiatAmount(price: price, cryptoAmount: available.toString())
               .replaceAll(",", "")) ??
           0;
+    }
+    final pricedAssets =
+        wallet.balance.keys.where((curr) => (fiatConversionStore.prices[curr] ?? 0) > 0);
+    for (final position in defiBalanceStore.uncountedPositions(pricedAssets)) {
+      final price = fiatConversionStore.prices[position.currency] ?? 0;
+      ret += double.parse(_getFiatBalance(price: price, cryptoAmount: position));
     }
     return ret.toStringAsFixed(2).withLocalSeperator(settingsStore.languageCode);
   }

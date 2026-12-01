@@ -40,7 +40,40 @@ class EverstakeEthereumPool {
   ''');
 
   static final _accounting = _contract(_accountingAddress, "EverstakeAccounting", '''
-    [{"type": "function", "name": "claimWithdrawRequest", "inputs": []}]
+    [
+      {"type": "function", "name": "claimWithdrawRequest", "inputs": []},
+      {
+        "type": "function",
+        "name": "autocompoundBalanceOf",
+        "stateMutability": "view",
+        "inputs": [{"name": "account", "type": "address"}],
+        "outputs": [{"name": "", "type": "uint256"}]
+      },
+      {
+        "type": "function",
+        "name": "pendingBalanceOf",
+        "stateMutability": "view",
+        "inputs": [{"name": "account", "type": "address"}],
+        "outputs": [{"name": "", "type": "uint256"}]
+      },
+      {
+        "type": "function",
+        "name": "pendingDepositedBalanceOf",
+        "stateMutability": "view",
+        "inputs": [{"name": "account", "type": "address"}],
+        "outputs": [{"name": "", "type": "uint256"}]
+      },
+      {
+        "type": "function",
+        "name": "withdrawRequest",
+        "stateMutability": "view",
+        "inputs": [{"name": "staker", "type": "address"}],
+        "outputs": [
+          {"name": "requested", "type": "uint256"},
+          {"name": "readyForClaim", "type": "uint256"}
+        ]
+      }
+    ]
   ''');
 
   // TODO(lapatric): add Cake Wallet's Everstake source once it is available
@@ -62,6 +95,20 @@ class EverstakeEthereumPool {
       _buildCall(_accounting, "claimWithdrawRequest", const []);
 
   Future<String> dryRun(EverstakeEthereumCall call) => _ethCall(call);
+
+  Future<Money> positionOf(String address) async {
+    final account = EthereumAddress.fromHex(address);
+    final amounts = await Future.wait([
+      "autocompoundBalanceOf",
+      "pendingBalanceOf",
+      "pendingDepositedBalanceOf",
+      "withdrawRequest", // returns (requested, readyForClaim)
+    ].map((function) async {
+      final result = await _ethCall(_buildCall(_accounting, function, [account]));
+      return _accounting.function(function).decodeReturnValues(result).first as BigInt;
+    }));
+    return Money(amounts.reduce((sum, amount) => sum + amount), CryptoCurrency.eth);
+  }
 
   // An unstake returns the part paid out at once; the rest joins the withdrawal queue.
   Money instantUnstakeAmount(String unstakeResult) {

@@ -4,6 +4,7 @@ import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/so
 import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/solana/solana_supported_methods.dart';
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/tron/tron_chain_id.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/tron/tron_supported_methods.dart";
+import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/wallet_type.dart';
 import 'package:cake_wallet/evm/evm.dart';
 
@@ -49,6 +50,9 @@ bool isEVMCompatibleChain(WalletType walletType) {
       return false;
   }
 }
+
+bool supportsDefi(WalletBase wallet) =>
+    isEVMCompatibleChain(wallet.type) && wallet.chainId == 1 && !wallet.isHardwareWallet;
 
 // Blink Protection is supported on Ethereum and Base chains
 bool canSupportBlinkProtection(int? chainId) {
