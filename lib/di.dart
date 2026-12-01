@@ -85,6 +85,7 @@ import "package:cake_wallet/new-ui/viewmodels/swap/swap_address_resolver.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/trade_creator.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/fees_helper.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_amount.dart";
+import 'package:cake_wallet/new-ui/viewmodels/restore_multi_sig/restore_multi_sig_bloc.dart';
 import 'package:cake_wallet/new-ui/widgets/addresses_page/address_label_input.dart';
 import 'package:cake_wallet/new-ui/widgets/buy_sell/buy_sell_selector_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction_details_modal.dart';
