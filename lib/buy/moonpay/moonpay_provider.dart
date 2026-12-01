@@ -151,6 +151,10 @@ class MoonPayProvider extends BuyProvider {
       printV(e);
       rethrow;
     }
+    } catch (e) {
+      printV(e);
+      rethrow;
+    }
   }
 
   Future<List<MoonPayPaymentMethod>> fetchMoonPayPaymentMethods({
@@ -178,6 +182,10 @@ class MoonPayProvider extends BuyProvider {
       headers: {
         "Accept": "application/json",
       },
+    );
+    final response = await ProxyWrapper().get(
+      clearnetUri: uri,
+      headers: headers,
     );
     final response = await ProxyWrapper().get(
       clearnetUri: uri,

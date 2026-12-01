@@ -5,16 +5,16 @@ import "package:cake_wallet/.secrets.g.dart" as secrets;
 import "package:cake_wallet/buy/buy_provider.dart";
 import "package:cake_wallet/buy/buy_quote.dart";
 import "package:cake_wallet/buy/buy_sell_exceptions.dart";
-import "package:cake_wallet/buy/pairs_utils.dart";
-import "package:cake_wallet/buy/payment_method.dart";
+import 'package:cake_wallet/buy/pairs_utils.dart';
+import 'package:cake_wallet/buy/payment_method.dart';
 import "package:cake_wallet/core/madeleine_auth.dart";
-import "package:cake_wallet/entities/fiat_currency.dart";
-import "package:cake_wallet/generated/i18n.dart";
-import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/utils/print_verbose.dart";
-import "package:cw_core/utils/proxy_wrapper.dart";
-import "package:flutter/material.dart";
-import "package:url_launcher/url_launcher.dart";
+import 'package:cake_wallet/entities/fiat_currency.dart';
+import 'package:cake_wallet/generated/i18n.dart';
+import 'package:cw_core/utils/proxy_wrapper.dart';
+import 'package:cw_core/crypto_currency.dart';
+import 'package:cw_core/utils/print_verbose.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class OnramperSignatureException implements Exception {
   OnramperSignatureException(this.message);
@@ -52,6 +52,8 @@ class OnRamperBuyProvider extends BuyProvider {
   static Map<String, dynamic> _onrampMetadata = {};
 
   String? recommendedPaymentType;
+
+  FiatCurrency? recommendedFiat;
 
   String get _apiKey => secrets.onramperApiKey;
 
@@ -95,8 +97,12 @@ class OnRamperBuyProvider extends BuyProvider {
         return (jsonDecode(response.body) as Map<String, dynamic>)["widgetUrl"] as String;
       } else {
         throw BuySellProviderResponseException(
-          "Provider currently unavailable. Status: ${response.statusCode} ${response.body}",
+            "Provider currently unavailable. Status: ${response.statusCode} ${response.body}",
         );
+      }
+    } catch (e) {
+      printV(e);
+      rethrow;
       }
     } catch (e) {
       printV(e);
@@ -104,7 +110,7 @@ class OnRamperBuyProvider extends BuyProvider {
     }
   }
 
-  Future<String?> getRecommendedPaymentType({required bool isBuyAction}) async {
+  Future<void> fetchRecommendedDefaults({required bool isBuyAction}) async {
     final params = {"type": isBuyAction ? "buy" : "sell"};
 
     final url = Uri.https(_baseApiUrl, "$supported$defaultsAll", params);
@@ -119,17 +125,20 @@ class OnRamperBuyProvider extends BuyProvider {
         final Map<String, dynamic> data = jsonDecode(response.body) as Map<String, dynamic>;
         final recommended = data["message"]["recommended"] as Map<String, dynamic>;
 
-        final recommendedPaymentType = recommended["paymentMethod"] as String?;
+        recommendedPaymentType = recommended["paymentMethod"] as String?;
 
-        return recommendedPaymentType;
+        // the recommendation is a source -> target pair, so which side is the
+        // fiat one flips with the action
+        final fiat = recommended[isBuyAction ? 'source' : 'target'] as String?;
+        recommendedFiat =
+            fiat == null ? null : FiatCurrency.tryDeserialize(raw: fiat.toUpperCase());
       } else {
         final responseBody = jsonDecode(response.body) as Map<String, dynamic>;
-        printV('Failed to fetch available payment types: ${responseBody['message']}');
+        printV('Failed to fetch recommended defaults: ${responseBody['message']}');
       }
     } catch (e) {
-      printV("Failed to fetch available payment types: $e");
+      printV("Failed to fetch recommended defaults: $e");
     }
-    return null;
   }
 
   @override
@@ -138,6 +147,7 @@ class OnRamperBuyProvider extends BuyProvider {
     CryptoCurrency cryptoCurrency,
     bool isBuyAction,
   ) async {
+    await fetchRecommendedDefaults(isBuyAction);
     final normalizedCryptoCurrency = cryptoCurrency.title + _getNormalizeNetwork(cryptoCurrency);
 
     final sourceCurrency = (isBuyAction ? fiatCurrency : normalizedCryptoCurrency).toLowerCase();
@@ -159,8 +169,6 @@ class OnRamperBuyProvider extends BuyProvider {
         final allAvailablePaymentMethods = message
             .map((item) => PaymentMethod.fromOnramperJson(item as Map<String, dynamic>))
             .toList();
-
-        recommendedPaymentType = await getRecommendedPaymentType(isBuyAction: isBuyAction);
 
         return allAvailablePaymentMethods;
       } else {
@@ -218,8 +226,12 @@ class OnRamperBuyProvider extends BuyProvider {
   }) async {
     String? paymentMethod;
 
-    if (paymentType == PaymentType.all) {
-      paymentMethod = null;
+    if (isBuyAction &&
+        cryptoCurrency == CryptoCurrency.xmr &&
+        (paymentType == null || paymentType == PaymentType.all)) {
+      paymentMethod = "debitcard";
+    } else if (paymentType == PaymentType.all) {
+      paymentMethod = recommendedPaymentType ?? (isBuyAction ? "creditcard" : null);
     } else if (paymentType == PaymentType.unknown) {
       paymentMethod = customPaymentMethodType;
     } else if (paymentType != null) {
@@ -275,11 +287,12 @@ class OnRamperBuyProvider extends BuyProvider {
             continue;
           }
 
-          final quote = Quote.fromOnramperJson(
+          final quotePaymentType = _getPaymentTypeByString(paymentMethod);final quote = Quote.fromOnramperJson(
             item,
             isBuyAction,
             _onrampMetadata,
-            _getPaymentTypeByString(paymentMethod),
+            quotePaymentType,
+            quotePaymentType == PaymentType.unknown ? paymentMethod :
             customPaymentMethodType,
           );
           quote.setFiatCurrency = fiatCurrency;
