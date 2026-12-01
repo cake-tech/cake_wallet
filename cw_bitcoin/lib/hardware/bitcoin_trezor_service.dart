@@ -4,8 +4,10 @@ import "dart:convert";
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart";
+import "package:cw_bitcoin/multisig/multisig_config.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
+import "package:cw_core/multisig/multisig_config.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:flutter/foundation.dart";
 import "package:ledger_bitcoin/psbt.dart";
@@ -49,12 +51,32 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
           derivationPath: derivationPath,
           xpub: xPub.$1,
           masterFingerprint: fingerprint,
-          hardwareWalletType: HardwareWalletType.trezor,
         ),
       );
     }
 
     return accounts;
+  }
+
+  @override
+  Future<MultisigSigner> getMultisigSigner({int account = 0}) async {
+    final derivationPath = "m/48'/0'/$account'/2'";
+
+    final xPub =
+        await _trezorBitcoin.getPublicKey(derivationPath: derivationPath, ignoreXpubMagic: true);
+    final hd = Bip32Slip10Secp256k1.fromExtendedKey(xPub.$1).childKey(Bip32KeyIndex(0));
+    final fingerprintBuffer = ByteData(4)..setUint32(0, xPub.$2);
+    final masterFingerprint = hex.encode(fingerprintBuffer.buffer.asUint8List());
+
+    final address = generateP2WPKHAddress(hd: hd, index: 0, network: BitcoinNetwork.mainnet);
+
+    return BitcoinMultisigSigner(
+      xPub: xPub.$1,
+      masterFingerprint: masterFingerprint,
+      derivationPath: derivationPath,
+      name: address,
+      hardwareWalletType: HardwareWalletType.trezor,
+    );
   }
 
   @override
@@ -85,7 +107,7 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
       final path = derivation.$2;
 
       if (!listEquals(derivation.$1, masterFingerprint)) {
-        throw Exception("Fingerprint missmatch with the PSBT");
+        throw ArgumentError("Fingerprint missmatch with the PSBT");
       }
 
       inputs.add(
@@ -183,5 +205,10 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
   Uint8List? _firstDerivationPubkey(Map<String, Uint8List> map, String keyTypeHex) {
     final key = map.keys.where((mapKey) => mapKey.startsWith(keyTypeHex)).firstOrNull;
     return key != null ? Uint8List.fromList(hex.decode(key.substring(2))) : null;
+  }
+
+  @override
+  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
+    // Trezor does not need to register a policy
   }
 }

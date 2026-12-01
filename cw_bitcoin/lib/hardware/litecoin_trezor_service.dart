@@ -4,6 +4,7 @@ import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart";
+import "package:cw_bitcoin/multisig/multisig_config.dart";
 import "package:cw_bitcoin/psbt/transaction_builder.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/hardware/hardware_account_data.dart";
@@ -82,6 +83,9 @@ class LitecoinTrezorService extends HardwareWalletService
 
     return signedTx!.serializedTx;
   }
+
+  @override
+  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) => throw UnimplementedError();
 }
 
 String _getScriptType(BitcoinAddressType addressType) {

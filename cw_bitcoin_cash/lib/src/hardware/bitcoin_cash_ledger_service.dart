@@ -5,6 +5,7 @@ import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart";
+import "package:cw_bitcoin/multisig/multisig_config.dart";
 import "package:cw_bitcoin/psbt/transaction_builder.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_bitcoin_cash/src/hardware/bitcoin_cash_hardware_wallet_service.dart";
@@ -96,4 +97,8 @@ class BitcoinCashLedgerService extends HardwareWalletService
   @override
   Future<Uint8List> signMessage({required Uint8List message, String? derivationPath}) =>
       bitcoinCashLedgerApp.signMessage(message: message, signDerivationPath: derivationPath);
+
+  @override
+  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) =>
+      throw UnimplementedError();
 }

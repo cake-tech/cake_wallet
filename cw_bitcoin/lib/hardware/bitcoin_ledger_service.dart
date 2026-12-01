@@ -5,8 +5,10 @@ import "dart:typed_data";
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart";
+import "package:cw_bitcoin/multisig/multisig_config.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
+import "package:cw_core/multisig/multisig_config.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:ledger_bitcoin/ledger_bitcoin.dart";
 import "package:ledger_flutter_plus/ledger_flutter_plus.dart";
@@ -23,7 +25,8 @@ class BitcoinLedgerService extends HardwareWalletService with BitcoinHardwareWal
   }
 
   @override
-  Future<List<BitcoinHardwareAccountData>> getAvailableAccounts({int index = 0, int limit = 5}) async {
+  Future<List<BitcoinHardwareAccountData>> getAvailableAccounts(
+      {int index = 0, int limit = 5}) async {
     final masterFp = await getMasterFingerprint();
 
     final accounts = <BitcoinHardwareAccountData>[];
@@ -43,12 +46,30 @@ class BitcoinLedgerService extends HardwareWalletService with BitcoinHardwareWal
           derivationPath: derivationPath,
           masterFingerprint: masterFp,
           xpub: xPub,
-          hardwareWalletType: HardwareWalletType.ledger,
         ),
       );
     }
 
     return accounts;
+  }
+
+  @override
+  Future<MultisigSigner> getMultisigSigner({int account = 0}) async {
+    final derivationPath = "m/48'/0'/$account'/2'";
+    final masterFingerprint = hex.encode(await getMasterFingerprint());
+
+    final xPub = await bitcoinLedgerApp.getXPubKey(derivationPath: derivationPath);
+    final hd = Bip32Slip10Secp256k1.fromExtendedKey(xPub).childKey(Bip32KeyIndex(0));
+
+    final address = generateP2WPKHAddress(hd: hd, index: 0, network: BitcoinNetwork.mainnet);
+
+    return BitcoinMultisigSigner(
+      xPub: xPub,
+      masterFingerprint: masterFingerprint,
+      derivationPath: derivationPath,
+      name: address,
+      hardwareWalletType: HardwareWalletType.ledger,
+    );
   }
 
   @override
@@ -61,4 +82,14 @@ class BitcoinLedgerService extends HardwareWalletService with BitcoinHardwareWal
   @override
   Future<Uint8List> signMessage({required Uint8List message, String? derivationPath}) =>
       bitcoinLedgerApp.signMessage(message: message, signDerivationPath: derivationPath);
+
+  @override
+  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
+    final policy = WalletPolicy(
+      walletName,
+      config.toPolicy(),
+      config.signers.map((c) => "${c.keyOrigin}/**").toList(),
+    );
+    await bitcoinLedgerApp.registerWallet(walletPolicy: policy);
+  }
 }
