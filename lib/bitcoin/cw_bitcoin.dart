@@ -72,12 +72,28 @@ class CWBitcoin extends Bitcoin {
       );
 
   @override
-  WalletCredentials createBitcoinHardwareWalletCredentials(
-          {required String name,
-          required HardwareAccountData accountData,
-          WalletInfo? walletInfo}) =>
+  WalletCredentials createBitcoinHardwareWalletCredentials({
+    required String name,
+    required HardwareAccountData accountData,
+    WalletInfo? walletInfo,
+  }) =>
       BitcoinRestoreWalletFromHardware(
-          name: name, hwAccountData: accountData, walletInfo: walletInfo);
+        name: name,
+        hwAccountData: accountData,
+        walletInfo: walletInfo,
+      );
+
+  @override
+  MutiSigWalletCredentials createBitcoinMultisigCredentials({
+    required String name,
+    required MultisigConfig multisigConfig,
+    WalletInfo? walletInfo,
+  }) =>
+      BitcoinMutiSigWalletCredentials(
+        name: name,
+        multisigConfig: BitcoinMultisigConfig.fromMultisigConfig(multisigConfig),
+        walletInfo: walletInfo,
+      );
 
   @override
   TransactionPriority getMediumTransactionPriority() => BitcoinTransactionPriority.medium;

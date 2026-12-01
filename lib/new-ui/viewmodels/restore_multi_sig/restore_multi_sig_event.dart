@@ -15,3 +15,5 @@ final class ConnectSigner extends RestoreMultiSigEvent {
 
   final MultisigSigner signer;
 }
+
+final class RestoreMultisigWallet extends RestoreMultiSigEvent {}

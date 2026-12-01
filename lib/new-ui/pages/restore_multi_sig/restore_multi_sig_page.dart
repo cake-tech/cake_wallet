@@ -1,3 +1,4 @@
+import "package:cake_wallet/di.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/restore_multi_sig/multi_sig_options_page.dart";
 import "package:cake_wallet/new-ui/pages/restore_multi_sig/multi_sig_signers_page.dart";
@@ -5,6 +6,7 @@ import "package:cake_wallet/new-ui/viewmodels/restore_multi_sig/restore_multi_si
 import "package:cake_wallet/new-ui/widgets/send_page/directional_switcher.dart";
 import "package:cake_wallet/src/screens/base_page.dart";
 import "package:cw_core/multisig/multisig_config.dart";
+import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 
@@ -17,7 +19,7 @@ class RestoreMultiSigPage extends BasePage {
   @override
   Widget body(BuildContext context) => SafeArea(
         child: BlocProvider(
-          create: (_) => RestoreMultiSigBloc(),
+          create: (_) => getIt<RestoreMultiSigBloc>(param1: WalletType.bitcoin),
           child: BlocBuilder<RestoreMultiSigBloc, RestoreMultiSigState>(
             builder: (_, state) {
               final content = switch (state) {

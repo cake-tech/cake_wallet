@@ -40,6 +40,12 @@ class BitcoinMultisigConfig extends MultisigConfig {
   const BitcoinMultisigConfig({required super.threshold, required this.signers})
       : super(signers: signers);
 
+  factory BitcoinMultisigConfig.fromMultisigConfig(MultisigConfig config) =>
+      BitcoinMultisigConfig(
+        threshold: config.threshold,
+        signers: config.signers.map((s) => s as BitcoinMultisigSigner).toList(),
+      );
+
   factory BitcoinMultisigConfig.fromJson(Map<String, dynamic> json) =>
       BitcoinMultisigConfig(
         threshold: json["threshold"] as int,

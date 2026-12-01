@@ -5,7 +5,7 @@ import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/screens/connect_device/connect_device_page.dart";
 import "package:cake_wallet/src/screens/connect_device/select_device_manufacturer_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
-import "package:cw_core/hardware/hardware_account_data.dart";
+import "package:cw_core/multisig/multisig_config.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
@@ -58,7 +58,7 @@ class MultiSigSignersPage extends StatelessWidget {
                               return;
                             }
 
-                            HardwareAccountData? account;
+                            MultisigSigner? signer;
                             await Navigator.of(context).pushNamed(
                               Routes.connectDevices,
                               arguments: ConnectDevicePageParams(
@@ -67,8 +67,7 @@ class MultiSigSignersPage extends StatelessWidget {
                                 onConnectDevice: (context, hwwVM) async {
                                   final service =
                                       hwwVM.getHardwareWalletService(WalletType.bitcoin);
-                                  account = (await service.getAvailableAccounts(index: 0, limit: 1))
-                                      .first;
+                                  signer = await service.getMultisigSigner();
                                   if (context.mounted) {
                                     Navigator.of(context).pop();
                                   }
@@ -77,10 +76,8 @@ class MultiSigSignersPage extends StatelessWidget {
                               ),
                             );
 
-                            if (account != null && context.mounted) {
-                              context
-                                  .read<RestoreMultiSigBloc>()
-                                  .add(ConnectSigner(account!.multisigSigner));
+                            if (signer != null && context.mounted) {
+                              context.read<RestoreMultiSigBloc>().add(ConnectSigner(signer!));
                             }
                           },
                         ),
@@ -94,7 +91,7 @@ class MultiSigSignersPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
             child: NewPrimaryButton(
               key: const ValueKey("multi_sig_signers_page_next_button_key"),
-              onPressed: () {},
+              onPressed: () => context.read<RestoreMultiSigBloc>().add(RestoreMultisigWallet()),
               text: S.of(context).seed_language_next,
               color: Theme.of(context).colorScheme.primary,
               textColor: Theme.of(context).colorScheme.onPrimary,
