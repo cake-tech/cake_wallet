@@ -57,7 +57,7 @@ class MoonPayProvider extends BuyProvider {
   static const _currenciesPath = "/v3/currencies";
   static const _buyQuote = "/buy_quote";
   static const _sellQuote = "/sell_quote";
-  static const _paymentMethodsPath = "/api/moonpay/payment-methods";
+  static const _paymentMethodsPath = "/api/v1/moonpay/payment-methods";
 
   static const _transactionsSuffix = "/v1/transactions";
 
@@ -124,13 +124,13 @@ class MoonPayProvider extends BuyProvider {
     try {
       final headers = await MadeleineAuth(useSandbox: isTestEnvironment).getFullHeaders(
         method: "POST",
-        path: "/api/moonpay",
+        path: "/api/v1/moonpay",
         wallet: wallet,
         headers: {"Content-Type": "application/json"},
       );
 
 
-    final uri = Uri.https(MadeleineAuth.baseUrl, "/api/moonpay");
+    final uri = Uri.https(MadeleineAuth.baseUrl, "/api/v1/moonpay");
 
     final response = await ProxyWrapper().post(
       clearnetUri: uri,

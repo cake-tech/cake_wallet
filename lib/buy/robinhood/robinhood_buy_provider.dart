@@ -131,12 +131,12 @@ class RobinhoodBuyProvider extends BuyProvider {
   Future<String> getConnectId() async {
     final headers = await MadeleineAuth(useSandbox: isTestEnvironment).getFullHeaders(
       method: "GET",
-      path: "/api/robinhood",
+      path: "/api/v1/robinhood",
       wallet: wallet,
       headers: {"Content-Type": "application/json"},
     );
 
-    final uri = Uri.https(MadeleineAuth.baseUrl, "/api/robinhood");
+    final uri = Uri.https(MadeleineAuth.baseUrl, "/api/v1/robinhood");
     final response = await ProxyWrapper().get(clearnetUri: uri, headers: headers);
 
     if (response.statusCode == 200) {

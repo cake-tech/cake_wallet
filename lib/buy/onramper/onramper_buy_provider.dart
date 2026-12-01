@@ -77,12 +77,12 @@ class OnRamperBuyProvider extends BuyProvider {
       final originalUri = Uri.https("", "", fields);
       final headers = await MadeleineAuth(useSandbox: isTestEnvironment).getFullHeaders(
         method: "POST",
-        path: "/api/onramper",
+        path: "/api/v1/onramper",
         wallet: wallet,
         headers: {"Content-Type": "application/json"},
       );
 
-      final uri = Uri.https(MadeleineAuth.baseUrl, "/api/onramper");
+      final uri = Uri.https(MadeleineAuth.baseUrl, "/api/v1/onramper");
 
       final response = await ProxyWrapper().post(
         clearnetUri: uri,
