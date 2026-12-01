@@ -1,20 +1,20 @@
-import 'dart:convert';
-import 'dart:developer';
+import "dart:convert";
+import "dart:developer";
 
-import 'package:cake_wallet/.secrets.g.dart' as secrets;
-import 'package:cake_wallet/buy/buy_provider.dart';
-import 'package:cake_wallet/buy/buy_quote.dart';
+import "package:cake_wallet/.secrets.g.dart" as secrets;
+import "package:cake_wallet/buy/buy_provider.dart";
+import "package:cake_wallet/buy/buy_quote.dart";
 import "package:cake_wallet/buy/buy_sell_exceptions.dart";
-import 'package:cake_wallet/buy/pairs_utils.dart';
-import 'package:cake_wallet/buy/payment_method.dart';
+import "package:cake_wallet/buy/pairs_utils.dart";
+import "package:cake_wallet/buy/payment_method.dart";
 import "package:cake_wallet/core/madeleine_auth.dart";
-import 'package:cake_wallet/entities/fiat_currency.dart';
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cw_core/utils/proxy_wrapper.dart';
-import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/utils/print_verbose.dart';
-import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/utils/print_verbose.dart";
+import "package:cw_core/utils/proxy_wrapper.dart";
+import "package:flutter/material.dart";
+import "package:url_launcher/url_launcher.dart";
 
 class OnramperSignatureException implements Exception {
   OnramperSignatureException(this.message);
@@ -41,11 +41,11 @@ class OnRamperBuyProvider extends BuyProvider {
           ),
         );
 
-  static const _baseApiUrl = 'api.onramper.com';
-  static const quotes = '/quotes';
-  static const paymentTypes = '/payment-types';
-  static const supported = '/supported';
-  static const defaultsAll = '/defaults/all';
+  static const _baseApiUrl = "api.onramper.com";
+  static const quotes = "/quotes";
+  static const paymentTypes = "/payment-types";
+  static const supported = "/supported";
+  static const defaultsAll = "/defaults/all";
 
   static const List<CryptoCurrency> _notSupportedCrypto = [];
   static const List<FiatCurrency> _notSupportedFiat = [];
@@ -56,16 +56,16 @@ class OnRamperBuyProvider extends BuyProvider {
   String get _apiKey => secrets.onramperApiKey;
 
   @override
-  String get title => 'Onramper';
+  String get title => "Onramper";
 
   @override
   String get providerDescription => S.current.onramper_option_description;
 
   @override
-  String get lightIcon => 'assets/images/onramper_light.png';
+  String get lightIcon => "assets/images/onramper_light.png";
 
   @override
-  String get darkIcon => 'assets/images/onramper_dark.png';
+  String get darkIcon => "assets/images/onramper_dark.png";
 
   @override
   bool get isAggregator => true;
@@ -95,7 +95,8 @@ class OnRamperBuyProvider extends BuyProvider {
         return (jsonDecode(response.body) as Map<String, dynamic>)["widgetUrl"] as String;
       } else {
         throw BuySellProviderResponseException(
-            "Provider currently unavailable. Status: ${response.statusCode} ${response.body}");
+          "Provider currently unavailable. Status: ${response.statusCode} ${response.body}",
+        );
       }
     } catch (e) {
       printV(e);
@@ -103,22 +104,22 @@ class OnRamperBuyProvider extends BuyProvider {
     }
   }
 
-  Future<String?> getRecommendedPaymentType(bool isBuyAction) async {
-    final params = {'type': isBuyAction ? 'buy' : 'sell'};
+  Future<String?> getRecommendedPaymentType({required bool isBuyAction}) async {
+    final params = {"type": isBuyAction ? "buy" : "sell"};
 
-    final url = Uri.https(_baseApiUrl, '$supported$defaultsAll', params);
+    final url = Uri.https(_baseApiUrl, "$supported$defaultsAll", params);
 
     try {
       final response = await ProxyWrapper().get(
         clearnetUri: url,
-        headers: {'Authorization': _apiKey, 'accept': 'application/json'},
+        headers: {"Authorization": _apiKey, "accept": "application/json"},
       );
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body) as Map<String, dynamic>;
-        final recommended = data['message']['recommended'] as Map<String, dynamic>;
+        final recommended = data["message"]["recommended"] as Map<String, dynamic>;
 
-        final recommendedPaymentType = recommended['paymentMethod'] as String?;
+        final recommendedPaymentType = recommended["paymentMethod"] as String?;
 
         return recommendedPaymentType;
       } else {
@@ -126,36 +127,40 @@ class OnRamperBuyProvider extends BuyProvider {
         printV('Failed to fetch available payment types: ${responseBody['message']}');
       }
     } catch (e) {
-      printV('Failed to fetch available payment types: $e');
+      printV("Failed to fetch available payment types: $e");
     }
     return null;
   }
 
+  @override
   Future<List<PaymentMethod>> getAvailablePaymentTypes(
-      String fiatCurrency, CryptoCurrency cryptoCurrency, bool isBuyAction) async {
+    String fiatCurrency,
+    CryptoCurrency cryptoCurrency,
+    bool isBuyAction,
+  ) async {
     final normalizedCryptoCurrency = cryptoCurrency.title + _getNormalizeNetwork(cryptoCurrency);
 
     final sourceCurrency = (isBuyAction ? fiatCurrency : normalizedCryptoCurrency).toLowerCase();
     final destinationCurrency =
         (isBuyAction ? normalizedCryptoCurrency : fiatCurrency).toLowerCase();
 
-    final params = {'type': isBuyAction ? 'buy' : 'sell', 'destination': destinationCurrency};
+    final params = {"type": isBuyAction ? "buy" : "sell", "destination": destinationCurrency};
 
-    final url = Uri.https(_baseApiUrl, '$supported$paymentTypes/$sourceCurrency', params);
+    final url = Uri.https(_baseApiUrl, "$supported$paymentTypes/$sourceCurrency", params);
 
     try {
       final response = await ProxyWrapper()
-          .get(clearnetUri: url, headers: {'Authorization': _apiKey, 'accept': 'application/json'});
+          .get(clearnetUri: url, headers: {"Authorization": _apiKey, "accept": "application/json"});
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body) as Map<String, dynamic>;
-        final List<dynamic> message = data['message'] as List<dynamic>;
+        final List<dynamic> message = data["message"] as List<dynamic>;
 
         final allAvailablePaymentMethods = message
             .map((item) => PaymentMethod.fromOnramperJson(item as Map<String, dynamic>))
             .toList();
 
-        recommendedPaymentType = await getRecommendedPaymentType(isBuyAction);
+        recommendedPaymentType = await getRecommendedPaymentType(isBuyAction: isBuyAction);
 
         return allAvailablePaymentMethods;
       } else {
@@ -164,117 +169,135 @@ class OnRamperBuyProvider extends BuyProvider {
         return [];
       }
     } catch (e) {
-      printV('Failed to fetch available payment types: $e');
+      printV("Failed to fetch available payment types: $e");
       return [];
     }
   }
 
   Future<Map<String, dynamic>> getOnrampMetadata() async {
-    final url = Uri.https(_baseApiUrl, '$supported/onramps/all');
+    final url = Uri.https(_baseApiUrl, "$supported/onramps/all");
 
     try {
       final response = await ProxyWrapper()
-          .get(clearnetUri: url, headers: {'Authorization': _apiKey, 'accept': 'application/json'});
+          .get(clearnetUri: url, headers: {"Authorization": _apiKey, "accept": "application/json"});
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body) as Map<String, dynamic>;
 
-        final List<dynamic> onramps = data['message'] as List<dynamic>;
+        final List<dynamic> onramps = data["message"] as List<dynamic>;
 
         final Map<String, dynamic> result = {
-          for (var onramp in onramps)
-            (onramp['id'] as String): {
-              'displayName': onramp['displayName'] as String,
-              'svg': onramp['icons']['svg'] as String
-            }
+          for (final onramp in onramps)
+            (onramp["id"] as String): {
+              "displayName": onramp["displayName"] as String,
+              "svg": onramp["icons"]["svg"] as String,
+            },
         };
 
         return result;
       } else {
-        printV('Failed to fetch onramp metadata');
+        printV("Failed to fetch onramp metadata");
         return {};
       }
     } catch (e) {
-      printV('Error occurred: $e');
+      printV("Error occurred: $e");
       return {};
     }
   }
 
   @override
-  Future<List<Quote>?> fetchQuote(
-      {required CryptoCurrency cryptoCurrency,
-      required FiatCurrency fiatCurrency,
-      required double amount,
-      required bool isBuyAction,
-      required String walletAddress,
-      PaymentType? paymentType,
-      String? customPaymentMethodType,
-      String? countryCode}) async {
+  Future<List<Quote>?> fetchQuote({
+    required CryptoCurrency cryptoCurrency,
+    required FiatCurrency fiatCurrency,
+    required double amount,
+    required bool isBuyAction,
+    required String walletAddress,
+    PaymentType? paymentType,
+    String? customPaymentMethodType,
+    String? countryCode,
+  }) async {
     String? paymentMethod;
 
-    if (paymentType == PaymentType.all)
+    if (paymentType == PaymentType.all) {
       paymentMethod = null;
-    else if (paymentType == PaymentType.unknown)
+    } else if (paymentType == PaymentType.unknown) {
       paymentMethod = customPaymentMethodType;
-    else if (paymentType != null) paymentMethod = normalizePaymentMethod(paymentType);
+    } else if (paymentType != null) {
+      paymentMethod = normalizePaymentMethod(paymentType);
+    }
 
-    final actionType = isBuyAction ? 'buy' : 'sell';
+    final actionType = isBuyAction ? "buy" : "sell";
 
     final normalizedCryptoCurrency =
         cryptoCurrency.title + _getNormalizeNetwork(cryptoCurrency).toUpperCase();
 
     final params = {
-      'amount': amount.toString(),
-      if (paymentMethod != null) 'paymentMethod': paymentMethod,
-      'clientName': 'CakeWallet',
-      if (actionType == 'sell') 'type': actionType,
+      "amount": amount.toString(),
+      if (paymentMethod != null) "paymentMethod": paymentMethod,
+      "clientName": "CakeWallet",
+      if (actionType == "sell") "type": actionType,
     };
 
-    log('Onramper: Fetching $actionType quote: ${isBuyAction ? normalizedCryptoCurrency : fiatCurrency.name} -> ${isBuyAction ? fiatCurrency.name : normalizedCryptoCurrency}, amount: $amount, paymentMethod: $paymentMethod');
+    log("Onramper: Fetching $actionType quote: ${isBuyAction ? normalizedCryptoCurrency : fiatCurrency.name} -> ${isBuyAction ? fiatCurrency.name : normalizedCryptoCurrency}, amount: $amount, paymentMethod: $paymentMethod");
 
     final sourceCurrency = isBuyAction ? fiatCurrency.name : normalizedCryptoCurrency;
     final destinationCurrency = isBuyAction ? normalizedCryptoCurrency : fiatCurrency.name;
 
-    final url = Uri.https(_baseApiUrl, '$quotes/${sourceCurrency}/${destinationCurrency}', params);
-    final headers = {'Authorization': _apiKey, 'accept': 'application/json'};
+    final url = Uri.https(_baseApiUrl, "$quotes/${sourceCurrency}/${destinationCurrency}", params);
+    final headers = {"Authorization": _apiKey, "accept": "application/json"};
 
     try {
       final response = await ProxyWrapper().get(clearnetUri: url, headers: headers);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as List<dynamic>;
-        if (data.isEmpty) return null;
+        if (data.isEmpty) {
+          return null;
+        }
 
-        List<Quote> validQuotes = [];
+        final validQuotes = <Quote>[];
 
-        if (_onrampMetadata.isEmpty) _onrampMetadata = await getOnrampMetadata();
+        if (_onrampMetadata.isEmpty) {
+          _onrampMetadata = await getOnrampMetadata();
+        }
 
-        for (var item in data) {
-          if (item['errors'] != null) continue;
+        for (final item in data) {
+          if (item["errors"] != null) {
+            continue;
+          }
 
-          final paymentMethod = (item as Map<String, dynamic>)['paymentMethod'] as String;
+          final paymentMethod = (item as Map<String, dynamic>)["paymentMethod"] as String;
 
-          final rampId = item['ramp'] as String?;
+          final rampId = item["ramp"] as String?;
           final rampMetaData = _onrampMetadata[rampId] as Map<String, dynamic>?;
 
-          if (rampMetaData == null) continue;
+          if (rampMetaData == null) {
+            continue;
+          }
 
-          final quote = Quote.fromOnramperJson(item, isBuyAction, _onrampMetadata,
-              _getPaymentTypeByString(paymentMethod), customPaymentMethodType);
+          final quote = Quote.fromOnramperJson(
+            item,
+            isBuyAction,
+            _onrampMetadata,
+            _getPaymentTypeByString(paymentMethod),
+            customPaymentMethodType,
+          );
           quote.setFiatCurrency = fiatCurrency;
           quote.setCryptoCurrency = cryptoCurrency;
           validQuotes.add(quote);
         }
 
-        if (validQuotes.isEmpty) return null;
+        if (validQuotes.isEmpty) {
+          return null;
+        }
 
         return validQuotes;
       } else {
-        printV('Onramper: Failed to fetch rate');
+        printV("Onramper: Failed to fetch rate");
         return null;
       }
     } catch (e) {
-      printV('Onramper: Failed to fetch rate $e');
+      printV("Onramper: Failed to fetch rate $e");
       return null;
     }
   }
@@ -348,79 +371,85 @@ class OnRamperBuyProvider extends BuyProvider {
 
   String _tagToNetwork(String tag) {
     switch (tag) {
-      case 'POL':
-        return 'POLYGON';
-      case 'ARB':
-        return 'ARBITRUM';
-      case 'ETH':
-        return 'ETHEREUM';
-      case 'TRX':
-        return 'TRON';
-      case 'SOL':
-        return 'SOLANA';
-      case 'ZEC':
-        return 'ZCASH';
+      case "POL":
+        return "POLYGON";
+      case "ARB":
+        return "ARBITRUM";
+      case "ETH":
+        return "ETHEREUM";
+      case "TRX":
+        return "TRON";
+      case "SOL":
+        return "SOLANA";
+      case "ZEC":
+        return "ZCASH";
       default:
         return tag;
     }
   }
 
   String _getNormalizeNetwork(CryptoCurrency currency) {
-    if (mainCurrency.contains(currency)) return '';
+    if (mainCurrency.contains(currency)) {
+      return "";
+    }
 
-    if (currency == CryptoCurrency.eos) return '_EOSIO';
+    if (currency == CryptoCurrency.eos) {
+      return "_EOSIO";
+    }
 
-    if (currency.tag != null) return '_' + _tagToNetwork(currency.tag!);
+    if (currency.tag != null) {
+      return "_${_tagToNetwork(currency.tag!)}";
+    }
 
-    return '_' + (currency.fullName?.replaceAll(' ', '') ?? currency.title);
+    return "_${currency.fullName?.replaceAll(" ", "") ?? currency.title}";
   }
 
   String? normalizePaymentMethod(PaymentType paymentType) {
     switch (paymentType) {
       case PaymentType.bankTransfer:
-        return 'banktransfer';
+        return "banktransfer";
       case PaymentType.creditCard:
-        return 'creditcard';
+        return "creditcard";
       case PaymentType.debitCard:
-        return 'debitcard';
+        return "debitcard";
       case PaymentType.applePay:
-        return 'applepay';
+        return "applepay";
       case PaymentType.googlePay:
-        return 'googlepay';
+        return "googlepay";
       case PaymentType.revolutPay:
-        return 'revolutpay';
+        return "revolutpay";
       case PaymentType.neteller:
-        return 'neteller';
+        return "neteller";
       case PaymentType.skrill:
-        return 'skrill';
+        return "skrill";
       case PaymentType.sepa:
-        return 'sepabanktransfer';
+        return "sepabanktransfer";
       case PaymentType.sepaInstant:
-        return 'sepainstant';
+        return "sepainstant";
       case PaymentType.ach:
-        return 'ach';
+        return "ach";
       case PaymentType.achInstant:
-        return 'iach';
+        return "iach";
       case PaymentType.Khipu:
-        return 'khipu';
+        return "khipu";
       case PaymentType.palomaBanktTansfer:
-        return 'palomabanktransfer';
+        return "palomabanktransfer";
       case PaymentType.ovo:
-        return 'ovo';
+        return "ovo";
       case PaymentType.zaloPay:
-        return 'zalopay';
+        return "zalopay";
       case PaymentType.zaloBankTransfer:
-        return 'zalobanktransfer';
+        return "zalobanktransfer";
       case PaymentType.gcash:
-        return 'gcash';
+        return "gcash";
       case PaymentType.imps:
-        return 'imps';
+        return "imps";
       case PaymentType.dana:
-        return 'dana';
+        return "dana";
       case PaymentType.ideal:
-        return 'ideal';
+        return "ideal";
       case PaymentType.pixPay:
-        return 'pix';
+        return "pix";
       default:
         return null;
     }
@@ -428,49 +457,49 @@ class OnRamperBuyProvider extends BuyProvider {
 
   PaymentType _getPaymentTypeByString(String paymentMethod) {
     switch (paymentMethod.toLowerCase()) {
-      case 'banktransfer':
+      case "banktransfer":
         return PaymentType.bankTransfer;
-      case 'creditcard':
+      case "creditcard":
         return PaymentType.creditCard;
-      case 'debitcard':
+      case "debitcard":
         return PaymentType.debitCard;
-      case 'applepay':
+      case "applepay":
         return PaymentType.applePay;
-      case 'googlepay':
+      case "googlepay":
         return PaymentType.googlePay;
-      case 'revolutpay':
+      case "revolutpay":
         return PaymentType.revolutPay;
-      case 'neteller':
+      case "neteller":
         return PaymentType.neteller;
-      case 'skrill':
+      case "skrill":
         return PaymentType.skrill;
-      case 'sepabanktransfer':
+      case "sepabanktransfer":
         return PaymentType.sepa;
-      case 'sepainstant':
+      case "sepainstant":
         return PaymentType.sepaInstant;
-      case 'ach':
+      case "ach":
         return PaymentType.ach;
-      case 'iach':
+      case "iach":
         return PaymentType.achInstant;
-      case 'khipu':
+      case "khipu":
         return PaymentType.Khipu;
-      case 'palomabanktransfer':
+      case "palomabanktransfer":
         return PaymentType.palomaBanktTansfer;
-      case 'ovo':
+      case "ovo":
         return PaymentType.ovo;
-      case 'zalopay':
+      case "zalopay":
         return PaymentType.zaloPay;
-      case 'zalobanktransfer':
+      case "zalobanktransfer":
         return PaymentType.zaloBankTransfer;
-      case 'gcash':
+      case "gcash":
         return PaymentType.gcash;
-      case 'imps':
+      case "imps":
         return PaymentType.imps;
-      case 'dana':
+      case "dana":
         return PaymentType.dana;
-      case 'ideal':
+      case "ideal":
         return PaymentType.ideal;
-      case 'pix':
+      case "pix":
         return PaymentType.pixPay;
       default:
         return PaymentType.unknown;
@@ -478,5 +507,5 @@ class OnRamperBuyProvider extends BuyProvider {
   }
 
   String getColorStr(Color color) =>
-      color.toARGB32().toRadixString(16).replaceAll(RegExp(r'^ff'), "");
+      color.toARGB32().toRadixString(16).replaceAll(RegExp(r"^ff"), "");
 }

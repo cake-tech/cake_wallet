@@ -1,45 +1,44 @@
-import 'dart:convert';
-import 'dart:developer';
+import "dart:convert";
+import "dart:developer";
 
-import 'package:cake_wallet/.secrets.g.dart' as secrets;
-import 'package:cake_wallet/buy/buy_provider.dart';
-import 'package:cake_wallet/buy/buy_quote.dart';
+import "package:cake_wallet/.secrets.g.dart" as secrets;
+import "package:cake_wallet/buy/buy_provider.dart";
+import "package:cake_wallet/buy/buy_quote.dart";
 import "package:cake_wallet/buy/buy_sell_exceptions.dart";
-import 'package:cake_wallet/buy/pairs_utils.dart';
-import 'package:cake_wallet/buy/payment_method.dart';
+import "package:cake_wallet/buy/pairs_utils.dart";
+import "package:cake_wallet/buy/payment_method.dart";
 import "package:cake_wallet/core/madeleine_auth.dart";
-import 'package:cake_wallet/entities/fiat_currency.dart';
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
-import 'package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart';
+import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
+import "package:cake_wallet/utils/show_pop_up.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
-import 'package:cw_core/utils/proxy_wrapper.dart';
-import 'package:cake_wallet/utils/show_pop_up.dart';
-import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/utils/print_verbose.dart';
-import 'package:cw_core/wallet_base.dart';
-import 'package:cw_core/wallet_type.dart';
-import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import "package:cw_core/utils/print_verbose.dart";
+import "package:cw_core/utils/proxy_wrapper.dart";
+import "package:cw_core/wallet_type.dart";
+import "package:flutter/material.dart";
+import "package:url_launcher/url_launcher.dart";
 
 class RobinhoodBuyProvider extends BuyProvider {
   RobinhoodBuyProvider({
-    required WalletBase wallet,
-    bool isTestEnvironment = false,
-    HardwareWalletViewModel? hardwareWalletVM,
+    required super.wallet,
+    super.isTestEnvironment = false,
+    super.hardwareWalletVM,
   }) : super(
-          wallet: wallet,
-          isTestEnvironment: isTestEnvironment,
-          hardwareWalletVM: hardwareWalletVM,
           supportedCryptoList: supportedCryptoToFiatPairs(
-              notSupportedCrypto: _notSupportedCrypto, notSupportedFiat: _notSupportedFiat),
+            notSupportedCrypto: _notSupportedCrypto,
+            notSupportedFiat: _notSupportedFiat,
+          ),
           supportedFiatList: supportedFiatToCryptoPairs(
-              notSupportedFiat: _notSupportedFiat, notSupportedCrypto: _notSupportedCrypto),
+            notSupportedFiat: _notSupportedFiat,
+            notSupportedCrypto: _notSupportedCrypto,
+          ),
         );
 
-  static const _baseUrl = 'applink.robinhood.com';
-  static const _apiBaseUrl = 'api.robinhood.com';
-  static const _assetsPath = '/catpay/v1/supported_currencies/';
+  static const _baseUrl = "applink.robinhood.com";
+  static const _apiBaseUrl = "api.robinhood.com";
+  static const _assetsPath = "/catpay/v1/supported_currencies/";
 
   static List<CryptoCurrency> _supportedCrypto = [];
   static final List<FiatCurrency> _supportedFiat = [FiatCurrency.usd];
@@ -50,16 +49,16 @@ class RobinhoodBuyProvider extends BuyProvider {
       FiatCurrency.all.where((fiat) => !_supportedFiat.contains(fiat)).toList();
 
   @override
-  String get title => 'Robinhood Connect';
+  String get title => "Robinhood Connect";
 
   @override
   String get providerDescription => S.current.robinhood_option_description;
 
   @override
-  String get lightIcon => 'assets/images/robinhood_light.png';
+  String get lightIcon => "assets/images/robinhood_light.png";
 
   @override
-  String get darkIcon => 'assets/images/robinhood_dark.png';
+  String get darkIcon => "assets/images/robinhood_dark.png";
 
   @override
   bool get isAggregator => false;
@@ -67,21 +66,23 @@ class RobinhoodBuyProvider extends BuyProvider {
   String get _applicationId => secrets.robinhoodApplicationId;
 
   Future<List<CryptoCurrency>> getSupportedAssets() async {
-    final uri = Uri.https(_apiBaseUrl, '$_assetsPath', {'applicationId': _applicationId});
+    final uri = Uri.https(_apiBaseUrl, _assetsPath, {"applicationId": _applicationId});
 
     try {
       final response =
-          await ProxyWrapper().get(clearnetUri: uri, headers: {'accept': 'application/json'});
+          await ProxyWrapper().get(clearnetUri: uri, headers: {"accept": "application/json"});
 
       if (response.statusCode == 200) {
         final responseData = jsonDecode(response.body) as Map<String, dynamic>;
-        final pairs = responseData['cryptoCurrencyPairs'] as List<dynamic>;
+        final pairs = responseData["cryptoCurrencyPairs"] as List<dynamic>;
 
         final supportedAssets = <CryptoCurrency>[];
 
         for (final item in pairs) {
-          String code = item['assetCurrency']['code'] as String;
-          if (code == 'AVAX') code = 'AVAXC';
+          String code = item["assetCurrency"]["code"] as String;
+          if (code == "AVAX") {
+            code = "AVAXC";
+          }
           try {
             final currency = CryptoCurrency.fromString(code);
             supportedAssets.add(currency);
@@ -94,12 +95,12 @@ class RobinhoodBuyProvider extends BuyProvider {
         return [];
       }
     } catch (e) {
-      log('Robinhood: Failed to fetch supported assets: $e');
+      log("Robinhood: Failed to fetch supported assets: $e");
       return [];
     }
   }
 
-  Future<String> getSignature(String message) async {
+  Future<String> getSignature(String message) {
     switch (wallet.type) {
       case WalletType.ethereum:
       case WalletType.polygon:
@@ -124,7 +125,10 @@ class RobinhoodBuyProvider extends BuyProvider {
       case WalletType.zano:
       case WalletType.zcash:
       case WalletType.decred:
-        throw BadWalletTypeException("Wallet Type ${wallet.type.name} is not available for Robinhood",wallet.type);
+        throw BadWalletTypeException(
+          "Wallet Type ${wallet.type.name} is not available for Robinhood",
+          wallet.type,
+        );
     }
   }
 
@@ -142,7 +146,9 @@ class RobinhoodBuyProvider extends BuyProvider {
     if (response.statusCode == 200) {
       return (jsonDecode(response.body) as Map<String, dynamic>)["connectId"] as String;
     } else {
-      throw BuySellProviderResponseException("Provider currently unavailable. Status: ${response.statusCode}");
+      throw BuySellProviderResponseException(
+        "Provider currently unavailable. Status: ${response.statusCode}",
+      );
     }
   }
 
@@ -150,22 +156,24 @@ class RobinhoodBuyProvider extends BuyProvider {
     final connectId = await getConnectId();
     final networkName = wallet.currency.fullName?.toUpperCase().replaceAll(" ", "_");
 
-    return Uri.https(_baseUrl, '/u/connect', <String, dynamic>{
-      'applicationId': _applicationId,
-      'connectId': connectId,
-      'walletAddress': wallet.walletAddresses.address,
-      'userIdentifier': wallet.walletAddresses.address,
-      'supportedNetworks': networkName
+    return Uri.https(_baseUrl, "/u/connect", <String, dynamic>{
+      "applicationId": _applicationId,
+      "connectId": connectId,
+      "walletAddress": wallet.walletAddresses.address,
+      "userIdentifier": wallet.walletAddresses.address,
+      "supportedNetworks": networkName,
     });
   }
 
-  Future<void>? launchProvider(
-      {required BuildContext context,
-      required Quote quote,
-      required double amount,
-      required bool isBuyAction,
-      required String cryptoCurrencyAddress,
-      String? countryCode}) async {
+  @override
+  Future<void>? launchProvider({
+    required BuildContext context,
+    required Quote quote,
+    required double amount,
+    required bool isBuyAction,
+    required String cryptoCurrencyAddress,
+    String? countryCode,
+  }) async {
     if (wallet.isHardwareWallet &&
         !(await hardwareWalletVM!.ensureDeviceConnection(context, wallet))) {
       return;
@@ -178,70 +186,78 @@ class RobinhoodBuyProvider extends BuyProvider {
       await showPopUp<void>(
         context: context,
         builder: (context) => AlertWithOneAction(
-            alertTitle: "Robinhood Connect",
-            alertContent: '${S.of(context).buy_provider_unavailable}: $e',
-            buttonText: S.of(context).ok,
-            buttonAction: () => Navigator.of(context).pop()),
+          alertTitle: "Robinhood Connect",
+          alertContent: "${S.of(context).buy_provider_unavailable}: $e",
+          buttonText: S.of(context).ok,
+          buttonAction: () => Navigator.of(context).pop(),
+        ),
       );
     }
   }
 
   @override
-  Future<List<Quote>?> fetchQuote(
-      {required CryptoCurrency cryptoCurrency,
-      required FiatCurrency fiatCurrency,
-      required double amount,
-      required bool isBuyAction,
-      required String walletAddress,
-      PaymentType? paymentType,
-      String? customPaymentMethodType,
-      String? countryCode}) async {
+  Future<List<Quote>?> fetchQuote({
+    required CryptoCurrency cryptoCurrency,
+    required FiatCurrency fiatCurrency,
+    required double amount,
+    required bool isBuyAction,
+    required String walletAddress,
+    PaymentType? paymentType,
+    String? customPaymentMethodType,
+    String? countryCode,
+  }) async {
     String? paymentMethod;
 
-    if (_supportedCrypto.isEmpty) _supportedCrypto = await getSupportedAssets();
-    if (_supportedCrypto.isNotEmpty && !(_supportedCrypto.contains(cryptoCurrency))) return null;
+    if (_supportedCrypto.isEmpty) {
+      _supportedCrypto = await getSupportedAssets();
+    }
+    if (_supportedCrypto.isNotEmpty && !_supportedCrypto.contains(cryptoCurrency)) {
+      return null;
+    }
 
     if (paymentType != null && paymentType != PaymentType.all) {
       paymentMethod = normalizePaymentMethod(paymentType);
-      if (paymentMethod == null) return null;
+      if (paymentMethod == null) {
+        return null;
+      }
     }
 
-    final action = isBuyAction ? 'buy' : 'sell';
-    log('Robinhood: Fetching $action quote: ${isBuyAction ? cryptoCurrency.title : fiatCurrency.name.toUpperCase()} -> ${isBuyAction ? fiatCurrency.name.toUpperCase() : cryptoCurrency.title}, amount: $amount paymentMethod: $paymentMethod');
+    final action = isBuyAction ? "buy" : "sell";
+    log("Robinhood: Fetching $action quote: ${isBuyAction ? cryptoCurrency.title : fiatCurrency.name.toUpperCase()} -> ${isBuyAction ? fiatCurrency.name.toUpperCase() : cryptoCurrency.title}, amount: $amount paymentMethod: $paymentMethod");
 
     final queryParams = {
-      'applicationId': _applicationId,
-      'fiatCode': fiatCurrency.name,
-      'assetCode': cryptoCurrency.title,
-      'fiatAmount': amount.toString(),
-      if (paymentMethod != null) 'paymentMethod': paymentMethod,
+      "applicationId": _applicationId,
+      "fiatCode": fiatCurrency.name,
+      "assetCode": cryptoCurrency.title,
+      "fiatAmount": amount.toString(),
+      if (paymentMethod != null) "paymentMethod": paymentMethod,
     };
 
     final uri =
-        Uri.https('api.robinhood.com', '/catpay/v1/${cryptoCurrency.title}/quote/', queryParams);
+        Uri.https("api.robinhood.com", "/catpay/v1/${cryptoCurrency.title}/quote/", queryParams);
 
     try {
       final response =
-          await ProxyWrapper().get(clearnetUri: uri, headers: {'accept': 'application/json'});
+          await ProxyWrapper().get(clearnetUri: uri, headers: {"accept": "application/json"});
 
       final responseData = jsonDecode(response.body) as Map<String, dynamic>;
 
       if (response.statusCode == 200) {
-        final paymentType = _getPaymentTypeByString(responseData['paymentMethod'] as String?);
+        final paymentType = _getPaymentTypeByString(responseData["paymentMethod"] as String?);
         final quote = Quote.fromRobinhoodJson(responseData, isBuyAction, paymentType);
         quote.setFiatCurrency = fiatCurrency;
         quote.setCryptoCurrency = cryptoCurrency;
         return [quote];
       } else {
-        if (responseData.containsKey('message')) {
+        if (responseData.containsKey("message")) {
           log('Robinhood Error: ${responseData['message']}');
         } else {
-          printV('Robinhood Failed to fetch $action quote: ${response.statusCode}');
+          printV("Robinhood Failed to fetch $action quote: ${response.statusCode}");
         }
         return null;
       }
     } catch (e) {
-      log('Robinhood: Failed to fetch $action quote: $e');
+      log("Robinhood: Failed to fetch $action quote: $e");
       return null;
     }
 
@@ -255,11 +271,11 @@ class RobinhoodBuyProvider extends BuyProvider {
   String? normalizePaymentMethod(PaymentType paymentMethod) {
     switch (paymentMethod) {
       case PaymentType.creditCard:
-        return 'debit_card';
+        return "debit_card";
       case PaymentType.debitCard:
-        return 'debit_card';
+        return "debit_card";
       case PaymentType.bankTransfer:
-        return 'bank_transfer';
+        return "bank_transfer";
       default:
         return null;
     }
@@ -267,9 +283,9 @@ class RobinhoodBuyProvider extends BuyProvider {
 
   PaymentType _getPaymentTypeByString(String? paymentMethod) {
     switch (paymentMethod) {
-      case 'debit_card':
+      case "debit_card":
         return PaymentType.debitCard;
-      case 'bank_transfer':
+      case "bank_transfer":
         return PaymentType.bankTransfer;
       default:
         return PaymentType.unknown;

@@ -65,23 +65,23 @@ class MoonPayProvider extends BuyProvider {
   static const List<FiatCurrency> _notSupportedFiat = [];
 
   static const Map<PaymentType, String> _moonPayPaymentMethodStrings = {
-    PaymentType.creditCard: 'credit_debit_card',
-    PaymentType.debitCard: 'credit_debit_card',
-    PaymentType.ach: 'ach_bank_transfer',
-    PaymentType.applePay: 'apple_pay',
-    PaymentType.googlePay: 'google_pay',
-    PaymentType.sepa: 'sepa_bank_transfer',
-    PaymentType.paypal: 'paypal',
-    PaymentType.sepaOpenBankingPayment: 'sepa_open_banking_payment',
-    PaymentType.gbpOpenBankingPayment: 'gbp_open_banking_payment',
-    PaymentType.lowCostAch: 'low_cost_ach',
-    PaymentType.mobileWallet: 'mobile_wallet',
-    PaymentType.pixInstantPayment: 'pix_instant_payment',
-    PaymentType.yellowCardBankTransfer: 'yellow_card_bank_transfer',
-    PaymentType.fiatBalance: 'fiat_balance',
-    PaymentType.revolutPay: 'revolut_pay',
-    PaymentType.moonpayCashApp: 'cash_app',
-    PaymentType.moonpayBalance: 'moonpay_balance',
+    PaymentType.creditCard: "credit_debit_card",
+    PaymentType.debitCard: "credit_debit_card",
+    PaymentType.ach: "ach_bank_transfer",
+    PaymentType.applePay: "apple_pay",
+    PaymentType.googlePay: "google_pay",
+    PaymentType.sepa: "sepa_bank_transfer",
+    PaymentType.paypal: "paypal",
+    PaymentType.sepaOpenBankingPayment: "sepa_open_banking_payment",
+    PaymentType.gbpOpenBankingPayment: "gbp_open_banking_payment",
+    PaymentType.lowCostAch: "low_cost_ach",
+    PaymentType.mobileWallet: "mobile_wallet",
+    PaymentType.pixInstantPayment: "pix_instant_payment",
+    PaymentType.yellowCardBankTransfer: "yellow_card_bank_transfer",
+    PaymentType.fiatBalance: "fiat_balance",
+    PaymentType.revolutPay: "revolut_pay",
+    PaymentType.moonpayCashApp: "cash_app",
+    PaymentType.moonpayBalance: "moonpay_balance",
   };
 
   static final Map<String, PaymentType> _paymentTypeByMoonPayString = {
@@ -129,24 +129,24 @@ class MoonPayProvider extends BuyProvider {
         headers: {"Content-Type": "application/json"},
       );
 
+      final uri = Uri.https(MadeleineAuth.baseUrl, "/api/v1/moonpay");
 
-    final uri = Uri.https(MadeleineAuth.baseUrl, "/api/v1/moonpay");
+      final response = await ProxyWrapper().post(
+        clearnetUri: uri,
+        headers: headers,
+        body: json.encode({"query": query}),
+        // The helper binds the URL to the IP it sees; browsers open it over IPv6 when they can.
+        preferIPv6: true,
+      );
 
-    final response = await ProxyWrapper().post(
-      clearnetUri: uri,
-      headers: headers,
-      body: json.encode({"query": query}),
-      // The helper binds the URL to the IP it sees; browsers open it over IPv6 when they can.
-      preferIPv6: true,
-    );
-
-    if (response.statusCode == 200) {
-      printV(jsonDecode(response.body) as Map<String, dynamic>);
-      return (jsonDecode(response.body) as Map<String, dynamic>)["widgetUrl"] as String;
-    } else {
-      throw BuySellProviderResponseException(
-          'Provider currently unavailable. Status: ${response.statusCode} ${response.body}');
-    }
+      if (response.statusCode == 200) {
+        printV(jsonDecode(response.body) as Map<String, dynamic>);
+        return (jsonDecode(response.body) as Map<String, dynamic>)["widgetUrl"] as String;
+      } else {
+        throw BuySellProviderResponseException(
+          "Provider currently unavailable. Status: ${response.statusCode} ${response.body}",
+        );
+      }
     } catch (e) {
       printV(e);
       rethrow;
@@ -189,7 +189,8 @@ class MoonPayProvider extends BuyProvider {
         throw Exception("failed to fetch payment methods. Status: 500 Internal Server Error");
       }
       throw Exception(
-          "failed to fetch payment methods. Status: ${response.statusCode} ${response.body}");
+        "failed to fetch payment methods. Status: ${response.statusCode} ${response.body}",
+      );
     }
 
     final list = jsonDecode(response.body) as List<dynamic>;
@@ -199,7 +200,10 @@ class MoonPayProvider extends BuyProvider {
 
   @override
   Future<List<PaymentMethod>> getAvailablePaymentTypes(
-      String fiatCurrency, CryptoCurrency cryptoCurrency, bool isBuyAction) async {
+    String fiatCurrency,
+    CryptoCurrency cryptoCurrency,
+    bool isBuyAction,
+  ) async {
     final List<PaymentMethod> paymentMethods = [];
 
     try {
@@ -256,7 +260,7 @@ class MoonPayProvider extends BuyProvider {
       "baseCurrencyAmount": amount.toStringAsFixed(2),
       if (paymentMethod != null) "paymentMethod": paymentMethod,
       "areFeesIncluded": "false",
-      'apiKey': _apiKey
+      "apiKey": _apiKey,
     };
 
     log("MoonPay: Fetching $action quote: ${isBuyAction ? formattedCryptoCurrency : fiatCurrency.name.toLowerCase()} -> ${isBuyAction ? baseCurrencyCode : formattedCryptoCurrency}, amount: $amount, paymentMethod: $paymentMethod");
@@ -273,16 +277,18 @@ class MoonPayProvider extends BuyProvider {
 
         // Check if the response is for the correct fiat currency
         if (isBuyAction) {
-          final fiatCurrencyCode = data['baseCurrencyCode'] as String?;
-          if (fiatCurrencyCode == null || fiatCurrencyCode != fiatCurrency.name.toLowerCase())
+          final fiatCurrencyCode = data["baseCurrencyCode"] as String?;
+          if (fiatCurrencyCode == null || fiatCurrencyCode != fiatCurrency.name.toLowerCase()) {
             return null;
+          }
         } else {
-          final quoteCurrency = data['quoteCurrency'] as Map<String, dynamic>?;
-          if (quoteCurrency == null || quoteCurrency['code'] != fiatCurrency.name.toLowerCase())
+          final quoteCurrency = data["quoteCurrency"] as Map<String, dynamic>?;
+          if (quoteCurrency == null || quoteCurrency["code"] != fiatCurrency.name.toLowerCase()) {
             return null;
+          }
         }
 
-        final paymentMethods = data['paymentMethod'] as String?;
+        final paymentMethods = data["paymentMethod"] as String?;
 
         final quote = Quote.fromMoonPayJson(
           data,
@@ -324,8 +330,8 @@ class MoonPayProvider extends BuyProvider {
       "theme": _appStore.themeStore.currentTheme.type.name,
       "language": _appStore.settingsStore.languageCode,
       "colorCode": _appStore.themeStore.currentTheme.isDark
-          ? "#${Palette.blueCraiola.value.toRadixString(16).substring(2, 8)}"
-          : "#${Palette.moderateSlateBlue.value.toRadixString(16).substring(2, 8)}",
+          ? "#${Palette.blueCraiola.toARGB32().toRadixString(16).substring(2, 8)}"
+          : "#${Palette.moderateSlateBlue.toARGB32().toRadixString(16).substring(2, 8)}",
       "baseCurrencyCode": isBuyAction ? quote.fiatCurrency.name : quote.cryptoCurrency.name,
       "baseCurrencyAmount": amount.toStringAsFixed(2),
       "walletAddress": cryptoCurrencyAddress,
@@ -380,7 +386,9 @@ class MoonPayProvider extends BuyProvider {
     required Map<String, String> params,
     String? amount,
   }) async {
-    if (_apiKey.isNotEmpty) params["apiKey"] = _apiKey;
+    if (_apiKey.isNotEmpty) {
+      params["apiKey"] = _apiKey;
+    }
 
     final baseUrl = isBuyAction ? baseBuyUrl : baseSellUrl;
     final originalUri = Uri.https(baseUrl, "", params);
@@ -389,45 +397,47 @@ class MoonPayProvider extends BuyProvider {
     return Uri.parse(query);
   }
 
+  @override
   Future<Order> findOrderById(String id) async {
-    final url = _apiUrl + _transactionsSuffix + '/$id' + '?apiKey=' + _apiKey;
+    final url = "$_apiUrl$_transactionsSuffix/$id?apiKey=$_apiKey";
     final uri = Uri.parse(url);
     final response = await ProxyWrapper().get(clearnetUri: uri);
 
     if (response.statusCode != 200) {
-      throw BuyException(title: providerDescription, content: 'Transaction $id is not found!');
+      throw BuyException(title: providerDescription, content: "Transaction $id is not found!");
     }
 
     final responseJSON = json.decode(response.body) as Map<String, dynamic>;
-    final status = responseJSON['status'] as String;
+    final status = responseJSON["status"] as String;
     final state = TradeState.deserialize(raw: status);
-    final createdAtRaw = responseJSON['createdAt'] as String;
+    final createdAtRaw = responseJSON["createdAt"] as String;
     final createdAt = DateTime.parse(createdAtRaw).toLocal();
-    final amount = responseJSON['quoteCurrencyAmount'] as double;
+    final amount = responseJSON["quoteCurrencyAmount"] as double;
 
     return Order(
-        id: id,
-        source: OrderSourceDescription.buy,
-        buyProvider: BuyProviderDescription.moonPay,
-        transferId: id,
-        state: state,
-        createdAt: createdAt,
-        amount: amount.toString(),
-        receiveAddress: wallet.walletAddresses.address,
-        walletId: wallet.id);
+      id: id,
+      source: OrderSourceDescription.buy,
+      buyProvider: BuyProviderDescription.moonPay,
+      transferId: id,
+      state: state,
+      createdAt: createdAt,
+      amount: amount.toString(),
+      receiveAddress: wallet.walletAddresses.address,
+      walletId: wallet.id,
+    );
   }
 
   String _normalizeCurrency(CryptoCurrency currency) {
-    if (currency.tag == 'POLY') {
-      return '${currency.title.toLowerCase()}_polygon';
+    if (currency.tag == "POLY") {
+      return "${currency.title.toLowerCase()}_polygon";
     }
 
-    if (currency.tag == 'TRX') {
-      return '${currency.title.toLowerCase()}_trx';
+    if (currency.tag == "TRX") {
+      return "${currency.title.toLowerCase()}_trx";
     }
 
-    if (currency.tag == 'ARB') {
-      return '${currency.title.toLowerCase()}_arbitrum';
+    if (currency.tag == "ARB") {
+      return "${currency.title.toLowerCase()}_arbitrum";
     }
 
     return currency.toString().toLowerCase();
