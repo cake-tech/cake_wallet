@@ -178,6 +178,7 @@ import 'package:cake_wallet/src/screens/welcome/welcome_page.dart';
 import 'package:cake_wallet/store/anonpay/anonpay_transactions_store.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
+import "package:cake_wallet/store/dashboard/defi_balance_store.dart";
 import 'package:cake_wallet/store/dashboard/fiat_conversion_store.dart';
 import 'package:cake_wallet/store/dashboard/order_filter_store.dart';
 import 'package:cake_wallet/store/dashboard/orders_store.dart';
@@ -293,6 +294,7 @@ import 'package:cw_core/receive_page_option.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/unspent_coins_info.dart';
+import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -389,6 +391,7 @@ Future<void> setup({
   getIt.registerSingleton<OrderFilterStore>(OrderFilterStore());
   getIt.registerSingleton<TransactionFilterStore>(TransactionFilterStore(getIt.get<AppStore>()));
   getIt.registerSingleton<FiatConversionStore>(FiatConversionStore(getIt.get<SettingsStore>()));
+  getIt.registerSingleton<DefiBalanceStore>(DefiBalanceStore());
   getIt.registerSingleton<AnonpayTransactionsStore>(
       AnonpayTransactionsStore(anonpayInvoiceInfoSource: _anonpayInvoiceInfoSource));
   getIt.registerSingleton<SeedSettingsStore>(SeedSettingsStore());
@@ -530,7 +533,8 @@ Future<void> setup({
   getIt.registerFactory(() => BalanceViewModel(
       appStore: getIt.get<AppStore>(),
       settingsStore: getIt.get<SettingsStore>(),
-      fiatConversionStore: getIt.get<FiatConversionStore>()));
+      fiatConversionStore: getIt.get<FiatConversionStore>(),
+      defiBalanceStore: getIt.get<DefiBalanceStore>()));
 
   getIt.registerLazySingleton<ExchangeProviderRegistry>(() =>
       ExchangeProviderRegistry(sharedPreferences: getIt.get<SharedPreferences>(), settingsStore: getIt.get<SettingsStore>()));
@@ -626,6 +630,20 @@ Future<void> setup({
   getIt.registerFactory<LightningUsernameBloc>(
       () => LightningUsernameBloc(getIt.get<AppStore>().wallet!));
 
+  getIt.registerFactoryParam<EverstakeEthereumPool, WalletBase, void>(
+    (wallet, _) => EverstakeEthereumPool(
+      (call) => evm!.getWeb3Client(wallet)!.makeRPCCall<String>("eth_call", [
+        {
+          "from": wallet.walletAddresses.address,
+          "to": call.to,
+          "data": call.data,
+          "value": "0x${call.value.amount.toRadixString(16)}",
+        },
+        "latest",
+      ]),
+    ),
+  );
+
   getIt.registerFactory<EverstakeBloc>(() {
     final wallet = getIt.get<AppStore>().wallet!;
     return EverstakeBloc(
@@ -633,17 +651,7 @@ Future<void> setup({
       settingsStore: getIt.get<SettingsStore>(),
       evm: evm!,
       service: EverstakeService(),
-      pool: EverstakeEthereumPool(
-        (call) => evm!.getWeb3Client(wallet)!.makeRPCCall<String>("eth_call", [
-          {
-            "from": wallet.walletAddresses.address,
-            "to": call.to,
-            "data": call.data,
-            "value": "0x${call.value.amount.toRadixString(16)}",
-          },
-          "latest",
-        ]),
-      ),
+      pool: getIt.get<EverstakeEthereumPool>(param1: wallet),
     );
   });
 
@@ -655,19 +663,23 @@ Future<void> setup({
     ),
   );
 
+  getIt.registerFactoryParam<MorphoVault, WalletBase, void>(
+    (wallet, _) => MorphoVault(
+      (to, data) => evm!.getWeb3Client(wallet)!.callRaw(
+            sender: EthereumAddress.fromHex(wallet.walletAddresses.address),
+            contract: EthereumAddress.fromHex(to),
+            data: hexToBytes(data),
+          ),
+    ),
+  );
+
   getIt.registerFactory<MorphoBloc>(() {
     final wallet = getIt.get<AppStore>().wallet!;
     return MorphoBloc(
       wallet: wallet,
       settingsStore: getIt.get<SettingsStore>(),
       evm: evm!,
-      vault: MorphoVault(
-        (to, data) => evm!.getWeb3Client(wallet)!.callRaw(
-              sender: EthereumAddress.fromHex(wallet.walletAddresses.address),
-              contract: EthereumAddress.fromHex(to),
-              data: hexToBytes(data),
-            ),
-      ),
+      vault: getIt.get<MorphoVault>(param1: wallet),
       service: MorphoService(),
     );
   });

@@ -31,6 +31,10 @@ class MorphoVault {
     iconPath: CryptoCurrency.usdc.iconPath,
   );
 
+  static bool isShareToken(CryptoCurrency currency) =>
+      currency is Erc20Token &&
+      currency.contractAddress.toLowerCase() == vaultAddress.toLowerCase();
+
   static final _usdc = _contract(_usdcAddress, "ERC20", '''
     [
       {
@@ -188,6 +192,8 @@ class MorphoVault {
         await _querySingle<BigInt>(_vault, "previewRedeem", [_requireUint256(shares)]),
         usdcToken,
       );
+
+  Future<Money> positionOf(String owner) async => previewRedeem(await getShareBalance(owner));
 
   Future<Money?> getAvailableLiquidity() async {
     final (idleUsdc, liquidityAdapterAddress, liquidityData) = await (

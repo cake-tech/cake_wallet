@@ -18,6 +18,7 @@ import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/store/app_store.dart";
+import "package:cake_wallet/store/dashboard/defi_balance_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
@@ -291,6 +292,7 @@ void main() {
           appStore: appStore,
           settingsStore: settingsStore,
           fiatConversionStore: FiatConversionStore(settingsStore)..prices[currency] = 20,
+          defiBalanceStore: DefiBalanceStore(),
         ),
       );
       await tester.runAsync(() async {

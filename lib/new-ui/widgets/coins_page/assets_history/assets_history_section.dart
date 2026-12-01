@@ -4,6 +4,7 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_top_
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_top_bar.dart';
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/nfts_modal.dart";
+import "package:cake_wallet/reactions/wallet_connect.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cake_wallet/view_model/dashboard/nft_view_model.dart';
@@ -50,7 +51,7 @@ class _AssetsHistorySectionState extends State<AssetsHistorySection> {
     final hasAssetsTab = widget.dashboardViewModel.balanceViewModel.isHomeScreenSettingsEnabled ||
         (widget.dashboardViewModel.hasMweb && widget.dashboardViewModel.mwebEnabled);
     final hasAssetsButton = widget.dashboardViewModel.balanceViewModel.isHomeScreenSettingsEnabled;
-    final hasDefiTab = DefiSection.supportsWallet(widget.dashboardViewModel.wallet);
+    final hasDefiTab = supportsDefi(widget.dashboardViewModel.wallet);
     tabs = [
       if (hasAssetsTab)
         AssetsHistorySectionTab(
