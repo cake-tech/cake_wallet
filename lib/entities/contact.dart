@@ -59,7 +59,6 @@ class Contact with Keyable {
     id: json[selfIdColumn] as int,
     name: json["name"] as String? ?? "",
     address: json["address"] as String? ?? "",
-    // NOT NULL without defaults: a missing value is a bug, not XMR / 1970.
     currencyRaw: json["currencyRaw"] as int,
     lastChange: DateTime.fromMillisecondsSinceEpoch(json["lastChange"] as int),
     displayName: json["displayName"] as String? ?? "",

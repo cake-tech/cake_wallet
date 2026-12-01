@@ -31,8 +31,6 @@ abstract class ContactListViewModelBase with Store {
   }
 
   Future<void> _init() async {
-    // Contacts now come from SQLite through ContactService and are loaded on
-    // demand; there is no Hive box to bind to anymore.
     await contactService.ensureLoaded();
     await loadWalletContacts();
     await setOrderType(settingsStore.contactListOrder);
