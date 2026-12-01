@@ -31,7 +31,7 @@ MockWallet _mockWallet() {
 void main() {
   group("MadeleineAuth", () {
     group("getLightHeaders", () {
-      const path = "/api/moonpay/payment-methods";
+      const path = "/api/v1/moonpay/payment-methods";
 
       test("adds valid madeleine headers", () {
         final now = _nowSeconds();
@@ -69,7 +69,7 @@ void main() {
     });
 
     group("getFullHeaders", () {
-      const path = "/api/moonpay";
+      const path = "/api/v1/moonpay";
 
       late MockWallet wallet;
 
