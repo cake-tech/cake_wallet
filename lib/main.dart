@@ -80,6 +80,21 @@ final rootKey = GlobalKey<RootState>();
 final RouteObserver<PageRoute<dynamic>> routeObserver = RouteObserver<PageRoute<dynamic>>();
 final quickActionsStream = StreamController<Uri?>.broadcast();
 
+Future<void> setQuickActionItems() => const QuickActions().setShortcutItems(<ShortcutItem>[
+  const ShortcutItem(
+    type: "send",
+    icon: "send",
+    localizedTitle: "Send",
+    localizedSubtitle: "Send funds",
+  ),
+  const ShortcutItem(
+    type: "receive",
+    icon: "receive",
+    localizedTitle: "Receive",
+    localizedSubtitle: "Receive funds",
+  ),
+]);
+
 Future<void> main({Key? topLevelKey}) async {
   await runAppWithZone(topLevelKey: topLevelKey);
 }
@@ -113,15 +128,7 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
         }
       });
 
-      quickActions.setShortcutItems(<ShortcutItem>[
-        const ShortcutItem(
-            type: 'send', icon: 'send', localizedTitle: 'Send', localizedSubtitle: 'Send funds'),
-        const ShortcutItem(
-            type: 'receive',
-            icon: 'receive',
-            localizedTitle: 'Receive',
-            localizedSubtitle: 'Receive funds')
-      ]);
+      unawaited(setQuickActionItems());
 
       // Fallback in case the initial shortcut is not received (normal cold start on iOS, or if
       // initialize() fails on Android)
