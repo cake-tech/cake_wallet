@@ -5,15 +5,15 @@ import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_amount_page.dart";
 import "package:cake_wallet/new-ui/pages/swap_page.dart";
 import "package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart";
+import "package:cake_wallet/new-ui/widgets/action_button.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/chart_header.dart";
-import "package:cake_wallet/new-ui/widgets/coins_page/action_row/coin_action_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
-import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
@@ -58,43 +58,28 @@ class ChartModal extends StatelessWidget {
                   spacing: MediaQuery.of(context).size.width * 0.05,
                   children: [
                     if (canOpenBuySell) ...[
-                      CoinActionButton(
-                        icon: CakeImageWidget(
-                          width: 36,
-                          height: 36,
-                          imageUrl: "assets/new-ui/plus.svg",
-                          colorFilter: ColorFilter.mode(
-                            Theme.of(context).colorScheme.primary,
-                            BlendMode.srcIn,
-                          ),
-                        ),
+                      ActionButton(
+                        svgPath: "assets/new-ui/plus.svg",
                         label: S.of(context).buy,
-                        action: () => openBuySellPage(context, BuySellPageMode.buy),
+                        onPressed: () {
+                          HapticFeedback.mediumImpact();
+                          openBuySellPage(context, BuySellPageMode.buy);
+                        },
                       ),
-                      CoinActionButton(
-                        icon: CakeImageWidget(
-                          width: 36,
-                          height: 36,
-                          imageUrl: "assets/new-ui/sell.svg",
-                          colorFilter: ColorFilter.mode(
-                            Theme.of(context).colorScheme.primary,
-                            BlendMode.srcIn,
-                          ),
-                        ),
+                      ActionButton(
+                        svgPath: "assets/new-ui/sell.svg",
                         label: S.of(context).sell,
-                        action: () => openBuySellPage(context, BuySellPageMode.sell),
+                        onPressed: () {
+                          HapticFeedback.mediumImpact();
+                          openBuySellPage(context, BuySellPageMode.sell);
+                        },
                       ),
                     ],
-                    CoinActionButton(
-                      icon: CakeImageWidget(
-                        imageUrl: "assets/new-ui/exchange.svg",
-                        colorFilter: ColorFilter.mode(
-                          Theme.of(context).colorScheme.primary,
-                          BlendMode.srcIn,
-                        ),
-                      ),
+                    ActionButton(
+                      svgPath: "assets/new-ui/exchange.svg",
                       label: S.of(context).swap,
-                      action: () {
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
                         final page = getIt.get<NewSwapPage>(param2: currency);
                         showCupertinoModalBottomSheet(
                           context: context,
@@ -108,24 +93,21 @@ class ChartModal extends StatelessWidget {
                         );
                       },
                     ),
-                    CoinActionButton(
-                      icon: CakeImageWidget(
-                        width: 36,
-                        height: 36,
-                        imageUrl: "assets/new-ui/favorite.svg",
-                        colorFilter: ColorFilter.mode(
-                          isFavorite
-                              ? Colors.white
-                              : Theme.of(context).colorScheme.primary,
-                          BlendMode.srcIn,
-                        ),
-                      ),
-                      gradientColors:
-                          isFavorite ? Theme.of(context).brightness == Brightness.dark
-                            ? [const Color(0xFFDF2626), const Color(0xFF980F0F)]
-                            : [const Color(0xFFEB5050), const Color(0xFFB22B2B)] : null,
+                    ActionButton(
+                      svgPath: "assets/new-ui/favorite.svg",
+                      iconColor: isFavorite ? Colors.white : null,
+                      backgroundGradient: isFavorite
+                          ? LinearGradient(
+                              colors: Theme.of(context).brightness == Brightness.dark
+                                  ? [const Color(0xFFDF2626), const Color(0xFF980F0F)]
+                                  : [const Color(0xFFEB5050), const Color(0xFFB22B2B)],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            )
+                          : null,
                       label: S.of(context).favorite,
-                      action: () {
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
                         Navigator.of(context).pop(true);
                       },
                     ),

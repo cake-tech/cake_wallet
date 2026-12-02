@@ -6,8 +6,8 @@ import 'package:cake_wallet/new-ui/pages/bridge/bridge_amount_page.dart';
 import 'package:cake_wallet/new-ui/pages/receive_page.dart';
 import 'package:cake_wallet/new-ui/pages/send_page.dart';
 import 'package:cake_wallet/new-ui/pages/swap_page.dart';
+import "package:cake_wallet/new-ui/widgets/action_button.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
-import 'package:cake_wallet/new-ui/widgets/modern_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/utils/payment_request.dart';
@@ -211,26 +211,26 @@ class AssetDetailsModal extends StatelessWidget {
                   spacing: 20,
                   children: [
                     if (mode == AssetDetailsModalModes.ltcTransparent)
-                      AssetDetailsModalBottomButton(
-                        iconPath: "assets/new-ui/mask.svg",
-                        title: S.of(context).mask,
+                      ActionButton(
+                        svgPath: "assets/new-ui/mask.svg",
+                        label: S.of(context).mask,
                         onPressed: () {
                           Navigator.of(context).pop();
                           depositToL2(context);
                         },
                       ),
                     if (mode == AssetDetailsModalModes.ltcPrivate)
-                      AssetDetailsModalBottomButton(
-                        iconPath: "assets/new-ui/unmask.svg",
-                        title: S.of(context).unmask,
+                      ActionButton(
+                        svgPath: "assets/new-ui/unmask.svg",
+                        label: S.of(context).unmask,
                         onPressed: () {
                           Navigator.of(context).pop();
                           withdrawFromL2(context);
                         },
                       ),
-                    AssetDetailsModalBottomButton(
-                      iconPath: "assets/new-ui/send.svg",
-                      title: S.of(context).send,
+                    ActionButton(
+                      svgPath: "assets/new-ui/send.svg",
+                      label: S.of(context).send,
                       onPressed: () => openPage<NewSendPage>(
                         context,
                         param1: SendPageParams(
@@ -240,20 +240,20 @@ class AssetDetailsModal extends StatelessWidget {
                       ),
                     ),
                     if (showSwap && mode != AssetDetailsModalModes.ltcPrivate)
-                      AssetDetailsModalBottomButton(
-                        iconPath: "assets/new-ui/exchange.svg",
-                        title: S.of(context).swap,
+                      ActionButton(
+                        svgPath: "assets/new-ui/exchange.svg",
+                        label: S.of(context).swap,
                         onPressed: () => openPage<NewSwapPage>(context, param2: asset),
                       ),
                     if (showBridgeButton)
-                      AssetDetailsModalBottomButton(
-                        iconPath: "assets/new-ui/bridge.svg",
-                        title: "Bridge",
+                      ActionButton(
+                        svgPath: "assets/new-ui/bridge.svg",
+                        label: "Bridge",
                         onPressed: () => openPage<BridgeAmountPage>(context, param1: asset),
                       ),
-                    AssetDetailsModalBottomButton(
-                      iconPath: "assets/new-ui/receive.svg",
-                      title: S.of(context).receive,
+                    ActionButton(
+                      svgPath: "assets/new-ui/receive.svg",
+                      label: S.of(context).receive,
                       onPressed: () async {
                         if (mode == AssetDetailsModalModes.ltcPrivate) {
                           await bitcoin!.setAddressType(
@@ -345,33 +345,5 @@ class AssetDetailsModal extends StatelessWidget {
               heightFactor: 0.65,
               child: ModalNavigator(parentContext: context, rootPage: Material(child: page)));
         });
-  }
-}
-
-class AssetDetailsModalBottomButton extends StatelessWidget {
-  const AssetDetailsModalBottomButton(
-      {super.key, required this.iconPath, required this.title, required this.onPressed});
-
-  final String iconPath;
-  final String title;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    // The caption is the button's accessible name, so it is excluded from the
-    // semantics tree to keep the whole control a single button node.
-    return MergeSemantics(
-      child: Column(
-        spacing: 8,
-        children: [
-          ModernButton.action(
-            onPressed: onPressed,
-            svgPath: iconPath,
-            semanticLabel: title,
-          ),
-          ExcludeSemantics(child: Text(title))
-        ],
-      ),
-    );
   }
 }

@@ -1,4 +1,3 @@
-import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
@@ -19,8 +18,6 @@ class ModernButton extends StatelessWidget {
   /// localized by the caller.
   final String? semanticLabel;
   final String? testId;
-  final bool fadeBackground;
-  final bool _isAction;
   static const iconSvgSizeRatio = 2 / 3;
 
   const ModernButton(
@@ -34,9 +31,7 @@ class ModernButton extends StatelessWidget {
       this.label,
       this.semanticLabel,
       this.testId})
-      : svgPath = null,
-        fadeBackground = false,
-        _isAction = false;
+      : svgPath = null;
 
   const ModernButton.svg(
       {super.key,
@@ -49,24 +44,7 @@ class ModernButton extends StatelessWidget {
       this.label,
       this.semanticLabel,
       this.testId})
-      : icon = null,
-        fadeBackground = false,
-        _isAction = false;
-
-  const ModernButton.action(
-      {super.key,
-      required this.svgPath,
-      required this.onPressed,
-      this.iconColor,
-      this.backgroundColor,
-      this.label,
-      this.semanticLabel,
-      this.testId,
-      this.fadeBackground = false})
-      : size = 60,
-        iconSize = 32,
-        icon = null,
-        _isAction = true;
+      : icon = null;
 
   @override
   Widget build(BuildContext context) {
@@ -102,26 +80,15 @@ class ModernButton extends StatelessWidget {
           children: [
             Container(
               decoration: BoxDecoration(
-                color: fadeBackground ? null : resolvedBackgroundColor,
-                gradient: fadeBackground ? IconGradient.fade(resolvedBackgroundColor) : null,
+                color: resolvedBackgroundColor,
                 borderRadius: BorderRadius.circular(size),
-                border: _isAction && backgroundColor == null
-                    ? Border.all(
-                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                        width: 0.5,
-                      )
-                    : null,
               ),
               width: size,
               height: size,
               child: IconButton(
                 padding: EdgeInsets.zero,
                 onPressed: onPressed,
-                icon: ExcludeSemantics(
-                  child: _isAction && iconColor == null
-                      ? IconGradient(child: resolvedIcon)
-                      : resolvedIcon,
-                ),
+                icon: ExcludeSemantics(child: resolvedIcon),
               ),
             ),
             if (label != null && label!.isNotEmpty)

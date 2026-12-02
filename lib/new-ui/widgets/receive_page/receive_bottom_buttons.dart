@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/action_button.dart";
 import "package:cake_wallet/new-ui/widgets/copy_wrapper.dart";
-import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 
@@ -58,7 +59,7 @@ class _ReceiveBottomButtonsState extends State<ReceiveBottomButtons> {
                     data: widget.copyData,
                     controlBuilder: (context, copied, onCopy) => AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      child: ModernButton.action(
+                      child: ActionButton(
                         key: ValueKey(copied),
                         testId: "receive_page_copy_button_key",
                         svgPath: "assets/new-ui/copy.svg",
@@ -67,28 +68,28 @@ class _ReceiveBottomButtonsState extends State<ReceiveBottomButtons> {
                         iconColor: copied
                             ? Theme.of(context).colorScheme.primary
                             : Theme.of(context).colorScheme.surfaceContainer,
-                        backgroundColor: copied
-                            ? Theme.of(context).colorScheme.surfaceContainerHighest
-                            : Theme.of(context).colorScheme.primary,
-                        fadeBackground: !copied,
+                        backgroundColor:
+                            copied ? Theme.of(context).colorScheme.surfaceContainerHighest : null,
+                        backgroundGradient:
+                            copied ? null : IconGradient.fade(Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ),
-                  ModernButton.action(
+                  ActionButton(
                     testId: "receive_page_set_amount_button_key",
                     svgPath: "assets/new-ui/set-amount.svg",
                     onPressed: widget.onAmountButtonPressed,
                     label: S.of(context).set_amount,
                   ),
                 if (widget.showLabelButton)
-                    ModernButton.action(
+                    ActionButton(
                       testId: "receive_page_label_button_key",
                       svgPath: "assets/new-ui/add-label.svg",
                       onPressed: widget.onLabelButtonPressed,
                       label: S.of(context).label,
                     ),
                 if (widget.showAccountsButton)
-                    ModernButton.action(
+                    ActionButton(
                       testId: "receive_page_addresses_button_key",
                       svgPath: "assets/new-ui/addr-book.svg",
                       onPressed: widget.onAccountsButtonPressed,
