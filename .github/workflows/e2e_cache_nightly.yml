@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       runs_on:
-        description: "runner label"
+        description: "runner label: cake-ultra-android-qa (Redroid arm64) or ubuntu-latest (hosted KVM x86_64)"
         type: string
-        default: ubuntu-latest
+        default: cake-ultra-android-qa
 
 permissions:
   contents: read
@@ -33,12 +33,9 @@ jobs:
 
   refresh:
     needs: build
-    # The APK is uploaded before the build's own integration tests run, so a red test there must not skip the night.
     if: ${{ !cancelled() }}
-    runs-on: ${{ inputs.runs_on || 'ubuntu-latest' }}
-    # qa-nightly holds the only key that can write to cake-qa; it is limited to dev.
+    runs-on: ${{ fromJSON((inputs.runs_on || 'cake-ultra-android-qa') == 'cake-ultra-android-qa' && '["self-hosted","Linux","ARM64","cake-ultra-android-qa"]' || toJSON(inputs.runs_on)) }}
     environment: qa-nightly
-    # Report-only family: a red night must not page anyone (handoff §9).
     continue-on-error: true
     timeout-minutes: 150
     steps:
@@ -82,22 +79,61 @@ jobs:
         run: npm ci
 
       - name: Download this run's x86_64 APK
+        if: inputs.runs_on == 'ubuntu-latest'
         uses: actions/download-artifact@v4
         with:
           pattern: "*_x86.apk"
-          path: apk
+          path: apk-dl
+          merge-multiple: true
+
+      - name: Download this run's arm64 APK
+        if: (inputs.runs_on || 'cake-ultra-android-qa') != 'ubuntu-latest'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*.apk"
+          path: apk-dl
           merge-multiple: true
 
       - name: Give the APK the name the suite installs
+        env:
+          TARGET_RUNNER: ${{ inputs.runs_on || 'cake-ultra-android-qa' }}
         run: |
           set -euo pipefail
-          mv "$(ls apk/*_x86.apk | head -n 1)" apk/app-x86_64-release.apk
+          mkdir -p apk
+          if [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
+            APK_SRC=$(find apk-dl -maxdepth 2 -name '*_x86.apk' | head -n 1)
+          else
+            APK_SRC=$(find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' | head -n 1)
+          fi
+          [ -n "$APK_SRC" ] && [ -f "$APK_SRC" ] || { echo "::error::APK artifact not found"; exit 1; }
+          mv "$APK_SRC" apk/app-release.apk
           echo "BUILD_RUN=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
 
-      # Hosted runners need the udev rule or the action falls back to
-      # -accel off (software emulation): 12-minute boots and the adb daemon
-      # wedging under CPU load (three CI failures: 'Daemon request timed out').
+      - name: Start Redroid and record the cache (read-write)
+        id: record_ultra
+        if: (inputs.runs_on || 'cake-ultra-android-qa') != 'ubuntu-latest'
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
+          E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
+          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
+          E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
+          QA_CACHE_MODE: read-write
+        run: |
+          set -euo pipefail
+          SERIAL=$(/usr/local/bin/start-redroid.sh 1)
+          adb -s "$SERIAL" install -r apk/app-release.apk
+          nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          sleep 2
+          CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages | tr -d '\r' | sed -n 's/^package://p' | grep -m1 'com\.cakewallet\.test')
+          [ -n "$CW_PACKAGE" ] || exit 1
+          cd cake-qa
+          CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-nightly" node node_modules/.bin/e2e run --target pixel tests/generated/no-funds.e2e.ts --reporter list,junit,markdown
+
       - name: Enable KVM
+        if: inputs.runs_on == 'ubuntu-latest'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -105,7 +141,8 @@ jobs:
           ls -la /dev/kvm
 
       - name: Boot the emulator and record the cache (read-write)
-        id: record
+        id: record_emulator
+        if: inputs.runs_on == 'ubuntu-latest'
         uses: reactivecircus/android-emulator-runner@v2
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
@@ -115,27 +152,22 @@ jobs:
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
           E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
           E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
-          # the one override this lane exists for:
           QA_CACHE_MODE: read-write
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          # hosted runners booted in 764s once and blew the 600s default on
-          # the next run; 20min removes the flake, 4 cores shorten the boot.
           emulator-boot-timeout: 1200
           cores: 4
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -read-only -memory 3072 -no-snapshot-save
           disable-animations: false
-          # parseScript(): one sh -c (dash) per line — no bashisms, no loops
-          # spanning lines, no reliance on `set -eu` persisting.
           script: |
             i=0; until adb shell settings get global window_animation_scale >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 60 ]; then break; fi; sleep 10; done
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
-            adb install -r apk/app-x86_64-release.apk
+            adb install -r apk/app-release.apk
             nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
             sleep 2
             adb kill-server; adb start-server; i=0; until adb shell true >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 30 ]; then break; fi; sleep 2; done
@@ -163,25 +195,37 @@ jobs:
 
       - name: Encrypt the agent trace and screenshots
         if: always() && steps.redact.outcome == 'success'
-        working-directory: ${{ runner.temp }}/results
         env:
-          QA_ARTIFACT_PASSPHRASE: ${{ secrets.QA_ARTIFACT_PASSPHRASE }}
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
         run: |
-          [ -n "$QA_ARTIFACT_PASSPHRASE" ] || exit 0
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d "$RUNNER_TEMP/results" ] || exit 0
+          cd "$RUNNER_TEMP/results"
           FILES=$(ls -d report.json 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
-          tar czf - $FILES | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:QA_ARTIFACT_PASSPHRASE -out "$RUNNER_TEMP/e2e-nightly-trace.tgz.enc"
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-nightly-trace.tgz.gpg"
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-nightly-trace
-          path: ${{ runner.temp }}/e2e-nightly-trace.tgz.enc
+          path: ${{ runner.temp }}/e2e-nightly-trace.tgz.gpg
           if-no-files-found: ignore
 
       - name: Push the refreshed cache to a nightly branch
-        if: always() && steps.record.outcome == 'success'
+        if: always() && (steps.record_ultra.outcome == 'success' || steps.record_emulator.outcome == 'success')
         working-directory: cake-qa
         env:
           QA_DEPLOY_KEY: ${{ secrets.QA_DEPLOY_KEY }}
