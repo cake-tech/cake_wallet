@@ -549,6 +549,8 @@ abstract class ElectrumWalletBase
         printV("setCurrentAccount balance update failed: $e");
       }
     }());
+
+    await walletAddresses.updateAddressesInBox();
   }
 
   bool get shouldUseBatchFetching => useBatchForHistory && _isBatchSupported == true;
