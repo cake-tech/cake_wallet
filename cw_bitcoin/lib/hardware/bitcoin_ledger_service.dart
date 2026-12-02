@@ -59,15 +59,12 @@ class BitcoinLedgerService extends HardwareWalletService with BitcoinHardwareWal
     final masterFingerprint = hex.encode(await getMasterFingerprint());
 
     final xPub = await bitcoinLedgerApp.getXPubKey(derivationPath: derivationPath);
-    final hd = Bip32Slip10Secp256k1.fromExtendedKey(xPub).childKey(Bip32KeyIndex(0));
-
-    final address = generateP2WPKHAddress(hd: hd, index: 0, network: BitcoinNetwork.mainnet);
 
     return BitcoinMultisigSigner(
       xPub: xPub,
       masterFingerprint: masterFingerprint,
       derivationPath: derivationPath,
-      name: address,
+      name: ledgerConnection.device.name,
       hardwareWalletType: HardwareWalletType.ledger,
     );
   }

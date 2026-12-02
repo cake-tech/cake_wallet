@@ -64,17 +64,14 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
 
     final xPub =
         await _trezorBitcoin.getPublicKey(derivationPath: derivationPath, ignoreXpubMagic: true);
-    final hd = Bip32Slip10Secp256k1.fromExtendedKey(xPub.$1).childKey(Bip32KeyIndex(0));
     final fingerprintBuffer = ByteData(4)..setUint32(0, xPub.$2);
     final masterFingerprint = hex.encode(fingerprintBuffer.buffer.asUint8List());
-
-    final address = generateP2WPKHAddress(hd: hd, index: 0, network: BitcoinNetwork.mainnet);
 
     return BitcoinMultisigSigner(
       xPub: xPub.$1,
       masterFingerprint: masterFingerprint,
       derivationPath: derivationPath,
-      name: address,
+      name: client.connection.device.name,
       hardwareWalletType: HardwareWalletType.trezor,
     );
   }

@@ -77,7 +77,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     return json.encode(map);
   }
 
-  @override
   UtxoWithAddress buildUtxoWithAddress({
     required BitcoinUnspent utx,
     required BitcoinBaseAddress address,
@@ -103,7 +102,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
   /// signatures (~73 B each), and the witness script (OP_k + n·34 + OP_n +
   /// OP_CHECKMULTISIG ≈ 3 + 34n). For 2-of-3 this is ~104.5 vB (matching the
   /// old constant); it scales correctly for restored k-of-n wallets.
-  @override
   int estimatedTransactionSize(int inputsCount, int outputsCount) {
     final k = _multisigConfig.threshold;
     final n = _multisigConfig.signers.length;
@@ -166,12 +164,8 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     // );
   }
 
-  BitcoinAddressRecord _recordForAddress(String address) {
-    for (final record in walletAddresses.allAddresses) {
-      if (record.address == address) return record;
-    }
-    throw Exception("No address record found for own input $address");
-  }
+  BitcoinAddressRecord _recordForAddress(String address) =>
+      walletAddresses.allAddresses.firstWhere((r) => r.address == address);
 
   /// The PSBT of the spend currently awaiting cosigner signatures, stashed by
   /// [buildHardwareWalletTransaction] for the send flow to sign per device.

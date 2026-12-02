@@ -1,10 +1,11 @@
 import 'package:cw_core/amount/money.dart';
+import 'package:cw_core/multisig/multisig_config.dart';
 
 class PendingChange {
+  PendingChange(this.address, this.amount);
+
   final String address;
   final BigInt amount;
-
-  PendingChange(this.address, this.amount);
 }
 
 mixin PendingTransaction {
@@ -27,4 +28,12 @@ mixin PendingTransaction {
 
   Future<void> commit();
   Future<Map<String, String>> commitUR();
+}
+
+abstract class PendingMultisigTransaction with PendingTransaction {
+  MultisigConfig get multisigConfig;
+
+  List<MultisigSigner> get signedSigners;
+
+  Future<void> signWithSigner(MultisigSigner signer) => throw UnimplementedError();
 }

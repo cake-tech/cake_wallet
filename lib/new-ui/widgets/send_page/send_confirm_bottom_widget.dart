@@ -3,9 +3,11 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/confirm_swiper.dart';
 import 'package:cake_wallet/new-ui/widgets/hardware_wallet/proceed_on_device_message.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
+import 'package:cake_wallet/new-ui/widgets/send_page/confirm_multisig_sheet.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
+import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/cupertino.dart';
@@ -45,6 +47,21 @@ class SendConfirmBottomWidget extends StatelessWidget {
   Widget _buildBottomWidget(BuildContext context, Type state) {
     switch (state) {
       case ExecutedSuccessfullyState:
+        final pendingTransaction = sendViewModel.pendingTransaction;
+        if (pendingTransaction is PendingMultisigTransaction) {
+          return NewPrimaryButton(
+            key: ValueKey("send_page_proceed_to_multisig_button_key"),
+            onPressed: () => _showConfirmMultisigSheet(context, pendingTransaction),
+            text: "Proceed to Multi-sig",
+            image: Icon(
+              Icons.hub_outlined,
+              size: 20,
+              color: Theme.of(context).colorScheme.onPrimary,
+            ),
+            color: Theme.of(context).colorScheme.primary,
+            textColor: Theme.of(context).colorScheme.onPrimary,
+          );
+        }
         return ConfirmSwiper(
             key: ValueKey("send_page_confirm_swiper_key"),
             onConfirmed: () {
@@ -75,10 +92,33 @@ class SendConfirmBottomWidget extends StatelessWidget {
           text: "${S.of(context).sending}...",
         );
       case TransactionCommitted:
-        return SizedBox.shrink();
+        return const SizedBox.shrink();
       default:
-        return SizedBox.shrink();
+        return const SizedBox.shrink();
     }
+  }
+
+  void _showConfirmMultisigSheet(BuildContext context, PendingMultisigTransaction transaction) {
+    showModalBottomSheet<void>(
+      isScrollControlled: true,
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => ConfirmMultisigSheet(
+          threshold: transaction.multisigConfig.threshold,
+          signers: transaction.multisigConfig.signers,
+          signedSigners: transaction.signedSigners.toSet(),
+          onSign: (signer) async {
+            await transaction.signWithSigner(signer);
+            setSheetState(() {});
+          },
+          onConfirm: () {
+            Navigator.of(sheetContext).pop();
+            sendViewModel.commitTransaction(context);
+          },
+        ),
+      ),
+    );
   }
 }
 
