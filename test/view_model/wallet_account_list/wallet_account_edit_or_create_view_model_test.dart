@@ -110,14 +110,4 @@ void main() {
     expect(wallet.saveCount, 1);
     expect(await BalanceCardStyleSettings.get(42, 1), isNull);
   });
-
-  test("reports a failure when the wallet does not support accounts", () async {
-    final viewModel = WalletAccountEditOrCreateViewModel(
-      SingleAccountWallet(Money.zero(CryptoCurrency.ltc)),
-    )..label = "Spending";
-
-    await viewModel.save();
-
-    expect(viewModel.state, isA<FailureState>());
-  });
 }

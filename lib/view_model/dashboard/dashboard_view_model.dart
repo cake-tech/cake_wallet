@@ -379,7 +379,7 @@ abstract class DashboardViewModelBase with Store {
 
   bool get _hasLightningCard => wallet.hasLightningSupport;
 
-  bool get _hasAccountCards => wallet.hasAccountsSupport || _hasLightningCard;
+  bool get _hasAccountCards => wallet is AccountWallet;
 
   List<int> get cardAccountIndices {
     if (!_hasAccountCards) {
@@ -1372,13 +1372,13 @@ abstract class DashboardViewModelBase with Store {
   }
 
   void _setupAccountChangeReaction(WalletBase wallet) {
-    if (!wallet.hasAccountsSupport) {
+    if (wallet is! AccountWallet || !wallet.hasAccountsSupport) {
       return;
     }
 
     _onAccountChangeReaction?.reaction.dispose();
     _onAccountChangeReaction = reaction(
-          (_) => wallet.currentAccountIndex,
+          (_) => (wallet.currentAccountIndex, _accountLabel(wallet)),
           (_) {
         subname = _accountLabel(wallet);
         _reloadTransactions();

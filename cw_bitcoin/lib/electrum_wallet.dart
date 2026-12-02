@@ -7,7 +7,6 @@ import 'package:bitcoin_base/bitcoin_base.dart';
 import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_account_balance_calculator.dart";
 import "package:cw_bitcoin/electrum_balance.dart";
-import "package:cw_bitcoin/electrum_balance.dart";
 import "package:cw_bitcoin/electrum_wallet_exceptions.dart";
 import 'package:cw_bitcoin/lightning/lightning_wallet.dart';
 import "package:cw_core/currency_for_wallet_type.dart";
@@ -508,7 +507,6 @@ abstract class ElectrumWalletBase
     final persisted = await walletInfo.getAccounts();
     final used = {...persisted.map((a) => a.accountIndex), ...accounts.indexes};
     final index = used.isEmpty ? 0 : used.reduce(max) + 1;
-    final accountLabel = label.isEmpty ? "Account $index" : label;
 
     await walletInfo.addAccount(accountIndex: index, label: label);
     await _prepareAccount(index, label: label);
@@ -519,6 +517,7 @@ abstract class ElectrumWalletBase
     if (!hasAccountsSupport) throw UnsupportedError("$type wallet can't derive accounts");
 
     await walletInfo.renameAccount(accountIndex: index, label: label);
+    accounts.setLabel(index, label);
   }
 
   @action

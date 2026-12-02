@@ -45,9 +45,6 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
   bool get _accountNameEnabled => !lightningMode &&
       (_wallet.hasNativeAccounts || _wallet.walletInfo.isMultiAccountsEnabled == true);
 
-
-  bool get _hasAccountCards => _wallet.hasAccountsSupport || _wallet.hasLightningSupport;
-
   CryptoCurrency get _currency => lightningMode ? CryptoCurrency.btcln : _wallet.currency;
 
 
@@ -163,13 +160,9 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
   }
 
   ({String accountName, int accountIndex}) _resolveCurrentAccount() {
-    if (!_hasAccountCards) {
-      return (accountName: "", accountIndex: -1);
-    }
-
     final wallet = _wallet;
     if (wallet is! AccountWallet) {
-      return (accountName: "", accountIndex: 0);
+      return (accountName: "", accountIndex: -1);
     }
 
     final account = wallet.currentWalletAccount;

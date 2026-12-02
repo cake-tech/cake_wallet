@@ -313,12 +313,6 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
       builder: (_) => Material(child: modal),
     );
     if (res == true && mounted) {
-      final accounts = widget.accountListViewModel.accounts;
-      if (accounts.isNotEmpty) {
-        await widget.accountListViewModel.select(
-          accounts.reduce((a, b) => a.id > b.id ? a : b),
-        );
-      }
       await widget.dashboardViewModel.loadCardDesigns();
       await loadCards();
       await saveCardOrder();

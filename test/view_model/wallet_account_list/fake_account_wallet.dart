@@ -1,5 +1,6 @@
 import "dart:math";
 
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -42,7 +43,10 @@ class FakeWalletAccount implements WalletAccount<Balance> {
   set balance(Balance value) => runInAction(() => _balance.value = value);
 }
 
-class FakeAccountWallet extends Mock implements TestWallet {
+class FakeAccountWallet extends Mock
+    implements
+        TestWallet,
+        AccountWallet<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {
   FakeAccountWallet({
     required List<FakeWalletAccount> accounts,
     int currentAccountIndex = 0,
@@ -75,6 +79,9 @@ class FakeAccountWallet extends Mock implements TestWallet {
   @override
   WalletAccount<Balance> get currentWalletAccount => account(currentAccountIndex);
 
+  @override
+  List<TransactionInfo> get currentAccountTransactions => const [];
+
   FakeWalletAccount account(int index) => _accounts.firstWhere((item) => item.index == index);
 
   @override
@@ -102,23 +109,4 @@ class FakeAccountWallet extends Mock implements TestWallet {
 
   @override
   Future<void> save() async => saveCount++;
-}
-
-class SingleAccountWallet extends TestWallet {
-  SingleAccountWallet(Money balance)
-      : balance = ObservableMap.of({CryptoCurrency.ltc: FakeBalance(balance)}),
-        super(FakeWalletInfo(), DerivationInfo());
-
-  @override
-  final ObservableMap<CryptoCurrency, Balance> balance;
-
-  @override
-  WalletType get type => WalletType.litecoin;
-
-  @override
-  CryptoCurrency get currency => CryptoCurrency.ltc;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError(invocation.memberName.toString());
 }

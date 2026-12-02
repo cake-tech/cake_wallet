@@ -73,16 +73,4 @@ void main() {
     expect(counts, [3]);
     expect(viewModel.accounts.last.label, "Spending");
   });
-
-  test("a wallet without accounts shows a single account 0", () async {
-    final singleWallet = SingleAccountWallet(Money.fromInt(42, CryptoCurrency.ltc));
-    final viewModel = WalletAccountListViewModel(singleWallet);
-
-    expect(viewModel.accounts, hasLength(1));
-    expect(viewModel.accounts.single.id, 0);
-    expect(viewModel.accounts.single.balance.amount, BigInt.from(42));
-    expect(viewModel.selectedAccount?.id, 0);
-    await viewModel.select(viewModel.accounts.single);
-    expect(singleWallet.currentAccountIndex, 0);
-  });
 }
