@@ -1,5 +1,6 @@
 import 'package:cake_wallet/entities/qr_view_data.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/widgets/chip_tab_bar.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/transaction_details/standart_list_item.dart';
@@ -102,44 +103,21 @@ class _WalletKeysPageBodyState extends State<WalletKeysPageBody>
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 22, right: 22, top: 0),
-            child: TabBar(
+            padding: const EdgeInsets.only(left: 22, right: 22, top: 12),
+            child: ChipTabBar(
               controller: _tabController,
-              splashFactory: NoSplash.splashFactory,
-              indicatorSize: TabBarIndicatorSize.label,
-              isScrollable: true,
-              labelStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-              unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.5),
-                  ),
-              labelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-              indicatorColor: Theme.of(context).colorScheme.onSurfaceVariant,
-              indicatorPadding: EdgeInsets.zero,
-              labelPadding: const EdgeInsets.only(right: 24),
-              tabAlignment: TabAlignment.start,
-              dividerColor: Colors.transparent,
-              padding: EdgeInsets.zero,
               tabs: [
                 if (_hasSeeds)
-                  Tab(text: S.of(context).widgets_seed, key: ValueKey('wallet_keys_page_seed')),
+                  ChipTab(S.of(context).widgets_seed, key: ValueKey("wallet_keys_page_seed")),
                 if (showKeyTab)
-                  Tab(
-                    text: S.of(context).keys,
-                    key: ValueKey('wallet_keys_page_keys'),
-                  ),
+                  ChipTab(S.of(context).keys, key: ValueKey("wallet_keys_page_keys")),
                 if (showSilentPaymentsTab)
-                  Tab(
-                    text: S.of(context).silent_payments,
-                    key: ValueKey('wallet_keys_silent_payments_keys'),
+                  ChipTab(
+                    S.of(context).silent_payments,
+                    key: ValueKey("wallet_keys_silent_payments_keys"),
                   ),
                 if (showLegacySeedTab)
-                  Tab(text: S.of(context).legacy, key: ValueKey('wallet_keys_page_seed_legacy')),
+                  ChipTab(S.of(context).legacy, key: ValueKey("wallet_keys_page_seed_legacy")),
               ],
             ),
           ),

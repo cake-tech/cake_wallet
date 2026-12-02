@@ -1,6 +1,6 @@
 import "dart:math";
 
-import "package:cake_wallet/themes/core/theme_extension.dart";
+import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
@@ -42,18 +42,17 @@ class CoinActionButton extends StatelessWidget {
               height: effectiveSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: gradientColors ??
-                      [
-                        context.customColors.cardGradientColorPrimary,
-                        context.customColors.cardGradientColorSecondary,
-                      ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                gradient: gradientColors == null
+                    ? null
+                    : LinearGradient(
+                        colors: gradientColors!,
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  width: 1,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  width: 0.5,
                 ),
               ),
               child: IconButton(
@@ -63,7 +62,9 @@ class CoinActionButton extends StatelessWidget {
                   HapticFeedback.mediumImpact();
                   action();
                 },
-                icon: ExcludeSemantics(child: icon),
+                icon: ExcludeSemantics(
+                  child: gradientColors == null ? IconGradient(child: icon) : icon,
+                ),
                 color: Theme.of(context).colorScheme.primary,
               ),
             ),

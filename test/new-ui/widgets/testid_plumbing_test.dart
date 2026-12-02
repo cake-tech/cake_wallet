@@ -3,9 +3,9 @@ import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
-import "package:cake_wallet/new-ui/widgets/line_tab_switcher.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/new-ui/widgets/pill_segmented_control.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/stacked_buttons.dart";
 import "package:cake_wallet/src/screens/settings/widgets/settings_cell_with_arrow.dart";
@@ -464,19 +464,26 @@ void main() {
     });
   });
 
-  group("LineTabSwitcher", () {
+  group("PillSegmentedControl", () {
     testWidgets("tabs get index-based ids on their existing button nodes", (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
-        wrap(LineTabSwitcher(tabs: const ["Send", "Receive"], selectedTab: 1, onTabChange: (_) {})),
+        wrap(
+          PillSegmentedControl<String>.tabs(
+            items: const ["Send", "Receive"],
+            selectedItem: "Receive",
+            labelFor: (tab) => tab,
+            onSelected: (_) {},
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
       expect(
-        platformNodesWithId(tester, "line_tab_switcher_1_key").single,
+        platformNodesWithId(tester, "pill_segmented_control_1_key").single,
         isSemantics(label: "Receive", isButton: true, isSelected: true),
       );
-      expect(platformNodesWithId(tester, "line_tab_switcher_0_key"), hasLength(1));
+      expect(platformNodesWithId(tester, "pill_segmented_control_0_key"), hasLength(1));
       handle.dispose();
     });
   });

@@ -364,11 +364,9 @@ class AssetDetailsModalBottomButton extends StatelessWidget {
       child: Column(
         spacing: 8,
         children: [
-          ModernButton.svg(
+          ModernButton.action(
             onPressed: onPressed,
             svgPath: iconPath,
-            size: 60,
-            iconSize: 32,
             semanticLabel: title,
           ),
           ExcludeSemantics(child: Text(title))

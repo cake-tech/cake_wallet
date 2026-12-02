@@ -58,11 +58,9 @@ class _ReceiveBottomButtonsState extends State<ReceiveBottomButtons> {
                     data: widget.copyData,
                     controlBuilder: (context, copied, onCopy) => AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      child: ModernButton.svg(
+                      child: ModernButton.action(
                         key: ValueKey(copied),
                         testId: "receive_page_copy_button_key",
-                        size: 60,
-                        iconSize: 32,
                         svgPath: "assets/new-ui/copy.svg",
                         onPressed: onCopy ?? widget.onCopyButtonPressed,
                         label: copied ? S.of(context).copied : S.of(context).copy,
@@ -72,31 +70,26 @@ class _ReceiveBottomButtonsState extends State<ReceiveBottomButtons> {
                         backgroundColor: copied
                             ? Theme.of(context).colorScheme.surfaceContainerHighest
                             : Theme.of(context).colorScheme.primary,
+                        fadeBackground: !copied,
                       ),
                     ),
                   ),
-                  ModernButton.svg(
+                  ModernButton.action(
                     testId: "receive_page_set_amount_button_key",
-                    size: 60,
-                    iconSize: 32,
                     svgPath: "assets/new-ui/set-amount.svg",
                     onPressed: widget.onAmountButtonPressed,
                     label: S.of(context).set_amount,
                   ),
                 if (widget.showLabelButton)
-                    ModernButton.svg(
+                    ModernButton.action(
                       testId: "receive_page_label_button_key",
-                      size: 60,
-                      iconSize: 32,
                       svgPath: "assets/new-ui/add-label.svg",
                       onPressed: widget.onLabelButtonPressed,
                       label: S.of(context).label,
                     ),
                 if (widget.showAccountsButton)
-                    ModernButton.svg(
+                    ModernButton.action(
                       testId: "receive_page_addresses_button_key",
-                      size: 60,
-                      iconSize: 32,
                       svgPath: "assets/new-ui/addr-book.svg",
                       onPressed: widget.onAccountsButtonPressed,
                       label: S.of(context).addresses,

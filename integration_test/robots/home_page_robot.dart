@@ -66,7 +66,7 @@ class HomePageRobot extends BaseRobot {
   }
 
   Future<void> openHistoryTab() async {
-    final tabFinder = find.byKey(const ValueKey("line_tab_switcher_1_key"));
+    final tabFinder = find.byKey(const ValueKey("pill_segmented_control_1_key"));
 
     if (!tester.any(tabFinder)) {
       return;
@@ -103,10 +103,23 @@ class HomePageRobot extends BaseRobot {
   }
 
   Future<void> openAllTransactions() async {
-    final actionButton = find.byKey(const ValueKey("assets_history_action_button_key"));
     final historyBar = find.byKey(const ValueKey("history_top_bar_key"));
 
-    await tapWhenVisible(tester.any(actionButton) ? actionButton : historyBar);
+    if (tester.any(historyBar)) {
+      await tapWhenVisible(historyBar);
+    } else {
+      final seeAll = find.byKey(const ValueKey("assets_history_action_button_key"));
+
+      await tester.scrollUntilVisible(
+        seeAll,
+        200,
+        scrollable: find
+            .descendant(of: find.byType(NewHomePage), matching: find.byType(Scrollable))
+            .first,
+      );
+
+      await tapWhenVisible(seeAll);
+    }
 
     await pumpUntilFound(find.byKey(const ValueKey("history_modal_key")));
   }

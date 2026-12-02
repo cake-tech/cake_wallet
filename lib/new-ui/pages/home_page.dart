@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/auth_service.dart";
@@ -26,6 +27,7 @@ import "package:cake_wallet/new-ui/widgets/coins_page/top_bar_widget/top_bar.dar
 import "package:cake_wallet/new-ui/widgets/coins_page/unconfirmed_balance_widget.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/zcash_migration_modal.dart";
 import "package:cake_wallet/routes.dart";
+import "package:cake_wallet/src/screens/dashboard/widgets/new_main_navbar_widget.dart";
 import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/nft_view_model.dart";
@@ -251,8 +253,15 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
                       dashboardViewModel: widget.dashboardViewModel,
                     ),
                   ),
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: 80.0),
+                  // Keeps the last row clear of the nav bar; same space as in NewDashboard
+                  SliverToBoxAdapter(
+                    child: SafeArea(
+                      top: false,
+                      bottom: !Platform.isIOS,
+                      child: SizedBox(
+                        height: NewMainNavBar.barHeight + NewMainNavBar.barBottomPadding,
+                      ),
+                    ),
                   )
                 ]),
             Builder(
