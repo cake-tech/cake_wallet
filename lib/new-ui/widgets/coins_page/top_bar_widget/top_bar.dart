@@ -133,7 +133,6 @@ class _TopBarState extends State<TopBar> {
 
         final walletInfoBar = WalletInfoBar(
             hardwareWalletType: dashboardViewModel.wallet.hardwareWalletType,
-            walletIcon: dashboardViewModel.getGroupIcon(dashboardViewModel.wallet.walletInfo),
             groupName: dashboardViewModel.getGroupName(dashboardViewModel.wallet.walletInfo) ?? ""
         );
 

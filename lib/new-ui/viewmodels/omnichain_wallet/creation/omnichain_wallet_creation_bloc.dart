@@ -18,6 +18,7 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
     on<OmniChainWalletTypeToggled>(_onWalletTypeToggled);
     on<OmniChainWalletTypesDeselected>(_onWalletTypesDeselected);
     on<OmniChainWalletTypesSelected>(_onWalletTypesSelected);
+    on<OmniChainWalletSearchChanged>(_onSearchChanged);
     on<OmniChainWalletChainSelectionConfirmed>(_onChainSelectionConfirmed);
     on<OmniChainWalletChainSelectionReopened>(_onChainSelectionReopened);
     on<OmniChainWalletGroupNameChanged>(_onGroupNameChanged);
@@ -68,6 +69,13 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
     if (current is! WalletCreationChainSelection) return;
 
     emit(current.copyWith(selectedTypes: {...allWalletTypes}));
+  }
+
+  void _onSearchChanged(OmniChainWalletSearchChanged event, Emitter<WalletCreationState> emit) {
+    final current = state;
+    if (current is! WalletCreationChainSelection || current.searchQuery == event.query) return;
+
+    emit(current.copyWith(searchQuery: event.query));
   }
 
   void _onChainSelectionConfirmed(

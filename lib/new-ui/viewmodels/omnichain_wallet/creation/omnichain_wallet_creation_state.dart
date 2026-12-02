@@ -19,19 +19,36 @@ class WalletCreationChainSelection extends WalletCreationState {
   WalletCreationChainSelection({
     required this.allWalletTypes,
     Set<WalletType>? selectedTypes,
+    this.searchQuery = "",
   }) : selectedTypes = selectedTypes ?? <WalletType>{};
 
   final Set<WalletType> allWalletTypes;
   final Set<WalletType> selectedTypes;
+  final String searchQuery;
 
   bool get hasAnySelected => selectedTypes.isNotEmpty;
 
   bool isSelected(WalletType type) => selectedTypes.contains(type);
 
-  WalletCreationChainSelection copyWith({Set<WalletType>? selectedTypes}) => WalletCreationChainSelection(
-    allWalletTypes: allWalletTypes,
-    selectedTypes: selectedTypes ?? this.selectedTypes,
-  );
+  late final List<WalletType> visibleTypes = _filter(allWalletTypes, searchQuery);
+
+  WalletCreationChainSelection copyWith({Set<WalletType>? selectedTypes, String? searchQuery}) =>
+      WalletCreationChainSelection(
+        allWalletTypes: allWalletTypes,
+        selectedTypes: selectedTypes ?? this.selectedTypes,
+        searchQuery: searchQuery ?? this.searchQuery,
+      );
+
+  static List<WalletType> _filter(Iterable<WalletType> types, String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return List.unmodifiable(types);
+
+    return List.unmodifiable(types.where(
+      (type) =>
+          walletTypeToString(type).toLowerCase().contains(normalized) ||
+          walletTypeToDescription(type).toLowerCase().contains(normalized),
+    ));
+  }
 }
 
 /// Step 2 — the user names the wallet group.

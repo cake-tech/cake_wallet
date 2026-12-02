@@ -16,6 +16,12 @@ class OmniChainWalletTypesDeselected extends OmniChainWalletEvent {}
 
 class OmniChainWalletTypesSelected extends OmniChainWalletEvent {}
 
+class OmniChainWalletSearchChanged extends OmniChainWalletEvent {
+  OmniChainWalletSearchChanged(this.query);
+
+  final String query;
+}
+
 class OmniChainWalletChainSelectionConfirmed extends OmniChainWalletEvent {}
 
 class OmniChainWalletChainSelectionReopened extends OmniChainWalletEvent {}

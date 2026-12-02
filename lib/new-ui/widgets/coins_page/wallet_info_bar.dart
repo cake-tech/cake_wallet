@@ -1,14 +1,11 @@
-import "package:cake_wallet/new-ui/entries/omnichain_wallet/wallet_icon.dart";
-import "package:cake_wallet/new-ui/widgets/image_widgets/wallet_icon_widget.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:flutter/material.dart";
 
 class WalletInfoBar extends StatelessWidget {
-  const WalletInfoBar({required this.groupName, required this.walletIcon, this.hardwareWalletType, super.key});
+  const WalletInfoBar({required this.groupName, this.hardwareWalletType, super.key});
 
   final String groupName;
-  final WalletIcon? walletIcon;
   final HardwareWalletType? hardwareWalletType;
 
   @override
@@ -36,12 +33,7 @@ class WalletInfoBar extends StatelessWidget {
               ),
             ),
           ),
-
         ),
-        if (walletIcon != null) ...[
-          const SizedBox(width: 8),
-          WalletIconAvatar(icon: walletIcon, size: 32, contentSize: 24),
-        ],
         const SizedBox(width: 8),
         Flexible(
           child: Text(
