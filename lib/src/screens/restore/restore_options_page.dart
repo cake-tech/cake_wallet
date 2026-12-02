@@ -63,6 +63,7 @@ class _RestoreOptionsBodyState extends State<_RestoreOptionsBody> {
     }
 
     final available = await widget.keychain.available();
+    if (!mounted) return;
     setState(() {
       hasKeychain = available;
     });
