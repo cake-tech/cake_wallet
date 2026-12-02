@@ -342,6 +342,7 @@ jobs:
           path: |
             cake-qa/.e2e/junit.xml
             cake-qa/.e2e/summary.md
+          include-hidden-files: true
           if-no-files-found: warn
 
       - name: Encrypt the agent trace and screenshots

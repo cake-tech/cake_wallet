@@ -103,7 +103,7 @@ jobs:
           if [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
             APK_SRC=$(find apk-dl -maxdepth 2 -name '*_x86.apk' | head -n 1)
           else
-            APK_SRC=$(find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' | head -n 1)
+            APK_SRC=$(find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' ! -name '*x86_64*' ! -name '*armeabi-v7a*' | head -n 1)
           fi
           [ -n "$APK_SRC" ] && [ -f "$APK_SRC" ] || { echo "::error::APK artifact not found"; exit 1; }
           mv "$APK_SRC" apk/app-release.apk
