@@ -663,7 +663,6 @@ Future<void> defaultSettingsMigration(
           );
           break;
         case 73:
-          // Only users still on the old Cake default move; custom or other Cake nodes are kept.
           await _changeDefaultNode(
             sharedPreferences: sharedPreferences,
             type: WalletType.bitcoin,
