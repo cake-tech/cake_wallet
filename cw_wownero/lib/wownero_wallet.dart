@@ -138,6 +138,9 @@ abstract class WowneroWalletBase
   bool get hasRescan => true;
 
   @override
+  bool get hasBlockSync => true;
+
+  @override
   bool get hasCoinControl => true;
 
   @override

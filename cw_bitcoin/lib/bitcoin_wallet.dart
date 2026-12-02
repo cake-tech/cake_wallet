@@ -181,6 +181,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
   @override
   bool get hasRescan => true;
 
+  @override
+  bool get hasBlockSync => hasSilentPaymentsScanning;
+
   static Future<BitcoinWallet> create({
     required String mnemonic,
     required String password,
