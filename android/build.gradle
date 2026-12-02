@@ -14,6 +14,14 @@ subprojects {
     project.evaluationDependsOn(':app')
 }
 
+gradle.taskGraph.whenReady { graph ->
+    def requested = rootProject.findProperty("target-platform")
+    if (requested == null) return
+    graph.allTasks
+        .findAll { it.name.startsWith("cargokitCargoBuild") }
+        .each { it.targetPlatforms = requested.toString().split(",").toList() }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }

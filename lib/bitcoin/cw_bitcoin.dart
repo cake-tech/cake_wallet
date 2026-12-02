@@ -775,8 +775,11 @@ class CWBitcoin extends Bitcoin {
   String? getUnusedSegwitAddress(Object wallet) {
     try {
       final electrumWallet = wallet as ElectrumWallet;
-      final segwitAddress = electrumWallet.walletAddresses.allAddresses
-          .firstWhere((element) => !element.isUsed && element.type == SegwitAddresType.p2wpkh);
+      final walletAddresses = electrumWallet.walletAddresses;
+      final segwitAddress = walletAddresses.allAddresses.firstWhere(
+        (element) => !element.isUsed && element.type == SegwitAddresType.p2wpkh
+          && element.accountIndex == walletAddresses.currentAccountIndex,
+      );
       return segwitAddress.address;
     } catch (_) {
       return null;
@@ -879,7 +882,9 @@ class CWBitcoin extends Bitcoin {
 
   @override
   String getNetworkName(Object wallet) {
-    return (wallet as ElectrumWallet).network.value;
+    final electrumWallet = wallet as ElectrumWallet;
+    final name = walletTypeToString(electrumWallet.type);
+    return electrumWallet.isTestnet ? "$name Testnet" : name;
   }
 
   @override
@@ -949,7 +954,9 @@ class CWBitcoin extends Bitcoin {
   @override
   Map<int, Object> accountBalancesSnapshot(Object wallet) {
     final bitcoinWallet = wallet as ElectrumWallet;
-    return Map<int, Object>.of(bitcoinWallet.accountBalances);
+    return {
+      for (final account in bitcoinWallet.accounts.all) account.index: account.balance,
+    };
   }
 
   @override
