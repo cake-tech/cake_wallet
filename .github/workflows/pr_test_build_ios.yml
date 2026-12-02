@@ -101,6 +101,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          # The Mac Studio runner's template ships the pre-built dev workspace (build_runner caches in
+          # **/.dart_tool, generated files, scripts/reown_flutter); clean: false keeps those untracked
+          # caches across this checkout, so model_generator.sh goes incremental (~100 s instead of
+          # ~1000 s). Safe on every pool: these runners are throwaway VMs, so there is nothing stale to
+          # clean in the first place, and git checkout --force still applies the PR's tracked-file diff
+          # exactly. See cake-tech/mac-ci-runner docs/design-record.md, "Pre-warmed workspace".
+          clean: false
 
       - name: Configure git
         run: |
