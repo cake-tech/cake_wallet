@@ -297,7 +297,9 @@ abstract class DashboardViewModelBase with Store {
   bool _isTransactionDisposerCallbackRunning = false;
 
   String _accountLabel(WalletBase wallet) =>
-      wallet is AccountWallet ? wallet.currentWalletAccount.displayLabel : "";
+      wallet is AccountWallet && wallet.hasAccountsSupport
+          ? wallet.currentWalletAccount.displayLabel
+          : "";
 
   List<TransactionInfo> _currentAccountTransactions(WalletBase wallet) => wallet is AccountWallet
       ? wallet.currentAccountTransactions
