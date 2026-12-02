@@ -190,6 +190,7 @@ class _FakeEvm implements EVM {
     bool useBlinkProtection = true,
     String? sourceTokenAddress,
     BigInt? sourceTokenAmount,
+    int gasReserve = 0,
   }) async {
     if (sourceTokenAmount != null && allowance < sourceTokenAmount) {
       throw StateError("swap signed before its allowance was on-chain");
