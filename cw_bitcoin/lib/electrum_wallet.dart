@@ -2469,16 +2469,11 @@ abstract class ElectrumWalletBase
     }
     final outputs = bundle.originalTransaction.outputs;
 
-    final ownAddresses = walletAddresses.allAddresses.map((addr) => addr.address).toSet();
-
-    final receiverAmount = outputs
-        .where((output) =>
-            !ownAddresses.contains(addressFromOutputScript(output.scriptPubKey, network)))
-        .fold<int>(0, (sum, output) => sum + output.amount.toInt());
-
-    if (receiverAmount == 0) {
-      throw RbfException("Receiver output not found.");
-    }
+    final receiverAmount = rbfReceiverAmount(
+      outputs: outputs,
+      changeAddresses: walletAddresses.changeAddresses,
+      network: network,
+    );
 
     final availableInputs =
         unspentCoinsForCurrentAccount.where((utxo) => utxo.isSending && !utxo.isFrozen).toList();
@@ -5189,6 +5184,24 @@ List<BitcoinUnspent> rbfFeeBumpCandidates({
             (utxo.confirmations ?? 0) > 0 &&
             !originalOutpoints.contains('${utxo.hash}:${utxo.vout}'))
         .toList();
+
+/// Every output's amount except change back to us summed
+int rbfReceiverAmount({
+  required Iterable<TxOutput> outputs,
+  required Iterable<BitcoinAddressRecord> changeAddresses,
+  required BasedUtxoNetwork network,
+}) =>
+    outputs.where((output) {
+      final address = addressFromOutputScript(output.scriptPubKey, network);
+      return !changeAddresses.any((changeAddress) {
+        final notChange = !changeAddress.isHidden;
+        if (notChange) {
+          throw RbfException("${changeAddress.address} is not a change address.");
+        }
+
+        return changeAddress.address == address;
+      });
+    }).fold<int>(0, (sum, output) => sum + output.amount.toInt());
 
 bool _isSignedByOwnKey(ElectrumTransactionBundle bundle, List<UtxoWithAddress> utxos) {
   final tx = bundle.originalTransaction;
