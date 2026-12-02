@@ -2777,18 +2777,17 @@ abstract class ElectrumWalletBase
           final blockHash = await ProxyWrapper()
               .get(
                 clearnetUri: Uri.parse(
-                  "$cakeMempoolSpaceUrl/api/v1/block-height/$height",
+                  "$cakeMempoolSpaceUrl/api/block-height/$height",
                 ),
               )
               .timeout(Duration(seconds: 15));
 
-          if (blockHash.statusCode == 200 &&
-              blockHash.body.isNotEmpty &&
-              jsonDecode(blockHash.body) != null) {
+          final blockHashStr = blockHash.body.trim();
+          if (blockHash.statusCode == 200 && blockHashStr.isNotEmpty) {
             final blockResponse = await ProxyWrapper()
                 .get(
                   clearnetUri: Uri.parse(
-                    "$cakeMempoolSpaceUrl/api/v1/block/${blockHash.body}",
+                    "$cakeMempoolSpaceUrl/api/v1/block/$blockHashStr",
                   ),
                 )
                 .timeout(Duration(seconds: 15));
@@ -3817,7 +3816,7 @@ abstract class ElectrumWalletBase
         final blockHashResp = await ProxyWrapper()
             .get(
               clearnetUri: Uri.parse(
-                '$cakeMempoolSpaceUrl/api/v1/block-height/$h',
+                '$cakeMempoolSpaceUrl/api/block-height/$h',
               ),
             )
             .timeout(const Duration(seconds: 15));
@@ -4949,7 +4948,7 @@ Future<void> _handleScanSilentPayments(ScanData scanData) async {
                   final tweakBlockHash = await ProxyWrapper()
                       .get(
                         clearnetUri: Uri.parse(
-                          "$cakeMempoolSpaceUrl/api/v1/block-height/$tweakHeight",
+                          "$cakeMempoolSpaceUrl/api/block-height/$tweakHeight",
                         ),
                       )
                       .timeout(Duration(seconds: 15));
