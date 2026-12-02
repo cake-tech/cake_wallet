@@ -178,19 +178,30 @@ jobs:
         if: always() && steps.redact.outcome == 'success'
         working-directory: cake-qa/.e2e
         env:
-          QA_ARTIFACT_PASSPHRASE: ${{ secrets.QA_ARTIFACT_PASSPHRASE }}
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
         run: |
-          [ -n "$QA_ARTIFACT_PASSPHRASE" ] || exit 0
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
           FILES=$(ls -d report.json artifacts 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
-          tar czf - $FILES | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:QA_ARTIFACT_PASSPHRASE -out "$RUNNER_TEMP/e2e-funded-trace.tgz.enc"
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-funded-trace.tgz.gpg"
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-funded-trace
-          path: ${{ runner.temp }}/e2e-funded-trace.tgz.enc
+          path: ${{ runner.temp }}/e2e-funded-trace.tgz.gpg
           if-no-files-found: ignore
 
       - name: PR comment with the result and each failure's reason
