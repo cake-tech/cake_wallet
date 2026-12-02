@@ -6,8 +6,6 @@
 name: E2E cache nightly
 
 on:
-  schedule:
-    - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
       runs_on:
@@ -44,6 +42,26 @@ jobs:
     continue-on-error: true
     timeout-minutes: 150
     steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
       - name: Checkout the QA project (cake-qa)
         uses: actions/checkout@v4
         with:
@@ -74,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           mv "$(ls apk/*_x86.apk | head -n 1)" apk/app-x86_64-release.apk
-          echo "BUILD_RUN=${{ github.run_id }}" >> "$GITHUB_ENV"
+          echo "BUILD_RUN=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
 
       # Hosted runners need the udev rule or the action falls back to
       # -accel off (software emulation): 12-minute boots and the adb daemon
@@ -96,6 +114,7 @@ jobs:
           E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
           E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
           # the one override this lane exists for:
           QA_CACHE_MODE: read-write
         with:
@@ -126,10 +145,11 @@ jobs:
         id: redact
         if: always()
         run: |
-          # Redact copies: the recorded cache under .e2e must be pushed as recorded.
           mkdir -p "$RUNNER_TEMP/results"
-          cp cake-qa/.e2e/junit.xml cake-qa/.e2e/summary.md cake-qa/.e2e/report.json "$RUNNER_TEMP/results/" 2>/dev/null || true
-          node cake-qa/tools/qa/redact.mjs "$RUNNER_TEMP/results"
+          if [ -d cake-qa/.e2e ]; then
+            cp cake-qa/.e2e/junit.xml cake-qa/.e2e/summary.md cake-qa/.e2e/report.json "$RUNNER_TEMP/results/" 2>/dev/null || true
+            node cake-qa/tools/qa/redact.mjs "$RUNNER_TEMP/results"
+          fi
 
       - name: Upload results
         if: always() && steps.redact.outcome == 'success'
@@ -172,7 +192,7 @@ jobs:
           printf '%s\n' "$QA_DEPLOY_KEY" > "$KEY"
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$HOSTS"
           export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOSTS -o StrictHostKeyChecking=yes"
-          BRANCH="nightly/cache-$(date -u +%Y%m%d)-${{ github.run_id }}-${{ github.run_attempt }}"
+          BRANCH="nightly/cache-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git config user.name "qa-nightly-bot"
           git config user.email "qa-nightly-bot@users.noreply.github.com"
           git checkout -B "$BRANCH"
@@ -181,6 +201,6 @@ jobs:
             echo "cache unchanged — no PR needed"
             exit 0
           fi
-          git commit -m "nightly: refresh replay cache from dev (build run ${{ env.BUILD_RUN }})"
+          git commit -m "nightly: refresh replay cache from dev (build run $BUILD_RUN)"
           git push git@github.com:cake-tech/cake-qa.git "HEAD:refs/heads/$BRANCH"
           echo "pushed $BRANCH — cake-qa's PR workflow will open the PR"
