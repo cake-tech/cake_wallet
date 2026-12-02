@@ -1,7 +1,9 @@
 import "package:cake_wallet/core/execution_state.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
 import "package:cake_wallet/new-ui/widgets/confirm_swiper.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/new-ui/widgets/send_page/fiat_amount_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
@@ -25,6 +27,27 @@ class NewSendPageRobot extends BaseRobot {
 
   Future<void> enterAmount(String amount) async {
     await _enterTextInInput("send_page_amount_input_key", amount);
+  }
+
+  Future<void> tapAllButton() async {
+    final bar = find.descendant(of: find.byType(NewSendPage), matching: find.byType(FiatAmountBar));
+    final maxChip = find.descendant(
+      of: find.descendant(of: bar, matching: find.byType(InkWell)),
+      matching: find.byType(MoneyText),
+    );
+    await tapWhenVisible(maxChip);
+
+    final selected = await pumpUntil(
+      () => _model()?.outputs.any((output) => output.sendAll) ?? false,
+    );
+
+    expect(
+      selected,
+      true,
+      reason: "Tapping the max chip did not switch the send output to sendAll",
+    );
+
+    await settle(max: const Duration(seconds: 2));
   }
 
   String enteredAddress() => _textInInput("send_page_address_input_key");
