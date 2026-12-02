@@ -128,13 +128,14 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Money get spendingBalance {
     if (state case final SwapStateWithInputs s) {
-      return _appStore
-              .wallet!
-              .balance[_appStore.wallet!.balance.keys.firstWhereOrNull(
-                (item) => item.symbol == s.depositAmount.currency.symbol,
-              )]
-              ?.available ??
-          Money.zero(s.depositAmount.currency);
+      final currency = s.depositAmount.currency;
+      final balances = _appStore.wallet!.balance;
+      final key =
+          balances.keys.firstWhereOrNull(
+            (item) => item.symbol == currency.symbol && item.tag == currency.tag,
+          ) ??
+          balances.keys.firstWhereOrNull((item) => item.symbol == currency.symbol);
+      return balances[key]?.available ?? Money.zero(currency);
     }
     return _appStore.wallet!.balance[_appStore.wallet!.currency]?.available ??
         Money.zero(_appStore.wallet!.currency);
