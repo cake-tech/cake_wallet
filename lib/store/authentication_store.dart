@@ -7,6 +7,8 @@ class AuthenticationStore = AuthenticationStoreBase with _$AuthenticationStore;
 enum AuthenticationState { uninitialized, installed, allowed, allowedCreate, _reset }
 
 abstract class AuthenticationStoreBase with Store {
+  @observable
+  int canaryField = 0;
   AuthenticationStoreBase() : state = AuthenticationState.uninitialized;
 
   @observable
