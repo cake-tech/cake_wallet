@@ -1,10 +1,14 @@
 import "dart:typed_data";
 
 import "package:cw_bitcoin/electrum_wallet.dart";
+import "package:cw_bitcoin/multisig/multisig_config.dart";
 import "package:cw_bitcoin/psbt/transaction_builder.dart";
+import "package:cw_core/hardware/hardware_account_data.dart";
 
 mixin BitcoinHardwareWalletService {
   Future<Uint8List> getMasterFingerprint() async => Uint8List.fromList([0, 0, 0, 0]);
+
+  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName);
 }
 
 mixin LitecoinHardwareWalletService on BitcoinHardwareWalletService {
@@ -13,4 +17,14 @@ mixin LitecoinHardwareWalletService on BitcoinHardwareWalletService {
     required List<PSBTReadyUtxoWithAddress> inputs,
     required Map<String, PublicKeyWithDerivationPath> publicKeys,
   });
+}
+
+class BitcoinHardwareAccountData extends HardwareAccountData {
+  BitcoinHardwareAccountData({
+    required super.address,
+    required super.accountIndex,
+    required super.derivationPath,
+    required Uint8List masterFingerprint,
+    required String xpub,
+  }) : super(masterFingerprint: masterFingerprint, xpub: xpub);
 }

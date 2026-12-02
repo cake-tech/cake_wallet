@@ -1,16 +1,18 @@
-import 'dart:async';
-import 'dart:convert';
+import "dart:async";
+import "dart:convert";
 
-import 'package:bitcoin_base/bitcoin_base.dart';
-import 'package:blockchain_utils/blockchain_utils.dart';
-import 'package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart';
-import 'package:cw_bitcoin/utils.dart';
-import 'package:cw_core/hardware/hardware_account_data.dart';
-import 'package:cw_core/hardware/hardware_wallet_service.dart';
-import 'package:flutter/foundation.dart';
-import 'package:ledger_bitcoin/psbt.dart';
-import 'package:ledger_bitcoin/src/utils/uint8list_extension.dart' as ext;
-import 'package:trezor_flutter/trezor_flutter.dart' as sdk;
+import "package:bitcoin_base/bitcoin_base.dart";
+import "package:blockchain_utils/blockchain_utils.dart";
+import "package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart";
+import "package:cw_bitcoin/multisig/multisig_config.dart";
+import "package:cw_bitcoin/utils.dart";
+import "package:cw_core/hardware/hardware_wallet_service.dart";
+import "package:cw_core/multisig/multisig_config.dart";
+import "package:cw_core/wallet_info.dart";
+import "package:flutter/foundation.dart";
+import "package:ledger_bitcoin/psbt.dart";
+import "package:ledger_bitcoin/src/utils/uint8list_extension.dart" as ext;
+import "package:trezor_flutter/trezor_flutter.dart" as sdk;
 
 class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWalletService {
   BitcoinTrezorService(this.client) : _trezorBitcoin = sdk.TrezorBitcoin(client);
@@ -26,9 +28,13 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
   }
 
   @override
-  Future<List<HardwareAccountData>> getAvailableAccounts({int index = 0, int limit = 5}) async {
-    final accounts = <HardwareAccountData>[];
+  Future<List<BitcoinHardwareAccountData>> getAvailableAccounts({
+    int index = 0,
+    int limit = 5,
+  }) async {
+    final accounts = <BitcoinHardwareAccountData>[];
     final indexRange = List.generate(limit, (i) => i + index);
+    final fingerprint = await getMasterFingerprint();
 
     for (final i in indexRange) {
       final derivationPath = "m/84'/0'/$i'";
@@ -39,16 +45,35 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
       final address = generateP2WPKHAddress(hd: hd, index: 0, network: BitcoinNetwork.mainnet);
 
       accounts.add(
-        HardwareAccountData(
+        BitcoinHardwareAccountData(
           address: address,
           accountIndex: i,
           derivationPath: derivationPath,
           xpub: xPub.$1,
+          masterFingerprint: fingerprint,
         ),
       );
     }
 
     return accounts;
+  }
+
+  @override
+  Future<MultisigSigner> getMultisigSigner({int account = 0}) async {
+    final derivationPath = "m/48'/0'/$account'/2'";
+
+    final xPub =
+        await _trezorBitcoin.getPublicKey(derivationPath: derivationPath, ignoreXpubMagic: true);
+    final fingerprintBuffer = ByteData(4)..setUint32(0, xPub.$2);
+    final masterFingerprint = hex.encode(fingerprintBuffer.buffer.asUint8List());
+
+    return BitcoinMultisigSigner(
+      xPub: xPub.$1,
+      masterFingerprint: masterFingerprint,
+      derivationPath: derivationPath,
+      name: client.connection.device.name,
+      hardwareWalletType: HardwareWalletType.trezor,
+    );
   }
 
   @override
@@ -79,7 +104,7 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
       final path = derivation.$2;
 
       if (!listEquals(derivation.$1, masterFingerprint)) {
-        throw Exception("Fingerprint missmatch with the PSBT");
+        throw ArgumentError("Fingerprint missmatch with the PSBT");
       }
 
       inputs.add(
@@ -133,21 +158,25 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
       if (changePubkey != null) {
         final (fingerprint, path) = psbt.getOutputBip32Derivation(i, changePubkey);
         if (listEquals(fingerprint, masterFingerprint)) {
-          outputs.add(sdk.TrezorTxOutput(
-            addressPath: path,
-            amount: amount,
-            scriptType: "PAYTOWITNESS",
-          ));
+          outputs.add(
+            sdk.TrezorTxOutput(
+              addressPath: path,
+              amount: amount,
+              scriptType: "PAYTOWITNESS",
+            ),
+          );
           continue;
         }
       }
 
       final script = Script.fromRaw(byteData: psbt.getOutputScript(i));
-      outputs.add(sdk.TrezorTxOutput(
-        address: script.toAddress(),
-        amount: amount,
-        scriptType: "PAYTOADDRESS",
-      ));
+      outputs.add(
+        sdk.TrezorTxOutput(
+          address: script.toAddress(),
+          amount: amount,
+          scriptType: "PAYTOADDRESS",
+        ),
+      );
     }
 
     final signed = await _trezorBitcoin.signTransaction(
@@ -172,7 +201,11 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
   /// ([keyTypeHex] `06` for inputs, `02` for outputs) of a PSBT key-value map.
   Uint8List? _firstDerivationPubkey(Map<String, Uint8List> map, String keyTypeHex) {
     final key = map.keys.where((mapKey) => mapKey.startsWith(keyTypeHex)).firstOrNull;
-    if (key == null) return null;
-    return Uint8List.fromList(hex.decode(key.substring(2)));
+    return key != null ? Uint8List.fromList(hex.decode(key.substring(2))) : null;
+  }
+
+  @override
+  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
+    // Trezor does not need to register a policy
   }
 }
