@@ -232,7 +232,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                                             return Container(
                                               height: NewMainNavBar.barHeight,
                                               child: CakeImageWidget(
-                                                imageUrl: reduceMotion
+                                                imageUrl: reduceMotion || !(i == realSelectedIndex) || _firstFrame
                                                     ? visibleActions[i].image
                                                     : visibleActions[i].animatedImage ??
                                                         visibleActions[i].image,
