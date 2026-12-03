@@ -248,13 +248,10 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     );
   }
 
-  /// A BIP-48 account path (`m/48"/…/2"`) is used only by multisig wallets;
-  /// single-sig Bitcoin never derives at purpose 48". Because this path is
-  /// stored in WalletInfo (SQLite) separately from the encrypted snapshot, a
-  /// snapshot whose "multisig" key was dropped/tampered can be detected as a
-  /// mismatch rather than silently reopening as single-sig watch-only.
   static bool isMultisigPath(String? derivationPath) =>
-      derivationPath != null && derivationPath.startsWith("m/48'");
+      derivationPath != null &&
+      derivationPath.startsWith("m/48'") &&
+      derivationPath.endsWith("/2'");
 
   static Future<BitcoinMultisigWallet> open({
     required String name,
