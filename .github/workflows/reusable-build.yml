@@ -262,7 +262,7 @@ jobs:
         BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
       volumes:
         - /var/run/docker.sock:/var/run/docker.sock
-      options: ${{ contains(vars.ANDROID_BUILD_RUNNER || '', 'cake-ultra-android-build') && '-v /var/cache/cake-android/pub-cache:/root/.pub-cache -v /var/cache/cake-android/gradle:/root/.gradle -v /var/cache/cake-android/cargo-registry:/root/.cargo/registry -v /var/cache/cake-android/cargo-git:/root/.cargo/git' || '' }}
+      options: ${{ contains(vars.ANDROID_BUILD_RUNNER || '', 'cake-ultra-android-build') && '-v /var/cache/cake-android/pub-cache:/root/.pub-cache -v /var/cache/cake-android/gradle:/root/.gradle -v /var/cache/cake-android/cargo-registry:/root/.cargo/registry -v /var/cache/cake-android/cargo-git:/root/.cargo/git -v /var/cache/cake-android/sccache:/var/cache/sccache -v /var/cache/cake-android/bin/sccache:/usr/local/bin/sccache:ro -v /var/cache/cake-android/bin/sccache-rustc:/usr/local/bin/sccache-rustc:ro -e RUSTC_WRAPPER=/usr/local/bin/sccache-rustc -e SCCACHE_DIR=/var/cache/sccache -e SCCACHE_CACHE_SIZE=20G -e SCCACHE_DIRECT=false -e CARGO_INCREMENTAL=0' || '' }}
     steps:
       - name: Fix github actions messing up $HOME...
         run: "echo HOME=/root | sudo tee -a $GITHUB_ENV"
