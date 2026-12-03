@@ -103,7 +103,7 @@ jobs:
           if [ "$ARCH" = "x86_64" ]; then
             APK_SRC=$([ -f apk-dl/app-x86_64-release.apk ] && echo apk-dl/app-x86_64-release.apk || (find apk-dl -maxdepth 2 -name '*_x86.apk' | head -n 1 || true))
           else
-            APK_SRC=$([ -f apk-dl/app-arm64-v8a-release.apk ] && echo apk-dl/app-arm64-v8a-release.apk || (find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' ! -name '*x86_64*' ! -name '*armeabi-v7a*' | head -n 1 || true))
+            APK_SRC=$([ -f apk-dl/app-arm64-v8a-release.apk ] && echo apk-dl/app-arm64-v8a-release.apk || (find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' ! -name 'app-x86_64-*.apk' ! -name 'app-armeabi-v7a-*.apk' | head -n 1 || true))
           fi
           [ -n "$APK_SRC" ] && [ -f "$APK_SRC" ] || { echo "build run $RUN_ID artifact $ART is missing a ${ARCH} APK" > reason; exit 1; }
           mv "$APK_SRC" apk/app-release.apk
