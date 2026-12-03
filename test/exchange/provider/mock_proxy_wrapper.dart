@@ -25,16 +25,19 @@ class MockRequest {
 
 /// A canned answer for one route.
 class MockResponse {
-  const MockResponse(this.body, {this.statusCode = 200});
+  const MockResponse(this.body, {this.statusCode = 200, this.headers = const {}});
 
-  const MockResponse.created(this.body) : statusCode = 201;
+  const MockResponse.created(this.body) : statusCode = 201, headers = const {};
 
-  const MockResponse.notFound(this.body) : statusCode = 404;
+  const MockResponse.notFound(this.body) : statusCode = 404, headers = const {};
 
-  const MockResponse.badRequest(this.body) : statusCode = 400;
+  const MockResponse.badRequest(this.body) : statusCode = 400, headers = const {};
 
   final String body;
   final int statusCode;
+
+  /// lowercased names, as package:http hands them over
+  final Map<String, String> headers;
 }
 
 /// Base for the per-provider proxy wrappers under `mocks/`.
@@ -116,7 +119,7 @@ abstract class MockProxyWrapper implements ProxyWrapper {
       throw StateError("$runtimeType has no canned response for $request");
     }
 
-    return Response(response.body, response.statusCode);
+    return Response(response.body, response.statusCode, headers: response.headers);
   }
 
   @override

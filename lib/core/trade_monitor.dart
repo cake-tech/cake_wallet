@@ -229,6 +229,7 @@ class TradeMonitor {
       TradeState.expired.raw,
       TradeState.failed.raw,
       TradeState.notFound.raw,
+      TradeState.refunded.raw,
     }.contains(state.raw);
   }
 

@@ -771,6 +771,8 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
       if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider ||
           (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
+              .saveBeforeRegister ||
+          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
               .supportsExternalSend && s.source is ExternalSwapSource) {
         await _creator.persistTrade(trade);
       }
@@ -921,6 +923,10 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
   Future<Trade> _registerTransaction(Trade trade, String txHash) async {
     if (_registry.getProvider(trade.provider) case final TransactionRegistrationExchangeProvider p) {
       var registered = trade;
+      if (p.saveBeforeRegister) {
+        registered = trade.copyWith(txId: txHash);
+        await _creator.persistTrade(registered);
+      }
       try {
         registered = await p.registerTransaction(trade, txHash);
       } catch (e, st) {

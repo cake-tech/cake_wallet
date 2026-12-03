@@ -13,6 +13,7 @@ import "package:cake_wallet/exchange/trade_state.dart";
 import "package:cake_wallet/exchange/utils/provider_api.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/exchange_limits.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
+import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import "package:cake_wallet/utils/list_extension.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
@@ -24,8 +25,10 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   static const _apiAuthority = "orchestration.flashnet.xyz";
 
-  static const _submitPropagationRetries = 3;
+  static const _submitPropagationRetries = 6;
   static const _submitRetryDelay = Duration(seconds: 1);
+  static const _submitRetryAfterDefault = Duration(seconds: 5);
+  static const _submitRetryAfterMax = Duration(seconds: 30);
 
   static const apiKey = secrets.flashnetClientKey;
   static const slippageBps = 50;
@@ -33,6 +36,9 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   bool get supportsExternalSend => true;
+
+  @override
+  bool get saveBeforeRegister => true;
 
   late final _api = ProviderApi(
     proxyWrapper,
@@ -102,13 +108,15 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   Future<ProviderRate> fetchRate(RateRequest request) async {
+    final amount = request is FixedRateRequest ? _toWholeCents(request.amount) : request.amount;
+
     final respData = await _api.send(
       FlashnetEstimateRequest(
         sourceChain: _chainFor(request.depositCurrency),
         sourceAsset: _normalizeCurrency(request.depositCurrency),
         destinationChain: _chainFor(request.payoutCurrency),
         destinationAsset: _normalizeCurrency(request.payoutCurrency),
-        amount: request.amount.toStringWithPrecision(useBaseUnit: true),
+        amount: amount.toStringWithPrecision(useBaseUnit: true),
         amountMode: request is FixedRateRequest ? .exactOut : .exactIn,
         slippageBps: slippageBps,
         affiliateId: affiliateId,
@@ -120,13 +128,13 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
         depositAmount,
         Money.parse(respData.estimatedOut, request.payoutCurrency, isBaseUnit: true),
       ),
-      FixedRateRequest(:final payoutAmount) => ExchangeRate.fromAmounts(
+      FixedRateRequest() => ExchangeRate.fromAmounts(
         Money.parse(
           respData.requiredAmountIn ?? (throw Exception("no requiredAmountIn on exact_out estimate")),
           request.depositCurrency,
           isBaseUnit: true,
         ),
-        payoutAmount,
+        amount,
       ),
     };
 
@@ -162,7 +170,7 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
         destinationAsset: _normalizeCurrency(request.payoutCurrency),
         amount:
         request.isFixedRate ?
-        request.payoutAmount.toStringWithPrecision(useBaseUnit: true)
+        _toWholeCents(request.payoutAmount).toStringWithPrecision(useBaseUnit: true)
             : request.depositAmount.toStringWithPrecision(useBaseUnit: true),
         amountMode: request.isFixedRate ? .exactOut : .exactIn,
         recipientAddress: request.payoutInvoice ?? request.payoutAddress,
@@ -222,27 +230,55 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   Future<FlashnetSubmitResponse> _getSubmitResponse(FlashnetSubmitRequest req) async {
     int attempt = 1;
+    String idempotencyKey = _idempotencyKey;
 
 
-    // flashnet requires the tx to have been propagated before /submit.
-    // if it's not propagated the api will return tx_not_found
-    // this means we have to keep trying /submit until it's propagated, usually just a few seconds
-    // 4xx answers are cached per idempotency key, so every attempt needs a fresh one
+    // /submit goes out as soon as the deposit is broadcast. until flashnet has seen it, it answers
+    // 503 deposit_pending or deposit_verification_unavailable, and wants the same request with
+    // the same key again after Retry-After.
+    // tx_not_found is a 4xx though, and 4xx answers are cached per idempotency key, so that one
+    // needs a fresh key every attempt
     while (true) {
-      await Future<void>.delayed(_submitRetryDelay * attempt);
       try {
-        return await _api.send(req, headers: {"X-Idempotency-Key": _idempotencyKey});
+        return await _api.send(req, headers: {"X-Idempotency-Key": idempotencyKey});
       } on ProviderHttpException catch (e) {
-        if (e.json case {"error": {"code": "tx_not_found"}}) {
-          attempt++;
-          if (attempt > _submitPropagationRetries) {
-            throw Exception("max submit retries exceeded");
-          }
-          continue;
+        final Duration delay;
+        switch (e) {
+          case ProviderHttpException(
+            statusCode: 503,
+            json: {"error": {"code": "deposit_pending" || "deposit_verification_unavailable"}},
+          ):
+            delay = _retryAfter(e);
+          case ProviderHttpException(json: {"error": {"code": "tx_not_found"}}):
+            delay = _submitRetryDelay * attempt;
+            idempotencyKey = _idempotencyKey;
+          default:
+            rethrow;
         }
-        rethrow;
+
+        attempt++;
+        if (attempt > _submitPropagationRetries) {
+          throw Exception("max submit retries exceeded");
+        }
+        await Future<void>.delayed(delay);
       }
     }
+  }
+
+  Duration _retryAfter(ProviderHttpException e) => switch (int.tryParse(e.headers["retry-after"] ?? "")) {
+    final seconds? => Duration(seconds: seconds.clamp(0, _submitRetryAfterMax.inSeconds)),
+    null => _submitRetryAfterDefault,
+  };
+
+  Money _toWholeCents(Money amount) {
+    final currency = amount.currency as CryptoCurrency;
+    if (!isTrustedStablecoin(currency) || currency.decimals <= 2) {
+      return amount;
+    }
+
+    final cent = BigInt.from(10).pow(currency.decimals - 2);
+    final baseUnits = BigInt.parse(amount.toStringWithPrecision(useBaseUnit: true));
+    return Money((baseUnits + cent - BigInt.one) ~/ cent * cent, currency);
   }
 
   @override
@@ -250,7 +286,7 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
     final respData = await _api.send(
       FlashnetStatusRequest(quoteId: trade.id, readToken: trade.password),
       mapError: (e) => switch (e.statusCode) {
-        404 || 403 => TradeNotFoundException(trade.id, provider: description),
+        404 || 403 => TradeNotFoundException(trade.id, provider: description, description: e.message),
         _ => null,
       },
     );

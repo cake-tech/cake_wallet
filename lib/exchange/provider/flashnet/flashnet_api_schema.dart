@@ -261,17 +261,17 @@ class FlashnetLimitsRequest extends ApiRequest<FlashnetLimitsResponse> {
       FlashnetLimitsResponse.fromJson(json as Map<String, dynamic>);
 }
 
-/// the amount a quote request should carry for one amount mode, and the bounds on it. the
-/// smallest unit bounds are null on routes only bounded in USD, in which case price the USD cent
-/// bounds yourself
+/// the amount a quote request should carry for one amount mode, and the bounds on it. any bound
+/// can be null: the smallest unit ones on routes only bounded in USD, in which case price the USD
+/// cent bounds yourself, and the USD ones on routes with no USD bound on that side
 @JsonSerializable(createToJson: false)
 class FlashnetLimitRequestAmount {
   const FlashnetLimitRequestAmount({
     required this.leg,
     required this.chain,
     required this.asset,
-    required this.minUsdCents,
-    required this.maxUsdCents,
+    this.minUsdCents,
+    this.maxUsdCents,
     this.minAmountSmallest,
     this.maxAmountSmallest,
   });
@@ -287,9 +287,9 @@ class FlashnetLimitRequestAmount {
   final String asset;
 
   @JsonKey(name: "minUsdCents")
-  final String minUsdCents;
+  final String? minUsdCents;
   @JsonKey(name: "maxUsdCents")
-  final String maxUsdCents;
+  final String? maxUsdCents;
 
   @JsonKey(name: "minAmountSmallest")
   final String? minAmountSmallest;
@@ -366,22 +366,23 @@ class FlashnetLimitConstraint {
   final String? maxUsdCents;
 }
 
-/// USD notional bounds that apply to the route regardless of amount mode
+/// USD notional bounds that apply to the route regardless of amount mode. either bound can be
+/// null when the route has none on that side
 @JsonSerializable(createToJson: false)
 class FlashnetOrderNotionalUsdLimit {
   const FlashnetOrderNotionalUsdLimit({
-    required this.minCents,
-    required this.maxCents,
     required this.source,
+    this.minCents,
+    this.maxCents,
   });
 
   factory FlashnetOrderNotionalUsdLimit.fromJson(Map<String, dynamic> json) =>
       _$FlashnetOrderNotionalUsdLimitFromJson(json);
 
   @JsonKey(name: "minCents")
-  final String minCents;
+  final String? minCents;
   @JsonKey(name: "maxCents")
-  final String maxCents;
+  final String? maxCents;
   @JsonKey(name: "source", unknownEnumValue: FlashnetLimitSource.unknown)
   final FlashnetLimitSource source;
 }

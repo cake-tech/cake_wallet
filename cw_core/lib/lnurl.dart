@@ -13,6 +13,16 @@ class Bech32EncodeException extends CakeException {
   const Bech32EncodeException(super.message);
 }
 
+bool isBolt11Invoice(String invoice) {
+  try {
+    final request = const Bech32Codec().decode(invoice, invoice.length);
+
+    return _BOLT_PREFIXES.any(request.hrp.startsWith);
+  } catch (e) {
+    return false;
+  }
+}
+
 bool isBolt11ZeroInvoice(String invoice) {
   try {
     final request =

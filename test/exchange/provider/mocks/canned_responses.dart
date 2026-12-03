@@ -574,3 +574,11 @@ const flashnetReadTokenRequired =
 
 const flashnetTxNotFound =
     '{"error":{"code":"tx_not_found","message":"Deposit transaction not found"}}';
+
+/// Sent with a 503 while flashnet has not seen the deposit yet.
+const flashnetDepositPending =
+    '{"error":{"code":"deposit_pending","message":"Deposit not detected yet"}}';
+
+/// Sent with a 503 while flashnet cannot check deposits on the source chain.
+const flashnetDepositVerificationUnavailable =
+    '{"error":{"code":"deposit_verification_unavailable","message":"Deposit verification unavailable"}}';
