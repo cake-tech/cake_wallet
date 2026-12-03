@@ -138,6 +138,9 @@ abstract class WowneroWalletBase
   bool get hasRescan => true;
 
   @override
+  bool get hasCoinControl => true;
+
+  @override
   MoneroWalletKeys get keys => MoneroWalletKeys(
       primaryAddress: wownero_wallet.getAddress(accountIndex: 0, addressIndex: 0),
       privateSpendKey: wownero_wallet.getSecretSpendKey(),

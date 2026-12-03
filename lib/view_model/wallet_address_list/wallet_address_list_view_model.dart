@@ -1,5 +1,6 @@
 import "dart:core";
 import "dart:developer" as dev;
+import "dart:math";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/amount_parsing_proxy.dart";
@@ -86,7 +87,12 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
       );
 
   void setTokenCurrency(Currency curr) {
-    if (curr == wallet.currency || curr == CryptoCurrency.btcln) {
+    if (curr == CryptoCurrency.btcln) {
+      tokenCurrency = null;
+      selectedCurrency = CryptoCurrency.btcln;
+      return;
+    }
+    if (curr == wallet.currency) {
       tokenCurrency = null;
       selectedCurrency = wallet.currency;
       return;
@@ -462,29 +468,17 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     if (wallet.type == WalletType.monero) {
       await monero!
           .getSubaddressList(wallet)
-          .update(wallet, accountIndex: monero!.getCurrentAccount(wallet).id);
+          .update(wallet, accountIndex: wallet.currentAccountIndex);
     } else if (wallet.type == WalletType.wownero) {
       wownero!
           .getSubaddressList(wallet)
-          .update(wallet, accountIndex: wownero!.getCurrentAccount(wallet).id);
+          .update(wallet, accountIndex: wallet.currentAccountIndex);
     }
   }
 
   @observable
   bool hasAccounts;
 
-  @computed
-  String get accountLabel {
-    switch (wallet.type) {
-      case WalletType.monero:
-        return monero!.getCurrentAccount(wallet).label;
-      case WalletType.wownero:
-        wownero!.getCurrentAccount(wallet).label;
-      default:
-        return "";
-    }
-    return "";
-  }
 
   @computed
   bool get hasTokensList => hasTokens(type);
@@ -555,6 +549,12 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
             "assets/new-ui/crypto_full_icons/bnb.svg",
             "assets/images/usdc_icon.svg",
             "assets/images/usdt_wallet_icon.svg",
+            "assets/images/more_tokens.svg",
+          ];
+        case 4663:
+          return [
+            "assets/new-ui/crypto_full_icons/robinhood.svg",
+            "assets/images/usdg_icon.png",
             "assets/images/more_tokens.svg",
           ];
         default:
@@ -760,7 +760,8 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     }
 
     try {
-      final crypto = (double.parse(_amount.replaceAll(",", ".")) / fiatRate).toStringAsFixed(8);
+      final crypto = (double.parse(_amount.replaceAll(",", ".")) / fiatRate)
+          .toStringAsFixed(min(cryptoCurrency.decimals, 8));
       if (_amount != crypto) {
         _amount = crypto;
       }

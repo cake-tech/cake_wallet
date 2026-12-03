@@ -31,8 +31,6 @@ class Routes {
   static const newPowNode = '/new_pow_node_list';
   static const login = '/login';
   static const splash = '/splash';
-  static const accountCreation = '/account_new';
-  static const accountCustomizer = "/account_customizer";
   static const nanoAccountCreation = '/nano_account_new';
   static const addressBook = '/address_book';
   static const pickerAddressBook = '/picker_address_book';
@@ -44,7 +42,6 @@ class Routes {
   static const tradeHistory = '/trade_history';
   static const tradeDetails = '/trade_details';
   static const exchangeFunds = '/exchange_funds';
-  static const exchangeTrade = '/exchange_trade';
   static const exchange = '/exchange';
   static const settings = '/settings';
   static const desktop_settings_page = '/desktop_settings_page';
@@ -112,6 +109,7 @@ class Routes {
   static const setup2faInfoPage = '/setup_2fa_info_page';
   static const homeSettings = '/home_settings';
   static const editToken = '/edit_token';
+  static const walletAccountsPage = '/wallet_accounts_page';
   static const manageNodes = '/manage_nodes';
   static const managePowNodes = '/manage_pow_nodes';
   static const walletConnectConnectionsListing = '/wallet-connect-connections-listing';
@@ -143,7 +141,6 @@ class Routes {
   static const walletGroupExistingSeedDescriptionPage =
       '/wallet_group_existing_seed_description_page';
   static const walletSeedVerificationPage = '/wallet_seed_verification_page';
-  static const exchangeTradeExternalSendPage = '/exchange_trade_external_send_page';
 
   static const dEuroSavings = '/integration/dEuro/savings';
 
