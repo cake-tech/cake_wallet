@@ -59,6 +59,9 @@ abstract class DisplaySettingsViewModelBase with Store {
   bool get showTransactionNotesInHistory => _settingsStore.showTransactionNotesInHistory;
 
   @computed
+  bool get shouldShowCallScamWarning => _settingsStore.shouldShowCallScamWarning;
+
+  @computed
   MaterialThemeBase get currentTheme => _themeStore.currentTheme;
 
   @computed
@@ -259,6 +262,9 @@ abstract class DisplaySettingsViewModelBase with Store {
   @action
   void setShowTransactionNotesInHistory(bool value) =>
       _settingsStore.showTransactionNotesInHistory = value;
+
+  @action
+  void setShouldShowCallScamWarning(bool value) => _settingsStore.shouldShowCallScamWarning = value;
 
   @action
   void setShowAddressBookPopup(bool value) => _settingsStore.showAddressBookPopupEnabled = value;
