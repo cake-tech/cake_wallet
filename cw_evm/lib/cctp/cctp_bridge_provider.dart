@@ -21,6 +21,10 @@ class CctpBridgeProvider extends BridgeProvider {
 
   static const int _fastTransferFinalityThreshold = 1000;
 
+  // the fee rate comes in basis points (1/10000) and can be fractional (e.g. 1.3)
+  static const int _feeRatePrecision = 100;
+  static final BigInt _feeRateDenominator = BigInt.from(10000 * _feeRatePrecision);
+
   @override
   Map<int, String> get tokenAddressByChainId => CctpConfig.usdcTokenAddressByChainId;
 
@@ -54,9 +58,10 @@ class CctpBridgeProvider extends BridgeProvider {
     final minimumFee = fastTransfer["minimumFee"] as num;
     final forwardFee = fastTransfer["forwardFee"]["med"] as int;
 
+    final feeRate = BigInt.from((minimumFee * _feeRatePrecision).round());
     // round division up so that the Fast Transfer does not turn into a Standard one
-    final feeRate = BigInt.from((minimumFee * 100).round());
-    final protocolFee = (amount * feeRate + BigInt.from(999999)) ~/ BigInt.from(1000000);
+    final protocolFee =
+        (amount * feeRate + _feeRateDenominator - BigInt.one) ~/ _feeRateDenominator;
     final maxFee = protocolFee + BigInt.from(forwardFee);
 
     return BridgeQuote(
