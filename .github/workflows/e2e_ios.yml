@@ -306,7 +306,7 @@ jobs:
               if (inner) suites.push(inner);
             }
             const dstShard = path.join(outDir, 'shards', `shard-${idx}`);
-            for (const entry of ['report.json', 'artifacts']) {
+            for (const entry of ['report.json', 'results', 'artifacts']) {
               const p = path.join(src, entry);
               if (fs.existsSync(p)) {
                 fs.mkdirSync(dstShard, { recursive: true });
@@ -354,7 +354,7 @@ jobs:
           [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
           [ -d cake-qa/.e2e ] || exit 0
           cd cake-qa/.e2e
-          FILES=$(ls -d report.json artifacts shards 2>/dev/null || true)
+          FILES=$(ls -d report.json results artifacts shards 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
           command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
           export GNUPGHOME

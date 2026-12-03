@@ -177,9 +177,13 @@ jobs:
         id: redact
         if: always()
         run: |
+          rm -rf "$RUNNER_TEMP/results"
           mkdir -p "$RUNNER_TEMP/results"
           if [ -d cake-qa/.e2e ]; then
             cp cake-qa/.e2e/junit.xml cake-qa/.e2e/summary.md cake-qa/.e2e/report.json "$RUNNER_TEMP/results/" 2>/dev/null || true
+            for d in results artifacts; do
+              [ ! -d "cake-qa/.e2e/$d" ] || cp -r "cake-qa/.e2e/$d" "$RUNNER_TEMP/results/"
+            done
             node cake-qa/tools/qa/redact.mjs "$RUNNER_TEMP/results"
           fi
 
@@ -202,7 +206,7 @@ jobs:
           [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
           [ -d "$RUNNER_TEMP/results" ] || exit 0
           cd "$RUNNER_TEMP/results"
-          FILES=$(ls -d report.json 2>/dev/null || true)
+          FILES=$(ls -d report.json results artifacts 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
           export GNUPGHOME
           GNUPGHOME=$(mktemp -d)
