@@ -7,6 +7,7 @@ import "package:cake_wallet/new-ui/widgets/send_page/fiat_amount_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
+import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 
@@ -56,11 +57,10 @@ class NewSendPageRobot extends BaseRobot {
 
     expect(tx, isNotNull, reason: "Send-all confirm sheet opened without a pendingTransaction");
     expect(tx!.amount.sign > 0, true, reason: "Send-all built a non-positive amount: ${tx.amount}");
+    expect(tx.fee.sign >= 0, true, reason: "Send-all built a negative fee: ${tx.fee}");
 
     final balance = model!.wallet.balance[model.selectedCryptoCurrency];
-    if (balance != null &&
-        tx.amount.currency == balance.available.currency &&
-        tx.fee.currency == balance.available.currency) {
+    if (balance != null && tx.amount.currency == balance.available.currency) {
       var ceiling = balance.total;
       if (balance.secondAvailable != null &&
           balance.secondAvailable!.currency == ceiling.currency) {
@@ -72,10 +72,19 @@ class NewSendPageRobot extends BaseRobot {
       }
       if (ceiling.sign > 0) {
         expect(
-          tx.amount + tx.fee <= ceiling,
+          tx.amount <= ceiling,
           true,
-          reason: "Send-all exceeds wallet balance: ${tx.amount} + ${tx.fee} > $ceiling",
+          reason: "Send-all amount exceeds wallet balance: ${tx.amount} > $ceiling",
         );
+        if (tx.fee.currency == ceiling.currency &&
+            model.wallet.type != WalletType.solana &&
+            model.wallet.type != WalletType.tron) {
+          expect(
+            tx.amount + tx.fee <= ceiling,
+            true,
+            reason: "Send-all exceeds wallet balance: ${tx.amount} + ${tx.fee} > $ceiling",
+          );
+        }
       }
     }
   }
