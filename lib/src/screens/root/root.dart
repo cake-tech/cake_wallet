@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import "package:app_links/app_links.dart";
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
@@ -22,7 +23,6 @@ import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:mobx/mobx.dart';
 import 'package:trezor_connect/trezor_connect.dart';
-import 'package:uni_links/uni_links.dart';
 
 class Root extends StatefulWidget {
   Root({
@@ -103,16 +103,10 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   /// whether its in the foreground or in the background.
   Future<void> initUniLinks() async {
     try {
-      stream = uriLinkStream.listen((Uri? uri) {
-        handleDeepLinking(uri);
-      });
+      stream = AppLinks().uriLinkStream.listen(handleDeepLinking);
 
       // listen for quick actions
-      widget.quickActionsStream.listen((Uri? uri) {
-        handleDeepLinking(uri);
-      });
-
-      handleDeepLinking(await getInitialUri());
+      widget.quickActionsStream.listen(handleDeepLinking);
 
       if (widget.initialQuickAction != null) {
         final uri = Uri.parse('cakewallet://quickaction/${widget.initialQuickAction}');
@@ -134,10 +128,6 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     }
 
     bool requireAuth = await widget.authService.requireAuth();
-
-    if (widget.authenticationStore.state == AuthenticationState.allowedCreate) {
-      requireAuth = false;
-    }
 
     if (!requireAuth &&
         (widget.authenticationStore.state == AuthenticationState.allowed ||
@@ -170,8 +160,13 @@ class RootState extends State<Root> with WidgetsBindingObserver {
           return;
         }
 
-        if (!_isInactive && widget.authenticationStore.state == AuthenticationState.allowed) {
-          setState(() => _setInactive(true));
+        if (!_isInactive &&
+            (widget.authenticationStore.state == AuthenticationState.allowed ||
+                widget.authenticationStore.state == AuthenticationState.allowedCreate)) {
+          setState(() {
+            _requestAuth = false;
+            _setInactive(true);
+          });
         }
 
         if (widget.appStore.wallet?.type == WalletType.bitcoin) {
@@ -182,14 +177,13 @@ class RootState extends State<Root> with WidgetsBindingObserver {
 
         break;
       case AppLifecycleState.resumed:
-
-        // Reset inactive state when app resumes
-        if (_isInactive) setState(() => _setInactive(false));
-
         widget.authService.requireAuth().then((value) {
           if (mounted) {
             setState(() {
               _requestAuth = value;
+              if (!value && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+                _setInactive(false);
+              }
             });
           }
         });

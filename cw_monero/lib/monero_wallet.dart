@@ -2,22 +2,27 @@ import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
+import "dart:math" show max;
 
-import 'package:cw_core/amount/money.dart';
-import 'package:cw_core/pathForWallet.dart';
-import 'package:cw_core/transaction_priority.dart';
+import "package:collection/collection.dart";
 import 'package:cw_core/account.dart';
+import "package:cw_core/account_wallet.dart";
+import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
+import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/monero_transaction_priority.dart';
 import 'package:cw_core/monero_wallet_keys.dart';
 import 'package:cw_core/monero_wallet_utils.dart';
 import 'package:cw_core/node.dart';
+import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
+import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/unspent_coins_info.dart';
-import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import 'package:cw_core/utils/proxy_wrapper.dart';
+import "package:cw_core/wallet_account.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_monero/api/account_list.dart';
@@ -27,6 +32,7 @@ import 'package:cw_monero/api/structs/pending_transaction.dart';
 import 'package:cw_monero/api/transaction_history.dart' as transaction_history;
 import 'package:cw_monero/api/wallet.dart' as monero_wallet;
 import 'package:cw_monero/api/wallet_manager.dart';
+import "package:cw_monero/exceptions/monero_exceptions.dart";
 import 'package:cw_monero/exceptions/monero_transaction_creation_exception.dart';
 import 'package:cw_monero/ledger.dart';
 import 'package:cw_monero/monero_balance.dart';
@@ -34,6 +40,7 @@ import 'package:cw_monero/monero_transaction_creation_credentials.dart';
 import 'package:cw_monero/monero_transaction_history.dart';
 import 'package:cw_monero/monero_transaction_info.dart';
 import 'package:cw_monero/monero_unspent.dart';
+import "package:cw_monero/monero_wallet_account.dart";
 import 'package:cw_monero/monero_wallet_addresses.dart';
 import 'package:cw_monero/monero_wallet_service.dart';
 import 'package:cw_monero/pending_monero_transaction.dart';
@@ -53,7 +60,8 @@ const MIN_RESTORE_HEIGHT = 1000;
 class MoneroWallet = MoneroWalletBase with _$MoneroWallet;
 
 abstract class MoneroWalletBase
-    extends WalletBase<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo> with Store {
+    extends WalletBase<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo>
+    with Store, AccountWallet<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo> {
   MoneroWalletBase(
       {required WalletInfo walletInfo,
       required DerivationInfo derivationInfo,
@@ -119,6 +127,79 @@ abstract class MoneroWalletBase
 
   @override
   bool get hasRescan => true;
+
+  @override
+  bool get hasCoinControl => true;
+
+  @override
+  bool get hasAccountsSupport => true;
+
+  @override
+  bool get hasNativeAccounts => true;
+
+  @override
+  int get currentAccountIndex => walletAddresses.account?.id ?? 0;
+
+  @override
+  List<MoneroTransactionInfo> get currentAccountTransactions => transactionHistory
+      .transactions.values
+      .where((tx) => tx.accountIndex == currentAccountIndex)
+      .toList();
+
+  @override
+  List<WalletAccount<MoneroBalance>> get walletAccounts {
+    final accounts = walletAddresses.accountList.accounts;
+    if (accounts.isEmpty) return [currentWalletAccount];
+    return [
+      for (final account in accounts)
+        MoneroWalletAccount(
+          index: account.id,
+          label: account.label,
+          balance: () => _balanceForAccount(account.id),
+        ),
+    ];
+  }
+
+  @override
+  WalletAccount<MoneroBalance> get currentWalletAccount {
+    final index = currentAccountIndex;
+    return MoneroWalletAccount(
+      index: index,
+      label: walletAddresses.account?.label ?? "",
+      balance: () => _balanceForAccount(index),
+    );
+  }
+
+  @override
+  Future<void> setCurrentAccount(int accountIndex) async {
+    final account =
+    walletAddresses.accountList.accounts.firstWhereOrNull((account) => account.id == accountIndex);
+    if (account == null) throw ArgumentError("Unknown Monero account $accountIndex");
+    walletAddresses.account = account;
+  }
+
+  @override
+  Future<int> addAccount({required String label}) async {
+    walletAddresses.accountList.addAccount(label: label);
+    return walletAddresses.accountList.accounts.map((account) => account.id).reduce(max);
+  }
+
+  @override
+  Future<void> renameAccount({required int index, required String label}) async {
+    walletAddresses.accountList.setLabelAccount(accountIndex: index, label: label);
+
+    final current = walletAddresses.account;
+    if (current != null && current.id == index) {
+      walletAddresses.account = current.copyWith(label: label);
+    }
+  }
+
+  MoneroBalance _balanceForAccount(int index) => index == currentAccountIndex
+      ? balance[currency]!
+      : MoneroBalance(
+    fullBalance: monero_wallet.getFullBalance(accountIndex: index),
+    unlockedBalance: monero_wallet.getUnlockedBalance(accountIndex: index),
+  );
 
   @override
   String get seed => monero_wallet.getSeed();
@@ -346,7 +427,7 @@ abstract class MoneroWalletBase
     final status = currentWallet!.status();
     if (status != 0) {
       final err = currentWallet!.errorString();
-      throw Exception("unable to import key images: $err");
+      throw KeyImageException("unable to import key images: $err");
     }
     return retStatus;
   }
@@ -385,17 +466,17 @@ abstract class MoneroWalletBase
 
   MoneroTrezorService? trezorService;
 
-  Trezor _getTrezor() => Trezor(trezorService ?? (throw Exception("Trezor not connected")));
+  Trezor _getTrezor() => Trezor(trezorService ?? (throw HardwareWalletNotConnectedException("Trezor not connected")));
 
   Future<void> syncTrezor() async {
-    if (trezorService == null) throw Exception("Trezor not connected");
+    if (trezorService == null) throw HardwareWalletNotConnectedException("Trezor not connected");
 
     final ptr = Pointer<Void>.fromAddress(currentWallet!.ffiAddress());
     final tdis = monero.Wallet_exportTrezorTdis(ptr);
     final response = await _getTrezor().keyImageSync(tdis);
     final success = monero.Wallet_importTrezorEncryptedKeyImagesJson(ptr, response);
 
-    if (!success) throw Exception(monero.Wallet_errorString(ptr));
+    if (!success) throw MoneroWalletException(monero.Wallet_errorString(ptr));
   }
 
   Future<String> signTrezorTransaction(String json) => _getTrezor().signTransaction(json);
@@ -878,7 +959,7 @@ abstract class MoneroWalletBase
     // the restore height is probably correct, so we do nothing:
     if (height > MIN_RESTORE_HEIGHT) return;
 
-    throw Exception("height isn't > $MIN_RESTORE_HEIGHT!");
+    throw MoneroWalletException("height isn't > $MIN_RESTORE_HEIGHT!");
   }
 
   void _setHeightFromDate({int tryNum = 0}) {
@@ -890,7 +971,7 @@ abstract class MoneroWalletBase
     try {
       height = _getHeightByDate(walletInfo.date.subtract(Duration(days: 14)));
       if (height <= 0) {
-        throw Exception("height is <= 0");
+        throw MoneroWalletException("height is <= 0");
       }
       monero_wallet.setRefreshFromBlockHeight(height: height);
     } catch (_) {
@@ -921,7 +1002,7 @@ abstract class MoneroWalletBase
 
     if (nodeHeight <= 0) {
       // the node returned 0 (an error state)
-      throw Exception("nodeHeight is <= 0!");
+      throw MoneroWalletException("nodeHeight is <= 0!");
     }
 
     return nodeHeight - heightDistance;
