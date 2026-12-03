@@ -289,7 +289,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate localization
         run: |
@@ -376,7 +376,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate localization
         run: |
