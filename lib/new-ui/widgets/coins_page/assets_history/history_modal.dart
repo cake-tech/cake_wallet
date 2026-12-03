@@ -18,12 +18,14 @@ class HistoryModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      key: const ValueKey("history_modal_key"),
       decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       child: Column(
         children: [
           ModalTopBar(
+            testId: "history_modal_top_bar",
             title: S.of(context).history,
             leadingIcon: Icon(Icons.close),
             leadingSemanticLabel: S.of(context).close,
