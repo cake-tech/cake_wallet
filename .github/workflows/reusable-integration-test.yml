@@ -221,7 +221,7 @@ jobs:
       - name: Build generated code
         run: |
           flutter --version
-          ./model_generator.sh
+          ./model_generator.sh -j 4
 
       - name: Generate KeyStore
         run: |

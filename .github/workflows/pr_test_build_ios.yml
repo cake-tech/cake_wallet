@@ -282,7 +282,7 @@ jobs:
           popd
 
       - name: Build generated code
-        run: ./model_generator.sh
+        run: ./model_generator.sh -j 4
 
       - name: Generate localization
         run: dart run tool/generate_localization.dart
