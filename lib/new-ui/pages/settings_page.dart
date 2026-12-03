@@ -179,12 +179,11 @@ class SettingsPageSectionsResolver {
           Routes.privacyPage,
           testId: "settings_page_privacy_row_key",
         ),
-        SettingsListItem(
-          'assets/new-ui/settings_row_icons/seed.svg',
-          strings.recovery_and_keys,
-          Routes.showKeysDisclaimer,
-          testId: "settings_page_show_keys_disclaimer_row_key",
-        ),
+        // SettingsListItem(
+        //   'assets/new-ui/settings_row_icons/seed.svg',
+        //   strings.recovery_and_keys,
+        //   Routes.showKeysDisclaimer,
+        // ),
         SettingsListItem(
           'assets/new-ui/settings_row_icons/other.svg',
           strings.other,
@@ -194,7 +193,12 @@ class SettingsPageSectionsResolver {
       ];
 
   List<SettingsListItem> appSettings() => [
-        SettingsListItem(
+    SettingsListItem(
+        "assets/new-ui/settings_row_icons/seed.svg", S.current.recovery_and_keys, Routes.recovery,
+        requireAuth: true,
+        use2fa: (vm) => vm.settingsStore.shouldRequireTOTP2FAForAllSecurityAndBackupSettings),
+
+    SettingsListItem(
           "assets/new-ui/settings_row_icons/connections.svg",
           S.current.connections,
           Routes.connectionSync,
@@ -212,14 +216,13 @@ class SettingsPageSectionsResolver {
           Routes.securityBackupPage,
           testId: "settings_page_security_backup_row_key",
         ),
-        SettingsListItem(
-          "assets/new-ui/settings_row_icons/backup.svg",
-          S.current.backup,
-          Routes.backup,
-          testId: "settings_page_backup_row_key",
-          requireAuth: true,
-          use2fa: (vm) => vm.settingsStore.shouldRequireTOTP2FAForAllSecurityAndBackupSettings,
-        ),
+        // SettingsListItem(
+        //   "assets/new-ui/settings_row_icons/backup.svg",
+        //   S.current.backup,
+        //   Routes.backup,
+        //   requireAuth: true,
+        //   use2fa: (vm) => vm.settingsStore.shouldRequireTOTP2FAForAllSecurityAndBackupSettings,
+        // ),
       ];
 
   List<SettingsListItem> supportAndAbout(S strings) => [
