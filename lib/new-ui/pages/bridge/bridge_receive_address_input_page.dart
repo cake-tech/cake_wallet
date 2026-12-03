@@ -57,7 +57,7 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
           children: [
             ModalTopBar(
               testId: "bridge_receive_address_input_page_top_bar",
-              title: 'Input Receive Address',
+              title: S.of(context).input_receive_address,
               leadingIcon: const Icon(Icons.arrow_back_ios_new, size: 18),
               leadingSemanticLabel: S.of(context).seed_alert_back,
               onLeadingPressed: () => Navigator.of(context).pop(),
@@ -73,7 +73,7 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
                       Column(
                         children: [
                           Text(
-                            'Make sure it is compatible with:',
+                            S.of(context).bridge_address_compatible_with,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -111,7 +111,7 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
                       Form(
                         key: _formKey,
                         child: NewSendAddressInput(
-                          hintText: 'Enter Address',
+                          hintText: S.of(context).enter_address,
                           addressController: _controller,
                           focusNode: _focusNode,
                           selectedCurrency: bridgeViewModel.wallet.currency,
