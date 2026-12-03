@@ -26,16 +26,13 @@ class _FakeTransactionInfo extends TransactionInfo {
   _FakeTransactionInfo({
     required TransactionDirection direction,
     required bool isPending,
-    required String amount,
     required Map<String, dynamic> additionalInfo,
-    required bool isReplaced,
   }) {
     id = "tx1";
     txHash = "tx1";
-    this.amount = Money.parse(amount, CryptoCurrency.xmr);
+    amount = Money.parse("0.124", CryptoCurrency.xmr);
     this.direction = direction;
     this.isPending = isPending;
-    this.isReplaced = isReplaced;
     date = DateTime.utc(2026, 11, 19, 16, 15);
     confirmations = isPending ? 0 : 10;
     this.additionalInfo.addAll(additionalInfo);
@@ -58,17 +55,13 @@ void main() {
   TransactionListItem itemFor(
     TransactionDirection direction, {
     bool isPending = false,
-    String amount = "0.124",
     Map<String, dynamic> additionalInfo = const {},
-    bool isReplaced = false,
   }) =>
       TransactionListItem(
         transaction: _FakeTransactionInfo(
           direction: direction,
           isPending: isPending,
-          amount: amount,
           additionalInfo: additionalInfo,
-          isReplaced: isReplaced,
         ),
         balanceViewModel: balanceViewModel,
         appStore: _MockAppStore(),
@@ -77,40 +70,6 @@ void main() {
 
   void hideAmounts() =>
       when(() => balanceViewModel.displayMode).thenReturn(BalanceDisplayMode.hiddenBalance);
-
-  group("formattedCryptoAmount", () {
-    test("adds + to a received amount and - to a sent one", () {
-      final received = itemFor(TransactionDirection.incoming);
-      final sent = itemFor(TransactionDirection.outgoing, isPending: true, amount: "0.012");
-
-      expect(received.formattedCryptoAmount, "+0.124 XMR");
-      expect(received.hasSignedAmount, isTrue);
-      expect(sent.formattedCryptoAmount, "-0.012 XMR");
-      expect(sent.hasSignedAmount, isTrue);
-    });
-
-    test("leaves a zero amount unsigned", () {
-      final item = itemFor(TransactionDirection.incoming, amount: "0");
-
-      expect(item.formattedCryptoAmount, "0 XMR");
-      expect(item.hasSignedAmount, isFalse);
-    });
-
-    test("leaves the amount of a fee-bumped (replaced) transaction unsigned", () {
-      final item = itemFor(TransactionDirection.outgoing, isReplaced: true);
-
-      expect(item.formattedCryptoAmount, "0.124 XMR");
-      expect(item.hasSignedAmount, isFalse);
-    });
-
-    test("keeps hidden amounts as --- without a sign", () {
-      hideAmounts();
-      final item = itemFor(TransactionDirection.incoming);
-
-      expect(item.formattedCryptoAmount, "---");
-      expect(item.hasSignedAmount, isFalse);
-    });
-  });
 
   group("noteTitle", () {
     test("is the note once the transaction is confirmed", () {

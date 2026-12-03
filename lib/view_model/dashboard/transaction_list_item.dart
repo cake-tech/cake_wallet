@@ -43,25 +43,15 @@ class TransactionListItem extends ActionListItem with Keyable {
       balanceViewModel.wallet.type == WalletType.solana ||
       balanceViewModel.wallet.type == WalletType.tron;
 
-  bool get hasSignedAmount =>
-      displayMode != BalanceDisplayMode.hiddenBalance &&
-      transaction.isReplaced != true &&
-      !transaction.amount.isZero;
-
   String get formattedCryptoAmount {
     if (displayMode == BalanceDisplayMode.hiddenBalance) return '---';
-
-    final amount = balanceViewModel.wallet.type == WalletType.bitcoin
-        ? _appStore.amountParsingProxy
-            .asDisplayStringWithSymbol(transaction.amount)
-            .withLocalSeperator(_appStore.settingsStore.languageCode)
-        : transaction.amount.toStringWithSymbol(fractionalDigits: 8);
-
-    if (!hasSignedAmount) {
-      return amount;
+    if (balanceViewModel.wallet.type == WalletType.bitcoin) {
+      return _appStore.amountParsingProxy
+          .asDisplayStringWithSymbol(transaction.amount)
+          .withLocalSeperator(_appStore.settingsStore.languageCode);
     }
 
-    return transaction.direction == TransactionDirection.incoming ? "+$amount" : "-$amount";
+    return transaction.amount.toStringWithSymbol(fractionalDigits: 8);
   }
 
   static final _whitespace = RegExp(r"\s+");

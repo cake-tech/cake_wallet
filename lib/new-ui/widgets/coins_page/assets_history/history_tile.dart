@@ -21,7 +21,7 @@ class HistoryTile extends StatelessWidget {
     required this.pending,
     required this.bottomSeparator,
     required this.hasTokens,
-    required this.signedAmount,
+    required this.showAmountSign,
     this.chainIconPath,
     this.asset,
   });
@@ -30,7 +30,7 @@ class HistoryTile extends StatelessWidget {
   final bool titleIsNote;
   final String date;
   final String amount;
-  final bool signedAmount;
+  final bool showAmountSign;
   final String amountFiat;
   final bool roundedTop;
   final bool roundedBottom;
@@ -65,8 +65,16 @@ class HistoryTile extends StatelessWidget {
     }
   }
 
+  String get _displayAmount {
+    if (!showAmountSign) {
+      return amount;
+    }
+
+    return direction == TransactionDirection.incoming ? "+$amount" : "-$amount";
+  }
+
   Color? _getPrimaryTextColor(BuildContext context) =>
-      signedAmount && direction == TransactionDirection.incoming
+      showAmountSign && direction == TransactionDirection.incoming
           ? context.customColors.receivedAmountColor
           : null;
 
@@ -146,7 +154,7 @@ class HistoryTile extends StatelessWidget {
       title: title,
       titleFontWeight: titleIsNote ? FontWeight.w600 : null,
       date: date,
-      amount: amount,
+      amount: _displayAmount,
       amountFiat: amountFiat,
       // Decorative: the title or the amount's +/- already reads out the direction.
       leadingIcon: ExcludeSemantics(child: _getLeadingIcon(context, directionColor)),

@@ -98,6 +98,10 @@ class HistorySection extends StatelessWidget {
 
                             final noteTitle =
                                 item.noteTitle(dashboardViewModel.historyNote(transaction));
+                            final showAmountSign =
+                                item.displayMode != BalanceDisplayMode.hiddenBalance &&
+                                transaction.isReplaced != true &&
+                                !transaction.amount.isZero;
 
                             CryptoCurrency? asset;
                             if (transaction.additionalInfo["isLightning"] == true)
@@ -128,7 +132,7 @@ class HistorySection extends StatelessWidget {
                                 titleIsNote: noteTitle.isNotEmpty,
                                 date: _formatTransactionDate(item.date, localeName),
                                 amount: item.formattedCryptoAmount,
-                                signedAmount: item.hasSignedAmount,
+                                showAmountSign: showAmountSign,
                                 amountFiat: item.formattedFiatAmount,
                                 hasTokens: item.hasTokens,
                                 chainIconPath: _getChainIconPath(),
