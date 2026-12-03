@@ -111,7 +111,9 @@ jobs:
         run: |
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
-          
+
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
 
       - name: Identify the build
         run: |
