@@ -9,10 +9,11 @@ import "package:cake_wallet/core/services/wallet_group_service.dart";
 import "package:cake_wallet/new-ui/entries/omnichain_wallet/wallet_icon.dart";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/wallet_display_name.dart";
+import "package:cake_wallet/view_model/wallet_account_list/wallet_account_label.dart";
 import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
-import 'package:cw_core/account.dart';
 import 'package:cake_wallet/view_model/dashboard/date_section_item.dart';
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance_card_layout.dart";
 import "package:cake_wallet/view_model/viewmodel_exceptions.dart";
 import "package:cw_core/balance_card_style_settings.dart";
@@ -67,6 +68,7 @@ import 'package:cw_core/transaction_history.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import "package:cw_core/wallet_account.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -86,36 +88,37 @@ part 'dashboard_view_model.g.dart';
 class DashboardViewModel = DashboardViewModelBase with _$DashboardViewModel;
 
 abstract class DashboardViewModelBase with Store {
-  DashboardViewModelBase(
-      {required this.balanceViewModel,
-        required this.accountListViewModelFactory,
-        required this.tradeMonitor,
-        required this.appStore,
-        required this.tradesStore,
-        required this.tradeFilterStore,
-        required this.orderFilterStore,
-        required this.transactionFilterStore,
-        required this.settingsStore,
-        required this.ordersStore,
-        required this.anonpayTransactionsStore,
-        required this.payjoinTransactionsStore,
-        required this.sharedPreferences,
-        required this.walletGroupService,
-        required this.keyService})
-      : hasTradeAction = true,
-        hasSwapAction = true,
-        isShowFirstYatIntroduction = false,
-        isShowSecondYatIntroduction = false,
-        isShowThirdYatIntroduction = false,
-        filterItems = [],
-        exchangeFilterItems = [],
-        subname = '',
-        type = appStore.wallet!.type,
-        transactions = ObservableList<TransactionListItem>(),
-        cardDesigns = ObservableList<CardDesign>(),
-        cardOrder = ObservableMap<int, int>(),
-        wallet = appStore.wallet! {
-    showDecredInfoCard = wallet.type == WalletType.decred &&
+  DashboardViewModelBase({
+    required this.balanceViewModel,
+    required this.accountListViewModelFactory,
+    required this.tradeMonitor,
+    required this.appStore,
+    required this.tradesStore,
+    required this.tradeFilterStore,
+    required this.orderFilterStore,
+    required this.transactionFilterStore,
+    required this.settingsStore,
+    required this.ordersStore,
+    required this.anonpayTransactionsStore,
+    required this.payjoinTransactionsStore,
+    required this.sharedPreferences,
+    required this.walletGroupService,
+    required this.keyService,
+  }) : hasTradeAction = true,
+       hasSwapAction = true,
+       isShowFirstYatIntroduction = false,
+       isShowSecondYatIntroduction = false,
+       isShowThirdYatIntroduction = false,
+       filterItems = [],
+       exchangeFilterItems = [],
+       subname = '',
+       type = appStore.wallet!.type,
+       transactions = ObservableList<TransactionListItem>(),
+       cardDesigns = ObservableList<CardDesign>(),
+       cardOrder = ObservableMap<int, int>(),
+       wallet = appStore.wallet! {
+    showDecredInfoCard =
+        wallet.type == WalletType.decred &&
         (sharedPreferences.getBool(PreferencesKey.showDecredInfoCard) ?? true);
     showSeedBackupReminder = wallet.walletInfo.showSeedBackupReminder;
     isMultiAccountsEnabled =
@@ -135,76 +138,9 @@ abstract class DashboardViewModelBase with Store {
 
     loadFilterItems();
 
-    if (_wallet.type == WalletType.monero) {
-      subname = monero!.getCurrentAccount(_wallet).label;
-
-      _onAccountChangeReaction = reaction((_) => monero!.getMoneroWalletDetails(wallet).account,
-              (Account account) => _onMoneroAccountChange(_wallet));
-
-      _onMoneroBalanceChangeReaction = reaction(
-              (_) => monero!.getMoneroWalletDetails(wallet).balance,
-              (MoneroBalance balance) => _onMoneroTransactionsUpdate(_wallet));
-
-      final _accountTransactions = _wallet.transactionHistory.transactions.values
-          .where((tx) =>
-      monero!.getTransactionInfoAccountId(tx) == monero!.getCurrentAccount(wallet).id)
-          .toList();
-
-      final sortedTransactions = [..._accountTransactions];
-      sortedTransactions.sort((a, b) => a.date.compareTo(b.date));
-
-      transactions = ObservableList.of(
-        sortedTransactions.map(
-              (transaction) => TransactionListItem(
-            transaction: transaction,
-            balanceViewModel: balanceViewModel,
-            appStore: appStore,
-            key: ValueKey('monero_transaction_history_item_${_historyKeyIndex++}_key'),
-          ),
-        ),
-      );
-    } else if (_wallet.type == WalletType.wownero) {
-      subname = wow.wownero!.getCurrentAccount(_wallet).label;
-
-      _onAccountChangeReaction = reaction(
-              (_) => wow.wownero!.getWowneroWalletDetails(wallet).account,
-              (Account account) => _onMoneroAccountChange(_wallet));
-
-      _onMoneroBalanceChangeReaction = reaction(
-              (_) => wow.wownero!.getWowneroWalletDetails(wallet).balance,
-              (wow.WowneroBalance balance) => _onMoneroTransactionsUpdate(_wallet));
-
-      final _accountTransactions = _wallet.transactionHistory.transactions.values
-          .where((tx) =>
-      wow.wownero!.getTransactionInfoAccountId(tx) ==
-          wow.wownero!.getCurrentAccount(wallet).id)
-          .toList();
-
-      final sortedTransactions = [..._accountTransactions];
-      sortedTransactions.sort((a, b) => a.date.compareTo(b.date));
-
-      transactions = ObservableList.of(
-        sortedTransactions.map(
-              (transaction) => TransactionListItem(
-            transaction: transaction,
-            balanceViewModel: balanceViewModel,
-            appStore: appStore,
-            key: ValueKey('wownero_transaction_history_item_${_historyKeyIndex++}_key'),
-          ),
-        ),
-      );
-    } else {
-      subname = "";
-      _reloadTransactions();
-    }
-
-    _setupBitcoinAccountChangeReaction(_wallet);
-
-    // TODO: nano sub-account generation is disabled:
-    // if (_wallet.type == WalletType.nano || _wallet.type == WalletType.banano) {
-    //   subname = nano!.getCurrentAccount(_wallet).label;
-    // }
-
+    subname = _accountLabel(_wallet);
+    _reloadTransactions();
+    _setupAccountChangeReaction(_wallet);
     _walletChangeDisposer?.reaction.dispose();
     _walletChangeDisposer = reaction((_) => appStore.wallet, (wallet) {
       accountListViewModel = accountListViewModelFactory();
@@ -212,7 +148,8 @@ abstract class DashboardViewModelBase with Store {
       resetLightningMode();
       _checkMweb();
       loadCardDesigns();
-      showDecredInfoCard = wallet?.type == WalletType.decred &&
+      showDecredInfoCard =
+          wallet?.type == WalletType.decred &&
           sharedPreferences.getBool(PreferencesKey.showDecredInfoCard) != false;
       loadSeedBackupReminder();
 
@@ -221,27 +158,31 @@ abstract class DashboardViewModelBase with Store {
     });
 
     _transactionDisposer?.reaction.dispose();
-    _transactionDisposer = reaction((_) {
-      final length = appStore.wallet!.transactionHistory.transactions.length;
-      if (length == 0) {
-        return 0;
-      }
-      int confirmations = 1;
-      if (![WalletType.solana, WalletType.tron].contains(wallet.type)) {
-        try {
-          confirmations =
-              appStore.wallet!.transactionHistory.transactions.values.first.confirmations +
-                  appStore.wallet!.transactionHistory.transactions.values.last.confirmations +
-                  1;
-        } catch (_) {}
-      } else {
-        final pendingCount = appStore.wallet!.transactionHistory.transactions.values
-            .where((item) => item.isPending)
-            .length;
-        confirmations = pendingCount + 1;
-      }
-      return length * confirmations;
-    }, _transactionDisposerCallback, delay: 300);
+    _transactionDisposer = reaction(
+      (_) {
+        final length = appStore.wallet!.transactionHistory.transactions.length;
+        if (length == 0) {
+          return 0;
+        }
+        int confirmations = 1;
+        if (![WalletType.solana, WalletType.tron].contains(wallet.type)) {
+          try {
+            confirmations =
+                appStore.wallet!.transactionHistory.transactions.values.first.confirmations +
+                appStore.wallet!.transactionHistory.transactions.values.last.confirmations +
+                1;
+          } catch (_) {}
+        } else {
+          final pendingCount = appStore.wallet!.transactionHistory.transactions.values
+              .where((item) => item.isPending)
+              .length;
+          confirmations = pendingCount + 1;
+        }
+        return length * confirmations;
+      },
+      _transactionDisposerCallback,
+      delay: 300,
+    );
 
     if (hasSilentPayments) {
       silentPaymentsScanningActive = bitcoin!.getScanningActive(wallet);
@@ -262,19 +203,104 @@ abstract class DashboardViewModelBase with Store {
   }
 
   void loadFilterItems() {
+    exchangeFilterItems = [
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.changeNow,
+        value: () => tradeFilterStore.displayChangeNow,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.changeNow),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.sideShift,
+        value: () => tradeFilterStore.displaySideShift,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.sideShift),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.simpleSwap,
+        value: () => tradeFilterStore.displaySimpleSwap,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.simpleSwap),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.trocador,
+        value: () => tradeFilterStore.displayTrocador,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.trocador),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.exolix,
+        value: () => tradeFilterStore.displayExolix,
+        onChanged: () => tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.exolix),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.chainflip,
+        value: () => tradeFilterStore.displayChainflip,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.chainflip),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.thorChain,
+        value: () => tradeFilterStore.displayThorChain,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.thorChain),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.whyNot,
+        value: () => tradeFilterStore.displayWhyNot,
+        onChanged: () => tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.whyNot),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.stealthEx,
+        value: () => tradeFilterStore.displayStealthEx,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.stealthEx),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.xoSwap,
+        value: () => tradeFilterStore.displayXOSwap,
+        onChanged: () => tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.xoSwap),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.swapTrade,
+        value: () => tradeFilterStore.displaySwapTrade,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.swapTrade),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.swapsXyz,
+        value: () => tradeFilterStore.displaySwapXyz,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.swapsXyz),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.nearIntents,
+        value: () => tradeFilterStore.displayNearIntents,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.nearIntents),
+      ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.jupiter,
+        value: () => tradeFilterStore.displayJupiter,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.jupiter),
+      ),
+    ];
     filterItems = [
       // FilterItem(
       //     value: () => transactionFilterStore.displayAll,
       //     caption: S.current.all_transactions,
       //     onChanged: transactionFilterStore.toggleAll),
       FilterItem(
-          value: () => transactionFilterStore.displayOutgoing,
-          caption: S.current.send,
-          onChanged: transactionFilterStore.toggleOutgoing),
+        value: () => transactionFilterStore.displayOutgoing,
+        caption: S.current.send,
+        onChanged: transactionFilterStore.toggleOutgoing,
+      ),
       FilterItem(
-          value: () => transactionFilterStore.displayIncoming,
-          caption: S.current.receive,
-          onChanged: transactionFilterStore.toggleIncoming),
+        value: () => transactionFilterStore.displayIncoming,
+        caption: S.current.receive,
+        onChanged: transactionFilterStore.toggleIncoming,
+      ),
       if (appStore.wallet!.type == WalletType.bitcoin)
         FilterItem(
           value: () => transactionFilterStore.displaySilentPayments,
@@ -282,113 +308,44 @@ abstract class DashboardViewModelBase with Store {
           onChanged: transactionFilterStore.toggleSilentPayments,
         ),
       SwapFilterItem(
-          enabledProviders: () => tradeFilterStore.enabledProvidersCount,
-          allEnabled: () => tradeFilterStore.displayAllTrades,
-          value: () => tradeFilterStore.enabledProvidersCount > 0,
-          onChanged: () => tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.all)),
+        enabledProviders: () => tradeFilterStore.enabledProvidersCount,
+        allEnabled: () => tradeFilterStore.displayAllTrades,
+        value: () => tradeFilterStore.enabledProvidersCount > 0,
+        onChanged: () => tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.all),
+      ),
       FilterItem(
-          value: () => orderFilterStore.displayCakePay,
-          caption: 'Cake Pay',
-          onChanged: () => orderFilterStore.toggleDisplayOrder(OrderProviderDescription.cakePay)),
-    ];
-    exchangeFilterItems = [
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.changeNow,
-          value: () => tradeFilterStore.displayChangeNow,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.changeNow)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.sideShift,
-          value: () => tradeFilterStore.displaySideShift,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.sideShift)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.simpleSwap,
-          value: () => tradeFilterStore.displaySimpleSwap,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.simpleSwap)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.trocador,
-          value: () => tradeFilterStore.displayTrocador,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.trocador)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.exolix,
-          value: () => tradeFilterStore.displayExolix,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.exolix)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.chainflip,
-          value: () => tradeFilterStore.displayChainflip,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.chainflip)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.thorChain,
-          value: () => tradeFilterStore.displayThorChain,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.thorChain)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.whyNot,
-          value: () => tradeFilterStore.displayWhyNot,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.whyNot)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.stealthEx,
-          value: () => tradeFilterStore.displayStealthEx,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.stealthEx)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.xoSwap,
-          value: () => tradeFilterStore.displayXOSwap,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.xoSwap)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.swapTrade,
-          value: () => tradeFilterStore.displaySwapTrade,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.swapTrade)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.swapsXyz,
-          value: () => tradeFilterStore.displaySwapXyz,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.swapsXyz)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.nearIntents,
-          value: () => tradeFilterStore.displayNearIntents,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.nearIntents)),
-      SwapProviderFilterItem(
-          providerDescription: ExchangeProviderDescription.jupiter,
-          value: () => tradeFilterStore.displayJupiter,
-          onChanged: () =>
-              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.jupiter)),
+        value: () => orderFilterStore.displayCakePay,
+        caption: 'Cake Pay',
+        onChanged: () => orderFilterStore.toggleDisplayOrder(OrderProviderDescription.cakePay),
+      ),
     ];
   }
 
   bool _isTransactionDisposerCallbackRunning = false;
 
   WalletIcon? getGroupIcon(WalletInfo walletInfo) => walletGroupService.getGroupIcon(walletInfo);
+
   String? getGroupName(WalletInfo walletInfo) => walletGroupService.getGroupName(walletInfo);
 
+  String _accountLabel(WalletBase wallet) => wallet is AccountWallet && wallet.hasAccountsSupport
+      ? wallet.currentWalletAccount.displayLabel
+      : "";
+
+  List<TransactionInfo> _currentAccountTransactions(WalletBase wallet) => wallet is AccountWallet
+      ? wallet.currentAccountTransactions
+      : wallet.transactionHistory.transactions.values.toList();
 
   @action
   void _reloadTransactions() {
-    if (wallet.type == WalletType.monero || wallet.type == WalletType.wownero) {
-      return; // Monero/Wownero transactions are handled separately
-    }
-
     transactions.clear();
     _historyKeyIndex = 0;
 
-    final filteredTransactions = wallet.type == WalletType.bitcoin
-        ? bitcoin!.getCurrentAccountBitcoinTransactions(wallet)
-        : wallet.transactionHistory.transactions.values.toList();
+    final filteredTransactions = _currentAccountTransactions(wallet);
     filteredTransactions.sort((a, b) => a.date.compareTo(b.date));
-
 
     transactions.addAll(
       filteredTransactions.map(
-            (transaction) => TransactionListItem(
+        (transaction) => TransactionListItem(
           transaction: transaction,
           balanceViewModel: balanceViewModel,
           appStore: appStore,
@@ -420,7 +377,7 @@ abstract class DashboardViewModelBase with Store {
       WalletType.wownero,
       WalletType.decred,
       WalletType.zcash,
-      WalletType.zano
+      WalletType.zano,
     ].contains(wallet.type)) {
       return true;
     }
@@ -458,34 +415,33 @@ abstract class DashboardViewModelBase with Store {
     }
   }
 
+  bool get _hasLightningCard => wallet.hasLightningSupport;
+
+  bool get _hasAccountCards => wallet is AccountWallet;
+
   List<int> get cardAccountIndices {
-    if (wallet.type == WalletType.monero) {
-      return monero!.getAccountList(wallet).accounts.map((account) => account.id).toList();
+    if (!_hasAccountCards) {
+      return const [-1];
     }
-    if (wallet.type == WalletType.wownero) {
-      return wow.wownero!.getAccountList(wallet).accounts.map((account) => account.id).toList();
-    }
-    if (wallet.type == WalletType.bitcoin) {
-      final accounts = accountListViewModel?.accounts;
-      return [
-        if (accounts == null || accounts.isEmpty) 0 else ...accounts.map((account) => account.id),
-        -2,
-      ];
-    }
-    return const [-1];
+    final wallet = this.wallet;
+    final accounts = wallet is AccountWallet ? wallet.walletAccounts : const <WalletAccount>[];
+    return [
+      if (accounts.isEmpty) 0 else ...accounts.map((account) => account.index),
+      if (_hasLightningCard) -2,
+    ];
   }
 
   @action
   Future<void> loadCardDesigns() async {
-    if (wallet.type == WalletType.bitcoin) {
-      await accountListViewModel?.reload();
-    }
     final accountIndices = cardAccountIndices;
     final settings = await BalanceCardStyleSettings.getAll(wallet.walletInfo.internalId);
-    if (wallet.type != WalletType.bitcoin && accountIndices.contains(0) &&
+    if (!_hasLightningCard &&
+        accountIndices.contains(0) &&
         !settings.any((setting) => setting.accountIndex == 0)) {
-      final primarySettings = settings.where((setting) => setting.accountIndex == -1)
-          .firstOrNull?.copyWith(accountIndex: 0);
+      final primarySettings = settings
+          .where((setting) => setting.accountIndex == -1)
+          .firstOrNull
+          ?.copyWith(accountIndex: 0);
       if (primarySettings != null) {
         await primarySettings.insert();
         settings.add(primarySettings);
@@ -498,10 +454,14 @@ abstract class DashboardViewModelBase with Store {
 
     cardDesigns
       ..clear()
-      ..addAll(accountIndices.map((accountIndex) => CardDesign.fromStyleSettings(
+      ..addAll(
+        accountIndices.map(
+          (accountIndex) => CardDesign.fromStyleSettings(
             settings.where((setting) => setting.accountIndex == accountIndex).firstOrNull,
             accountIndex == -2 ? CryptoCurrency.btcln : wallet.currency,
-          )));
+          ),
+        ),
+      );
     cardOrder = {
       for (int position = 0; position < layout.visible.length; position++)
         position: layout.visible[position],
@@ -510,10 +470,13 @@ abstract class DashboardViewModelBase with Store {
     if (layout.needsRepair) {
       await BalanceCardStyleSettings.setVisibleOrder(wallet.walletInfo.internalId, layout.orders);
     }
-    if (isMultiAccountsEnabled && !lightningMode && layout.visible.isNotEmpty &&
+    if (isMultiAccountsEnabled &&
+        !lightningMode &&
+        layout.visible.isNotEmpty &&
         !layout.visible.contains(accountListViewModel?.selectedAccount?.id)) {
       final visibleAccount = accountListViewModel?.accounts
-          .where((account) => account.id == layout.visible.last).firstOrNull;
+          .where((account) => account.id == layout.visible.last)
+          .firstOrNull;
       if (visibleAccount != null) {
         await accountListViewModel!.select(visibleAccount);
       }
@@ -521,16 +484,13 @@ abstract class DashboardViewModelBase with Store {
   }
 
   int get currentCardAccountIndex {
-    if (wallet.type == WalletType.monero) {
-      return monero!.getCurrentAccount(wallet).id;
+    if (!_hasAccountCards) {
+      return -1;
     }
-    if (wallet.type == WalletType.wownero) {
-      return wow.wownero!.getCurrentAccount(wallet).id;
+    if (_hasLightningCard && lightningMode) {
+      return -2;
     }
-    if (wallet.type == WalletType.bitcoin) {
-      return lightningMode ? -2 : wallet.walletInfo.currentAccountIndex;
-    }
-    return -1;
+    return wallet.currentAccountIndex;
   }
 
   CardDesign get currentCardDesign {
@@ -547,54 +507,50 @@ abstract class DashboardViewModelBase with Store {
     await Future.delayed(Duration.zero);
 
     try {
-      final currentAccountId = wallet.type == WalletType.monero
-          ? monero!.getCurrentAccount(wallet).id
-          : wallet.type == WalletType.wownero
-          ? wow.wownero!.getCurrentAccount(wallet).id
-          : null;
-
-      final allTxs = appStore.wallet!.transactionHistory.transactions.values;
-      final List<TransactionInfo> relevantTxs;
-
-      if (wallet.type == WalletType.monero) {
-        relevantTxs = allTxs
-            .where((tx) => monero!.getTransactionInfoAccountId(tx) == currentAccountId)
-            .toList();
-      } else if (wallet.type == WalletType.wownero) {
-        relevantTxs = allTxs
-            .where((tx) => wow.wownero!.getTransactionInfoAccountId(tx) == currentAccountId)
-            .toList();
-      } else if (wallet.type == WalletType.bitcoin) {
-        relevantTxs = bitcoin!.getCurrentAccountBitcoinTransactions(wallet);
-      } else {
-        relevantTxs = allTxs.toList();
-      }
-      // printV("Transaction disposer callback (relevantTxs: ${relevantTxs.length} current: ${transactions.length})");
+      final relevantTxs = _currentAccountTransactions(wallet);
 
       // TODO(malik) update this in a saner way during the vm refactor
       String _txIdentityString(String txHash, TransactionDirection direction) =>
           "${txHash}_$direction";
       String _txIdentityStringConfirmations(
-          String txHash, TransactionDirection direction, int confirmations, bool isPending) =>
-          "${txHash}_${direction}_${confirmations}_$isPending";
+        String txHash,
+        TransactionDirection direction,
+        int confirmations,
+        bool isPending,
+      ) => "${txHash}_${direction}_${confirmations}_$isPending";
 
       final existingKeys = transactions
-          .map((item) => _txIdentityStringConfirmations(
-          item.transaction.txHash,
-          item.transaction.direction,
-          item.transaction.confirmations,
-          item.transaction.isPending))
+          .map(
+            (item) => _txIdentityStringConfirmations(
+              item.transaction.txHash,
+              item.transaction.direction,
+              item.transaction.confirmations,
+              item.transaction.isPending,
+            ),
+          )
           .toSet();
 
       final newTransactions = relevantTxs
-          .where((tx) => !existingKeys.contains(_txIdentityStringConfirmations(
-          tx.txHash, tx.direction, tx.confirmations, tx.isPending)))
-          .map((tx) => TransactionListItem(
-        transaction: tx,
-        balanceViewModel: balanceViewModel,
-        appStore: appStore,
-        key: ValueKey('${wallet.type.name}_transaction_history_item_${_historyKeyIndex++}_key'),
-      ))
+          .where(
+            (tx) => !existingKeys.contains(
+              _txIdentityStringConfirmations(
+                tx.txHash,
+                tx.direction,
+                tx.confirmations,
+                tx.isPending,
+              ),
+            ),
+          )
+          .map(
+            (tx) => TransactionListItem(
+              transaction: tx,
+              balanceViewModel: balanceViewModel,
+              appStore: appStore,
+              key: ValueKey(
+                '${wallet.type.name}_transaction_history_item_${_historyKeyIndex++}_key',
+              ),
+            ),
+          )
           .toList();
 
       final newKeys = newTransactions
@@ -603,9 +559,7 @@ abstract class DashboardViewModelBase with Store {
 
       transactions.removeWhere((item) {
         if (wallet.type == WalletType.zcash) {
-          return newTransactions.any(
-                (n) => n.transaction.txHash == item.transaction.txHash,
-          );
+          return newTransactions.any((n) => n.transaction.txHash == item.transaction.txHash);
         }
         return newKeys.contains(
           _txIdentityString(item.transaction.txHash, item.transaction.direction),
@@ -763,7 +717,7 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get shouldShowBalanceHiddenMessage =>
       balanceDisplayMode == BalanceDisplayMode.hiddenBalance &&
-          appStore.settingsStore.balanceHideCounter < 10;
+      appStore.settingsStore.balanceHideCounter < 10;
 
   @computed
   List<OrderListItem> get orders =>
@@ -791,7 +745,8 @@ abstract class DashboardViewModelBase with Store {
     final _items = <ActionListItem>[];
 
     _items.addAll(
-        transactionFilterStore.filtered(transactions: [...transactions, ...anonpayTransactions]));
+      transactionFilterStore.filtered(transactions: [...transactions, ...anonpayTransactions]),
+    );
     _items.addAll(tradeFilterStore.filtered(trades: trades, wallet: wallet));
     _items.addAll(orderFilterStore.filtered(orders: orders, wallet: wallet));
 
@@ -805,8 +760,11 @@ abstract class DashboardViewModelBase with Store {
         }
       });
       _items.addAll(_payjoinTransactions);
-      _items.removeWhere((e) => (e is TransactionListItem &&
-          _payjoinTransactions.any((t) => t.session.txId == e.transaction.id)));
+      _items.removeWhere(
+        (e) =>
+            (e is TransactionListItem &&
+            _payjoinTransactions.any((t) => t.session.txId == e.transaction.id)),
+      );
     }
 
     return formattedItemsList(_items);
@@ -838,9 +796,7 @@ abstract class DashboardViewModelBase with Store {
   bool get hasRescan => wallet.hasRescan;
 
   @computed
-  bool get hasBackgroundSync => [
-    WalletType.monero,
-  ].contains(wallet.type);
+  bool get hasBackgroundSync => [WalletType.monero].contains(wallet.type);
 
   @computed
   bool get isMoneroViewOnly {
@@ -903,8 +859,8 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get hasSilentPayments =>
       wallet.type == WalletType.bitcoin &&
-          (bitcoin!.getWalletKeys(wallet)["privateKey"] ?? "").isNotEmpty &&
-          !wallet.isHardwareWallet;
+      (bitcoin!.getWalletKeys(wallet)["privateKey"] ?? "").isNotEmpty &&
+      !wallet.isHardwareWallet;
 
   @computed
   bool get showSilentPaymentsCard => hasSilentPayments && settingsStore.silentPaymentsCardDisplay;
@@ -951,8 +907,8 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get hasMweb =>
       wallet.type == WalletType.litecoin &&
-          (Platform.isIOS || Platform.isAndroid) &&
-          !wallet.isHardwareWallet;
+      (Platform.isIOS || Platform.isAndroid) &&
+      !wallet.isHardwareWallet;
 
   @computed
   bool get showMwebCard => hasMweb && settingsStore.mwebCardDisplay && !mwebEnabled;
@@ -996,7 +952,6 @@ abstract class DashboardViewModelBase with Store {
     wallet.walletInfo.isMultiAccountsEnabled = value;
     await wallet.walletInfo.save();
     isMultiAccountsEnabled = value;
-    await accountListViewModel?.reload();
     await loadCardDesigns();
 
     if (value) {
@@ -1006,8 +961,8 @@ abstract class DashboardViewModelBase with Store {
 
   @computed
   bool get hasBalance => wallet.balance.values.any(
-        (balance) =>
-    !balance.available.isZero ||
+    (balance) =>
+        !balance.available.isZero ||
         !balance.unavailable.isZero ||
         !(balance.secondAvailable?.isZero ?? true) ||
         !(balance.secondUnavailable?.isZero ?? true) ||
@@ -1020,9 +975,9 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get showPayjoinCard =>
       wallet.type == WalletType.bitcoin &&
-          settingsStore.showPayjoinCard &&
-          !settingsStore.usePayjoin &&
-          DeviceInfo.instance.isMobile;
+      settingsStore.showPayjoinCard &&
+      !settingsStore.usePayjoin &&
+      DeviceInfo.instance.isMobile;
 
   @observable
   bool backgroundSyncEnabled = false;
@@ -1065,7 +1020,9 @@ abstract class DashboardViewModelBase with Store {
       final resp = await Permission.notification.request();
       if (resp == PermissionStatus.denied) {
         throw const SystemPermissionException(
-            Permission.notification, "Notification permission denied");
+          Permission.notification,
+          "Notification permission denied",
+        );
       }
     }
     backgroundSyncNotificationsEnabled = value;
@@ -1159,14 +1116,16 @@ abstract class DashboardViewModelBase with Store {
   @action
   Future<void> disableBatteryOptimization() async {
     final resp = await FlutterDaemon().requestDisableBatteryOptimization();
-    unawaited((() async {
-      // android doesn't return if the permission was granted, so we need to poll it,
-      // minute should be enough for the fallback method (opening settings and changing the permission)
-      for (var i = 0; i < 4 * 60; i++) {
-        await Future.delayed(Duration(milliseconds: 250));
-        await isBatteryOptimizationEnabled();
-      }
-    })());
+    unawaited(
+      (() async {
+        // android doesn't return if the permission was granted, so we need to poll it,
+        // minute should be enough for the fallback method (opening settings and changing the permission)
+        for (var i = 0; i < 4 * 60; i++) {
+          await Future.delayed(Duration(milliseconds: 250));
+          await isBatteryOptimizationEnabled();
+        }
+      })(),
+    );
   }
 
   @action
@@ -1175,8 +1134,9 @@ abstract class DashboardViewModelBase with Store {
       disableBackgroundSync();
       return;
     }
-    final resp = await FlutterDaemon()
-        .startBackgroundSync(settingsStore.currentSyncMode.frequency.inMinutes);
+    final resp = await FlutterDaemon().startBackgroundSync(
+      settingsStore.currentSyncMode.frequency.inMinutes,
+    );
     printV("Background sync enabled: $resp");
     backgroundSyncEnabled = true;
   }
@@ -1196,7 +1156,8 @@ abstract class DashboardViewModelBase with Store {
     double spread = 0;
     if (!appStore.themeStore.currentTheme.isDark)
       spread = 0;
-    else if (appStore.themeStore.currentTheme.isDark) spread = 0;
+    else if (appStore.themeStore.currentTheme.isDark)
+      spread = 0;
     return spread;
   }
 
@@ -1205,7 +1166,8 @@ abstract class DashboardViewModelBase with Store {
     double blur = 0;
     if (!appStore.themeStore.currentTheme.isDark)
       blur = 0;
-    else if (appStore.themeStore.currentTheme.isDark) blur = 0;
+    else if (appStore.themeStore.currentTheme.isDark)
+      blur = 0;
     return blur;
   }
 
@@ -1280,7 +1242,6 @@ abstract class DashboardViewModelBase with Store {
 
   SettingsStore settingsStore;
 
-
   TradesStore tradesStore;
 
   OrdersStore ordersStore;
@@ -1329,8 +1290,6 @@ abstract class DashboardViewModelBase with Store {
   bool get isEnabledBulletinAction => !settingsStore.disableBulletin;
 
   ReactionDisposer? _onAccountChangeReaction;
-
-  ReactionDisposer? _onMoneroBalanceChangeReaction;
 
   ReactionDisposer? _transactionDisposer;
 
@@ -1413,15 +1372,12 @@ abstract class DashboardViewModelBase with Store {
   }
 
   Future<void> _selectPrimaryAccount() async {
-    if (wallet.type != WalletType.bitcoin) return;
-
-    final vm = accountListViewModel;
-    if (vm == null || vm.selectedAccount?.id == 0) return;
-
-    final primary = vm.accounts.where((a) => a.id == 0).firstOrNull;
-    if (primary != null) {
-      await vm.select(primary);
+    final wallet = this.wallet;
+    if (wallet is! AccountWallet || !wallet.hasAccountsSupport || wallet.currentAccountIndex == 0) {
+      return;
     }
+
+    await wallet.setCurrentAccount(0);
   }
 
   @action
@@ -1429,7 +1385,8 @@ abstract class DashboardViewModelBase with Store {
 
   @action
   void _onWalletChange(
-      WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>? wallet) {
+    WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>? wallet,
+  ) {
     _updateName();
     if (wallet == null) {
       return;
@@ -1440,159 +1397,75 @@ abstract class DashboardViewModelBase with Store {
 
     unawaited(walletGroupService.updateWalletGroups());
     isMultiAccountsEnabled =
-    isMultiAccountsEnabled =
         wallet.hasNativeAccounts || wallet.walletInfo.isMultiAccountsEnabled == true;
-
 
     _onAccountChangeReaction?.reaction.dispose();
     _onAccountChangeReaction = null;
     loadFilterItems();
 
-    if (wallet.type == WalletType.monero) {
-      subname = monero!.getCurrentAccount(wallet).label;
-
-      _onAccountChangeReaction?.reaction.dispose();
-      _onMoneroBalanceChangeReaction?.reaction.dispose();
-
-      _onAccountChangeReaction = reaction((_) => monero!.getMoneroWalletDetails(wallet).account,
-              (Account account) => _onMoneroAccountChange(wallet));
-
-      _onMoneroBalanceChangeReaction = reaction(
-              (_) => monero!.getMoneroWalletDetails(wallet).balance,
-              (MoneroBalance balance) => _onMoneroTransactionsUpdate(wallet));
-
-      _onMoneroTransactionsUpdate(wallet);
-    } else if (wallet.type == WalletType.wownero) {
-      subname = wow.wownero!.getCurrentAccount(wallet).label;
-
-      _onAccountChangeReaction?.reaction.dispose();
-      _onMoneroBalanceChangeReaction?.reaction.dispose();
-
-      _onAccountChangeReaction = reaction(
-              (_) => wow.wownero!.getWowneroWalletDetails(wallet).account,
-              (Account account) => _onMoneroAccountChange(wallet));
-
-      _onMoneroBalanceChangeReaction = reaction(
-              (_) => wow.wownero!.getWowneroWalletDetails(wallet).balance,
-              (wow.WowneroBalance balance) => _onMoneroTransactionsUpdate(wallet));
-
-      _onMoneroTransactionsUpdate(wallet);
-    } else {
-      // FIX-ME: Check for side effects
-      // subname = null;
-      subname = '';
-      _setupBitcoinAccountChangeReaction(wallet);
-      _reloadTransactions();
-    }
+    subname = _accountLabel(wallet);
+    _setupAccountChangeReaction(wallet);
+    _reloadTransactions();
 
     _transactionDisposer?.reaction.dispose();
 
     if (isEVMCompatibleChain(wallet.type)) {
       _chainChangeDisposer?.reaction.dispose();
-      _chainChangeDisposer = reaction((_) {
-        // Access selectedChainId through proxy to track chain changes
-        return evm!.getSelectedChainId(wallet);
-      }, (_) {
-        // When chain switches, reload transactions for the new chain
-        _reloadTransactions();
-      });
+      _chainChangeDisposer = reaction(
+        (_) {
+          // Access selectedChainId through proxy to track chain changes
+          return evm!.getSelectedChainId(wallet);
+        },
+        (_) {
+          // When chain switches, reload transactions for the new chain
+          _reloadTransactions();
+        },
+      );
     } else {
       _chainChangeDisposer?.reaction.dispose();
       _chainChangeDisposer = null;
     }
 
-    _transactionDisposer = reaction((_) {
-      final length = appStore.wallet!.transactionHistory.transactions.length;
-      if (length == 0) {
-        return 0;
-      }
-      int confirmations = 1;
-      if (![WalletType.solana, WalletType.tron].contains(wallet.type)) {
-        try {
-          confirmations =
-              appStore.wallet!.transactionHistory.transactions.values.first.confirmations +
-                  appStore.wallet!.transactionHistory.transactions.values.last.confirmations +
-                  1;
-        } catch (_) {}
-      } else {
-        final pendingCount = appStore.wallet!.transactionHistory.transactions.values
-            .where((item) => item.isPending)
-            .length;
-        confirmations = pendingCount + 1;
-      }
-      return length * confirmations;
-    }, _transactionDisposerCallback, delay: 300);
+    _transactionDisposer = reaction(
+      (_) {
+        final length = appStore.wallet!.transactionHistory.transactions.length;
+        if (length == 0) {
+          return 0;
+        }
+        int confirmations = 1;
+        if (![WalletType.solana, WalletType.tron].contains(wallet.type)) {
+          try {
+            confirmations =
+                appStore.wallet!.transactionHistory.transactions.values.first.confirmations +
+                appStore.wallet!.transactionHistory.transactions.values.last.confirmations +
+                1;
+          } catch (_) {}
+        } else {
+          final pendingCount = appStore.wallet!.transactionHistory.transactions.values
+              .where((item) => item.isPending)
+              .length;
+          confirmations = pendingCount + 1;
+        }
+        return length * confirmations;
+      },
+      _transactionDisposerCallback,
+      delay: 300,
+    );
   }
 
-  void _setupBitcoinAccountChangeReaction(WalletBase wallet) {
-    if (wallet.type != WalletType.bitcoin) {
+  void _setupAccountChangeReaction(WalletBase wallet) {
+    if (wallet is! AccountWallet || !wallet.hasAccountsSupport) {
       return;
     }
 
     _onAccountChangeReaction?.reaction.dispose();
     _onAccountChangeReaction = reaction(
-          (_) => accountListViewModel?.selectedAccount?.id,
-          (_) {
+      (_) => (wallet.currentAccountIndex, _accountLabel(wallet)),
+      (_) {
+        subname = _accountLabel(wallet);
         _reloadTransactions();
       },
-      fireImmediately: true,
     );
-  }
-
-  @action
-  void _onMoneroAccountChange(WalletBase wallet) {
-    if (wallet.type == WalletType.monero) {
-      subname = monero!.getCurrentAccount(wallet).label;
-    } else if (wallet.type == WalletType.wownero) {
-      subname = wow.wownero!.getCurrentAccount(wallet).label;
-    }
-    _onMoneroTransactionsUpdate(wallet);
-  }
-
-  @action
-  void _onMoneroTransactionsUpdate(WalletBase wallet) {
-    transactions.clear();
-    _historyKeyIndex = 0;
-    if (wallet.type == WalletType.monero) {
-      final _accountTransactions = monero!
-          .getTransactionHistory(wallet)
-          .transactions
-          .values
-          .where((tx) =>
-      monero!.getTransactionInfoAccountId(tx) == monero!.getCurrentAccount(wallet).id)
-          .toList();
-
-      transactions.addAll(
-        _accountTransactions.map(
-              (transaction) => TransactionListItem(
-            transaction: transaction,
-            balanceViewModel: balanceViewModel,
-            appStore: appStore,
-            key: ValueKey('monero_transaction_history_item_${_historyKeyIndex++}_key'),
-          ),
-        ),
-      );
-    } else if (wallet.type == WalletType.wownero) {
-      final _accountTransactions = wow.wownero!
-          .getTransactionHistory(wallet)
-          .transactions
-          .values
-          .where((tx) =>
-      wow.wownero!.getTransactionInfoAccountId(tx) ==
-          wow.wownero!.getCurrentAccount(wallet).id)
-          .toList();
-
-      transactions.addAll(
-        _accountTransactions.map(
-              (transaction) => TransactionListItem(
-            transaction: transaction,
-            balanceViewModel: balanceViewModel,
-            appStore: appStore,
-            key: ValueKey('wownero_transaction_history_item_${_historyKeyIndex++}_key'),
-          ),
-        ),
-      );
-    }
   }
 
   @action
@@ -1626,27 +1499,33 @@ abstract class DashboardViewModelBase with Store {
     }
     settingsStore.currentBuiltinTor = value;
     if (value) {
-      unawaited(ensureTorStarted(context: context).then((_) async {
-        if (settingsStore.currentBuiltinTor == false)
-          return; // return when tor got disabled in the meantime;
-        int? chainId;
-        if (isEVMWallet) {
-          chainId = evm!.getSelectedChainId(wallet);
-        }
-        await wallet.connectToNode(
-            node: appStore.settingsStore.getCurrentNode(wallet.type, chainId: chainId));
-      }));
+      unawaited(
+        ensureTorStarted(context: context).then((_) async {
+          if (settingsStore.currentBuiltinTor == false)
+            return; // return when tor got disabled in the meantime;
+          int? chainId;
+          if (isEVMWallet) {
+            chainId = evm!.getSelectedChainId(wallet);
+          }
+          await wallet.connectToNode(
+            node: appStore.settingsStore.getCurrentNode(wallet.type, chainId: chainId),
+          );
+        }),
+      );
     } else {
-      unawaited(ensureTorStopped(context: context).then((_) async {
-        if (settingsStore.currentBuiltinTor == true)
-          return; // return when tor got enabled in the meantime;
-        int? chainId;
-        if (isEVMWallet) {
-          chainId = evm!.getSelectedChainId(wallet);
-        }
-        await wallet.connectToNode(
-            node: appStore.settingsStore.getCurrentNode(wallet.type, chainId: chainId));
-      }));
+      unawaited(
+        ensureTorStopped(context: context).then((_) async {
+          if (settingsStore.currentBuiltinTor == true)
+            return; // return when tor got enabled in the meantime;
+          int? chainId;
+          if (isEVMWallet) {
+            chainId = evm!.getSelectedChainId(wallet);
+          }
+          await wallet.connectToNode(
+            node: appStore.settingsStore.getCurrentNode(wallet.type, chainId: chainId),
+          );
+        }),
+      );
     }
   }
 
@@ -1663,8 +1542,9 @@ abstract class DashboardViewModelBase with Store {
 
   Future<List<String>> checkAffectedWallets() async {
     try {
-      final vulnerableSeedsString = await rootBundle
-          .loadString('assets/text/cakewallet_weak_bitcoin_seeds_hashed_sorted_version1.txt');
+      final vulnerableSeedsString = await rootBundle.loadString(
+        'assets/text/cakewallet_weak_bitcoin_seeds_hashed_sorted_version1.txt',
+      );
       final vulnerableSeeds = vulnerableSeedsString.split("\n");
 
       List<String> affectedWallets = [];
@@ -1714,11 +1594,9 @@ abstract class DashboardViewModelBase with Store {
     try {
       if (isEnabledBulletinAction) {
         final res = await ProxyWrapper().get(
-          clearnetUri: Uri.https(
-            "service-api.cakewallet.com",
-            "/v1/active-notices",
-            {'key': secrets.fiatApiKey},
-          ),
+          clearnetUri: Uri.https("service-api.cakewallet.com", "/v1/active-notices", {
+            'key': secrets.fiatApiKey,
+          }),
           onionUri: Uri.http(
             "jpirgl4lrwzjgdqj2nsv3g7twhp2efzty5d3cnypktyczzqfc5qcwwyd.onion",
             "/v1/active-notices",
@@ -1764,15 +1642,14 @@ abstract class DashboardViewModelBase with Store {
     reconnect();
   }
 
-
-  static const walletTypesToBeRemoved = [
-    WalletType.zano,
-  ];
+  static const walletTypesToBeRemoved = [WalletType.zano];
 
   Future<bool> shouldShowRemovalPopup() async {
-    final show = (await WalletInfo.getAll()).any((item) =>
-    walletTypesToBeRemoved.contains(item.type) &&
-        !(sharedPreferences.getBool(PreferencesKey.deprecationPopupViewed(item.type)) ?? false),);
+    final show = (await WalletInfo.getAll()).any(
+      (item) =>
+          walletTypesToBeRemoved.contains(item.type) &&
+          !(sharedPreferences.getBool(PreferencesKey.deprecationPopupViewed(item.type)) ?? false),
+    );
     for (final type in walletTypesToBeRemoved) {
       await sharedPreferences.setBool(PreferencesKey.deprecationPopupViewed(type), true);
     }
