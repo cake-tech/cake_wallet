@@ -1013,8 +1013,7 @@ abstract class ElectrumWalletBase
         final response = await ProxyWrapper()
             .get(
               clearnetUri: Uri.parse("$cakeMempoolSpaceUrl/api/v1/fees/recommended"),
-              onionUri: Uri.parse(
-                  "http://cakememcninjdqbaub3tp2iswuigxqtdoevnpgzkolmy4gvhrrsub3yd.onion/api/v1/fees/recommended"),
+              onionUri: Uri.parse("$mempoolSpaceOnionUrl/api/v1/fees/recommended"),
             )
             .timeout(Duration(seconds: 15));
 
@@ -2779,6 +2778,9 @@ abstract class ElectrumWalletBase
                 clearnetUri: Uri.parse(
                   "$cakeMempoolSpaceUrl/api/block-height/$height",
                 ),
+                onionUri: Uri.parse(
+                  "$mempoolSpaceOnionUrl/api/block-height/$height",
+                ),
               )
               .timeout(Duration(seconds: 15));
 
@@ -2788,6 +2790,9 @@ abstract class ElectrumWalletBase
                 .get(
                   clearnetUri: Uri.parse(
                     "$cakeMempoolSpaceUrl/api/v1/block/$blockHashStr",
+                  ),
+                  onionUri: Uri.parse(
+                    "$mempoolSpaceOnionUrl/api/v1/block/$blockHashStr",
                   ),
                 )
                 .timeout(Duration(seconds: 15));
@@ -3818,6 +3823,9 @@ abstract class ElectrumWalletBase
               clearnetUri: Uri.parse(
                 '$cakeMempoolSpaceUrl/api/block-height/$h',
               ),
+              onionUri: Uri.parse(
+                '$mempoolSpaceOnionUrl/api/block-height/$h',
+              ),
             )
             .timeout(const Duration(seconds: 15));
 
@@ -3830,6 +3838,9 @@ abstract class ElectrumWalletBase
             .get(
               clearnetUri: Uri.parse(
                 '$cakeMempoolSpaceUrl/api/v1/block/$blockHash',
+              ),
+              onionUri: Uri.parse(
+                '$mempoolSpaceOnionUrl/api/v1/block/$blockHash',
               ),
             )
             .timeout(const Duration(seconds: 15));
@@ -4950,12 +4961,18 @@ Future<void> _handleScanSilentPayments(ScanData scanData) async {
                         clearnetUri: Uri.parse(
                           "$cakeMempoolSpaceUrl/api/block-height/$tweakHeight",
                         ),
+                        onionUri: Uri.parse(
+                          "$mempoolSpaceOnionUrl/api/block-height/$tweakHeight",
+                        ),
                       )
                       .timeout(Duration(seconds: 15));
                   final blockResponse = await ProxyWrapper()
                       .get(
                         clearnetUri: Uri.parse(
                           "$cakeMempoolSpaceUrl/api/v1/block/${tweakBlockHash.body}",
+                        ),
+                        onionUri: Uri.parse(
+                          "$mempoolSpaceOnionUrl/api/v1/block/${tweakBlockHash.body}",
                         ),
                       )
                       .timeout(Duration(seconds: 15));

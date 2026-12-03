@@ -126,16 +126,14 @@ const bitcoinDates = {
 };
 
 Future<int> getBitcoinHeightByDateAPI({required DateTime date}) async {
-  final req = await ProxyWrapper()
-      .getHttpClient()
-      .getUrl(
-        Uri.parse(
-          "$cakeMempoolSpaceUrl/api/v1/mining/blocks/timestamp/${(date.millisecondsSinceEpoch / 1000).round()}",
-        ),
+  final path = "/api/v1/mining/blocks/timestamp/${(date.millisecondsSinceEpoch / 1000).round()}";
+  final response = await ProxyWrapper()
+      .get(
+        clearnetUri: Uri.parse("$cakeMempoolSpaceUrl$path"),
+        onionUri: Uri.parse("$mempoolSpaceOnionUrl$path"),
       )
       .timeout(const Duration(seconds: 15));
-  final response = await req.close();
-  final stringResponse = await response.transform(utf8.decoder).join();
+  final stringResponse = response.body;
 
   return jsonDecode(stringResponse)['height'] as int;
 }
