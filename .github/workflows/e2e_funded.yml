@@ -172,6 +172,7 @@ jobs:
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
           GLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          NOWNODES_API_KEY: ${{ secrets.NOWNODES_API_KEY }}
           E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
           E2E_SECRET_SEED_ZEC: ${{ secrets.E2E_SECRET_SEED_ZEC }}
           E2E_SECRET_SEED_LTC: ${{ secrets.E2E_SECRET_SEED_LTC }}
@@ -205,6 +206,7 @@ jobs:
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
           GLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          NOWNODES_API_KEY: ${{ secrets.NOWNODES_API_KEY }}
           E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
           E2E_SECRET_SEED_ZEC: ${{ secrets.E2E_SECRET_SEED_ZEC }}
           E2E_SECRET_SEED_LTC: ${{ secrets.E2E_SECRET_SEED_LTC }}
