@@ -1,4 +1,5 @@
 import "package:cake_wallet/new-ui/entries/omnichain_wallet/wallet_icon.dart";
+import "package:cw_core/enumerable_item.dart";
 import 'package:cw_core/wallet_type.dart';
 
 sealed class OmniChainWalletEvent {}
@@ -55,6 +56,12 @@ class OmniChainWalletPassphraseChanged extends OmniChainWalletEvent {
 }
 
 class OmniChainWalletCredentialsSubmitted extends OmniChainWalletEvent {}
+
+class OmniChainWalletSeedTypeChanged extends OmniChainWalletEvent {
+  OmniChainWalletSeedTypeChanged(this.seedType);
+
+  final EnumerableItem<int> seedType;
+}
 
 // ---- Step 3: summary ----
 

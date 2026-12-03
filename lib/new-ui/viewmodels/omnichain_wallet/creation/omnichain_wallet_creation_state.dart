@@ -1,5 +1,6 @@
 import "package:cake_wallet/new-ui/entries/omnichain_wallet/wallet_icon.dart";
 import "package:cake_wallet/zcash/zcash_network_type.dart";
+import "package:cw_core/enumerable_item.dart";
 import "package:cw_core/wallet_type.dart";
 
 const Object _noChange = Object();
@@ -61,6 +62,7 @@ class WalletCreationCustomization extends WalletCreationState {
     this.providedPassphrase,
     this.useTestnet = false,
     this.zcashNetwork = ZcashNetworkType.mainnet,
+    this.seedType,
   });
 
   final Set<WalletType> selectedTypes;
@@ -70,6 +72,7 @@ class WalletCreationCustomization extends WalletCreationState {
   final String? providedPassphrase;
   final bool useTestnet;
   final int zcashNetwork;
+  final EnumerableItem<int>? seedType;
 
   bool get canContinue => groupName.trim().isNotEmpty && groupNameError == null;
 
@@ -82,6 +85,7 @@ class WalletCreationCustomization extends WalletCreationState {
     Object? providedPassphrase = _noChange,
     bool? useTestnet,
     int? zcashNetwork,
+    Object? seedType = _noChange,
   }) => WalletCreationCustomization(
     selectedTypes: selectedTypes,
     groupName: groupName ?? this.groupName,
@@ -92,6 +96,7 @@ class WalletCreationCustomization extends WalletCreationState {
     providedPassphrase == _noChange ? this.providedPassphrase : providedPassphrase as String?,
     useTestnet: useTestnet ?? this.useTestnet,
     zcashNetwork: zcashNetwork ?? this.zcashNetwork,
+    seedType: seedType == _noChange ? this.seedType : seedType as EnumerableItem<int>?,
   );
 }
 
@@ -104,6 +109,7 @@ class WalletCreationSummary extends WalletCreationState {
     this.providedPassphrase,
     this.useTestnet = false,
     this.zcashNetwork = ZcashNetworkType.mainnet,
+    this.seedType,
   });
 
   final Set<WalletType> selectedTypes;
@@ -112,6 +118,7 @@ class WalletCreationSummary extends WalletCreationState {
   final String? providedPassphrase;
   final bool useTestnet;
   final int zcashNetwork;
+  final EnumerableItem<int>? seedType;
 }
 
 /// Step 4 — the user picks the initial network to open.
@@ -125,6 +132,7 @@ class WalletCreationOpeningNetwork extends WalletCreationState {
     this.providedPassphrase,
     this.useTestnet = false,
     this.zcashNetwork = ZcashNetworkType.mainnet,
+    this.seedType,
   });
 
   final Set<WalletType> selectedTypes;
@@ -135,6 +143,7 @@ class WalletCreationOpeningNetwork extends WalletCreationState {
   final String? providedPassphrase;
   final bool useTestnet;
   final int zcashNetwork;
+  final EnumerableItem<int>? seedType;
 
   bool get canCreate => primaryType != null;
 
@@ -150,6 +159,7 @@ class WalletCreationOpeningNetwork extends WalletCreationState {
     providedPassphrase: providedPassphrase,
     useTestnet: useTestnet,
     zcashNetwork: zcashNetwork,
+    seedType: seedType,
   );
 }
 

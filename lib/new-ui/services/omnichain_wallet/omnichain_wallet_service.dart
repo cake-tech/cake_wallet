@@ -83,8 +83,15 @@ class OmniChainWalletCreationService {
 
       dynamic options;
 
+      final seedType = request.seedType;
+
       // default options for monero
-      if (primaryType == WalletType.monero) options = defaultMoneroOptions;
+      if (primaryType == WalletType.monero) {
+        options = [
+          defaultSeedLanguage,
+          seedType is MoneroSeedType ? seedType : MoneroSeedType.bip39,
+        ];
+      }
 
       final groupId = const Uuid().v4();
       await walletManager.createWalletGroup(groupId);
@@ -100,6 +107,8 @@ class OmniChainWalletCreationService {
         useTestnet: request.useTestnet,
         zcashNetwork: request.zcashNetwork,
         passphrase: request.passphrase,
+        bitcoinSeedType: seedType is BitcoinSeedType ? seedType : BitcoinSeedType.bip39,
+        nanoSeedType: seedType is NanoSeedType ? seedType : NanoSeedType.bip39,
       );
 
       final wallet = appStore.wallet;
@@ -221,6 +230,8 @@ class OmniChainWalletCreationService {
     String? passphrase,
     int? walletInfoIdOverride,
     String? groupId,
+    BitcoinSeedType bitcoinSeedType = BitcoinSeedType.bip39,
+    NanoSeedType nanoSeedType = NanoSeedType.bip39,
   }) async {
     final newArgs =
     NewWalletArguments(type: type, mnemonic: mnemonic, isChildWallet: isChildWallet);
@@ -231,6 +242,8 @@ class OmniChainWalletCreationService {
     walletNewVM.toggleUseTestnet(useTestnet);
     walletNewVM.setZcashNetwork(zcashNetwork);
     walletNewVM.seedSettingsViewModel.setPassphrase(passphrase);
+    walletNewVM.seedSettingsViewModel.setBitcoinSeedType(bitcoinSeedType);
+    walletNewVM.seedSettingsViewModel.setNanoSeedType(nanoSeedType);
     await walletNewVM.create(
       options: options,
       makeCurrent: makeCurrent,

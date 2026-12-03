@@ -222,6 +222,10 @@ class _WalletCreationDetailsPageBodyState extends State<WalletCreationDetailsPag
             isChildWallet: false,
             onPassphraseSaved: (String? passphrase) =>
                 bloc.add(OmniChainWalletPassphraseChanged(passphrase)),
+            seedType: state.isSingleNetwork ? state.seedType : null,
+            onSeedTypeChanged: state.isSingleNetwork && state.seedType != null
+                ? (seedType) => bloc.add(OmniChainWalletSeedTypeChanged(seedType))
+                : null,
           );
         },
         child: Padding(

@@ -126,9 +126,18 @@ class _TopBarState extends State<TopBar> {
 
         final isHeavySyncing = syncBar.showsFullBar;
 
-        final Widget leading = ChainIcon(
-          iconPath: getNetworkIconForWalletListItem(dashboardViewModel.wallet.type),
-          openChainSelection: widget.openChainSelection,
+        final walletInfo = dashboardViewModel.wallet.walletInfo;
+        final groupService = dashboardViewModel.walletGroupService;
+        final iconPath = getNetworkIconForWalletListItem(dashboardViewModel.wallet.type);
+
+        final Widget leading = StreamBuilder<bool>(
+          stream: groupService.watchCanManageNetworks(walletInfo),
+          initialData: groupService.canManageNetworks(walletInfo),
+          builder: (_, snapshot) => ChainIcon(
+            iconPath: iconPath,
+            openChainSelection: widget.openChainSelection,
+            isEnabled: snapshot.data ?? false,
+          ),
         );
 
         final walletInfoBar = WalletInfoBar(

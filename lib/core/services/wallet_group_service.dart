@@ -42,6 +42,12 @@ class WalletGroupService {
 
   WalletIcon? getGroupIcon(WalletInfo walletInfo) => _persistedGroupOf(walletInfo)?.displayIcon;
 
+  bool canManageNetworks(WalletInfo walletInfo) =>
+      _find(resolveGroupKey(walletInfo))?.canManageNetworks ?? false;
+
+  Stream<bool> watchCanManageNetworks(WalletInfo walletInfo) =>
+      watch().map((_) => canManageNetworks(walletInfo)).distinct();
+
   Future<void> createWalletGroup(String groupId, {String? name, WalletIcon? icon}) =>
       WalletGroupDbEntry.external(
         id: groupId,

@@ -20,6 +20,7 @@ import 'package:cake_wallet/view_model/node_list/node_create_or_edit_view_model.
 import 'package:cake_wallet/view_model/seed_settings_view_model.dart';
 import 'package:cake_wallet/view_model/settings/choices_list_item.dart';
 import 'package:cw_core/wallet_type.dart';
+import 'package:cw_core/enumerable_item.dart';
 import 'package:cake_wallet/zcash/zcash_network_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -77,6 +78,8 @@ class AdvancedPrivacySettingsBody extends StatefulWidget {
     this.nodeViewModel,
     this.seedTypeViewModel, {
     this.onPassphraseSaved,
+    this.seedType,
+    this.onSeedTypeChanged,
     super.key,
   });
 
@@ -93,6 +96,9 @@ class AdvancedPrivacySettingsBody extends StatefulWidget {
 
   final void Function(String? passphrase)? onPassphraseSaved;
 
+  final EnumerableItem<int>? seedType;
+  final void Function(EnumerableItem<int> seedType)? onSeedTypeChanged;
+
   @override
   State<AdvancedPrivacySettingsBody> createState() => _AdvancedPrivacySettingsBodyState();
 }
@@ -104,11 +110,28 @@ class _AdvancedPrivacySettingsBodyState extends State<AdvancedPrivacySettingsBod
   final _passphraseFormKey = GlobalKey<FormState>();
   bool? testnetValue;
   int? zcashNetworkValue;
+  EnumerableItem<int>? seedTypeValue;
 
   bool obscurePassphrase = true;
 
+  T _selectedSeedType<T extends EnumerableItem<int>>(T fromSettings) {
+    final value = seedTypeValue;
+    return widget.onSeedTypeChanged != null && value is T ? value : fromSettings;
+  }
+
+  void _selectSeedType<T extends EnumerableItem<int>>(T type, void Function(T) setInSettings) {
+    final onSeedTypeChanged = widget.onSeedTypeChanged;
+    if (onSeedTypeChanged == null) {
+      setInSettings(type);
+      return;
+    }
+    setState(() => seedTypeValue = type);
+    onSeedTypeChanged(type);
+  }
+
   @override
   void initState() {
+    seedTypeValue = widget.seedType;
     passphraseController.text = widget.seedTypeViewModel.passphrase ?? '';
     confirmPassphraseController.text = widget.seedTypeViewModel.passphrase ?? '';
 
@@ -162,8 +185,9 @@ class _AdvancedPrivacySettingsBodyState extends State<AdvancedPrivacySettingsBod
                   ChoicesListItem<MoneroSeedType>(
                     title: S.current.seedtype,
                     items: MoneroSeedType.all,
-                    selectedItem: widget.seedTypeViewModel.moneroSeedType,
-                    onItemSelected: widget.seedTypeViewModel.setMoneroSeedType,
+                    selectedItem: _selectedSeedType(widget.seedTypeViewModel.moneroSeedType),
+                    onItemSelected: (type) =>
+                        _selectSeedType(type, widget.seedTypeViewModel.setMoneroSeedType),
                     displayItem: (seedType) => seedType.shortTitle ?? seedType.toString(),
                   ),
                 )),
@@ -172,12 +196,12 @@ class _AdvancedPrivacySettingsBodyState extends State<AdvancedPrivacySettingsBod
                   ChoicesListItem<BitcoinSeedType>(
                     title: S.current.seedtype,
                     items: BitcoinSeedType.all,
-                    selectedItem: widget.seedTypeViewModel.bitcoinSeedType,
+                    selectedItem: _selectedSeedType(widget.seedTypeViewModel.bitcoinSeedType),
                     onItemSelected: (type) {
                       if (widget.isChildWallet && type != BitcoinSeedType.bip39) {
                         showAlertForSelectingNonBIP39DerivationTypeForChildWallets();
                       } else {
-                        widget.seedTypeViewModel.setBitcoinSeedType(type);
+                        _selectSeedType(type, widget.seedTypeViewModel.setBitcoinSeedType);
                       }
                     },
                   ),
@@ -187,12 +211,12 @@ class _AdvancedPrivacySettingsBodyState extends State<AdvancedPrivacySettingsBod
                   ChoicesListItem<NanoSeedType>(
                     title: S.current.seedtype,
                     items: NanoSeedType.all,
-                    selectedItem: widget.seedTypeViewModel.nanoSeedType,
+                    selectedItem: _selectedSeedType(widget.seedTypeViewModel.nanoSeedType),
                     onItemSelected: (type) {
                       if (widget.isChildWallet && type != NanoSeedType.bip39) {
                         showAlertForSelectingNonBIP39DerivationTypeForChildWallets();
                       } else {
-                        widget.seedTypeViewModel.setNanoSeedType(type);
+                        _selectSeedType(type, widget.seedTypeViewModel.setNanoSeedType);
                       }
                     },
                   ),

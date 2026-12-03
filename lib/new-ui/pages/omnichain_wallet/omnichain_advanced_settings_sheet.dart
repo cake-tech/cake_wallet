@@ -5,6 +5,7 @@ import "package:cake_wallet/src/screens/new_wallet/advanced_privacy_settings_pag
 import "package:cake_wallet/view_model/advanced_privacy_settings_view_model.dart";
 import "package:cake_wallet/view_model/node_list/node_create_or_edit_view_model.dart";
 import "package:cake_wallet/view_model/seed_settings_view_model.dart";
+import "package:cw_core/enumerable_item.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
@@ -21,6 +22,8 @@ class OmniChainAdvancedSettingsSheet extends StatelessWidget {
     required this.nodeViewModel,
     required this.seedSettingsViewModel,
     this.onPassphraseSaved,
+    this.seedType,
+    this.onSeedTypeChanged,
     super.key,
   });
 
@@ -34,6 +37,8 @@ class OmniChainAdvancedSettingsSheet extends StatelessWidget {
   final NodeCreateOrEditViewModel nodeViewModel;
   final SeedSettingsViewModel seedSettingsViewModel;
   final void Function(String? passphrase)? onPassphraseSaved;
+  final EnumerableItem<int>? seedType;
+  final void Function(EnumerableItem<int> seedType)? onSeedTypeChanged;
 
   static Future<void> show(
     BuildContext context, {
@@ -45,6 +50,8 @@ class OmniChainAdvancedSettingsSheet extends StatelessWidget {
     bool isFromRestore = false,
     bool isChildWallet = false,
     void Function(String? passphrase)? onPassphraseSaved,
+    EnumerableItem<int>? seedType,
+    void Function(EnumerableItem<int> seedType)? onSeedTypeChanged,
   }) {
     final viewModelParam = {
       "type": types.length == 1 ? types.first : WalletType.none,
@@ -67,6 +74,8 @@ class OmniChainAdvancedSettingsSheet extends StatelessWidget {
           nodeViewModel: getIt.get<NodeCreateOrEditViewModel>(param1: viewModelParam),
           seedSettingsViewModel: getIt.get<SeedSettingsViewModel>(),
           onPassphraseSaved: onPassphraseSaved,
+          seedType: seedType,
+          onSeedTypeChanged: onSeedTypeChanged,
         ),
       ),
     );
@@ -96,6 +105,8 @@ class OmniChainAdvancedSettingsSheet extends StatelessWidget {
                 nodeViewModel,
                 seedSettingsViewModel,
                 onPassphraseSaved: onPassphraseSaved,
+                seedType: seedType,
+                onSeedTypeChanged: onSeedTypeChanged,
               ),
             ),
           ],

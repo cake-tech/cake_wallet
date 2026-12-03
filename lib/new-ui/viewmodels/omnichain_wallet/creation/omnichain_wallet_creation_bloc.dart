@@ -1,11 +1,13 @@
 import "package:bloc/bloc.dart";
 import "package:cake_wallet/core/wallet_name_validator.dart";
+import "package:cake_wallet/entities/seed_type.dart";
 import "package:cake_wallet/new-ui/entries/omnichain_wallet/omnichain_create_group_request.dart";
 import "package:cake_wallet/new-ui/entries/omnichain_wallet/wallet_icon.dart";
 import "package:cake_wallet/new-ui/services/omnichain_wallet/omnichain_wallet_service.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_event.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_state.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/enumerable_item.dart";
 import "package:cw_core/generate_name.dart";
 import "package:cw_core/wallet_type.dart";
 
@@ -27,6 +29,7 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
     on<OmniChainWalletZcashNetworkChanged>(_onZcashNetworkChanged);
     on<OmniChainWalletPassphraseChanged>(_onPassphraseChanged);
     on<OmniChainWalletCredentialsSubmitted>(_onCredentialsSubmitted);
+    on<OmniChainWalletSeedTypeChanged>(_onSeedTypeChanged);
     on<OmniChainWalletSummaryConfirmed>(_onSummaryConfirmed);
     on<OmniChainWalletPrimaryTypeSelected>(_onPrimaryTypeSelected);
     on<OmniChainWalletGroupCreateRequested>(_onGroupCreateRequested);
@@ -97,8 +100,23 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
               backgroundEnabled: false,
             )
           : WalletIcon.defaultIcon,
+      seedType: selectedTypes.length == 1 ? _defaultSeedType(selectedTypes.first) : null,
     ));
   }
+
+  static EnumerableItem<int>? _defaultSeedType(WalletType type) => switch (type) {
+    .monero => MoneroSeedType.bip39,
+    .bitcoin || .litecoin => BitcoinSeedType.bip39,
+    .nano => NanoSeedType.bip39,
+    _ => null,
+  };
+
+  static bool _isSeedTypeFor(WalletType type, EnumerableItem<int> seedType) => switch (type) {
+    .monero => seedType is MoneroSeedType && seedType != MoneroSeedType.wowneroSeed,
+    .bitcoin || .litecoin => seedType is BitcoinSeedType,
+    .nano => seedType is NanoSeedType,
+    _ => false,
+  };
 
   /// Restores the chain-selection step (e.g. when the user navigates back
   /// events are only handled while the bloc is in [WalletCreationChainSelection].
@@ -178,7 +196,19 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       providedPassphrase: current.providedPassphrase,
       useTestnet: current.useTestnet,
       zcashNetwork: current.zcashNetwork,
+      seedType: current.seedType,
     ));
+  }
+
+  void _onSeedTypeChanged(
+      OmniChainWalletSeedTypeChanged event,
+      Emitter<WalletCreationState> emit,
+      ) {
+    final current = state;
+    if (current is! WalletCreationCustomization || !current.isSingleNetwork) return;
+    if (!_isSeedTypeFor(current.selectedTypes.first, event.seedType)) return;
+
+    emit(current.copyWith(seedType: event.seedType));
   }
 
   void _onTestnetToggled(
@@ -230,6 +260,7 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       providedPassphrase: current.providedPassphrase,
       useTestnet: current.useTestnet,
       zcashNetwork: current.zcashNetwork,
+      seedType: current.seedType,
     ));
 
     if (singleType != null) {
@@ -267,6 +298,7 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
           walletIcon: current.walletIcon,
           useTestnet: current.useTestnet,
           zcashNetwork: current.zcashNetwork,
+          seedType: current.seedType,
         ),
       );
 
