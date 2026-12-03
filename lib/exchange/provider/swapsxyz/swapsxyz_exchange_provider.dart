@@ -451,7 +451,6 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
   }
 
   /// Swaps.xyz counts in the token's on-chain decimals, which aren't always Cake's
-  /// (AVAX is 9 in Cake, 18 on the C-chain)
   int _chainDecimals(CryptoCurrency currency, SwapsXyzChain chain) =>
       _tokensCache[chain.chainId]
           ?.firstWhereOrNull((t) => t.symbol == _normalizeCakeNativeTokenName(currency.title))
