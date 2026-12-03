@@ -58,7 +58,7 @@ class BitcoinWalletService extends WalletService<
       case DerivationType.bip39:
         final strength = credentials.seedPhraseLength == 24 ? 256 : 128;
 
-        mnemonic = credentials.mnemonic ?? await MnemonicBip39.generate(strength: strength);
+        mnemonic = credentials.mnemonic ?? MnemonicBip39.generate(strength: strength);
         break;
       case DerivationType.electrum:
       default:
@@ -95,30 +95,47 @@ class BitcoinWalletService extends WalletService<
       throw WalletNotFoundException(name: name, type: getType());
     }
     try {
-      final wallet = await BitcoinWalletBase.open(
-        password: password,
-        name: name,
-        walletInfo: walletInfo,
-        unspentCoinsInfo: unspentCoinsInfoSource,
-        payjoinBox: payjoinSessionSource,
-        encryptionFileUtils: encryptionFileUtilsFor(isDirect),
-      );
+      final wallet = await _openBitcoinOrMultisigWallet(name, password, walletInfo);
       await wallet.init();
       saveBackup(name);
       return wallet;
     } catch (_) {
       await restoreWalletFilesFromBackup(name);
-      final wallet = await BitcoinWalletBase.open(
+      final wallet = await _openBitcoinOrMultisigWallet(name, password, walletInfo);
+      await wallet.init();
+      return wallet;
+    }
+  }
+
+  Future<BitcoinWallet> _openBitcoinOrMultisigWallet(
+    String name,
+    String password,
+    WalletInfo walletInfo,
+  ) async {
+    final encryptionFileUtils = encryptionFileUtilsFor(isDirect);
+
+    final derivationInfo = await walletInfo.getDerivationInfo();
+    final isMultisigPath = BitcoinMultisigWallet.isMultisigPath(derivationInfo.derivationPath);
+
+    if (isMultisigPath) {
+      return BitcoinMultisigWallet.open(
         password: password,
         name: name,
         walletInfo: walletInfo,
         unspentCoinsInfo: unspentCoinsInfoSource,
         payjoinBox: payjoinSessionSource,
-        encryptionFileUtils: encryptionFileUtilsFor(isDirect),
+        encryptionFileUtils: encryptionFileUtils,
       );
-      await wallet.init();
-      return wallet;
     }
+
+    return BitcoinWalletBase.open(
+      password: password,
+      name: name,
+      walletInfo: walletInfo,
+      unspentCoinsInfo: unspentCoinsInfoSource,
+      payjoinBox: payjoinSessionSource,
+      encryptionFileUtils: encryptionFileUtils,
+    );
   }
 
   @override
@@ -152,7 +169,7 @@ class BitcoinWalletService extends WalletService<
     final xpub = convertAnyToXpub(credentials.hwAccountData.xpub!);
 
     await credentials.walletInfo!.save();
-    final wallet = await BitcoinWallet(
+    final wallet = BitcoinWallet(
       password: credentials.password!,
       xpub: xpub,
       walletInfo: credentials.walletInfo!,
@@ -176,7 +193,7 @@ class BitcoinWalletService extends WalletService<
 
     final xpub = convertAnyToXpub(credentials.xpub);
 
-    final wallet = await BitcoinWallet(
+    final wallet = BitcoinWallet(
       password: credentials.password!,
       xpub: xpub,
       walletInfo: credentials.walletInfo!,

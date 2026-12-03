@@ -13,6 +13,7 @@ import "package:cw_bitcoin/multisig/multisig_wallet_addresses.dart";
 import "package:cw_bitcoin/output_ordering.dart";
 import "package:cw_bitcoin/psbt/signer.dart";
 import "package:cw_core/encryption_file_utils.dart";
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/output_info.dart";
 import "package:cw_core/pathForWallet.dart";
 import "package:cw_core/payjoin_session.dart";
@@ -24,7 +25,7 @@ import "package:ledger_bitcoin/psbt.dart" show TransactionExtractor;
 
 class BitcoinMultisigWallet extends BitcoinWallet {
   BitcoinMultisigWallet({
-    required BitcoinMultisigConfig multisigConfig,
+    required this.multisigConfig,
     required WalletInfo walletInfo,
     required super.password,
     required super.derivationInfo,
@@ -36,8 +37,7 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     List<BitcoinAddressRecord>? initialAddresses,
     Map<String, int>? initialRegularAddressIndex,
     Map<String, int>? initialChangeAddressIndex,
-  })  : _multisigConfig = multisigConfig,
-        super(
+  }) : super(
           walletInfo: walletInfo,
           xpub: multisigConfig.signers.first.xPub,
           initialAddresses: initialAddresses,
@@ -50,14 +50,10 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     walletAddresses = BitcoinMultisigWalletAddresses(
       walletInfo,
       multisigDerivation: multisigDerivation,
-      legacyMainHd: mainHd,
-      legacySideHd: sideHd,
+      accounts: accounts,
       network: network,
       payjoinManager: payjoinManager,
-      mainHdByTypeAndAccount: mainHdByTypeAndAccount,
-      sideHdByTypeAndAccount: sideHdByTypeAndAccount,
       currentAccountIndex: currentAccountIndex,
-      accountIndexes: [currentAccountIndex],
       initialAddresses: initialAddresses,
       initialRegularAddressIndex: initialRegularAddressIndex,
       initialChangeAddressIndex: initialChangeAddressIndex,
@@ -65,15 +61,14 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     );
   }
 
-  final BitcoinMultisigConfig _multisigConfig;
+  @override
+  final BitcoinMultisigConfig multisigConfig;
   late final MultisigAddressDerivation multisigDerivation;
-
-  BitcoinMultisigConfig get multisigConfig => _multisigConfig;
 
   @override
   String toJSON() {
     final map = json.decode(super.toJSON()) as Map<String, dynamic>;
-    map["multisig"] = _multisigConfig.toJson();
+    map["multisig"] = multisigConfig.toJson();
     return json.encode(map);
   }
 
@@ -82,20 +77,22 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     required BitcoinBaseAddress address,
     required String pubKeyHex,
     bool isSilentPayment = false,
-  }) {
-    final record = utx.bitcoinAddressRecord;
-    final msig = multisigDerivation.multisigAt(record.isHidden ? 1 : 0, record.index);
-
-    return UtxoWithAddress(
-      utxo: BitcoinUtxo(
-        txHash: utx.hash,
-        value: BigInt.from(utx.value),
-        vout: utx.vout,
-        scriptType: SegwitAddresType.p2wsh,
-      ),
-      ownerDetails: UtxoAddressDetails.multiSigAddress(multiSigAddress: msig, address: address),
-    );
-  }
+  }) =>
+      UtxoWithAddress(
+        utxo: BitcoinUtxo(
+          txHash: utx.hash,
+          value: BigInt.from(utx.value),
+          vout: utx.vout,
+          scriptType: SegwitAddresType.p2wsh,
+        ),
+        ownerDetails: UtxoAddressDetails.multiSigAddress(
+          multiSigAddress: multisigDerivation.multisigAt(
+            utx.bitcoinAddressRecord.isHidden ? 1 : 0,
+            utx.bitcoinAddressRecord.index,
+          ),
+          address: address,
+        ),
+      );
 
   /// Fee-preview sizing computed from the actual quorum (F9). A k-of-n P2WSH
   /// input ≈ 41 base vB + witness/4, where the witness is the empty item, k
@@ -103,21 +100,13 @@ class BitcoinMultisigWallet extends BitcoinWallet {
   /// OP_CHECKMULTISIG ≈ 3 + 34n). For 2-of-3 this is ~104.5 vB (matching the
   /// old constant); it scales correctly for restored k-of-n wallets.
   int estimatedTransactionSize(int inputsCount, int outputsCount) {
-    final k = _multisigConfig.threshold;
-    final n = _multisigConfig.signers.length;
+    final k = multisigConfig.threshold;
+    final n = multisigConfig.signers.length;
     final witnessBytes = 2 + 73 * k + 3 + 34 * n;
     final perInputVbytes = 41 + (witnessBytes + 3) ~/ 4; // ceil(witness/4)
     return inputsCount * perInputVbytes + outputsCount * 43 + 11;
   }
 
-  /// rescan() is a no-op on a view-only wallet (no private key), so don"t
-  /// advertise it — the UI would otherwise offer a button that does nothing.
-  @override
-  bool get hasRescan => false;
-
-  /// Message signing on a multisig wallet would sign with only cosigner 1"s
-  /// key at the first cosigner path — a meaningless "proof of ownership" of the
-  /// quorum. Refuse it rather than produce a misleading signature.
   @override
   Future<String> signMessage(String message, {String? address}) =>
       throw UnsupportedError("Message signing is not supported for multisig wallets");
@@ -212,8 +201,11 @@ class BitcoinMultisigWallet extends BitcoinWallet {
         await buildMultisigPsbt(utxos: utxos, outputs: orderedOutputs, enableRBF: enableRBF);
     pendingSignedFingerprints.clear();
 
-    return BtcTransaction.fromRaw(BytesUtils.toHexString(
-        PsbtSigner(pendingMultisigPsbt!).extractUnsignedTX(getSegwit: false)));
+    return BtcTransaction.fromRaw(
+      BytesUtils.toHexString(
+        PsbtSigner(pendingMultisigPsbt!).extractUnsignedTX(getSegwit: false),
+      ),
+    );
   }
 
   /// Finalizes [pendingMultisigPsbt] (requires the signature quorum) and
@@ -256,32 +248,14 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     );
   }
 
-  /// Whether the saved wallet [name] carries a "multisig" config in its
-  /// encrypted snapshot. Read/parse failures are NOT swallowed — they throw,
-  /// so a corrupt or tampered file is surfaced (and handled by the caller"s
-  /// backup-recovery) instead of silently opening as a single-sig wallet.
-  static Future<bool> hasMultisigConfig({
-    required String name,
-    required WalletInfo walletInfo,
-    required String password,
-    required EncryptionFileUtils encryptionFileUtils,
-  }) async {
-    final path = await pathForWallet(name: name, type: walletInfo.type);
-    final jsonSource = await encryptionFileUtils.read(path: path, password: password);
-    final data = json.decode(jsonSource) as Map<String, dynamic>;
-    return data["multisig"] != null;
-  }
-
   /// A BIP-48 account path (`m/48"/…/2"`) is used only by multisig wallets;
   /// single-sig Bitcoin never derives at purpose 48". Because this path is
   /// stored in WalletInfo (SQLite) separately from the encrypted snapshot, a
   /// snapshot whose "multisig" key was dropped/tampered can be detected as a
   /// mismatch rather than silently reopening as single-sig watch-only.
-  static bool looksLikeMultisigPath(String? derivationPath) =>
+  static bool isMultisigPath(String? derivationPath) =>
       derivationPath != null && derivationPath.startsWith("m/48'");
 
-  /// Opens a previously saved multisig wallet. The multisig config lives under
-  /// the "multisig" key of the regular encrypted snapshot file.
   static Future<BitcoinMultisigWallet> open({
     required String name,
     required WalletInfo walletInfo,
@@ -299,12 +273,18 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     final data = json.decode(jsonSource) as Map<String, dynamic>;
     final multisigJson = data["multisig"];
     if (multisigJson == null) {
-      throw Exception("Wallet $name has no multisig configuration");
+      throw WalletOpenException("Wallet $name has no multisig configuration");
     }
+
     final multisigConfig = BitcoinMultisigConfig.fromJson(multisigJson as Map<String, dynamic>);
 
     final snp = await ElectrumWalletSnapshot.load(
-        encryptionFileUtils, name, walletInfo.type, password, network);
+      encryptionFileUtils,
+      name,
+      walletInfo.type,
+      password,
+      network,
+    );
 
     final derivationInfo = await walletInfo.getDerivationInfo();
     derivationInfo.derivationType ??= snp.derivationType ?? DerivationType.bip39;

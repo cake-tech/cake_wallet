@@ -10,12 +10,8 @@ class BitcoinMultisigWalletAddresses extends BitcoinWalletAddresses {
   BitcoinMultisigWalletAddresses(
     super.walletInfo, {
     required this.multisigDerivation,
-    required super.mainHdByTypeAndAccount,
-    required super.sideHdByTypeAndAccount,
-    required super.accountIndexes,
-    required super.legacySideHd,
-    required super.legacyMainHd,
     required super.network,
+    required super.accounts,
     required super.isHardwareWallet,
     required super.payjoinManager,
     required super.currentAccountIndex,
