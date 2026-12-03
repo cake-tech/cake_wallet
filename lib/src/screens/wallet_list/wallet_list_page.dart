@@ -186,7 +186,7 @@ class WalletListBodyState extends State<WalletListBody> {
       isSelected: false,
       shouldShowCurrentWalletPointer: true,
       onExpansionChanged: (value) => setState(() => _viewModel.updateTileState(index, value)),
-      leadingWidget: _GroupLeading(icon: group.icon),
+      leadingWidget: _GroupLeading(icon: group.displayIcon),
       trailingWidget: EditWalletButtonWidget(
         key: ValueKey("wallet_list_group_${index}_edit_button_key"),
         width: 88,
@@ -215,7 +215,7 @@ class WalletListBodyState extends State<WalletListBody> {
       margin: const EdgeInsets.only(left: 20, right: 20, bottom: 12),
       isSelected: false,
       isCurrentlySelectedWallet: wallet.isCurrent,
-      leadingWidget: _SingleWalletLeading(wallet: wallet, icon: group?.icon),
+      leadingWidget: _SingleWalletLeading(wallet: wallet, icon: group?.displayIcon),
       onTitleTapped: () => _onWalletTapped(wallet),
       trailingWidget: group == null
           ? null

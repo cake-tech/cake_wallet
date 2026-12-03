@@ -40,7 +40,7 @@ class WalletGroupService {
 
   String? getGroupName(WalletInfo walletInfo) => _persistedGroupOf(walletInfo)?.groupName;
 
-  WalletIcon? getGroupIcon(WalletInfo walletInfo) => _persistedGroupOf(walletInfo)?.icon;
+  WalletIcon? getGroupIcon(WalletInfo walletInfo) => _persistedGroupOf(walletInfo)?.displayIcon;
 
   Future<void> createWalletGroup(String groupId, {String? name, WalletIcon? icon}) =>
       WalletGroupDbEntry.external(

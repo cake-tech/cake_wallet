@@ -4,7 +4,6 @@ import "package:cake_wallet/entities/wallet_contact.dart";
 import "package:cake_wallet/entities/wallet_contact_group.dart";
 import "package:cake_wallet/entities/wallet_group.dart";
 import "package:cake_wallet/new-ui/entries/address_book/wallet_contact_entry.dart";
-import "package:cake_wallet/new-ui/entries/omnichain_wallet/wallet_icon.dart";
 import "package:cake_wallet/reactions/wallet_connect.dart";
 import "package:cake_wallet/utils/token_utilities.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -82,7 +81,7 @@ List<WalletContactGroup> buildWalletContactGroups({
     result.add(WalletContactGroup(
       groupId: group.groupKey,
       name: groupName ?? walletNameToDisplay(readyWallets.first.name),
-      icon: group.icon ?? WalletIcon.defaultIcon,
+      icon: group.displayIcon,
       isCurrent: group.groupKey == currentGroupId,
       canManageNetworks: group.canManageNetworks,
       contacts: List.unmodifiable(contacts),

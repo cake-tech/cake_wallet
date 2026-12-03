@@ -24,6 +24,8 @@ class WalletEditState {
 
   final bool closeRequested;
 
+  bool get canEditIcon => group != null && !group!.isSingleNetwork;
+
   bool get canSubmitRename =>
       name.trim().isNotEmpty && name.trim() != (group?.groupName ?? "").trim();
 

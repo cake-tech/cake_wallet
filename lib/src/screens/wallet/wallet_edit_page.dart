@@ -1,5 +1,6 @@
 import "package:cake_wallet/core/wallet_name_validator.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/image_widgets/wallet_icon_widget.dart";
 import "package:cake_wallet/new-ui/widgets/wallet_icon_editor.dart";
 import "package:cake_wallet/src/screens/base_page.dart";
 import "package:cake_wallet/src/widgets/base_text_form_field.dart";
@@ -52,13 +53,23 @@ class WalletEditPage extends BasePage {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           BlocBuilder<WalletEditBloc, WalletEditState>(
-                            buildWhen: (p, c) => p.group?.icon != c.group?.icon,
-                            builder: (context, state) => WalletIconEditor(
-                              icon: state.group?.icon,
-                              emojiOnly: true,
-                              onChanged: (icon) =>
-                                  context.read<WalletEditBloc>().add(WalletEditIconChanged(icon)),
-                            ),
+                            buildWhen: (p, c) =>
+                                p.group?.displayIcon != c.group?.displayIcon ||
+                                p.canEditIcon != c.canEditIcon,
+                            builder: (context, state) => state.canEditIcon
+                                ? WalletIconEditor(
+                                    icon: state.group?.displayIcon,
+                                    emojiOnly: true,
+                                    onChanged: (icon) => context
+                                        .read<WalletEditBloc>()
+                                        .add(WalletEditIconChanged(icon)),
+                                  )
+                                : Center(
+                                    child: WalletIconAvatar(
+                                      icon: state.group?.displayIcon,
+                                      contentSize: 80,
+                                    ),
+                                  ),
                           ),
                           BlocBuilder<WalletEditBloc, WalletEditState>(
                             buildWhen: (p, c) => p.error != c.error,

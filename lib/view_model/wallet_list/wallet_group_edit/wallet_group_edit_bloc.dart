@@ -79,6 +79,8 @@ class WalletEditBloc extends Bloc<WalletEditEvent, WalletEditState> {
       WalletEditIconChanged event,
       Emitter<WalletEditState> emit,
       ) async {
+    if (!state.canEditIcon) return;
+
     try {
       await groupService.setGroupIcon(state.groupKey, event.icon); // one UPDATE
       emit(state.copyWith(error: null));
