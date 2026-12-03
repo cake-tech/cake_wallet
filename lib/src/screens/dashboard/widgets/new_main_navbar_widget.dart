@@ -125,6 +125,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
     final pillColor = theme.colorScheme.onSurface.withAlpha(25);
     final activeColor = theme.colorScheme.onSurface;
     final inactiveColor = theme.colorScheme.primary;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Observer(
       builder: (_) {
@@ -231,7 +232,10 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                                             return Container(
                                               height: NewMainNavBar.barHeight,
                                               child: CakeImageWidget(
-                                                imageUrl: visibleActions[i].image,
+                                                imageUrl: reduceMotion
+                                                    ? visibleActions[i].image
+                                                    : visibleActions[i].animatedImage ??
+                                                        visibleActions[i].image,
                                                 width: iconWidth,
                                                 height: iconHeight,
                                                 //fit: BoxFit.scaleDown,

@@ -4,6 +4,7 @@ import "package:cake_wallet/utils/network_image_cache.dart";
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lottie/lottie.dart';
 import 'package:vector_graphics/vector_graphics.dart';
 
 class CakeImageWidget extends StatelessWidget {
@@ -60,7 +61,17 @@ class CakeImageWidget extends StatelessWidget {
 
     Widget imageWidget;
     if (isAsset) {
-      if (isSvg) {
+      if (imageUrl!.toLowerCase().endsWith('.json')) {
+        imageWidget = _CakeLottieWidget(
+          asset: imageUrl!,
+          delay: Duration.zero,
+          width: width,
+          height: height,
+        );
+        if (effectiveColorFilter != null) {
+          imageWidget = ColorFiltered(colorFilter: effectiveColorFilter, child: imageWidget);
+        }
+      } else if (isSvg) {
         imageWidget = SvgPicture(AssetBytesLoader("${imageUrl}.vec"),
             height: height,
             width: width,
@@ -265,4 +276,50 @@ class _CachedNetworkImageState extends State<_CachedNetworkImage> {
             errorBuilder: (_, _, _) => _buildDecodeErrorWidget(),
           ),
       };
+}
+
+class _CakeLottieWidget extends StatefulWidget {
+  const _CakeLottieWidget({
+    required this.asset,
+    required this.delay,
+    this.width,
+    this.height,
+  });
+
+  final String asset;
+  final Duration delay;
+  final double? width;
+  final double? height;
+
+  @override
+  State<_CakeLottieWidget> createState() => _CakeLottieWidgetState();
+}
+
+class _CakeLottieWidgetState extends State<_CakeLottieWidget> {
+  Timer? _timer;
+  late bool _playing = widget.delay <= Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_playing) {
+      _timer = Timer(widget.delay, () => setState(() => _playing = true));
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Lottie.asset(
+        widget.asset,
+        width: widget.width,
+        height: widget.height,
+        repeat: false,
+        animate: _playing,
+        renderCache: RenderCache.drawingCommands,
+      );
 }
