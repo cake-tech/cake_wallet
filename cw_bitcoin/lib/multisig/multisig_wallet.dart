@@ -1,31 +1,32 @@
 import "dart:convert";
 
 import "package:bitcoin_base/bitcoin_base.dart";
-import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
 import "package:cw_bitcoin/bitcoin_unspent.dart";
 import "package:cw_bitcoin/bitcoin_wallet.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_bitcoin/electrum_wallet_snapshot.dart";
+import "package:cw_bitcoin/multisig/bitcoin_pending_multisig_transaction.dart";
 import "package:cw_bitcoin/multisig/multisig_address_derivation.dart";
 import "package:cw_bitcoin/multisig/multisig_config.dart";
+import "package:cw_bitcoin/multisig/multisig_psbt_builder.dart";
 import "package:cw_bitcoin/multisig/multisig_wallet_addresses.dart";
 import "package:cw_bitcoin/output_ordering.dart";
-import "package:cw_bitcoin/psbt/signer.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/encryption_file_utils.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/output_info.dart";
 import "package:cw_core/pathForWallet.dart";
 import "package:cw_core/payjoin_session.dart";
+import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:hive/hive.dart";
 import "package:ledger_bitcoin/ledger_bitcoin.dart";
-import "package:ledger_bitcoin/psbt.dart" show TransactionExtractor;
 
 class BitcoinMultisigWallet extends BitcoinWallet {
   BitcoinMultisigWallet({
-    required this.multisigConfig,
+    required BitcoinMultisigConfig multisigConfig,
     required WalletInfo walletInfo,
     required super.password,
     required super.derivationInfo,
@@ -37,7 +38,8 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     List<BitcoinAddressRecord>? initialAddresses,
     Map<String, int>? initialRegularAddressIndex,
     Map<String, int>? initialChangeAddressIndex,
-  }) : super(
+  })  : _multisigConfig = multisigConfig,
+        super(
           walletInfo: walletInfo,
           xpub: multisigConfig.signers.first.xPub,
           initialAddresses: initialAddresses,
@@ -61,9 +63,23 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     );
   }
 
+  BitcoinMultisigConfig _multisigConfig;
+
   @override
-  final BitcoinMultisigConfig multisigConfig;
+  BitcoinMultisigConfig get multisigConfig => _multisigConfig;
+
   late final MultisigAddressDerivation multisigDerivation;
+
+  Future<void> saveUpdatedSigner(BitcoinMultisigSigner signer) async {
+    final index = _multisigConfig.signers.indexWhere((s) => s.keyOrigin == signer.keyOrigin);
+    if (index == -1) {
+      throw ArgumentError("Signer ${signer.masterFingerprint} is not part of this multisig wallet");
+    }
+
+    final signers = List.of(_multisigConfig.signers)..[index] = signer;
+    _multisigConfig = BitcoinMultisigConfig(threshold: _multisigConfig.threshold, signers: signers);
+    await save();
+  }
 
   @override
   String toJSON() {
@@ -120,72 +136,53 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     required List<BitcoinBaseOutput> outputs,
     bool enableRBF = true,
   }) async {
-    throw UnimplementedError();
-    // final inputs = <MultisigPsbtInput>[];
-    // for (final u in utxos) {
-    //   final record = _recordForAddress(u.ownerDetails.address.toAddress(network));
-    //   final rawTx = await electrumClient.getTransactionHex(hash: u.utxo.txHash);
-    //   inputs.add(MultisigPsbtInput(
-    //     utxo: u.utxo,
-    //     rawTxHex: rawTx,
-    //     branch: record.isHidden ? 1 : 0,
-    //     index: record.index,
-    //   ));
-    // }
-    //
-    // final bitcoinOutputs = outputs.whereType<BitcoinOutput>().toList();
-    // final changeOutputIndexes = <int, int>{};
-    // for (var i = 0; i < bitcoinOutputs.length; i++) {
-    //   final addr = bitcoinOutputs[i].address.toAddress(network);
-    //   for (final record in walletAddresses.allAddresses) {
-    //     if (record.isHidden && record.address == addr) {
-    //       changeOutputIndexes[i] = record.index;
-    //       break;
-    //     }
-    //   }
-    // }
-    //
-    // return MultisigPsbtBuilder(config: _multisigConfig, derivation: multisigDerivation).build(
-    //   inputs: inputs,
-    //   outputs: bitcoinOutputs,
-    //   changeOutputIndexes: changeOutputIndexes,
-    //   enableRBF: enableRBF,
-    // );
+    final inputs = <MultisigPsbtInput>[];
+    for (final u in utxos) {
+      final record = _recordForAddress(u.ownerDetails.address.toAddress(network));
+      final rawTx = await electrumClient.getTransactionHex(hash: u.utxo.txHash);
+      inputs.add(
+        MultisigPsbtInput(
+          utxo: u.utxo,
+          rawTxHex: rawTx,
+          branch: record.isHidden ? 1 : 0,
+          index: record.index,
+          config: multisigConfig,
+        ),
+      );
+    }
+
+    final bitcoinOutputs = outputs.whereType<BitcoinOutput>().toList();
+    final changeOutputIndexes = <int, int>{};
+    for (var i = 0; i < bitcoinOutputs.length; i++) {
+      final addr = bitcoinOutputs[i].address.toAddress(network);
+      for (final record in walletAddresses.allAddresses) {
+        if (record.isHidden && record.address == addr) {
+          changeOutputIndexes[i] = record.index;
+          break;
+        }
+      }
+    }
+
+    return MultisigPsbtBuilder(config: multisigConfig, derivation: multisigDerivation).build(
+      inputs: inputs,
+      outputs: bitcoinOutputs,
+      changeOutputIndexes: changeOutputIndexes,
+      enableRBF: enableRBF,
+    );
   }
 
   BitcoinAddressRecord _recordForAddress(String address) =>
       walletAddresses.allAddresses.firstWhere((r) => r.address == address);
-
-  /// The PSBT of the spend currently awaiting cosigner signatures, stashed by
-  /// [buildHardwareWalletTransaction] for the send flow to sign per device.
-  PsbtV2? pendingMultisigPsbt;
-
-  /// Fingerprints (lowercase hex) of cosigners that have signed
-  /// [pendingMultisigPsbt] so far.
-  final List<String> pendingSignedFingerprints = [];
-
-  /// Total partial signatures currently attached across all inputs of
-  /// [pendingMultisigPsbt] — lets the send flow verify a device actually
-  /// contributed a signature before counting it toward the quorum.
-  int pendingPartialSigCount() {
-    return 0;
-    // final psbt = pendingMultisigPsbt;
-    // if (psbt == null) return 0;
-    // var total = 0;
-    // for (var i = 0; i < psbt.getGlobalInputCount(); i++) {
-    //   total += psbt.partialSigPubkeys(i).length;
-    // }
-    // return total;
-  }
 
   /// Called by the standard hardware send path. Instead of signing with one
   /// device, builds the multisig PSBT, stashes it, and returns the UNSIGNED
   /// transaction — the resulting PendingBitcoinTransaction gets its final hex
   /// via hexOverride once the signature quorum is collected.
   @override
-  Future<BtcTransaction> buildHardwareWalletTransaction({
+  Future<PendingMultisigTransaction> buildMultisigTransaction({
     required List<BitcoinBaseOutput> outputs,
-    required BigInt fee,
+    required Money amount,
+    required Money fee,
     required BasedUtxoNetwork network,
     required List<UtxoWithAddress> utxos,
     required List<OutputInfo> cwOutputs,
@@ -197,29 +194,19 @@ class BitcoinMultisigWallet extends BitcoinWallet {
   }) async {
     final orderedOutputs = orderOutputs(outputs, outputOrdering);
 
-    pendingMultisigPsbt =
+    final pendingMultisigPsbt =
         await buildMultisigPsbt(utxos: utxos, outputs: orderedOutputs, enableRBF: enableRBF);
-    pendingSignedFingerprints.clear();
 
-    return BtcTransaction.fromRaw(
-      BytesUtils.toHexString(
-        PsbtSigner(pendingMultisigPsbt!).extractUnsignedTX(getSegwit: false),
-      ),
+    return PendingBitcoinMultiSigTransaction(
+      wallet: this,
+      psbt: pendingMultisigPsbt,
+      electrumClient: electrumClient,
+      multisigConfig: multisigConfig,
+      amount: amount,
+      fee: fee,
+      network: network,
+      hasChange: outputs.any((e) => e.toOutput.isChange),
     );
-  }
-
-  /// Finalizes [pendingMultisigPsbt] (requires the signature quorum) and
-  /// returns the broadcastable raw transaction hex.
-  String finalizeMultisigTransaction() {
-    final psbt = pendingMultisigPsbt;
-    if (psbt == null) {
-      throw StateError("No pending multisig PSBT to finalize");
-    }
-    // psbt.finalizeMultisig(_multisigConfig.threshold);
-    final hex = BytesUtils.toHexString(psbt.extract());
-    pendingMultisigPsbt = null;
-    pendingSignedFingerprints.clear();
-    return hex;
   }
 
   static Future<BitcoinMultisigWallet> create({

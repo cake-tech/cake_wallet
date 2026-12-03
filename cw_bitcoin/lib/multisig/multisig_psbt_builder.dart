@@ -8,26 +8,24 @@ import 'package:ledger_bitcoin/psbt.dart';
 
 /// One coin being spent from the multisig, located by its derivation slot.
 class MultisigPsbtInput {
-
   MultisigPsbtInput({
+    required this.config,
     required this.utxo,
     required this.rawTxHex,
     required this.branch,
     required this.index,
   });
+
   final BitcoinUtxo utxo;
   final String rawTxHex;
+
+  final BitcoinMultisigConfig config;
 
   /// 0 = receive branch, 1 = change branch.
   final int branch;
   final int index;
 }
 
-/// Builds a PSBTv2 spending k-of-n P2WSH multisig inputs, with everything a
-/// Ledger (or any BIP-174 signer) needs: witness script, witness+non-witness
-/// utxo, and a bip32Derivation entry for EVERY cosigner. Change outputs get
-/// output-side derivations + witness script so the device can verify they
-/// belong to the same wallet policy and not display them as spends.
 class MultisigPsbtBuilder {
   MultisigPsbtBuilder({required this.config, required this.derivation});
 
@@ -37,14 +35,12 @@ class MultisigPsbtBuilder {
   PsbtV2 build({
     required List<MultisigPsbtInput> inputs,
     required List<BitcoinOutput> outputs,
-
-    /// outputIndex -> address index on the change branch, for outputs that
-    /// return to this wallet.
     Map<int, int> changeOutputIndexes = const {},
     bool enableRBF = true,
   }) {
     final psbt = PsbtV2();
     psbt.setGlobalTxVersion(2);
+    psbt.setGlobalFallbackLocktime(0);
     psbt.setGlobalInputCount(inputs.length);
     psbt.setGlobalOutputCount(outputs.length);
 
@@ -59,17 +55,19 @@ class MultisigPsbtBuilder {
       psbt.setInputNonWitnessUtxo(i, Uint8List.fromList(hex.decode(input.rawTxHex)));
 
       final witnessScript = derivation.multisigAt(input.branch, input.index).multiSigScript;
-      final scriptPubKey =
-      P2wshAddress.fromRedeemScript(script: witnessScript).toScriptPubKey();
+      final scriptPubKey = P2wshAddress.fromRedeemScript(script: witnessScript).toScriptPubKey();
 
-      psbt.setInputWitnessUtxo(i, Uint8List.fromList(bigIntToUint64LE(input.utxo.value)),
-          Uint8List.fromList(scriptPubKey.toBytes()));
+      psbt.setInputWitnessUtxo(
+        i,
+        Uint8List.fromList(bigIntToUint64LE(input.utxo.value)),
+        Uint8List.fromList(scriptPubKey.toBytes()),
+      );
       psbt.setInputWitnessScript(i, Uint8List.fromList(witnessScript.toBytes()));
 
       _setBip32Derivations(
         input.branch,
         input.index,
-            (pubkey, fingerprint, path) => psbt.setInputBip32Derivation(i, pubkey, fingerprint, path),
+        (pubkey, fingerprint, path) => psbt.setInputBip32Derivation(i, pubkey, fingerprint, path),
       );
     }
 
@@ -85,7 +83,7 @@ class MultisigPsbtBuilder {
         _setBip32Derivations(
           1,
           changeIndex,
-              (pubkey, fingerprint, path) =>
+          (pubkey, fingerprint, path) =>
               psbt.setOutputBip32Derivation(i, pubkey, fingerprint, path),
         );
       }
@@ -96,7 +94,7 @@ class MultisigPsbtBuilder {
 
   void _setBip32Derivations(int branch, int index,
       void Function(Uint8List pubkey, Uint8List fingerprint, List<int> path) setter) {
-    final pubkeys = derivation.publicKeysInCosignerOrderAt(branch, index);
+    final pubkeys = derivation.publicKeysAt(branch, index);
     for (var c = 0; c < config.signers.length; c++) {
       final cosigner = config.signers[c];
       final fullPath = '${cosigner.derivationPath}/$branch/$index';

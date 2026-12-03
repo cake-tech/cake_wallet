@@ -169,7 +169,7 @@ class WalletCreationService {
         derivationType: DerivationType.bip39,
         derivationPath: "m/48'/0'/0'/2'",
         description: "Default Multisig",
-        scriptType: "p2wpkh",
+        scriptType: "p2wsh",
       );
 
       final diId = await credentials.derivationInfo!.save();

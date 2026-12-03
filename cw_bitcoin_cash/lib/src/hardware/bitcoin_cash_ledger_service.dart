@@ -11,6 +11,7 @@ import "package:cw_bitcoin/utils.dart";
 import "package:cw_bitcoin_cash/src/hardware/bitcoin_cash_hardware_wallet_service.dart";
 import "package:cw_core/hardware/hardware_account_data.dart";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
+import "package:ledger_bitcoin/src/psbt/psbtv2.dart";
 import "package:ledger_flutter_plus/ledger_flutter_plus.dart";
 import "package:ledger_litecoin/ledger_litecoin.dart";
 
@@ -99,6 +100,10 @@ class BitcoinCashLedgerService extends HardwareWalletService
       bitcoinCashLedgerApp.signMessage(message: message, signDerivationPath: derivationPath);
 
   @override
-  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) =>
+  Future<String?> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) =>
       throw UnimplementedError();
+
+  @override
+  Future<PsbtV2> signMultisigTransaction(PsbtV2 psbt, BitcoinMultisigConfig config, String masterFingerprint) =>
+    throw UnimplementedError();
 }

@@ -1,14 +1,20 @@
 import "package:cake_wallet/core/execution_state.dart";
+import "package:cake_wallet/di.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/confirm_swiper.dart";
 import "package:cake_wallet/new-ui/widgets/hardware_wallet/proceed_on_device_message.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_send_external_modal.dart";
+import "package:cake_wallet/routes.dart";
+import "package:cake_wallet/src/screens/connect_device/connect_device_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/view_model/send/send_view_model_state.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/hardware/hardware_wallet_service.dart";
+import "package:cw_core/utils/print_verbose.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -163,11 +169,11 @@ class SendConfirmBottomWidget extends StatelessWidget {
         final pendingTransaction = sendViewModel.pendingTransaction;
         if (pendingTransaction is PendingMultisigTransaction) {
           return NewPrimaryButton(
-            key: ValueKey("send_page_proceed_to_multisig_button_key"),
+            key: const ValueKey("send_page_proceed_to_multisig_button_key"),
             onPressed: () => _showConfirmMultisigSheet(context, pendingTransaction),
             text: "Proceed to Multi-sig",
             image: Icon(
-              Icons.hub_outlined,
+              Icons.group_work_outlined,
               size: 20,
               color: Theme.of(context).colorScheme.onPrimary,
             ),
@@ -216,8 +222,26 @@ class SendConfirmBottomWidget extends StatelessWidget {
           signers: transaction.multisigConfig.signers,
           signedSigners: transaction.signedSigners.toSet(),
           onSign: (signer) async {
-            await transaction.signWithSigner(signer);
-            setSheetState(() {});
+            printV(signer.hardwareWalletType);
+            HardwareWalletService? hwwS;
+
+            await Navigator.of(context).pushNamed(
+              Routes.connectDevices,
+              arguments: ConnectDevicePageParams(
+                walletType: sendViewModel.wallet.walletInfo.type,
+                hardwareWalletType: signer.hardwareWalletType,
+                onConnectDevice: (context, hwwVM) {
+                  hwwS = hwwVM.getHardwareWalletService(sendViewModel.wallet.walletInfo.type);
+                  Navigator.of(context).pop();
+                },
+                isReconnect: false,
+              ),
+            );
+
+            if (hwwS != null) {
+              await transaction.signWithSigner(signer, hwwS!);
+            }
+           setSheetState(() {});
           },
           onConfirm: () {
             Navigator.of(sheetContext).pop();

@@ -204,8 +204,11 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
     return key != null ? Uint8List.fromList(hex.decode(key.substring(2))) : null;
   }
 
+  @override // Trezor does not need to register a policy
+  Future<String?> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async =>
+      null;
+
   @override
-  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
-    // Trezor does not need to register a policy
-  }
+  Future<PsbtV2> signMultisigTransaction(PsbtV2 psbt, BitcoinMultisigConfig config, String masterFingerprint) => throw UnimplementedError();
+
 }

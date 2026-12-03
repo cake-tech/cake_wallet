@@ -17,18 +17,10 @@ class MultisigAddressDerivation {
 
   /// Compressed pubkeys (lowercase hex) of every cosigner at branch/index,
   /// sorted lexicographically per BIP-67 to match sortedmulti() semantics.
-  List<String> sortedPublicKeysAt(int branch, int index) => _accountNodes
-      .map(
-        (node) => ECPublic.fromBip32(
-          node.childKey(Bip32KeyIndex(branch)).childKey(Bip32KeyIndex(index)).publicKey,
-        ).toHex().toLowerCase(),
-      )
-      .toList()
-    ..sort();
+  List<String> sortedPublicKeysAt(int branch, int index) =>
+      publicKeysAt(branch, index)..sort();
 
-  /// Unsorted pubkeys in cosigner (descriptor) order — needed to attribute a
-  /// PSBT bip32Derivation entry back to the cosigner that owns it.
-  List<String> publicKeysInCosignerOrderAt(int branch, int index) => _accountNodes
+  List<String> publicKeysAt(int branch, int index) => _accountNodes
       .map(
         (node) => ECPublic.fromBip32(
           node.childKey(Bip32KeyIndex(branch)).childKey(Bip32KeyIndex(index)).publicKey,

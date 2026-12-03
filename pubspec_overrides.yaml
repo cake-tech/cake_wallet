@@ -860,12 +860,12 @@ dependency_overrides:
   ledger_bitcoin:
     git:
       url: https://github.com/cake-tech/ledger-flutter-plus-plugins
-      ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       path: ./packages/ledger-bitcoin
   ledger_ethereum:
     git:
       url: https://github.com/cake-tech/ledger-flutter-plus-plugins
-      ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       path: ./packages/ledger-ethereum
   ledger_flutter_plus:
     git:
@@ -874,7 +874,7 @@ dependency_overrides:
   ledger_litecoin:
     git:
       url: https://github.com/cake-tech/ledger-flutter-plus-plugins
-      ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       path: ./packages/ledger-litecoin
   ledger_usb_plus:
     git:

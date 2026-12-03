@@ -1919,8 +1919,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/ledger-bitcoin"
-      ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
-      resolved-ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
+      resolved-ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       url: "https://github.com/cake-tech/ledger-flutter-plus-plugins"
     source: git
     version: "0.0.3"
@@ -1928,8 +1928,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/ledger-ethereum"
-      ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
-      resolved-ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
+      resolved-ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       url: "https://github.com/cake-tech/ledger-flutter-plus-plugins"
     source: git
     version: "0.0.5"
@@ -1946,8 +1946,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/ledger-litecoin"
-      ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
-      resolved-ref: b4bdcb17e16a80616c6b2fe3783f367af090dd47
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
+      resolved-ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       url: "https://github.com/cake-tech/ledger-flutter-plus-plugins"
     source: git
     version: "0.0.2"

@@ -2,12 +2,13 @@ import "package:cw_core/multisig/multisig_config.dart";
 import "package:cw_core/wallet_info.dart";
 
 class BitcoinMultisigSigner extends MultisigSigner {
-  const BitcoinMultisigSigner({
+  BitcoinMultisigSigner({
     required this.xPub,
     required this.masterFingerprint,
     required super.derivationPath,
     required super.name,
     required super.hardwareWalletType,
+    this.walletHmac,
   });
 
   factory BitcoinMultisigSigner.fromJson(Map<String, dynamic> json) => BitcoinMultisigSigner(
@@ -16,10 +17,12 @@ class BitcoinMultisigSigner extends MultisigSigner {
         derivationPath: json["derivationPath"] as String,
         name: json["name"] as String,
         hardwareWalletType: HardwareWalletType.values.byName(json["hardwareWalletType"] as String),
+        walletHmac: json["walletHmac"] as String?,
       );
 
   final String xPub;
   final String masterFingerprint;
+  String? walletHmac;
 
   String get keyOrigin {
     final pathPart = derivationPath.replaceFirst(RegExp(r"^m/"), "");
@@ -33,6 +36,7 @@ class BitcoinMultisigSigner extends MultisigSigner {
         "derivationPath": derivationPath,
         "name": name,
         "hardwareWalletType": hardwareWalletType.name,
+        "walletHmac": walletHmac,
       };
 }
 
@@ -40,17 +44,16 @@ class BitcoinMultisigConfig extends MultisigConfig {
   const BitcoinMultisigConfig({required super.threshold, required this.signers})
       : super(signers: signers);
 
-  factory BitcoinMultisigConfig.fromMultisigConfig(MultisigConfig config) =>
-      BitcoinMultisigConfig(
+  factory BitcoinMultisigConfig.fromMultisigConfig(MultisigConfig config) => BitcoinMultisigConfig(
         threshold: config.threshold,
         signers: config.signers.map((s) => s as BitcoinMultisigSigner).toList(),
       );
 
-  factory BitcoinMultisigConfig.fromJson(Map<String, dynamic> json) =>
-      BitcoinMultisigConfig(
+  factory BitcoinMultisigConfig.fromJson(Map<String, dynamic> json) => BitcoinMultisigConfig(
         threshold: json["threshold"] as int,
-        signers: (json["signers"] as List).map((e) =>
-            BitcoinMultisigSigner.fromJson(e as Map<String, dynamic>)).toList(),
+        signers: (json["signers"] as List)
+            .map((e) => BitcoinMultisigSigner.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   @override

@@ -81,12 +81,18 @@ class BitcoinLedgerService extends HardwareWalletService with BitcoinHardwareWal
       bitcoinLedgerApp.signMessage(message: message, signDerivationPath: derivationPath);
 
   @override
-  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
+  Future<String?> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
     final policy = WalletPolicy(
       walletName,
       config.toPolicy(),
-      config.signers.map((c) => "${c.keyOrigin}/**").toList(),
+      config.signers.map((c) => c.keyOrigin).toList(),
     );
-    await bitcoinLedgerApp.registerWallet(walletPolicy: policy);
+    return BytesUtils.toHexString(
+        (await bitcoinLedgerApp.registerWallet(walletPolicy: policy)).walletHMAC);
+  }
+
+  @override
+  Future<PsbtV2> signMultisigTransaction(PsbtV2 psbt, BitcoinMultisigConfig config, String masterFingerprint) {
+    throw UnimplementedError();
   }
 }

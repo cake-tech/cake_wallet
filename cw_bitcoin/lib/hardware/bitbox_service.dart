@@ -18,6 +18,7 @@ import "package:cw_core/hardware/hardware_wallet_service.dart";
 import "package:cw_core/multisig/multisig_config.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:ledger_bitcoin/psbt.dart";
+import "package:ledger_bitcoin/src/psbt/constants.dart";
 
 class BitcoinBitboxService extends HardwareWalletService with BitcoinHardwareWalletService {
   BitcoinBitboxService(this.manager);
@@ -33,7 +34,8 @@ class BitcoinBitboxService extends HardwareWalletService with BitcoinHardwareWal
   BitboxBitcoin _getBitcoin() => BitboxBitcoin(manager.ffi, coinType: bitboxCoinType);
 
   @override
-  Future<List<BitcoinHardwareAccountData>> getAvailableAccounts({int index = 0, int limit = 5}) async {
+  Future<List<BitcoinHardwareAccountData>> getAvailableAccounts(
+      {int index = 0, int limit = 5}) async {
     final accounts = <BitcoinHardwareAccountData>[];
     final indexRange = List.generate(limit, (i) => i + index);
 
@@ -97,7 +99,7 @@ class BitcoinBitboxService extends HardwareWalletService with BitcoinHardwareWal
   Future<Uint8List> getMasterFingerprint() => _getBitcoin().getMasterFingerprint();
 
   @override
-  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
+  Future<String?> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) async {
     final fingerprint = hex.encode(await getMasterFingerprint());
     final policy = BitboxMultisigConfig(
       threshold: config.threshold,
@@ -106,6 +108,39 @@ class BitcoinBitboxService extends HardwareWalletService with BitcoinHardwareWal
     );
 
     await _getBitcoin().registerPolicy(policy, "m/48'/0'/0'/2'", walletName);
+    return "";
+  }
+
+  @override
+  Future<PsbtV2> signMultisigTransaction(
+    PsbtV2 psbt,
+    BitcoinMultisigConfig config,
+    String masterFingerprint,
+  ) async {
+    final signerIndex = config.signers.indexWhere((s) => s.masterFingerprint == masterFingerprint);
+    final policy = BitboxMultisigConfig(
+      threshold: config.threshold,
+      xpubs: config.signers.map((s) => s.xPub).toList(),
+      ourXpubIndex: signerIndex,
+    );
+
+    final psbtCopy = PsbtV2();
+    psbt.copy(psbtCopy);
+    final signedPsbt = await _getBitcoin().signPsbtWithPolicy(
+      base64Encode(psbtCopy.asPsbtV0()),
+      policy,
+      config.signers[signerIndex].derivationPath,
+    );
+    final signed = PsbtV2()..deserializeV0(base64Decode(signedPsbt));
+
+    // bitbox02-api-go replaces each input's PartialSigs with only its own, dropping
+    // cosigner signatures, so merge the BitBox signatures into the original PSBT.
+    for (var i = 0; i < psbt.getGlobalInputCount(); i++) {
+      for (final pubkey in signed.getInputKeyDatas(i, PSBTIn.partialSig)) {
+        psbt.setInputPartialSig(i, pubkey, signed.getInputPartialSig(i, pubkey)!);
+      }
+    }
+    return psbt;
   }
 }
 
@@ -170,6 +205,14 @@ class LitecoinBitboxService extends HardwareWalletService
   Future<Uint8List> getMasterFingerprint() => _getBitcoin().getMasterFingerprint();
 
   @override
-  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) =>
+  Future<String?> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) =>
+      throw UnimplementedError();
+
+  @override
+  Future<PsbtV2> signMultisigTransaction(
+    PsbtV2 psbt,
+    BitcoinMultisigConfig config,
+    String masterFingerprint,
+  ) =>
       throw UnimplementedError();
 }

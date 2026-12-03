@@ -9,6 +9,7 @@ import "package:cw_bitcoin/psbt/transaction_builder.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/hardware/hardware_account_data.dart";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
+import "package:ledger_bitcoin/psbt.dart";
 import "package:trezor_connect/trezor_connect.dart";
 
 class LitecoinTrezorService extends HardwareWalletService
@@ -85,7 +86,10 @@ class LitecoinTrezorService extends HardwareWalletService
   }
 
   @override
-  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) => throw UnimplementedError();
+  Future<String?> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) => throw UnimplementedError();
+
+  @override
+  Future<PsbtV2> signMultisigTransaction(PsbtV2 psbt, BitcoinMultisigConfig config, String masterFingerprint) => throw UnimplementedError();
 }
 
 String _getScriptType(BitcoinAddressType addressType) {

@@ -10,6 +10,7 @@ import "package:cw_bitcoin/psbt/transaction_builder.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/hardware/hardware_account_data.dart";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
+import "package:ledger_bitcoin/psbt.dart";
 import "package:ledger_flutter_plus/ledger_flutter_plus.dart";
 import "package:ledger_litecoin/ledger_litecoin.dart";
 
@@ -103,6 +104,10 @@ class LitecoinLedgerService extends HardwareWalletService
       litecoinLedgerApp.signMessage(message: message, signDerivationPath: derivationPath);
 
   @override
-  Future<void> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) =>
+  Future<String?> registerWalletPolicy(BitcoinMultisigConfig config, String walletName) =>
+      throw UnimplementedError();
+
+  @override
+  Future<PsbtV2> signMultisigTransaction(PsbtV2 psbt, BitcoinMultisigConfig config, String masterFingerprint) =>
       throw UnimplementedError();
 }
