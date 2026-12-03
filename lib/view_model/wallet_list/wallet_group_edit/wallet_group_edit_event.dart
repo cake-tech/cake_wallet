@@ -21,3 +21,7 @@ class WalletEditIconChanged extends WalletEditEvent {
 
   final WalletIcon icon;
 }
+
+class WalletEditDeleteRequested extends WalletEditEvent {}
+
+class WalletEditDeleteConfirmed extends WalletEditEvent {}

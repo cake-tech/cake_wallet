@@ -1,4 +1,5 @@
 import "package:bloc/bloc.dart";
+import "package:cake_wallet/core/key_service.dart";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/wallet_display_name.dart";
 import "package:cake_wallet/entities/wallet_group.dart";
@@ -14,15 +15,28 @@ class WalletEditBloc extends Bloc<WalletEditEvent, WalletEditState> {
   WalletEditBloc({
     required this.groupService,
     required this.walletServiceFactory,
+    required this.keyService,
+    required this.currentWalletId,
   }) : super(WalletEditState()) {
     on<WalletEditStarted>(_onStarted);
     on<WalletEditNameChanged>(_onNameChanged);
     on<WalletEditRenameSubmitted>(_onRenameSubmitted);
     on<WalletEditIconChanged>(_onIconChanged);
+    on<WalletEditDeleteRequested>(_onDeleteRequested);
+    on<WalletEditDeleteConfirmed>(_onDeleteConfirmed);
   }
 
   final WalletGroupService groupService;
   final WalletService Function(WalletType type) walletServiceFactory;
+  final KeyService keyService;
+  final String? Function() currentWalletId;
+
+  WalletDisplayNames get _displayNames => getIt.get<WalletDisplayNames>();
+
+  String _displayNameOf(WalletGroup? group) {
+    if (group == null || group.wallets.isEmpty) return group?.groupName ?? "";
+    return _displayNames.groupName(group.wallets.first);
+  }
 
   Future<void> _onStarted(
       WalletEditStarted event,
@@ -33,13 +47,74 @@ class WalletEditBloc extends Bloc<WalletEditEvent, WalletEditState> {
       groupKey: event.groupKey,
       group: initial,
       name: initial?.groupName ?? "",
+      displayName: _displayNameOf(initial),
+      currentWalletId: currentWalletId(),
       error: null,
     ));
 
     await emit.forEach<List<WalletGroup>>(
       groupService.watch(),
-      onData: (groups) => state.copyWith(group: _findGroup(groups, event.groupKey)),
+      onData: (groups) {
+        final group = _findGroup(groups, event.groupKey);
+        return state.copyWith(
+          group: group,
+          displayName: group == null ? state.displayName : _displayNameOf(group),
+          currentWalletId: currentWalletId(),
+        );
+      },
     );
+  }
+
+  void _onDeleteRequested(
+      WalletEditDeleteRequested event,
+      Emitter<WalletEditState> emit,
+      ) {
+    if (!state.canDelete || state.isDeleting) return;
+    emit(state.copyWith(deleteConfirmationRequests: state.deleteConfirmationRequests + 1));
+  }
+
+  Future<void> _onDeleteConfirmed(
+      WalletEditDeleteConfirmed event,
+      Emitter<WalletEditState> emit,
+      ) async {
+    final group = state.group;
+    if (group == null || state.isDeleting) return;
+    if (group.wallets.any((w) => w.id == currentWalletId())) return;
+
+    emit(state.copyWith(
+      isDeleting: true,
+      deleteResult: null,
+      deleteErrorMessage: null,
+      error: null,
+    ));
+
+    try {
+      for (final info in group.wallets) {
+        await walletServiceFactory(info.type).remove(info);
+        await keyService.deleteWalletPasswordForWallet(info);
+      }
+      await groupService.deleteGroupIfEmpty(group.groupKey);
+      await _refreshAfterDelete();
+      emit(state.copyWith(isDeleting: false, deleteResult: WalletEditDeleteResult.success));
+    } catch (e, s) {
+      printV("Delete failed for group ${group.groupKey}: $e\n$s");
+      await _refreshAfterDelete();
+      emit(state.copyWith(
+        isDeleting: false,
+        error: WalletEditError.deleteFailed,
+        deleteResult: WalletEditDeleteResult.failure,
+        deleteErrorMessage: e.toString(),
+      ));
+    }
+  }
+
+  Future<void> _refreshAfterDelete() async {
+    try {
+      await groupService.updateWalletGroups();
+      await _displayNames.refresh();
+    } catch (e) {
+      printV("Refresh after delete failed: $e");
+    }
   }
 
   void _onNameChanged(

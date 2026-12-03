@@ -908,6 +908,8 @@ Future<void> setup({
   getIt.registerFactory<WalletEditBloc>(() => WalletEditBloc(
     groupService: getIt.get<WalletGroupService>(),
     walletServiceFactory: (type) => getIt.get<WalletService>(param1: type),
+    keyService: getIt.get<KeyService>(),
+    currentWalletId: () => getIt.get<AppStore>().wallet?.walletInfo.id,
   ),);
 
   getIt.registerFactory<WalletEditPage>(WalletEditPage.new,);
