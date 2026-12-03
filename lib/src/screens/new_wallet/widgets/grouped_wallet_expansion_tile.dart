@@ -92,8 +92,7 @@ class GroupedWalletExpansionTile extends StatelessWidget {
           shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
           clipBehavior: Clip.antiAlias,
           child: ListTile(
-            contentPadding:
-                EdgeInsets.symmetric(vertical: 1, horizontal: !isCurrentlySelectedWallet ? 16 : 0),
+            contentPadding: EdgeInsets.fromLTRB(!isCurrentlySelectedWallet ? 16 : 0, 0, 16, 0),
             leading: effectiveLeadingWidget,
             title: Semantics(
               identifier: baseTestId,

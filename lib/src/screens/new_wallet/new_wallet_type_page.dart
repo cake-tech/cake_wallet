@@ -118,10 +118,9 @@ class WalletTypeFormState extends State<WalletTypeForm> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
+  Widget build(BuildContext context) => Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: ResponsiveLayoutUtilBase.kDesktopMaxWidthConstraint),
+        constraints: const BoxConstraints(maxWidth: ResponsiveLayoutUtilBase.kDesktopMaxWidthConstraint),
         child: Column(
           spacing: 24,
           children: [
@@ -180,7 +179,7 @@ class WalletTypeFormState extends State<WalletTypeForm> {
                                         CakeImageWidget(
                                           height: 24,
                                           width: 24,
-                                          imageUrl: getCryptoCurrencyIconForWalletListItem(type),
+                                          imageUrl: getNetworkIconForWalletListItem(type),
                                         ),
                                         const SizedBox(width: 12),
                                         Semantics(
@@ -224,7 +223,6 @@ class WalletTypeFormState extends State<WalletTypeForm> {
         ),
       ),
     );
-  }
 
   Future<void> onTypeSelected(WalletType selected) async {
     // If it's a restore flow, trigger the external callback

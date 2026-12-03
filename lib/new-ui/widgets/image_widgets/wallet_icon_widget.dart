@@ -12,6 +12,7 @@ class WalletIconAvatar extends StatelessWidget {
     this.size = 100,
     this.contentSize = 48,
     this.iconColor,
+    this.solidDefault = true,
     super.key,
   });
 
@@ -19,10 +20,17 @@ class WalletIconAvatar extends StatelessWidget {
   final double size;
   final double contentSize;
   final Color? iconColor;
+  final bool solidDefault;
 
   @override
   Widget build(BuildContext context) {
-    final backgroundEnabled = icon?.backgroundEnabled ?? true;
+    final scheme = Theme.of(context).colorScheme;
+    final icon = this.icon;
+
+    final isDefault =
+        icon == null || (icon.type == .preset && icon.value == WalletPresetIcons.defaultValue);
+    final solid = solidDefault && isDefault;
+
     final colors = OmniChainWalletEmojiPickerSheet.backgroundColors(context);
     final colorIndex = (icon?.colorIndex ?? 0).clamp(0, colors.length - 1);
 
@@ -30,23 +38,22 @@ class WalletIconAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: backgroundEnabled ? colors[colorIndex] : null,
-        color: backgroundEnabled ? null : Colors.transparent,
+        shape: .circle,
+        color: solid ? scheme.onSurface : null,
+        gradient: !solid && (icon?.backgroundEnabled ?? true) ? colors[colorIndex] : null,
       ),
-      alignment: Alignment.center,
-      child: WalletIconContent(icon: icon, size: contentSize, iconColor: iconColor),
+      alignment: .center,
+      child: WalletIconContent(
+        icon: icon,
+        size: contentSize,
+        iconColor: iconColor ?? (solid ? scheme.surface : null),
+      ),
     );
   }
 }
 
 class WalletIconContent extends StatelessWidget {
-  const WalletIconContent({
-    required this.icon,
-    required this.size,
-    this.iconColor,
-    super.key,
-  });
+  const WalletIconContent({required this.icon, required this.size, this.iconColor, super.key});
 
   final WalletIcon? icon;
   final double size;
@@ -72,8 +79,9 @@ class WalletIconContent extends StatelessWidget {
         );
       case WalletIconType.crypto:
         final walletType = WalletType.values.asNameMap()[icon.value];
-        final assetPath =
-            walletType != null ? getCryptoCurrencyIconForWalletListItem(walletType) : icon.value;
+        final assetPath = walletType != null
+            ? getCryptoCurrencyIconForWalletListItem(walletType)
+            : icon.value;
         return CakeImageWidget(imageUrl: assetPath, width: size, height: size);
     }
   }

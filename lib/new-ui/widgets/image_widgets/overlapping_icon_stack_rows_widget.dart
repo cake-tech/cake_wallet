@@ -7,12 +7,14 @@ class OverlappingIconStackRows extends StatelessWidget {
     this.itemsPerRow = 9,
     this.iconSize = 30,
     this.overlapOffset = 22,
+    this.rowBorderRadius = const BorderRadius.all(Radius.circular(999999)),
   });
 
   final List<String> iconPaths;
   final int itemsPerRow;
   final double iconSize;
   final double overlapOffset;
+  final BorderRadius rowBorderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +38,9 @@ class OverlappingIconStackRows extends StatelessWidget {
 
   Widget _buildRow(List<String> rowIconPaths) => Builder(
         builder: (context) => Container(
-          padding: const EdgeInsets.all(8.0),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999999),
+            borderRadius: rowBorderRadius,
             color: Theme.of(context).colorScheme.surfaceContainerHigh.withAlpha(120),
           ),
           child: SizedBox(

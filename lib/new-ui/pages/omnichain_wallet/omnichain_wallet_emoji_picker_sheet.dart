@@ -48,6 +48,7 @@ class OmniChainWalletEmojiPickerSheet extends StatefulWidget {
 class _OmniChainWalletEmojiPickerSheetState extends State<OmniChainWalletEmojiPickerSheet> {
   static const _pickerRadius = Radius.circular(24);
   static const _previewSize = 100.0;
+  static final _defaultColorIndex = 1 + CardDesign.allGradients.indexOf(CardDesign.gradientBlue);
 
   late String _selectedEmoji;
   late int _selectedColorIndex;
@@ -57,8 +58,10 @@ class _OmniChainWalletEmojiPickerSheetState extends State<OmniChainWalletEmojiPi
     super.initState();
 
     final initial = widget.initial;
-    _selectedEmoji = initial?.type == WalletIconType.emoji ? initial!.value : "";
-    _selectedColorIndex = (initial?.backgroundEnabled ?? false) ? initial!.colorIndex : 0;
+    final isEmoji = initial?.type == WalletIconType.emoji;
+    _selectedEmoji = isEmoji ? initial!.value : "";
+    _selectedColorIndex =
+        isEmoji && initial!.colorIndex > 0 ? initial.colorIndex : _defaultColorIndex;
   }
 
   void _onEmojiSelected(Category? category, Emoji emoji) =>
@@ -75,7 +78,7 @@ class _OmniChainWalletEmojiPickerSheetState extends State<OmniChainWalletEmojiPi
         type: WalletIconType.emoji,
         value: _selectedEmoji,
         colorIndex: colorIndex,
-        backgroundEnabled: colorIndex != 0,
+        backgroundEnabled: true,
       ),
     );
   }
@@ -85,7 +88,7 @@ class _OmniChainWalletEmojiPickerSheetState extends State<OmniChainWalletEmojiPi
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = OmniChainWalletEmojiPickerSheet.backgroundColors(context);
-    final colorIndex = _selectedColorIndex.clamp(0, colors.length - 1);
+    final colorIndex = _selectedColorIndex.clamp(1, colors.length - 1);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -104,14 +107,14 @@ class _OmniChainWalletEmojiPickerSheetState extends State<OmniChainWalletEmojiPi
           const SizedBox(height: 24),
           WalletIconPreviewCircle(
             size: _previewSize,
-            background: colorIndex == 0 ? null : colors[colorIndex],
+            background: colors[colorIndex],
             icon: _selectedEmoji.isEmpty
                 ? null
                 : WalletIcon(
                     type: WalletIconType.emoji,
                     value: _selectedEmoji,
                     colorIndex: colorIndex,
-                    backgroundEnabled: colorIndex != 0,
+                    backgroundEnabled: true,
                   ),
           ),
           const SizedBox(height: 20),
@@ -119,10 +122,9 @@ class _OmniChainWalletEmojiPickerSheetState extends State<OmniChainWalletEmojiPi
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: SelectBackgroundColorWidget(
               title: _selectBackgroundColorText,
-              colors: colors,
-              selectedIndex: colorIndex,
-              firstIsEmpty: true,
-              onColorSelected: (index) => setState(() => _selectedColorIndex = index),
+              colors: colors.sublist(1),
+              selectedIndex: colorIndex - 1,
+              onColorSelected: (index) => setState(() => _selectedColorIndex = index + 1),
             ),
           ),
           const SizedBox(height: 20),

@@ -26,6 +26,6 @@ class WalletIconPreviewCircle extends StatelessWidget {
           gradient: background,
           border: Border.all(color: Theme.of(context).colorScheme.outline, width: 2),
         ),
-        child: WalletIconContent(icon: icon, size: size * 0.56),
+        child: WalletIconContent(icon: icon, size: size * 0.8),
       );
 }

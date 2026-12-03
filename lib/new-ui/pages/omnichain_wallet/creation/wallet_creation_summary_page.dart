@@ -1,16 +1,16 @@
-import 'package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_bloc.dart';
-import 'package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_event.dart';
-import 'package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_state.dart';
+import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_event.dart";
+import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_state.dart";
 import "package:cake_wallet/new-ui/widgets/image_widgets/confetti_burst_widget.dart";
 import "package:cake_wallet/new-ui/widgets/image_widgets/overlapping_icon_stack_rows_widget.dart";
 import "package:cake_wallet/new-ui/widgets/image_widgets/wallet_icon_widget.dart";
-import 'package:cake_wallet/routes.dart';
-import 'package:cake_wallet/src/screens/base_page.dart';
-import 'package:cake_wallet/src/widgets/primary_button.dart';
-import 'package:cw_core/currency_for_wallet_type.dart';
-import 'package:cw_core/wallet_type.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import "package:cake_wallet/routes.dart";
+import "package:cake_wallet/src/screens/base_page.dart";
+import "package:cake_wallet/src/widgets/primary_button.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/wallet_type.dart";
+import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 
 class WalletCreationSuccessPage extends BasePage {
   WalletCreationSuccessPage();
@@ -28,7 +28,7 @@ class WalletCreationSuccessPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocConsumer<OmniChainWalletBloc, WalletCreationState>(
     listenWhen: (_, current) =>
-    (current is WalletCreationOpeningNetwork && !current.canCreate) ||
+        (current is WalletCreationOpeningNetwork && !current.canCreate) ||
         current is WalletCreationSeedBackup,
     listener: (context, state) {
       if (state is WalletCreationSeedBackup) {
@@ -37,10 +37,9 @@ class WalletCreationSuccessPageBody extends StatelessWidget {
         navigator.pushNamed(Routes.preSeedPage);
         return;
       }
-      Navigator.of(context).pushNamed(
-        Routes.walletCreationOpeningPage,
-        arguments: context.read<OmniChainWalletBloc>(),
-      );
+      Navigator.of(
+        context,
+      ).pushNamed(Routes.walletCreationOpeningPage, arguments: context.read<OmniChainWalletBloc>());
     },
     builder: (context, state) {
       final isCreating = state is WalletCreationCreating;
@@ -48,21 +47,20 @@ class WalletCreationSuccessPageBody extends StatelessWidget {
       final (walletName, selectedTypes, walletIcon) = switch (state) {
         WalletCreationSummary(:final groupName, :final selectedTypes, :final walletIcon) ||
         WalletCreationOpeningNetwork(:final groupName, :final selectedTypes, :final walletIcon) ||
-        WalletCreationSeedBackup(:final groupName, :final selectedTypes, :final walletIcon) =>
-        (
-        groupName,
-        selectedTypes.toList(),
-        walletIcon,
-        ),
+        WalletCreationSeedBackup(
+          :final groupName,
+          :final selectedTypes,
+          :final walletIcon,
+        ) => (groupName, selectedTypes.toList(), walletIcon),
         WalletCreationCreating(:final request) => (
-        request.groupName,
-        request.selectedTypes.toList(),
-        request.walletIcon,
+          request.groupName,
+          request.selectedTypes.toList(),
+          request.walletIcon,
         ),
-        _ => ('', <WalletType>[], null),
+        _ => ("", <WalletType>[], null),
       };
 
-      final displayName = walletName.isEmpty ? 'My Wallet' : walletName;
+      final displayName = walletName.isEmpty ? "My Wallet" : walletName;
 
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -70,40 +68,36 @@ class WalletCreationSuccessPageBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 24),
-            const SizedBox(
-              height: 240,
-              child: ConfettiBurst(),
-            ),
+            const SizedBox(height: 240, child: ConfettiBurst()),
             Text(
               "Wallet Created!",
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(height: 28),
-            Center(
-              child: WalletIconAvatar(icon: walletIcon),
-            ),
+            Center(child: WalletIconAvatar(icon: walletIcon, contentSize: 80)),
             const SizedBox(height: 28),
             Text(
               displayName,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface),
             ),
             const SizedBox(height: 28),
             Center(
               child: OverlappingIconStackRows(
-                iconPaths: selectedTypes.map(getCryptoCurrencyIconForWalletListItem).toList(),
+                iconPaths: selectedTypes.map(getNetworkIconForWalletListItem).toList(),
+                  rowBorderRadius: .circular(12)
               ),
             ),
             const Spacer(flex: 5),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: PrimaryButton(
-                key: const ValueKey('new_wallet_summary_continue_button_key'),
+                key: const ValueKey("new_wallet_summary_continue_button_key"),
                 onPressed: () {
                   final bloc = context.read<OmniChainWalletBloc>();
                   final current = bloc.state;

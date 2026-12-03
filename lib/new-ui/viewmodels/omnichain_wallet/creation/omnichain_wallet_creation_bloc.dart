@@ -283,7 +283,7 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
 
   void _onIconChanged(OmniChainWalletIconChanged event, Emitter<WalletCreationState> emit) {
     final current = state;
-    if (current is! WalletCreationCustomization) return;
+    if (current is! WalletCreationCustomization || current.isSingleNetwork) return;
     emit(current.copyWith(walletIcon: event.icon));
   }
 

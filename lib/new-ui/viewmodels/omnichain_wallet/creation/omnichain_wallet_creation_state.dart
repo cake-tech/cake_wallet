@@ -73,6 +73,8 @@ class WalletCreationCustomization extends WalletCreationState {
 
   bool get canContinue => groupName.trim().isNotEmpty && groupNameError == null;
 
+  bool get isSingleNetwork => selectedTypes.length == 1;
+
   WalletCreationCustomization copyWith({
     String? groupName,
     Object? walletIcon = _noChange,

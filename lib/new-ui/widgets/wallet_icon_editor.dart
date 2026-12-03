@@ -44,6 +44,7 @@ class WalletIconEditor extends StatelessWidget {
             icon: icon,
             size: avatarSize,
             contentSize: contentSize,
+            solidDefault: false,
             iconColor: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(100),
           );
 

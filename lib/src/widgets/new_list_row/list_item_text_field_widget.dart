@@ -19,6 +19,8 @@ class ListItemTextFieldWidget extends StatefulWidget {
     this.suffixIcon,
     this.suffixIconConstraints,
     this.testId,
+    this.floatingLabelBehavior,
+    this.textFontSize,
   });
 
   final String keyValue;
@@ -38,6 +40,8 @@ class ListItemTextFieldWidget extends StatefulWidget {
   final Widget? suffixIcon;
   final BoxConstraints? suffixIconConstraints;
   final String? testId;
+  final FloatingLabelBehavior? floatingLabelBehavior;
+  final double? textFontSize;
 
   @override
   State<ListItemTextFieldWidget> createState() => _ListItemTextFieldWidgetState();
@@ -60,10 +64,11 @@ class _ListItemTextFieldWidgetState extends State<ListItemTextFieldWidget> {
                   onChanged: widget.onChanged,
                   onFieldSubmitted: widget.onFieldSubmitted,
                   focusNode: widget.focusNode,
-                  style: textStyle,
+                  style: textStyle.copyWith(fontSize: widget.textFontSize),
                   decoration: InputDecoration(
                     labelText: widget.label,
                     labelStyle: labelStyle,
+                    floatingLabelBehavior: widget.floatingLabelBehavior,
                     border: widget.border,
                     focusedBorder: widget.focusedBorder,
                     enabledBorder: widget.enabledBorder,

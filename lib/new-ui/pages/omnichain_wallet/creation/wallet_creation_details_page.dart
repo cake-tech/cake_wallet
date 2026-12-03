@@ -12,11 +12,34 @@ import "package:cake_wallet/src/widgets/primary_button.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 
+abstract final class _Strings {
+  static const subtitle = "Choose the name and icon for your wallet";
+  static const singleNetworkSubtitle = "Choose the name for your wallet";
+}
+
+abstract final class _Assets {
+  static const newWalletIllustrationForLight = "assets/new-ui/hero/wallet_type_light.svg";
+  static const newWalletIllustrationForDark = "assets/new-ui/hero/wallet_type_dark.svg";
+}
+
 class WalletCreationDetailsPage extends BasePage {
   WalletCreationDetailsPage();
 
   @override
   String get title => S.current.wallet_name;
+
+  @override
+  Widget? middle(BuildContext context) => BlocBuilder<OmniChainWalletBloc, WalletCreationState>(
+    buildWhen: (_, current) => current is WalletCreationCustomization,
+    builder: (context, state) => Text(
+      state is WalletCreationCustomization && state.isSingleNetwork
+          ? S.of(context).new_wallet
+          : title,
+      style: Theme.of(
+        context,
+      ).textTheme.titleLarge?.copyWith(fontSize: 18, fontWeight: .w600, color: titleColor(context)),
+    ),
+  );
 
   @override
   Widget body(BuildContext context) => const WalletCreationDetailsPageBody();
@@ -79,19 +102,26 @@ class _WalletCreationDetailsPageBodyState extends State<WalletCreationDetailsPag
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(flex: 2),
-              WalletIconEditor(
-                icon: state.walletIcon,
-                cryptoTypes: const [],
-                emojiOnly: true,
-                onChanged: (icon) => context.read<OmniChainWalletBloc>().add(
-                  OmniChainWalletIconChanged(icon),
+              if (state.isSingleNetwork)
+                CakeImageWidget(
+                  imageUrl: Theme.of(context).brightness == .dark
+                      ? _Assets.newWalletIllustrationForDark
+                      : _Assets.newWalletIllustrationForLight,
+                  height: 160,
+                )
+              else
+                WalletIconEditor(
+                  icon: state.walletIcon,
+                  cryptoTypes: const [],
+                  emojiOnly: true,
+                  onChanged: (icon) =>
+                      context.read<OmniChainWalletBloc>().add(OmniChainWalletIconChanged(icon)),
                 ),
-              ),
               const SizedBox(height: 28),
               Text(
-                "Choose the name and icon for your wallet",
+                state.isSingleNetwork ? _Strings.singleNetworkSubtitle : _Strings.subtitle,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -103,13 +133,12 @@ class _WalletCreationDetailsPageBodyState extends State<WalletCreationDetailsPag
                 isFirstInSection: true,
                 isLastInSection: true,
                 height: 60,
+                floatingLabelBehavior: .never,
+                textFontSize: 18,
                 border: outlineBorder,
                 enabledBorder: outlineBorder,
                 focusedBorder: outlineBorder,
-                suffixIconConstraints: const BoxConstraints(
-                  minWidth: 40,
-                  minHeight: 40,
-                ),
+                suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 suffixIcon: Material(
                   color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(12),
@@ -117,9 +146,7 @@ class _WalletCreationDetailsPageBodyState extends State<WalletCreationDetailsPag
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
                       FocusManager.instance.primaryFocus?.unfocus();
-                      context.read<OmniChainWalletBloc>().add(
-                        OmniChainWalletGroupNameGenerated(),
-                      );
+                      context.read<OmniChainWalletBloc>().add(OmniChainWalletGroupNameGenerated());
                     },
                     child: const SizedBox(
                       width: 36,
@@ -141,49 +168,16 @@ class _WalletCreationDetailsPageBodyState extends State<WalletCreationDetailsPag
                   padding: const EdgeInsets.symmetric(horizontal: 12.0),
                   child: Text(
                     state.groupNameError!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
                   ),
                 ),
               ],
-                    const Spacer(flex: 2),
-              Center(
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(999999),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(999999),
-                    onTap: () {
-                      final bloc = context.read<OmniChainWalletBloc>();
 
-                      OmniChainAdvancedSettingsSheet.show(
-                        context,
-                        types: state.selectedTypes.toList(),
-                        useTestnet: state.useTestnet,
-                        toggleUseTestnet: (bool? value) =>
-                            bloc.add(OmniChainWalletTestnetToggled(value)),
-                        zcashNetwork: state.zcashNetwork,
-                        setZcashNetwork: (int network) =>
-                            bloc.add(OmniChainWalletZcashNetworkChanged(network)),
-                        isChildWallet: false,
-                        onPassphraseSaved: (String? passphrase) =>
-                            bloc.add(OmniChainWalletPassphraseChanged(passphrase)),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                      child: Text(
-                        S.of(context).advanced_settings,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              _advancedSettingsLink(context, state),
+              const Spacer(flex: 3),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: PrimaryButton(
@@ -191,13 +185,13 @@ class _WalletCreationDetailsPageBodyState extends State<WalletCreationDetailsPag
                   onPressed: () {
                     final bloc = context.read<OmniChainWalletBloc>();
                     bloc.add(OmniChainWalletCredentialsSubmitted());
-                    Navigator.of(context).pushNamed(
-                      Routes.walletCreationSuccessPage,
-                      arguments: bloc,
-                    );
+                    Navigator.of(
+                      context,
+                    ).pushNamed(Routes.walletCreationSuccessPage, arguments: bloc);
                   },
                   text: S.of(context).continue_text,
                   color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(24),
                   textColor: Theme.of(context).colorScheme.onPrimary,
                   isDisabled: !state.canContinue,
                 ),
@@ -208,4 +202,38 @@ class _WalletCreationDetailsPageBodyState extends State<WalletCreationDetailsPag
       },
     );
   }
+
+  Widget _advancedSettingsLink(BuildContext context, WalletCreationCustomization state) => Center(
+    child: Material(
+      color: Colors.transparent,
+      borderRadius: .circular(999999),
+      child: InkWell(
+        borderRadius: .circular(999999),
+        onTap: () {
+          final bloc = context.read<OmniChainWalletBloc>();
+
+          OmniChainAdvancedSettingsSheet.show(
+            context,
+            types: state.selectedTypes.toList(),
+            useTestnet: state.useTestnet,
+            toggleUseTestnet: (bool? value) => bloc.add(OmniChainWalletTestnetToggled(value)),
+            zcashNetwork: state.zcashNetwork,
+            setZcashNetwork: (int network) => bloc.add(OmniChainWalletZcashNetworkChanged(network)),
+            isChildWallet: false,
+            onPassphraseSaved: (String? passphrase) =>
+                bloc.add(OmniChainWalletPassphraseChanged(passphrase)),
+          );
+        },
+        child: Padding(
+          padding: const .symmetric(horizontal: 12, vertical: 8),
+          child: Text(
+            S.of(context).advanced_settings,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+          ),
+        ),
+      ),
+    ),
+  );
 }
