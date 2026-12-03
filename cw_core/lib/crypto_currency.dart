@@ -86,7 +86,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     CryptoCurrency.btt,
     CryptoCurrency.bttc,
     CryptoCurrency.firo,
-    CryptoCurrency.usdt,
+    CryptoCurrency.usdtOmni,
     CryptoCurrency.hbar,
     CryptoCurrency.sc,
     CryptoCurrency.usdcsol,
@@ -276,7 +276,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       decimals: 6,
       flatIconPath: "assets/new-ui/balance_card_icons/tron.svg",
       chainIconPath: "assets/new-ui/chain_badges/tron.svg");
-  static const usdt = CryptoCurrency(
+  static const usdtOmni = CryptoCurrency(
       title: 'USDT',
       tag: 'OMNI',
       fullName: 'Tether',
@@ -1052,7 +1052,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     'avalanche': avaxc,
     'avax': avaxc,
     'binance': bnb,
-    'tether': usdt,
+    'tether': usdtOmni,
     'usdcoin': usdc,
     'wrappedbitcoin': wbtc,
     'wrappedether': weth,

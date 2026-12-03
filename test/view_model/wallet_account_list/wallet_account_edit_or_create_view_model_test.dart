@@ -82,7 +82,7 @@ void main() {
   });
 
   test("creates an account without a card design when the currency has none", () async {
-    final wallet = createWallet(currency: CryptoCurrency.usdt);
+    final wallet = createWallet(currency: CryptoCurrency.usdtOmni);
     final viewModel = WalletAccountEditOrCreateViewModel(wallet)..label = "Spending";
 
     await viewModel.save();
