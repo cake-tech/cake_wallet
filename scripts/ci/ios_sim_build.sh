@@ -88,7 +88,7 @@ for k in nano2ApiKey nanoNowNodesApiKey; do add_secret cw_nano/lib/.secrets.g.da
 for k in tronGridApiKey tronNowNodesApiKey; do add_secret cw_tron/lib/.secrets.g.dart "$k"; done
 add_secret cw_bitcoin/lib/.secrets.g.dart breezApiKey
 flutter pub get
-./model_generator.sh
+./model_generator.sh -j 4
 dart run tool/generate_localization.dart
 ./compile_graphics.sh
 
