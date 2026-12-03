@@ -118,12 +118,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       initialRegularAddressIndex: initialRegularAddressIndex,
       initialChangeAddressIndex: initialChangeAddressIndex,
       initialMwebAddresses: initialMwebAddresses,
-      mainHdByTypeAndAccount: mainHdByTypeAndAccount,
-      sideHdByTypeAndAccount: sideHdByTypeAndAccount,
-      accountIndexes: [currentAccountIndex],
-      currentAccountIndex: currentAccountIndex,
-      legacyMainHd: mainHd,
-      legacySideHd: sideHd,
+      accounts: accounts,
       network: network,
       mwebHd: mwebHd,
       mwebEnabled: mwebEnabled,
@@ -384,6 +379,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
       printV("START SYNC FUNCS");
       await waitForMwebAddresses();
+      unawaited(updateAllUnspents().catchError((Object e) => printV("early unspents refresh: $e")));
       await processMwebUtxos();
       await updateTransactions();
       await updateUnspent();
@@ -512,7 +508,18 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     final oldBox = await CakeHive.openBox<MwebUtxo>(oldBoxName);
     final newBox = await CakeHive.openBox<MwebUtxo>(newBoxName);
     for (final key in oldBox.keys) {
-      await newBox.put(key, oldBox.get(key)!);
+      final utxo = oldBox.get(key)!;
+      await newBox.put(
+        key,
+        MwebUtxo(
+          height: utxo.height,
+          value: utxo.value,
+          address: utxo.address,
+          outputId: utxo.outputId,
+          blockTime: utxo.blockTime,
+          spent: utxo.spent,
+        ),
+      );
     }
   }
 
@@ -904,7 +911,9 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     // get regular ltc unspents (this resets unspentCoins):
     await super.updateAllUnspents();
     // add the mwebCoins:
-    unspentCoins.addAll(mwebUnspentCoins);
+    unspentCoins
+      ..removeWhere((coin) => coin.bitcoinAddressRecord.type == SegwitAddresType.mweb)
+      ..addAll(mwebUnspentCoins);
   }
 
   @override
@@ -1433,12 +1442,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
   }
 
   @override
-  Future<String> signMessage(String message, {String? address = null}) async {
-    final index = address != null
-        ? walletAddresses.allAddresses.firstWhere((element) => element.address == address).index
-        : null;
-    final HD = index == null ? mainHd : mainHd.childKey(Bip32KeyIndex(index));
-    final priv = ECPrivate.fromHex(HD.privateKey.privKey.toHex());
+  String signMessageWithKey(String message, Bip32Slip10Secp256k1 hd) {
+    final priv = ECPrivate.fromHex(hd.privateKey.privKey.toHex());
 
     final privateKey = ECDSAPrivateKey.fromBytes(
       priv.toBytes(),
