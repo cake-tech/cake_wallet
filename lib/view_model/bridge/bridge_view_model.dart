@@ -33,6 +33,10 @@ part 'bridge_view_model.g.dart';
 
 enum BridgeConfirmState { approving, bridging, quoteFailed, loadingQuote, needsApproval, ready }
 
+class BridgeApprovalNotConfirmedException extends TransactionSendingException {
+  BridgeApprovalNotConfirmedException() : super(S.current.bridge_approval_not_confirmed);
+}
+
 class BridgeViewModel = BridgeViewModelBase with _$BridgeViewModel;
 
 abstract class BridgeViewModelBase extends WalletChangeListenerViewModel with Store {
@@ -556,7 +560,7 @@ abstract class BridgeViewModelBase extends WalletChangeListenerViewModel with St
       if (!await evm!.isApprovalRequired(sourceWallet, tokenContract, spender, amount)) return;
     }
 
-    throw TransactionSendingException(S.current.bridge_approval_not_confirmed);
+    throw BridgeApprovalNotConfirmedException();
   }
 
   @action
