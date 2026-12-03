@@ -1,4 +1,7 @@
+import "package:cake_wallet/generated/i18n.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_details_modal.dart';
+import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_history_action_row.dart";
+import "package:cake_wallet/routes.dart";
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
@@ -18,12 +21,14 @@ class AssetsSection extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 64.0),
         child: Observer(builder: (context) {
           final hasMweb = dashboardViewModel.hasMweb && dashboardViewModel.mwebEnabled;
+          final hasManageAssets = dashboardViewModel.balanceViewModel.isHomeScreenSettingsEnabled;
+          final assetCount =
+              dashboardViewModel.balanceViewModel.formattedBalances.length + (hasMweb ? 1 : 0);
           return ListView.separated(
             shrinkWrap: true,
-            padding: EdgeInsets.symmetric(vertical: 18),
+            padding: EdgeInsets.only(top: 12, bottom: 18),
             physics: NeverScrollableScrollPhysics(),
-            itemCount:
-                dashboardViewModel.balanceViewModel.formattedBalances.length + (hasMweb ? 1 : 0),
+            itemCount: assetCount + (hasManageAssets ? 1 : 0),
             separatorBuilder: (context, index) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18.0),
               child: Container(
@@ -38,6 +43,22 @@ class AssetsSection extends StatelessWidget {
               ),
             ),
             itemBuilder: (context, index) {
+              if (index == assetCount) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: AssetsHistoryActionRow(
+                    title: S.of(context).manage_assets,
+                    onPressed: () => Navigator.of(context).pushNamed(
+                      Routes.homeSettings,
+                      arguments: dashboardViewModel.balanceViewModel,
+                    ),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
+                    ),
+                  ),
+                );
+              }
+
               return Observer(builder: (context) {
                 if (hasMweb) {
                   return AssetTile(
@@ -65,7 +86,7 @@ class AssetsSection extends StatelessWidget {
                   balance: balance,
                   wallet: dashboardViewModel.wallet,
                   isFirst: index == 0,
-                  isLast: index == dashboardViewModel.balanceViewModel.formattedBalances.length - 1,
+                  isLast: !hasManageAssets && index == assetCount - 1,
                   chainIconPath: _getChainIconPath(),
                 );
               });

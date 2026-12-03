@@ -4,7 +4,6 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_top_
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_top_bar.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
-import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/dashboard/pages/nft_listing_page.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cake_wallet/view_model/dashboard/nft_view_model.dart';
@@ -15,20 +14,11 @@ import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'assets_section.dart';
 import 'history_section.dart';
 
-class AssetsHistorySectionActionButton {
-  final String title;
-  final String iconPath;
-  final VoidCallback onPressed;
-
-  const AssetsHistorySectionActionButton(this.title, this.iconPath, this.onPressed);
-}
-
 class AssetsHistorySectionTab {
   final String title;
   final Widget content;
-  final AssetsHistorySectionActionButton? actionButton;
 
-  const AssetsHistorySectionTab(this.title, this.content, this.actionButton);
+  const AssetsHistorySectionTab(this.title, this.content);
 }
 
 class AssetsHistorySection extends StatefulWidget {
@@ -50,7 +40,6 @@ class _AssetsHistorySectionState extends State<AssetsHistorySection> {
     final oldTabLength = tabs.length;
     final hasAssetsTab = widget.dashboardViewModel.balanceViewModel.isHomeScreenSettingsEnabled ||
         (widget.dashboardViewModel.hasMweb && widget.dashboardViewModel.mwebEnabled);
-    final hasAssetsButton = widget.dashboardViewModel.balanceViewModel.isHomeScreenSettingsEnabled;
     final hasNftTab = widget.dashboardViewModel.showNftsTab &&
         isNFTACtivatedChain(
           widget.dashboardViewModel.wallet.type,
@@ -62,14 +51,7 @@ class _AssetsHistorySectionState extends State<AssetsHistorySection> {
             S.current.assets,
             AssetsSection(
               dashboardViewModel: widget.dashboardViewModel,
-            ),
-           hasAssetsButton ? AssetsHistorySectionActionButton(S.current.tokens, "assets/new-ui/options_slider.svg",
-
-              () {Navigator.of(context).pushNamed(
-                Routes.homeSettings,
-                arguments: widget.dashboardViewModel.balanceViewModel,
-              );
-            }): null),
+            )),
       AssetsHistorySectionTab(
           S.current.history,
           HistorySection(
@@ -77,14 +59,10 @@ class _AssetsHistorySectionState extends State<AssetsHistorySection> {
             roundedTopSection: hasAssetsTab || hasNftTab,
             dashboardViewModel: widget.dashboardViewModel,
             short: true,
-          ),
-          AssetsHistorySectionActionButton(
-              S.current.all_pascal_case, "assets/new-ui/arrow_right.svg", () {
-            openHistoryModal(context);
-          })),
+            onSeeAllPressed: hasAssetsTab || hasNftTab ? () => openHistoryModal(context) : null,
+          )),
       if (hasNftTab)
-        AssetsHistorySectionTab(
-            S.current.nfts, NFTListingPage(nftViewModel: widget.nftViewModel), null)
+        AssetsHistorySectionTab(S.current.nfts, NFTListingPage(nftViewModel: widget.nftViewModel))
     ];
     if (oldTabLength != tabs.length) {
       setState(() {
