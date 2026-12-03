@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/wallet_display_name.dart";
 import "package:cake_wallet/entities/wallet_group.dart";
 import "package:cake_wallet/new-ui/entries/omnichain_wallet/wallet_icon.dart";
 import "package:cake_wallet/new-ui/utils/omnichain_compatibility.dart";
@@ -17,11 +19,10 @@ class WalletGroupService {
 
   Stream<List<WalletGroup>> watch() => _subject.stream;
 
-
   Future<List<WalletGroup>> getAllGroups() async => [
-        for (final g in await WalletGroupDbEntry.getAll())
-          WalletGroup(g.id, groupName: g.name, icon: _iconFromPersisted(g)),
-      ];
+    for (final g in await WalletGroupDbEntry.getAll())
+      WalletGroup(g.id, groupName: g.name, icon: _iconFromPersisted(g)),
+  ];
 
   Future<bool> isGroupNameTaken(String name, {String? excludeGroupKey}) =>
       WalletGroupDbEntry.nameExists(name.trim(), excludeId: excludeGroupKey);
@@ -48,15 +49,17 @@ class WalletGroupService {
   Stream<bool> watchCanManageNetworks(WalletInfo walletInfo) =>
       watch().map((_) => canManageNetworks(walletInfo)).distinct();
 
-  Future<void> createWalletGroup(String groupId, {String? name, WalletIcon? icon}) =>
-      WalletGroupDbEntry.external(
-        id: groupId,
-        name: name?.trim(),
-        iconType: icon?.type.name,
-        iconValue: icon?.value,
-        iconColor: icon?.colorIndex.toString(),
-        iconBg: icon?.backgroundEnabled.toString(),
-      ).save();
+  Future<void> createWalletGroup(String groupId, {String? name, WalletIcon? icon}) async {
+    await WalletGroupDbEntry.external(
+      id: groupId,
+      name: name?.trim(),
+      iconType: icon?.type.name,
+      iconValue: icon?.value,
+      iconColor: icon?.colorIndex.toString(),
+      iconBg: icon?.backgroundEnabled.toString(),
+    ).save();
+    if (name != null) await getIt.get<WalletDisplayNames>().refresh();
+  }
 
   Future<void> setGroupIdForWalletInfo(WalletInfo walletInfo, String groupId) async {
     walletInfo.groupId = groupId;
@@ -75,6 +78,7 @@ class WalletGroupService {
     }
 
     _replaceGroup(groupKey, (g) => g.copyWith(groupName: trimmed));
+    await getIt.get<WalletDisplayNames>().refresh();
   }
 
   Future<void> setGroupIcon(String groupKey, WalletIcon icon) async {
@@ -102,9 +106,12 @@ class WalletGroupService {
 
   Future<void> deleteGroupIfEmpty(String groupKey) async {
     final stillUsed = (await WalletInfo.getAll()).any((w) => w.groupId == groupKey);
-    if (!stillUsed) await WalletGroupDbEntry.delete(groupKey);
+    if (!stillUsed) {
+      await WalletGroupDbEntry.delete(groupKey);
+      await getIt.get<WalletDisplayNames>().refresh();
+    }
   }
-
+  
   Future<void> updateWalletGroups() async {
     final waitFor = _lastUpdate;
     final done = Completer<void>();
@@ -123,6 +130,8 @@ class WalletGroupService {
     } finally {
       done.complete();
     }
+
+    await getIt.get<WalletDisplayNames>().refresh();
   }
 
   void addWallet(WalletInfo walletInfo) {
@@ -132,7 +141,7 @@ class WalletGroupService {
     if (existing == null) {
       _emit([
         ...groups,
-        WalletGroup(key, wallets: [walletInfo])
+        WalletGroup(key, wallets: [walletInfo]),
       ]);
       _scheduleCanManageNetworksRefresh(key);
       return;
