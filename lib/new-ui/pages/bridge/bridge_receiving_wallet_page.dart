@@ -7,6 +7,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/list_Item_style_wrapper.dart';
 import 'package:cake_wallet/view_model/bridge/bridge_view_model.dart';
+import "package:cw_core/currency_for_wallet_type.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
@@ -30,8 +31,7 @@ class _BridgeReceivingWalletPageState extends State<BridgeReceivingWalletPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return KeyboardHideOverlay(
+  Widget build(BuildContext context) => KeyboardHideOverlay(
       unfocusOnTap: true,
       child: Container(
         decoration: BoxDecoration(
@@ -55,8 +55,8 @@ class _BridgeReceivingWalletPageState extends State<BridgeReceivingWalletPage> {
                   child: Observer(
                     builder: (_) {
                       final chain = bridgeViewModel.destinationChainInfo;
-
-                      final chainName = chain?.name ?? '';
+                      final chainName = chain?.name ?? "";
+                      final walletType = chain == null ? null : walletTypeByChainId(chain.chainId);
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -64,10 +64,7 @@ class _BridgeReceivingWalletPageState extends State<BridgeReceivingWalletPage> {
                           const SizedBox(height: 8),
                           Center(
                             child: CakeImageWidget(
-                              borderRadius: 8,
-                              imageUrl: chainName.isNotEmpty
-                                  ? 'assets/new-ui/crypto_full_icons/${chainName.toLowerCase()}.svg'
-                                  : null,
+                              imageUrl: walletType == null ? null : getNetworkIconForWalletListItem(walletType),
                               width: 72,
                               height: 72,
                             ),
@@ -109,7 +106,6 @@ class _BridgeReceivingWalletPageState extends State<BridgeReceivingWalletPage> {
         ),
       ),
     );
-  }
 
   List<Widget> _receivingListRows(BuildContext context) {
     final options = bridgeViewModel.bridgeReceivingWalletOptions;

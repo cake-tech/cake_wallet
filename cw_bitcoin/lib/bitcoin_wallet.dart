@@ -249,15 +249,14 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         ? BasedUtxoNetwork.fromName(walletInfo.network!)
         : BitcoinNetwork.mainnet;
 
-    final hasKeysFile = await WalletKeysFile.hasKeysFile(name, walletInfo.type);
+    final hasKeysFile = await WalletKeysFile.hasKeysFile(walletInfo);
 
     ElectrumWalletSnapshot? snp = null;
 
     try {
       snp = await ElectrumWalletSnapshot.load(
         encryptionFileUtils,
-        name,
-        walletInfo.type,
+        walletInfo,
         password,
         network,
       );
@@ -275,8 +274,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       );
     } else {
       keysData = await WalletKeysFile.readKeysFile(
-        name,
-        walletInfo.type,
+        walletInfo,
         password,
         encryptionFileUtils,
       );
@@ -351,7 +349,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
   Future<void> close({bool shouldCleanup = false}) async {
     payjoinManager.cleanupSessions();
     await lightningWallet?.close();
-    super.close(shouldCleanup: shouldCleanup);
+    await super.close(shouldCleanup: shouldCleanup);
   }
 
   @override

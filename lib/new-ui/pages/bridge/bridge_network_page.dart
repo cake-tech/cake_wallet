@@ -6,7 +6,9 @@ import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/list_item_regular_row_widget.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/view_model/bridge/bridge_view_model.dart';
+import "package:cw_core/currency_for_wallet_type.dart";
 import 'package:cw_core/generate_name.dart';
+import "package:cw_core/wallet_type.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 
@@ -53,28 +55,28 @@ class BridgeNetworkPage extends StatelessWidget {
                 child: Column(
                   children: [
                     Observer(
-                      builder: (_) {
-                        return NewListSections(
+                      builder: (_) => NewListSections(
                           sections: {
                             '': bridgeViewModel.availableDestinationChains.map(
-                              (chain) {
-                                final chainName = chain.name;
+                                  (chain) {
+                                final walletType = walletTypeByChainId(chain.chainId) ?? WalletType.none;
                                 return ListItemRegularRow(
-                                  iconPath:
-                                      'assets/new-ui/crypto_full_icons/${chainName.toLowerCase()}.svg',
+                                  iconPath: getNetworkIconForWalletListItem(walletType),
                                   keyValue: chain.chainId.toString(),
-                                  label: chainName,
+                                  label: chain.name,
                                   onTap: () {
                                     bridgeViewModel.setDestinationChain(chain.chainId);
-                                    Navigator.pushNamed(context, Routes.bridgeReceivingWalletPage,
-                                        arguments: bridgeViewModel);
+                                    Navigator.pushNamed(
+                                      context,
+                                      Routes.bridgeReceivingWalletPage,
+                                      arguments: bridgeViewModel,
+                                    );
                                   },
                                 );
                               },
                             ).toList(),
                           },
-                        );
-                      },
+                        ),
                     ),
                     SizedBox(height: 24),
                     Observer(

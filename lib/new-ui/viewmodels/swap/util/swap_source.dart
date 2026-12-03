@@ -1,3 +1,5 @@
+import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/wallet_display_name.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cw_core/wallet_info.dart";
 
@@ -32,7 +34,7 @@ final class InternalSwapSource extends SwapSource {
   final String? refundAddress;
 
   @override
-  String get displayName => sourceWallet.name;
+  String get displayName => getIt.get<WalletDisplayNames>().groupName(sourceWallet);
 
   @override
   InternalSwapSource withAddress(String? refundAddress) =>

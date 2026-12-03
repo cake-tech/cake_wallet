@@ -20,6 +20,7 @@ import 'package:cake_wallet/view_model/node_list/node_create_or_edit_view_model.
 import 'package:cake_wallet/view_model/seed_settings_view_model.dart';
 import 'package:cake_wallet/view_model/settings/choices_list_item.dart';
 import 'package:cw_core/wallet_type.dart';
+import 'package:cw_core/enumerable_item.dart';
 import 'package:cake_wallet/zcash/zcash_network_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -52,7 +53,7 @@ class AdvancedPrivacySettingsPage extends BasePage {
   final void Function(int network) setZcashNetwork;
 
   @override
-  Widget body(BuildContext context) => _AdvancedPrivacySettingsBody(
+  Widget body(BuildContext context) => AdvancedPrivacySettingsBody(
         isFromRestore,
         isChildWallet,
         useTestnet,
@@ -65,8 +66,8 @@ class AdvancedPrivacySettingsPage extends BasePage {
       );
 }
 
-class _AdvancedPrivacySettingsBody extends StatefulWidget {
-  const _AdvancedPrivacySettingsBody(
+class AdvancedPrivacySettingsBody extends StatefulWidget {
+  const AdvancedPrivacySettingsBody(
     this.isFromRestore,
     this.isChildWallet,
     this.useTestnet,
@@ -75,8 +76,12 @@ class _AdvancedPrivacySettingsBody extends StatefulWidget {
     this.setZcashNetwork,
     this.privacySettingsViewModel,
     this.nodeViewModel,
-    this.seedTypeViewModel,
-  );
+    this.seedTypeViewModel, {
+    this.onPassphraseSaved,
+    this.seedType,
+    this.onSeedTypeChanged,
+    super.key,
+  });
 
   final AdvancedPrivacySettingsViewModel privacySettingsViewModel;
   final NodeCreateOrEditViewModel nodeViewModel;
@@ -89,31 +94,53 @@ class _AdvancedPrivacySettingsBody extends StatefulWidget {
   final int zcashNetwork;
   final void Function(int network) setZcashNetwork;
 
+  final void Function(String? passphrase)? onPassphraseSaved;
+
+  final EnumerableItem<int>? seedType;
+  final void Function(EnumerableItem<int> seedType)? onSeedTypeChanged;
+
   @override
-  _AdvancedPrivacySettingsBodyState createState() => _AdvancedPrivacySettingsBodyState();
+  State<AdvancedPrivacySettingsBody> createState() => _AdvancedPrivacySettingsBodyState();
 }
 
-class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBody> {
+class _AdvancedPrivacySettingsBodyState extends State<AdvancedPrivacySettingsBody> {
   final TextEditingController passphraseController = TextEditingController();
   final TextEditingController confirmPassphraseController = TextEditingController();
   final _formKey = GlobalKey<NodeFormState>();
   final _passphraseFormKey = GlobalKey<FormState>();
   bool? testnetValue;
   int? zcashNetworkValue;
+  EnumerableItem<int>? seedTypeValue;
 
   bool obscurePassphrase = true;
 
+  T _selectedSeedType<T extends EnumerableItem<int>>(T fromSettings) {
+    final value = seedTypeValue;
+    return widget.onSeedTypeChanged != null && value is T ? value : fromSettings;
+  }
+
+  void _selectSeedType<T extends EnumerableItem<int>>(T type, void Function(T) setInSettings) {
+    final onSeedTypeChanged = widget.onSeedTypeChanged;
+    if (onSeedTypeChanged == null) {
+      setInSettings(type);
+      return;
+    }
+    setState(() => seedTypeValue = type);
+    onSeedTypeChanged(type);
+  }
+
   @override
   void initState() {
+    seedTypeValue = widget.seedType;
     passphraseController.text = widget.seedTypeViewModel.passphrase ?? '';
     confirmPassphraseController.text = widget.seedTypeViewModel.passphrase ?? '';
 
     if (widget.isChildWallet) {
-      if (widget.privacySettingsViewModel.type == WalletType.bitcoin) {
+      if (widget.privacySettingsViewModel.singleType == WalletType.bitcoin) {
         widget.seedTypeViewModel.setBitcoinSeedType(BitcoinSeedType.bip39);
       }
 
-      if (widget.privacySettingsViewModel.type == WalletType.nano) {
+      if (widget.privacySettingsViewModel.singleType == WalletType.nano) {
         widget.seedTypeViewModel.setNanoSeedType(NanoSeedType.bip39);
       }
     }
@@ -134,8 +161,7 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Observer(builder: (_) {
-              return SettingsChoicesCell(
+            Observer(builder: (_) => SettingsChoicesCell(
                 ChoicesListItem<FiatApiMode>(
                   title: S.current.fiat_api,
                   items: FiatApiMode.all,
@@ -143,10 +169,8 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                   onItemSelected: (FiatApiMode mode) =>
                       widget.privacySettingsViewModel.setFiatApiMode(mode),
                 ),
-              );
-            }),
-            Observer(builder: (_) {
-              return SettingsChoicesCell(
+              )),
+            Observer(builder: (_) => SettingsChoicesCell(
                 ChoicesListItem<ExchangeApiMode>(
                   title: S.current.swap,
                   items: ExchangeApiMode.all,
@@ -154,66 +178,61 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                   onItemSelected: (ExchangeApiMode mode) =>
                       widget.privacySettingsViewModel.setExchangeApiMode(mode),
                 ),
-              );
-            }),
+              )),
             if (widget.privacySettingsViewModel.isMoneroSeedTypeOptionsEnabled &&
                 !widget.isChildWallet)
-              Observer(builder: (_) {
-                return SettingsChoicesCell(
+              Observer(builder: (_) => SettingsChoicesCell(
                   ChoicesListItem<MoneroSeedType>(
                     title: S.current.seedtype,
                     items: MoneroSeedType.all,
-                    selectedItem: widget.seedTypeViewModel.moneroSeedType,
-                    onItemSelected: widget.seedTypeViewModel.setMoneroSeedType,
+                    selectedItem: _selectedSeedType(widget.seedTypeViewModel.moneroSeedType),
+                    onItemSelected: (type) =>
+                        _selectSeedType(type, widget.seedTypeViewModel.setMoneroSeedType),
                     displayItem: (seedType) => seedType.shortTitle ?? seedType.toString(),
                   ),
-                );
-              }),
+                )),
             if (widget.privacySettingsViewModel.isBitcoinSeedTypeOptionsEnabled)
-              Observer(builder: (_) {
-                return SettingsChoicesCell(
+              Observer(builder: (_) => SettingsChoicesCell(
                   ChoicesListItem<BitcoinSeedType>(
                     title: S.current.seedtype,
                     items: BitcoinSeedType.all,
-                    selectedItem: widget.seedTypeViewModel.bitcoinSeedType,
+                    selectedItem: _selectedSeedType(widget.seedTypeViewModel.bitcoinSeedType),
                     onItemSelected: (type) {
                       if (widget.isChildWallet && type != BitcoinSeedType.bip39) {
                         showAlertForSelectingNonBIP39DerivationTypeForChildWallets();
                       } else {
-                        widget.seedTypeViewModel.setBitcoinSeedType(type);
+                        _selectSeedType(type, widget.seedTypeViewModel.setBitcoinSeedType);
                       }
                     },
                   ),
-                );
-              }),
+                )),
             if (widget.privacySettingsViewModel.isNanoSeedTypeOptionsEnabled)
-              Observer(builder: (_) {
-                return SettingsChoicesCell(
+              Observer(builder: (_) => SettingsChoicesCell(
                   ChoicesListItem<NanoSeedType>(
                     title: S.current.seedtype,
                     items: NanoSeedType.all,
-                    selectedItem: widget.seedTypeViewModel.nanoSeedType,
+                    selectedItem: _selectedSeedType(widget.seedTypeViewModel.nanoSeedType),
                     onItemSelected: (type) {
                       if (widget.isChildWallet && type != NanoSeedType.bip39) {
                         showAlertForSelectingNonBIP39DerivationTypeForChildWallets();
                       } else {
-                        widget.seedTypeViewModel.setNanoSeedType(type);
+                        _selectSeedType(type, widget.seedTypeViewModel.setNanoSeedType);
                       }
                     },
                   ),
-                );
-              }),
+                )),
             if (!widget.isFromRestore)
               Observer(builder: (_) {
-                if (widget.privacySettingsViewModel.hasSeedPhraseLengthOption)
+                if (widget.privacySettingsViewModel.hasSeedPhraseLengthOption) {
                   return SettingsPickerCell<SeedPhraseLength>(
                     title: S.current.seed_phrase_length,
                     items: SeedPhraseLength.values,
                     selectedItem: widget.privacySettingsViewModel.seedPhraseLength,
-                    onItemSelected: (SeedPhraseLength length) {
+                    onItemSelected: (length) {
                       widget.privacySettingsViewModel.setSeedPhraseLength(length);
                     },
                   );
+                }
                 return Container();
               }),
             if (widget.privacySettingsViewModel.hasPassphraseOption && !widget.isFromRestore)
@@ -231,7 +250,7 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                           onTap: () => setState(() {
                             obscurePassphrase = !obscurePassphrase;
                           }),
-                          child: Icon(
+                          child: const Icon(
                             Icons.remove_red_eye,
                           ),
                         ),
@@ -261,8 +280,7 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                   ),
                 ),
               ),
-            Observer(builder: (_) {
-              return Column(
+            Observer(builder: (_) => Column(
                 children: [
                   SettingsSwitcherCell(
                     title: S.current.disable_bulletin,
@@ -279,24 +297,25 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                         widget.privacySettingsViewModel.setUseBlinkProtection(value);
                       },
                     ),
-                  SettingsSwitcherCell(
-                    title: S.current.add_custom_node,
-                    value: widget.privacySettingsViewModel.addCustomNode,
-                    onValueChange: (_, __) => widget.privacySettingsViewModel.toggleAddCustomNode(),
-                  ),
-                  if (widget.privacySettingsViewModel.addCustomNode)
-                    Padding(
-                      padding: EdgeInsets.only(left: 24, right: 24, top: 24),
-                      child: NodeForm(
-                        key: _formKey,
-                        nodeViewModel: widget.nodeViewModel,
-                      ),
-                    )
+                  if (widget.privacySettingsViewModel.hasCustomNodeOption) ...[
+                    SettingsSwitcherCell(
+                      title: S.current.add_custom_node,
+                      value: widget.privacySettingsViewModel.addCustomNode,
+                      onValueChange: (_, __) =>
+                          widget.privacySettingsViewModel.toggleAddCustomNode(),
+                    ),
+                    if (widget.privacySettingsViewModel.addCustomNode)
+                      Padding(
+                        padding: EdgeInsets.only(left: 24, right: 24, top: 24),
+                        child: NodeForm(
+                          key: _formKey,
+                          nodeViewModel: widget.nodeViewModel,
+                        ),
+                      )
+                  ],
                 ],
-              );
-            }),
-            if (FeatureFlag.hasDevOptions &&
-                widget.privacySettingsViewModel.type == WalletType.zcash)
+              )),
+            if (FeatureFlag.hasDevOptions && widget.privacySettingsViewModel.supportsZcashNetworkOption)
               SettingsChoicesCell(
                 ChoicesListItem<int>(
                   title: 'Zcash network',
@@ -309,8 +328,7 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                   },
                 ),
               ),
-            if (widget.privacySettingsViewModel.type == WalletType.bitcoin ||
-                widget.privacySettingsViewModel.type == WalletType.decred)
+            if (widget.privacySettingsViewModel.supportsTestnetToggle)
               Builder(builder: (_) {
                 final val = testnetValue ?? false;
                 return SettingsSwitcherCell(
@@ -353,7 +371,7 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                   widget.nodeViewModel.setAsCurrent(widget.nodeViewModel.editingNode!);
                 }
                 if (testnetValue == true &&
-                    widget.privacySettingsViewModel.type == WalletType.bitcoin) {
+                    widget.privacySettingsViewModel.singleType == WalletType.bitcoin) {
                   // TODO: add type (mainnet/testnet) to Node class so when switching wallets the node can be switched to a matching type
                   // Currently this is so you can create a working testnet wallet but you need to keep switching back the node if you use multiple wallets at once
                   widget.nodeViewModel.address = publicBitcoinTestnetElectrumAddress;
@@ -367,6 +385,9 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                 }
 
                 widget.seedTypeViewModel.setPassphrase(passphraseController.text);
+                widget.onPassphraseSaved?.call(
+                  passphraseController.text.isEmpty ? null : passphraseController.text,
+                );
 
                 Navigator.pop(context);
               },

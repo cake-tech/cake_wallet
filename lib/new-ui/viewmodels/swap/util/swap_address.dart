@@ -1,5 +1,7 @@
 import "package:cake_wallet/core/address_resolver/parsed_address.dart";
+import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/contact_base.dart";
+import "package:cake_wallet/entities/wallet_display_name.dart";
 import "package:cake_wallet/src/screens/wallet_connect/utils/string_parsing.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/wallet_info.dart";
@@ -45,7 +47,7 @@ class InternalWalletSwapAddress extends SwapAddress {
   String get address => walletInfo.address;
 
   @override
-  String get displayName => walletInfo.name;
+  String get displayName => getIt.get<WalletDisplayNames>().groupName(walletInfo);
 }
 
 class InternalAccountSwapAddress extends SwapAddress {

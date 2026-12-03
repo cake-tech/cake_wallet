@@ -122,6 +122,24 @@ String getCryptoCurrencyIconForWalletListItem(WalletType type,
 
   return walletTypeToCryptoCurrency(type, isTestnet: isTestnet, chainId: chainId).iconPath ?? "";
 }
+WalletType? walletTypeByChainId(int chainId) => switch (chainId) {
+  1 => .ethereum,
+  137 => .polygon,
+  8453 => .base,
+  42161 => .arbitrum,
+  56 => .bsc,
+  4663 => .robinhood,
+  _ => null,
+};
+
+String getNetworkIconForWalletListItem(
+    WalletType type, {
+      bool isLightning = false,
+    }) {
+  if (type == WalletType.none) return "";
+  if (isLightning) return "assets/new-ui/network_icons/lightning.svg";
+  return "assets/new-ui/network_icons/${type.name.toLowerCase()}.svg";
+}
 
 String? symbolIconPathForWalletType(WalletType type) {
   const prefix = "assets/new-ui/card_icons/symbol_icons";

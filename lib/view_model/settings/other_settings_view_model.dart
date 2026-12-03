@@ -207,7 +207,7 @@ abstract class OtherSettingsViewModelBase with Store {
   bool get hasLightning => _wallet.hasLightningSupport;
 
   Future<File?> getLightningLog() async {
-    final path = await pathForWalletDir(name: _wallet.name, type: walletType);
+    final path = await walletDirPathOf(_wallet.walletInfo);
     final logFile = File("$path/lightning.log");
 
     if (await logFile.exists()) return logFile;
@@ -215,7 +215,7 @@ abstract class OtherSettingsViewModelBase with Store {
   }
 
   Future<File?> getPayjoinLog() async {
-    final path = await pathForWalletDir(name: _wallet.name, type: walletType);
+    final path = await walletDirPathOf(_wallet.walletInfo);
     final logFile = File("$path/payjoin.log");
 
     if (await logFile.exists()) return logFile;

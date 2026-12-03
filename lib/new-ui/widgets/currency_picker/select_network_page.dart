@@ -113,7 +113,7 @@ class _NetworkRow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final wt = cryptoCurrencyOrTokenToWalletType(variant);
     final networkIconPath =
-        wt != null ? getCryptoCurrencyIconForWalletListItem(wt) : variant.iconPath;
+        wt != null ? getNetworkIconForWalletListItem(wt) : variant.iconPath;
     final networkName = chainNameForCurrency(variant);
     return MergeSemantics(
       child: Semantics(
