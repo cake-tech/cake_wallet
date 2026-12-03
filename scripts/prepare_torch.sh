@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 # - .github/workflows/pr_test_build_linux.yml
 # https://github.com/MrCyjaneK/torch_dart/releases/download/v1.0.17/torch_dart-v1.0.17.tar.gz
 
-HASH=79e5361f43b8aadd340d2900009cf09590b2a0bb
+HASH=0aa029e4dce8162d0650918f1ac5ada6df87f991
 
 if [[ ! -d "torch_dart/.git" ]];
 then

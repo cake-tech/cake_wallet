@@ -147,6 +147,7 @@ class _ScanPageState extends State<ScanPage> {
             child: Column(
               children: [
                 ModalTopBar(
+                  testId: "scan_page_top_bar",
                   title: "",
                   trailingWidget: AnimatedOpacity(
                     duration: textModeSwitchDuration,
@@ -268,6 +269,7 @@ class _ScanPageState extends State<ScanPage> {
                       ),
                       FloatingIconButton(
                           iconPath: "assets/new-ui/paste.svg",
+                          semanticLabel: S.of(context).paste,
                           onPressed: () async {
                             final data = await Clipboard.getData("text/plain");
                             if (data?.text != null) {
@@ -440,6 +442,9 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   void _handleBarcodeInternal(BarcodeCapture barcodes) {
+    if (popped) {
+      return;
+    }
     for (final barcode in barcodes.barcodes) {
       if (barcode.rawValue?.trim().isEmpty ?? false == false) continue;
       if (barcode.rawValue!.startsWith("ur:")) {
@@ -449,15 +454,15 @@ class _ScanPageState extends State<ScanPage> {
           urCodes.add(barcode.rawValue!);
           ur = URQRToURQRData(urCodes);
         });
-        if (decoder.estimatedPercentComplete() == 1) {
-          setState(() {
-            popped = true;
-          });
+        if (decoder.isSuccess()) {
+          popped = true;
+          final value = ur.inputs.join("\n");
           SchedulerBinding.instance.addPostFrameCallback((_) {
-            Navigator.of(context).pop(ur.inputs.join("\n"));
+            if (!mounted) return;
+            Navigator.of(context).pop(value);
           });
+          return;
         }
-        ;
       }
     }
     if (urCodes.isNotEmpty) return;

@@ -2,7 +2,9 @@ import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/src/widgets/standard_switch.dart';
 import 'package:cake_wallet/utils/date_picker.dart';
 import 'package:cake_wallet/wownero/wownero.dart';
+import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
+import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -200,8 +202,10 @@ class BlockchainHeightState extends State<BlockchainHeightWidget> {
           height = wownero!.getHeightByDate(date: date);
         } else if (widget.walletType == WalletType.zcash) {
           height = await zcash!.getHeightByDate(date);
+        } else if (widget.walletType == WalletType.zano) {
+          height = zano!.getHeightByDate(date: date);
         } else {
-          throw Exception("unknown currency in BlockchainHeightWidget");
+          throw BadWalletTypeException("unknown currency in BlockchainHeightWidget",widget.walletType);
         }
       }
       if (mounted) {

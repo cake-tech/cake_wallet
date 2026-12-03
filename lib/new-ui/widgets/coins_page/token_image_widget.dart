@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/utils/network_image_cache.dart";
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:flutter/material.dart';
 
@@ -17,11 +18,16 @@ class TokenImageWidget extends StatefulWidget {
     required this.imageUrl,
     required this.size,
     this.errorWidget,
+    this.semanticsLabel,
   });
 
   final String imageUrl;
   final double size;
   final Widget? errorWidget;
+
+  /// Accessible name for the token artwork. Leave `null` (the default) when the
+  /// token is already named by adjacent text, so the image stays decorative.
+  final String? semanticsLabel;
 
   @override
   State<TokenImageWidget> createState() => _TokenImageWidgetState();
@@ -71,7 +77,11 @@ class _TokenImageWidgetState extends State<TokenImageWidget> {
     if (url.startsWith('assets/')) {
       provider = AssetImage(url);
     } else if (url.startsWith('http')) {
-      provider = NetworkImage(url);
+      final file = await NetworkImageCache.instance.getFile(url);
+      if (file == null) {
+        return _IconShape.clipOnly;
+      }
+      provider = FileImage(file);
     } else {
       return _IconShape.clipOnly;
     }
@@ -132,6 +142,7 @@ class _TokenImageWidgetState extends State<TokenImageWidget> {
         fit: BoxFit.cover,
         filterQuality: FilterQuality.high,
         errorWidget: widget.errorWidget,
+        semanticsLabel: widget.semanticsLabel,
       ),
     );
 
