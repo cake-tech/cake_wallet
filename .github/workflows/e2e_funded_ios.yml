@@ -321,7 +321,7 @@ jobs:
           [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
           [ -d cake-qa/.e2e ] || exit 0
           cd cake-qa/.e2e
-          FILES=$(ls -d report.json artifacts 2>/dev/null || true)
+          FILES=$(ls -d report.json results artifacts 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
           command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
           export GNUPGHOME
