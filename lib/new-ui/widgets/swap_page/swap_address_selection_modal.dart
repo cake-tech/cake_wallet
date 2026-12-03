@@ -155,11 +155,14 @@ class _SwapAddressSelectionModalState extends State<SwapAddressSelectionModal> {
                                   isSelected: selected,
                                   accounts: accounts[item.id],
                                   onAddressChosen: (address, accountName) {
-                                    if(accountName == null) {
+                                    if (accountName == null) {
                                       widget.bloc.add(PayoutAddressChanged(InternalWalletSwapAddress(item)));
                                     } else {
-                                      widget.bloc.add(PayoutAddressChanged(InternalAccountSwapAddress(address: address, accountName: accountName, walletName: item.name)));
-
+                                      widget.bloc.add(PayoutAddressChanged(InternalAccountSwapAddress(
+                                        address: address,
+                                        accountName: accountName,
+                                        walletName: getIt.get<WalletDisplayNames>().groupName(item),
+                                      )));
                                     }
                                     Navigator.of(context).pop();
                                   },

@@ -349,7 +349,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                       Text(
                                         widget.isReceiverCard
                                             ? state.payoutAddress?.displayName ?? ""
-                                            : _sourceDisplayName(state),
+                                            : state.source.displayName,
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w500,
