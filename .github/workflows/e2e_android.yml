@@ -39,10 +39,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  # the resolve job's auto-retry runs `gh run rerun --failed`; without this the
-  # 403 was swallowed by `|| true` and the retry silently never happened.
-  actions: write
 
 concurrency:
   group: e2e-android-${{ github.event.pull_request.number || github.ref }}
@@ -55,6 +51,9 @@ jobs:
     # blew GitHub's 4h job cap before the suite even started.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.fork == false
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     # REPORT-ONLY (a red step must not block; never a required check).
     continue-on-error: true
     timeout-minutes: 215
@@ -176,7 +175,7 @@ jobs:
     runs-on: ${{ fromJSON((inputs.runs_on || 'cake-ultra-android-qa') == 'cake-ultra-android-qa' && '["self-hosted","Linux","ARM64","cake-ultra-android-qa"]' || toJSON(inputs.runs_on)) }}
     environment: qa
     continue-on-error: true
-    timeout-minutes: 210
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -312,9 +311,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results-${{ steps.redact.outputs.shard_id }}
-          path: |
-            cake-qa/.e2e/junit.xml
-            cake-qa/.e2e/summary.md
+          path: cake-qa/.e2e/summary.md
           include-hidden-files: true
           if-no-files-found: warn
 
@@ -327,7 +324,7 @@ jobs:
           [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
           [ -d cake-qa/.e2e ] || exit 0
           cd cake-qa/.e2e
-          FILES=$(ls -d report.json results artifacts 2>/dev/null || true)
+          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
           export GNUPGHOME
           GNUPGHOME=$(mktemp -d)
@@ -359,6 +356,10 @@ jobs:
       needs.resolve.outputs.run_id != '' &&
       github.event.pull_request.head.repo.fork == false
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
     continue-on-error: true
     timeout-minutes: 10
     steps:
@@ -373,12 +374,14 @@ jobs:
         uses: actions/github-script@v7
         env:
           EXPECTED_SHARDS: ${{ needs.resolve.outputs.shards }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         with:
           script: |
             const fs = require('fs');
             const path = require('path');
             const marker = '<!-- qa-e2e-android -->';
             const shards = JSON.parse(process.env.EXPECTED_SHARDS || '["1/4","2/4","3/4","4/4"]');
+            const sha = (process.env.HEAD_SHA || '').slice(0, 9);
             let totalPassed = 0;
             let totalFailed = 0;
             let missing = 0;
@@ -409,13 +412,13 @@ jobs:
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const body = [
               marker,
-              `#### QA e2e (report-only lane) — ${headline}`,
+              `#### QA e2e (report-only lane${sha ? ` · \`${sha}\`` : ''}) — ${headline}`,
               sections.join('\n\n'),
               `Artifacts: \`e2e-results-*\` on [this run](${runUrl}).`,
             ].join('\n\n');
             const { owner, repo } = context.repo;
             const issue_number = context.payload.pull_request.number;
-            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 });
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
             const prev = comments.find((c) => c.body && c.body.includes(marker));
             if (prev) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });

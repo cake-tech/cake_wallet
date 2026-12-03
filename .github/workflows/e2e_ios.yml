@@ -90,7 +90,7 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64, cake-ios-qa]
     environment: qa
     continue-on-error: true
-    timeout-minutes: 180
+    timeout-minutes: 230
     steps:
       - name: Check LLM router health
         env:
@@ -306,7 +306,7 @@ jobs:
               if (inner) suites.push(inner);
             }
             const dstShard = path.join(outDir, 'shards', `shard-${idx}`);
-            for (const entry of ['report.json', 'results', 'artifacts']) {
+            for (const entry of ['report.json', 'junit.xml', 'results', 'artifacts']) {
               const p = path.join(src, entry);
               if (fs.existsSync(p)) {
                 fs.mkdirSync(dstShard, { recursive: true });
@@ -339,9 +339,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results-ios
-          path: |
-            cake-qa/.e2e/junit.xml
-            cake-qa/.e2e/summary.md
+          path: cake-qa/.e2e/summary.md
           include-hidden-files: true
           if-no-files-found: warn
 
@@ -354,7 +352,7 @@ jobs:
           [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
           [ -d cake-qa/.e2e ] || exit 0
           cd cake-qa/.e2e
-          FILES=$(ls -d report.json results artifacts shards 2>/dev/null || true)
+          FILES=$(ls -d report.json junit.xml results artifacts shards 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
           command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
           export GNUPGHOME

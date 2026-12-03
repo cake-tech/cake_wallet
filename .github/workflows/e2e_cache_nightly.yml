@@ -37,7 +37,7 @@ jobs:
     runs-on: ${{ fromJSON((inputs.runs_on || 'cake-ultra-android-qa') == 'cake-ultra-android-qa' && '["self-hosted","Linux","ARM64","cake-ultra-android-qa"]' || toJSON(inputs.runs_on)) }}
     environment: qa-nightly
     continue-on-error: true
-    timeout-minutes: 150
+    timeout-minutes: 110
     steps:
       - name: Check LLM router health
         env:
@@ -192,9 +192,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-nightly-results
-          path: |
-            ${{ runner.temp }}/results/junit.xml
-            ${{ runner.temp }}/results/summary.md
+          path: ${{ runner.temp }}/results/summary.md
           if-no-files-found: warn
 
       - name: Encrypt the agent trace and screenshots
@@ -206,7 +204,7 @@ jobs:
           [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
           [ -d "$RUNNER_TEMP/results" ] || exit 0
           cd "$RUNNER_TEMP/results"
-          FILES=$(ls -d report.json results artifacts 2>/dev/null || true)
+          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
           export GNUPGHOME
           GNUPGHOME=$(mktemp -d)
