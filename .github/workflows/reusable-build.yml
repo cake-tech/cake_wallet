@@ -249,7 +249,10 @@ jobs:
 
   app:
     needs: final
-    runs-on: puzl-ubuntu-latest
+    # The repository variable ANDROID_BUILD_RUNNER (JSON) picks the runner:
+    # ["self-hosted","cake-ultra-android-build"] is the Mac Studio Ultra pool (throwaway arm64 Linux VM +
+    # Rosetta 2 + pre-pulled build image + warm caches). Unset, it falls back to puzl-ubuntu-latest.
+    runs-on: ${{ fromJSON(vars.ANDROID_BUILD_RUNNER || '"puzl-ubuntu-latest"') }}
     timeout-minutes: 360
     container:
       image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-ruststablenightly
@@ -259,6 +262,7 @@ jobs:
         BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
       volumes:
         - /var/run/docker.sock:/var/run/docker.sock
+      options: ${{ contains(vars.ANDROID_BUILD_RUNNER || '', 'cake-ultra-android-build') && '-v /var/cache/cake-android/pub-cache:/root/.pub-cache -v /var/cache/cake-android/gradle:/root/.gradle -v /var/cache/cake-android/cargo-registry:/root/.cargo/registry -v /var/cache/cake-android/cargo-git:/root/.cargo/git' || '' }}
     steps:
       - name: Fix github actions messing up $HOME...
         run: "echo HOME=/root | sudo tee -a $GITHUB_ENV"
