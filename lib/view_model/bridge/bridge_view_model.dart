@@ -31,6 +31,8 @@ import 'package:mobx/mobx.dart';
 
 part 'bridge_view_model.g.dart';
 
+enum BridgeConfirmState { approving, bridging, quoteFailed, loadingQuote, needsApproval, ready }
+
 class BridgeViewModel = BridgeViewModelBase with _$BridgeViewModel;
 
 abstract class BridgeViewModelBase extends WalletChangeListenerViewModel with Store {
@@ -112,6 +114,16 @@ abstract class BridgeViewModelBase extends WalletChangeListenerViewModel with St
 
   @observable
   BridgeTransfer? lastCreatedBridgeTransfer;
+
+  @computed
+  BridgeConfirmState get confirmState {
+    if (isApproving) return BridgeConfirmState.approving;
+    if (isExecuting) return BridgeConfirmState.bridging;
+    if (quoteError != null) return BridgeConfirmState.quoteFailed;
+    if (isQuoteLoading || quote == null) return BridgeConfirmState.loadingQuote;
+
+    return isApprovalRequired ? BridgeConfirmState.needsApproval : BridgeConfirmState.ready;
+  }
 
   @computed
   int? get sourceChainId => evm!.getSelectedChainId(wallet);

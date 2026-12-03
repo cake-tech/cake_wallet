@@ -226,37 +226,28 @@ class _BridgeConfirmSheetState extends State<BridgeConfirmSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
               child: Observer(
-                builder: (_) {
-                  if (bridgeViewModel.isApproving) {
-                    return LoadingBottomWidget(text: "${S.of(context).approving}...");
-                  }
-                  if (bridgeViewModel.isExecuting) {
-                    return LoadingBottomWidget(
-                      text: "${S.of(context).bridging}...",
-                    );
-                  }
-                  if (bridgeViewModel.quoteError != null) {
-                    return const SizedBox.shrink();
-                  }
-                  if (bridgeViewModel.isQuoteLoading || bridgeViewModel.quote == null) {
-                    return LoadingBottomWidget(text: "${S.of(context).loading}...");
-                  }
-                  if (bridgeViewModel.isApprovalRequired) {
-                    return ConfirmSwiper(
-                      onConfirmed: () {
-                        bridgeViewModel.executeApproval();
-                      },
-                      swiperText: S.of(context).wc_swipe_to_approve,
-                      accessibleNavigationModeButtonText: S.of(context).approve,
-                    );
-                  }
-                  return ConfirmSwiper(
+                builder: (_) => switch (bridgeViewModel.confirmState) {
+                  BridgeConfirmState.approving =>
+                    LoadingBottomWidget(text: "${S.of(context).approving}..."),
+                  BridgeConfirmState.bridging =>
+                    LoadingBottomWidget(text: "${S.of(context).bridging}..."),
+                  BridgeConfirmState.quoteFailed => const SizedBox.shrink(),
+                  BridgeConfirmState.loadingQuote =>
+                    LoadingBottomWidget(text: "${S.of(context).loading}..."),
+                  BridgeConfirmState.needsApproval => ConfirmSwiper(
+                    onConfirmed: () {
+                      bridgeViewModel.executeApproval();
+                    },
+                    swiperText: S.of(context).wc_swipe_to_approve,
+                    accessibleNavigationModeButtonText: S.of(context).approve,
+                  ),
+                  BridgeConfirmState.ready => ConfirmSwiper(
                     onConfirmed: () {
                       bridgeViewModel.executeBridge();
                     },
                     swiperText: S.of(context).swipe_to_bridge,
                     accessibleNavigationModeButtonText: S.of(context).confirm,
-                  );
+                  ),
                 },
               ),
             ),
