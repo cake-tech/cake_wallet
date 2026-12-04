@@ -33,6 +33,7 @@ class Trade {
     this.memo,
     this.txId,
     this.isRefund,
+    this.isExternal = false,
   });
 
   static const tableName = "Trade";
@@ -67,6 +68,7 @@ class Trade {
   final String? memo;
   final String? txId;
   final bool? isRefund;
+  final bool isExternal;
 
   // legacy field. used only for migrated trades, do not use in new trades
   String? _fromWalletAddress;
@@ -157,6 +159,7 @@ class Trade {
       "memo": memo,
       "txId": txId,
       "isRefund": isRefund == true ? 1 : 0,
+      "isExternal": isExternal ? 1 : 0,
       "fundingAddress": fundingAddress,
       "refundAddress": refundAddress,
       "fromWalletAddress": fromWalletAddress,
@@ -189,6 +192,7 @@ class Trade {
       memo: row["memo"] as String?,
       txId: row["txId"] as String?,
       isRefund: (row["isRefund"] as int?) == 1,
+      isExternal: row["isExternal"] == 1,
       depositAmount: await moneyFromSerialized(row["depositAmount"] as String),
       payoutAmount: await moneyFromSerialized(row["payoutAmount"] as String),
       fundingAddress: row["fundingAddress"] as String,
@@ -216,6 +220,7 @@ class Trade {
     String? memo,
     String? txId,
     bool? isRefund,
+    bool? isExternal,
   }) => Trade(
       state: state ?? this.state,
       depositAmount: depositAmount ?? this.depositAmount,
@@ -238,6 +243,7 @@ class Trade {
       memo: memo ?? this.memo,
       txId: txId ?? this.txId,
       isRefund: isRefund ?? this.isRefund,
+      isExternal: isExternal ?? this.isExternal,
     ).._fromWalletAddress = _fromWalletAddress;
 
 }

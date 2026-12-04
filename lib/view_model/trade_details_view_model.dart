@@ -14,6 +14,7 @@ import 'package:cake_wallet/exchange/provider/trocador/trocador_exchange_provide
 import 'package:cake_wallet/exchange/provider/whynot/whynot_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/xoswap/xoswap_exchange_provider.dart';
 import 'package:cake_wallet/exchange/trade.dart';
+import "package:cake_wallet/exchange/trade_display_status.dart";
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/trade_details/track_trade_list_item.dart';
 import 'package:cake_wallet/src/screens/trade_details/trade_details_list_card.dart';
@@ -24,7 +25,9 @@ import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/utils/date_formatter.dart';
 import 'package:cake_wallet/utils/show_bar.dart';
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/transaction_info.dart";
 import 'package:cw_core/utils/print_verbose.dart';
+import "package:collection/collection.dart";
 import 'package:flutter/services.dart';
 import 'package:mobx/mobx.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -199,6 +202,35 @@ abstract class TradeDetailsViewModelBase with Store {
         trade.txId!.isNotEmpty) {
       items.add(StandartListItem(title: 'Transaction ID', value: trade.txId!));
     }
+  }
+
+  @computed
+  TradeDisplayStatus get status => trade.state.displayStatus;
+
+  String get formattedDate => trade.createdAt == null
+      ? ""
+      : DateFormatter.withCurrentLocal(reverse: true).format(trade.createdAt!);
+
+  String get providerLabel => trade.providerName == null ||
+          trade.providerName!.isEmpty ||
+          trade.providerName == trade.provider.title
+      ? trade.provider.title
+      : "${trade.provider.title} (${trade.providerName})";
+
+  String? get trackUrl => getTrackUrl(trade.provider, trade);
+
+  void launchTrackUrl() {
+    final url = trackUrl;
+    if (url != null) _launchUrl(url);
+  }
+
+  @computed
+  TransactionInfo? get depositTransaction {
+    final txId = trade.txId;
+    if (txId == null || txId.isEmpty) return null;
+
+    return appStore.wallet?.transactionHistory.transactions.values
+        .firstWhereOrNull((tx) => tx.txHash == txId || tx.id == txId);
   }
 
   void _launchUrl(String url) {

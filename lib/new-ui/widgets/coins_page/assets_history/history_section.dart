@@ -1,6 +1,8 @@
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/modal_navigator.dart";
+import "package:cake_wallet/new-ui/pages/swap_details.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/anonpay_history_tile.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_order_tile.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile.dart';
@@ -16,6 +18,7 @@ import 'package:cake_wallet/view_model/dashboard/order_list_item.dart';
 import 'package:cake_wallet/view_model/dashboard/payjoin_transaction_list_item.dart';
 import 'package:cake_wallet/view_model/dashboard/trade_list_item.dart';
 import 'package:cake_wallet/view_model/dashboard/transaction_list_item.dart';
+import "package:cake_wallet/view_model/trade_details_view_model.dart";
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/sync_status.dart';
@@ -148,8 +151,25 @@ class HistorySection extends StatelessWidget {
                             final trade = item.trade;
 
                             return _historyRow(
-                              onTap: () => Navigator.of(context)
-                                  .pushNamed(Routes.tradeDetails, arguments: trade),
+                              onTap: () {
+                                final page = TradeDetailsModal(
+                                  tradeDetailsViewModel:
+                                      getIt.get<TradeDetailsViewModel>(param1: trade),
+                                );
+                                if (detailsAsPage) {
+                                  Navigator.of(context).push(CupertinoPageRoute<void>(
+                                      builder: (context) => Material(child: page)));
+                                } else {
+                                  CupertinoScaffold.showCupertinoModalBottomSheet<void>(
+                                    barrierColor: Colors.black.withAlpha(60),
+                                    context: context,
+                                    builder: (context) => ModalNavigator(
+                                      parentContext: context,
+                                      rootPage: Material(child: page),
+                                    ),
+                                  );
+                                }
+                              },
                               child: HistoryTradeTile(
                                 from: trade.depositAmount.currency as CryptoCurrency,
                                 to: trade.payoutAmount.currency as CryptoCurrency,

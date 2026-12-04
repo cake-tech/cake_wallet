@@ -168,7 +168,10 @@ void main() {
   test("persistTrade stores the trade under the current wallet", () async {
     final creator = TradeCreator(appStore: _App(), registry: _Registry([]));
 
-    await creator.persistTrade(_trade("order-id", ExchangeProviderDescription.swapsXyz));
+    await creator.persistTrade(
+      _trade("order-id", ExchangeProviderDescription.swapsXyz),
+      isExternal: false,
+    );
 
     final stored = (await Trade.getAll()).single;
     expect(stored.id, "order-id");
@@ -180,7 +183,10 @@ void main() {
     final app = _App(_Wallet(type: WalletType.bitcoin, currentAccountIndex: 2));
     final creator = TradeCreator(appStore: app, registry: _Registry([]));
 
-    await creator.persistTrade(_trade("order-id", ExchangeProviderDescription.swapsXyz));
+    await creator.persistTrade(
+      _trade("order-id", ExchangeProviderDescription.swapsXyz),
+      isExternal: false,
+    );
 
     expect((await Trade.getAll()).single.accountIndex, 2);
   });
@@ -191,9 +197,20 @@ void main() {
     final lightning = _trade("order-id", ExchangeProviderDescription.swapsXyz)
         .copyWith(depositAmount: Money.parse("0.0001", CryptoCurrency.btcln));
 
-    await creator.persistTrade(lightning);
+    await creator.persistTrade(lightning, isExternal: false);
 
     expect((await Trade.getAll()).single.accountIndex, 0);
+  });
+
+  test("persistTrade stores whether the deposit is external", () async {
+    final creator = TradeCreator(appStore: _App(), registry: _Registry([]));
+
+    await creator.persistTrade(
+      _trade("order-id", ExchangeProviderDescription.swapsXyz),
+      isExternal: true,
+    );
+
+    expect((await Trade.getAll()).single.isExternal, isTrue);
   });
 
   test("persistTrade throws when the save fails, so the swap flow can stop", () async {
@@ -201,7 +218,10 @@ void main() {
     await db!.close();
 
     await expectLater(
-      creator.persistTrade(_trade("order-id", ExchangeProviderDescription.swapsXyz)),
+      creator.persistTrade(
+        _trade("order-id", ExchangeProviderDescription.swapsXyz),
+        isExternal: false,
+      ),
       throwsA(anything),
     );
   });
