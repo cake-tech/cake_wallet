@@ -57,6 +57,9 @@ abstract class DisplaySettingsViewModelBase with Store {
   bool get shouldShowNftsTab => _settingsStore.shouldShowNftsTab;
 
   @computed
+  bool get showTransactionNotesInHistory => _settingsStore.showTransactionNotesInHistory;
+
+  @computed
   bool get showNftsTabSetting {
     final wallet = _appStore.wallet;
     return wallet != null && isNFTACtivatedChain(wallet.type, chainId: wallet.chainId);
@@ -264,6 +267,10 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @action
   void setShouldShowNftsTab(bool value) => _settingsStore.shouldShowNftsTab = value;
+
+  @action
+  void setShowTransactionNotesInHistory(bool value) =>
+      _settingsStore.showTransactionNotesInHistory = value;
 
   @action
   void setShouldShowCallScamWarning(bool value) => _settingsStore.shouldShowCallScamWarning = value;
