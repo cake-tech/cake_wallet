@@ -6,14 +6,12 @@
 name: E2E cache nightly
 
 on:
-  schedule:
-    - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
       runs_on:
-        description: "runner label"
+        description: "runner label: cake-ultra-android-qa (Redroid arm64) or ubuntu-latest (hosted KVM x86_64)"
         type: string
-        default: ubuntu-latest
+        default: cake-ultra-android-qa
 
 permissions:
   contents: read
@@ -35,15 +33,32 @@ jobs:
 
   refresh:
     needs: build
-    # The APK is uploaded before the build's own integration tests run, so a red test there must not skip the night.
     if: ${{ !cancelled() }}
-    runs-on: ${{ inputs.runs_on || 'ubuntu-latest' }}
-    # qa-nightly holds the only key that can write to cake-qa; it is limited to dev.
+    runs-on: ${{ fromJSON((inputs.runs_on || 'cake-ultra-android-qa') == 'cake-ultra-android-qa' && '["self-hosted","Linux","ARM64","cake-ultra-android-qa"]' || toJSON(inputs.runs_on)) }}
     environment: qa-nightly
-    # Report-only family: a red night must not page anyone (handoff §9).
     continue-on-error: true
-    timeout-minutes: 150
+    timeout-minutes: 110
     steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
       - name: Checkout the QA project (cake-qa)
         uses: actions/checkout@v4
         with:
@@ -64,22 +79,64 @@ jobs:
         run: npm ci
 
       - name: Download this run's x86_64 APK
+        if: inputs.runs_on == 'ubuntu-latest'
         uses: actions/download-artifact@v4
         with:
           pattern: "*_x86.apk"
-          path: apk
+          path: apk-dl
+          merge-multiple: true
+
+      - name: Download this run's arm64 APK
+        if: (inputs.runs_on || 'cake-ultra-android-qa') != 'ubuntu-latest'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*.apk"
+          path: apk-dl
           merge-multiple: true
 
       - name: Give the APK the name the suite installs
+        env:
+          TARGET_RUNNER: ${{ inputs.runs_on || 'cake-ultra-android-qa' }}
         run: |
           set -euo pipefail
-          mv "$(ls apk/*_x86.apk | head -n 1)" apk/app-x86_64-release.apk
-          echo "BUILD_RUN=${{ github.run_id }}" >> "$GITHUB_ENV"
+          mkdir -p apk
+          if [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
+            APK_SRC=$(find apk-dl -maxdepth 2 -name '*_x86.apk' | head -n 1)
+          else
+            APK_SRC=$(find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' ! -name '*x86_64*' ! -name '*armeabi-v7a*' | head -n 1)
+          fi
+          [ -n "$APK_SRC" ] && [ -f "$APK_SRC" ] || { echo "::error::APK artifact not found"; exit 1; }
+          mv "$APK_SRC" apk/app-release.apk
+          echo "BUILD_RUN=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
 
-      # Hosted runners need the udev rule or the action falls back to
-      # -accel off (software emulation): 12-minute boots and the adb daemon
-      # wedging under CPU load (three CI failures: 'Daemon request timed out').
+      - name: Start Redroid and record the cache (read-write)
+        id: record_ultra
+        if: (inputs.runs_on || 'cake-ultra-android-qa') != 'ubuntu-latest'
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
+          E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
+          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
+          E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
+          QA_CACHE_MODE: read-write
+        run: |
+          set -euo pipefail
+          SERIAL=$(/usr/local/bin/start-redroid.sh 1)
+          while IFS= read -r pkg; do
+            if [ -n "$pkg" ]; then adb -s "$SERIAL" uninstall "$pkg" </dev/null; fi
+          done < <(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep '^com\.cakewallet\.test_' || true)
+          adb -s "$SERIAL" install -r apk/app-release.apk
+          nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          sleep 2
+          CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
+          [ -n "$CW_PACKAGE" ] || exit 1
+          cd cake-qa
+          CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-nightly" node node_modules/.bin/e2e run --target pixel tests/generated/no-funds.e2e.ts --reporter list,junit,markdown
+
       - name: Enable KVM
+        if: inputs.runs_on == 'ubuntu-latest'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -87,7 +144,8 @@ jobs:
           ls -la /dev/kvm
 
       - name: Boot the emulator and record the cache (read-write)
-        id: record
+        id: record_emulator
+        if: inputs.runs_on == 'ubuntu-latest'
         uses: reactivecircus/android-emulator-runner@v2
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
@@ -96,27 +154,23 @@ jobs:
           E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
           E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
-          # the one override this lane exists for:
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
           QA_CACHE_MODE: read-write
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          # hosted runners booted in 764s once and blew the 600s default on
-          # the next run; 20min removes the flake, 4 cores shorten the boot.
           emulator-boot-timeout: 1200
           cores: 4
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -read-only -memory 3072 -no-snapshot-save
           disable-animations: false
-          # parseScript(): one sh -c (dash) per line — no bashisms, no loops
-          # spanning lines, no reliance on `set -eu` persisting.
           script: |
             i=0; until adb shell settings get global window_animation_scale >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 60 ]; then break; fi; sleep 10; done
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
-            adb install -r apk/app-x86_64-release.apk
+            adb install -r apk/app-release.apk
             nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
             sleep 2
             adb kill-server; adb start-server; i=0; until adb shell true >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 30 ]; then break; fi; sleep 2; done
@@ -126,42 +180,57 @@ jobs:
         id: redact
         if: always()
         run: |
-          # Redact copies: the recorded cache under .e2e must be pushed as recorded.
+          rm -rf "$RUNNER_TEMP/results"
           mkdir -p "$RUNNER_TEMP/results"
-          cp cake-qa/.e2e/junit.xml cake-qa/.e2e/summary.md cake-qa/.e2e/report.json "$RUNNER_TEMP/results/" 2>/dev/null || true
-          node cake-qa/tools/qa/redact.mjs "$RUNNER_TEMP/results"
+          if [ -d cake-qa/.e2e ]; then
+            cp cake-qa/.e2e/junit.xml cake-qa/.e2e/summary.md cake-qa/.e2e/report.json "$RUNNER_TEMP/results/" 2>/dev/null || true
+            for d in results artifacts; do
+              [ ! -d "cake-qa/.e2e/$d" ] || cp -r "cake-qa/.e2e/$d" "$RUNNER_TEMP/results/"
+            done
+            node cake-qa/tools/qa/redact.mjs "$RUNNER_TEMP/results"
+          fi
 
       - name: Upload results
         if: always() && steps.redact.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-nightly-results
-          path: |
-            ${{ runner.temp }}/results/junit.xml
-            ${{ runner.temp }}/results/summary.md
+          path: ${{ runner.temp }}/results/summary.md
           if-no-files-found: warn
 
       - name: Encrypt the agent trace and screenshots
         if: always() && steps.redact.outcome == 'success'
-        working-directory: ${{ runner.temp }}/results
         env:
-          QA_ARTIFACT_PASSPHRASE: ${{ secrets.QA_ARTIFACT_PASSPHRASE }}
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
         run: |
-          [ -n "$QA_ARTIFACT_PASSPHRASE" ] || exit 0
-          FILES=$(ls -d report.json 2>/dev/null || true)
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d "$RUNNER_TEMP/results" ] || exit 0
+          cd "$RUNNER_TEMP/results"
+          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
-          tar czf - $FILES | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:QA_ARTIFACT_PASSPHRASE -out "$RUNNER_TEMP/e2e-nightly-trace.tgz.enc"
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-nightly-trace.tgz.gpg"
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-nightly-trace
-          path: ${{ runner.temp }}/e2e-nightly-trace.tgz.enc
+          path: ${{ runner.temp }}/e2e-nightly-trace.tgz.gpg
           if-no-files-found: ignore
 
       - name: Push the refreshed cache to a nightly branch
-        if: always() && steps.record.outcome == 'success'
+        if: always() && (steps.record_ultra.outcome == 'success' || steps.record_emulator.outcome == 'success')
         working-directory: cake-qa
         env:
           QA_DEPLOY_KEY: ${{ secrets.QA_DEPLOY_KEY }}
@@ -172,7 +241,7 @@ jobs:
           printf '%s\n' "$QA_DEPLOY_KEY" > "$KEY"
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$HOSTS"
           export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOSTS -o StrictHostKeyChecking=yes"
-          BRANCH="nightly/cache-$(date -u +%Y%m%d)-${{ github.run_id }}-${{ github.run_attempt }}"
+          BRANCH="nightly/cache-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git config user.name "qa-nightly-bot"
           git config user.email "qa-nightly-bot@users.noreply.github.com"
           git checkout -B "$BRANCH"
@@ -181,6 +250,6 @@ jobs:
             echo "cache unchanged — no PR needed"
             exit 0
           fi
-          git commit -m "nightly: refresh replay cache from dev (build run ${{ env.BUILD_RUN }})"
+          git commit -m "nightly: refresh replay cache from dev (build run $BUILD_RUN)"
           git push git@github.com:cake-tech/cake-qa.git "HEAD:refs/heads/$BRANCH"
           echo "pushed $BRANCH — cake-qa's PR workflow will open the PR"
