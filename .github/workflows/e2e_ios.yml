@@ -40,7 +40,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-ios-${{ github.ref }}
+  group: e2e-ios-${{ github.ref }}-${{ inputs.test_file || inputs.suite || 'default' }}
   cancel-in-progress: true
 
 jobs:

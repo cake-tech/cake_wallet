@@ -49,7 +49,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-android-${{ github.event.pull_request.number || github.ref }}
+  group: e2e-android-${{ github.event.pull_request.number || github.ref }}-${{ inputs.test_file || inputs.suite || 'default' }}
   cancel-in-progress: true
 
 jobs:
