@@ -25,102 +25,107 @@ class ConfirmMultisigSheet extends StatelessWidget {
 
   int get _remainingSignatures => (threshold - signedSigners.length).clamp(0, threshold);
 
-  String _deviceIconPath(HardwareWalletType type) {
-    switch (type) {
-      case HardwareWalletType.ledger:
-        return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
-      case HardwareWalletType.bitbox:
-        return "assets/new-ui/hardware_wallets/device_bitbox.svg";
-      case HardwareWalletType.trezor:
-        return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
-      default:
-        return "assets/new-ui/hardware_wallet.svg";
-    }
-  }
-
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-            color: Theme.of(context).colorScheme.surface,
+    child: Container(
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        color: Theme.of(context).colorScheme.surface,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ModalTopBar(
+            title: "Multi-sig",
+            onLeadingPressed: Navigator.of(context).pop,
+            leadingIcon: const Icon(Icons.arrow_back_ios_new),
+            leadingSemanticLabel: S.of(context).seed_alert_back,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ModalTopBar(
-                title: "Multi-sig",
-                onLeadingPressed: Navigator.of(context).pop,
-                leadingIcon: const Icon(Icons.arrow_back_ios_new),
-                leadingSemanticLabel: S.of(context).seed_alert_back,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-                child: Column(
-                  spacing: 6,
-                  children: [
-                    Text(
-                      "$threshold of ${signers.length} signatures needed",
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                    ),
-                    Text(
-                      "Select device to proceed with the signature",
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: NewListSections(
-                  sections: {
-                    "": [
-                      for (final signer in signers)
-                        ListItemRegularRow(
-                          keyValue:
-                              "confirm_multisig_sheet_${signer.name}_${signer.hardwareWalletType}_row_key",
-                          label: signer.name,
-                          iconPath: _deviceIconPath(signer.hardwareWalletType),
-                          iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                          trailingText: signedSigners.contains(signer) ? null : "Sign",
-                          showArrow: !signedSigners.contains(signer),
-                          trailingWidget: signedSigners.contains(signer)
-                              ? Icon(
-                                  Icons.check,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  size: 18,
-                                )
-                              : null,
-                          onTap: signedSigners.contains(signer) ? null : () => onSign(signer),
-                        ),
-                    ],
-                  },
-                ),
-              ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-                child: _remainingSignatures > 0
-                    ? _RemainingSignaturesBanner(remaining: _remainingSignatures)
-                    : NewPrimaryButton(
-                        key: const ValueKey("confirm_multisig_sheet_confirm_button_key"),
-                        onPressed: onConfirm,
-                        text: S.of(context).confirm_transaction,
-                        color: Theme.of(context).colorScheme.primary,
-                        textColor: Theme.of(context).colorScheme.onPrimary,
-                      ),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+            child: _Header(threshold: threshold, signerCount: signers.length),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: NewListSections(
+              sections: {
+                "": [
+                  for (final signer in signers)
+                    _signerRow(context, signer, isSigned: signedSigners.contains(signer)),
+                ],
+              },
+            ),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+            child: _remainingSignatures > 0
+                ? _RemainingSignaturesBanner(remaining: _remainingSignatures)
+                : NewPrimaryButton(
+                    key: const ValueKey("confirm_multisig_sheet_confirm_button_key"),
+                    onPressed: onConfirm,
+                    text: S.of(context).confirm_transaction,
+                    color: Theme.of(context).colorScheme.primary,
+                    textColor: Theme.of(context).colorScheme.onPrimary,
+                  ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  ListItemRegularRow _signerRow(
+    BuildContext context,
+    MultisigSigner signer, {
+    required bool isSigned,
+  }) => ListItemRegularRow(
+    keyValue: "confirm_multisig_sheet_${signer.name}_${signer.hardwareWalletType}_row_key",
+    label: signer.name,
+    iconPath: _deviceIconPath(signer.hardwareWalletType),
+    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+    trailingText: isSigned ? null : "Sign",
+    showArrow: !isSigned,
+    trailingWidget: isSigned
+        ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary, size: 18)
+        : null,
+    onTap: isSigned ? null : () => onSign(signer),
+  );
+
+  static String _deviceIconPath(HardwareWalletType type) => switch (type) {
+    HardwareWalletType.ledger => "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg",
+    HardwareWalletType.bitbox => "assets/new-ui/hardware_wallets/device_bitbox.svg",
+    HardwareWalletType.trezor => "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg",
+    _ => "assets/new-ui/hardware_wallet.svg",
+  };
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.threshold, required this.signerCount});
+
+  final int threshold;
+  final int signerCount;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 6,
+    children: [
+      Text(
+        "$threshold of $signerCount signatures needed",
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontSize: 14,
+          color: Theme.of(context).colorScheme.primary,
         ),
-      );
+      ),
+      Text(
+        "Select device to proceed with the signature",
+        textAlign: TextAlign.center,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    ],
+  );
 }
 
 class _RemainingSignaturesBanner extends StatelessWidget {
@@ -130,28 +135,28 @@ class _RemainingSignaturesBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 52,
-        decoration: ShapeDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+    height: 52,
+    decoration: ShapeDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 10,
+      children: [
+        Icon(
+          Icons.check_box_outlined,
+          size: 20,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 10,
-          children: [
-            Icon(
-              Icons.check_box_outlined,
-              size: 20,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            Text(
-              "$remaining more signature${remaining == 1 ? "" : "s"} needed",
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 14,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ],
+        Text(
+          "$remaining more signature${remaining == 1 ? "" : "s"} needed",
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontSize: 14,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
