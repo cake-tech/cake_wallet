@@ -152,7 +152,6 @@ jobs:
           TRON_GRID_API_KEY: ${{ secrets.TRON_GRID_API_KEY }}
           TRON_NOW_NODES_API_KEY: ${{ secrets.TRON_NOW_NODES_API_KEY }}
           BREEZ_API_KEY: ${{ secrets.BREEZ_API_KEY }}
-          MAIN_SECRETS_FILE: ${{ secrets.MAIN_SECRETS_FILE }}
         run: bash scripts/ci/ios_sim_build.sh "$GITHUB_WORKSPACE"
 
       - name: Pack the app

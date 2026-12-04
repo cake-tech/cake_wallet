@@ -82,7 +82,7 @@ for p in cw_bitcoin cw_evm cw_solana cw_core cw_nano cw_tron; do touch "$p/lib/.
   ./app_config.sh )
 dart run tool/generate_new_secrets.dart
 python3 - <<'PY'
-import base64, os, re
+import os, re
 from pathlib import Path
 
 def dart_escape(val):
@@ -93,24 +93,6 @@ def dart_escape(val):
         .replace("\r", "\\r")
         .replace("\n", "\\n")
     )
-
-main_b64 = os.environ.get("MAIN_SECRETS_FILE", "").strip()
-if main_b64:
-    main_path = Path("lib/.secrets.g.dart")
-    fallback_text = main_path.read_text(encoding="utf-8") if main_path.exists() else ""
-    decoded = base64.b64decode(main_b64).decode("utf-8")
-    decl_re = re.compile(r"^\s*const\s+(?:String\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=", re.M)
-    declared = set(decl_re.findall(decoded))
-    extras = []
-    for line in fallback_text.splitlines():
-        m = re.match(r"^\s*const\s+(?:String\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=", line)
-        if m and m.group(1) not in declared:
-            extras.append(line)
-            declared.add(m.group(1))
-    out = decoded.rstrip("\n") + "\n"
-    if extras:
-        out += "\n".join(extras) + "\n"
-    main_path.write_text(out, encoding="utf-8")
 
 targets = {
     "cw_evm/lib/.secrets.g.dart": [
