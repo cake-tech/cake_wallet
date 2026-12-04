@@ -553,34 +553,48 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets("a coin control row is one stop carrying its address and checked state", (tester) async {
+    testWidgets("a coin control row keeps its checkbox a separate stop when the row opens details", (tester) async {
       final handle = tester.ensureSemantics();
+      final log = <String>[];
       await tester.pumpWidget(
         wrap(
-          CoinControlListItem(
-            note: "",
-            amount: "0.001 BTC",
-            fiatAmount: "65.00 USD",
-            address: "bc1qexampleaddress",
-            isSending: true,
-            isFrozen: false,
-            isChange: false,
-            isSilentPayment: false,
-            isFirst: true,
-            isLast: true,
-            isLoading: false,
-            hasCheckbox: true,
-            onCheckBoxTap: () {},
+          GestureDetector(
+            onTap: () => log.add("details"),
+            child: CoinControlListItem(
+              note: "",
+              amount: "0.001 BTC",
+              fiatAmount: "65.00 USD",
+              address: "bc1qexampleaddress",
+              isSending: true,
+              isFrozen: false,
+              isChange: false,
+              isSilentPayment: false,
+              isFirst: true,
+              isLast: true,
+              isLoading: false,
+              hasCheckbox: true,
+              onCheckBoxTap: () => log.add("toggle"),
+            ),
           ),
         ),
       );
-      final node = tester.getSemantics(find.byType(CoinControlListItem));
-      expect(node, isSemantics(hasCheckedState: true, isChecked: true, hasTapAction: true));
-      expect(node.label, contains("0.001 BTC"));
       expect(
-        tester.semantics.simulatedAccessibilityTraversal().where((node) => node.label.isEmpty),
-        isEmpty,
+        tester.getSemantics(find.byType(NewSimpleCheckbox)),
+        isSemantics(
+          label: "0.001 BTC, bc1qe...dress",
+          hasCheckedState: true,
+          isChecked: true,
+          hasTapAction: true,
+        ),
       );
+      final stops = tester.semantics.simulatedAccessibilityTraversal().toList();
+      expect(stops.where((node) => node.label.isEmpty), isEmpty);
+      for (final node in stops) {
+        if (!node.getSemanticsData().hasAction(SemanticsAction.tap)) continue;
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+        await tester.pump();
+      }
+      expect(log, unorderedEquals(["details", "toggle"]));
       handle.dispose();
     });
   });
