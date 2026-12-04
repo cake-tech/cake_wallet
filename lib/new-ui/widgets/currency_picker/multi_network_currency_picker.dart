@@ -152,7 +152,7 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
   }
 
   Route<CryptoCurrency> _slideUpRoute(Widget page) => PageRouteBuilder<CryptoCurrency>(
-        opaque: true,
+        opaque: page is! StablecoinsPage,
         transitionDuration: const Duration(milliseconds: 250),
         reverseTransitionDuration: const Duration(milliseconds: 250),
         pageBuilder: (_, __, ___) => page,
