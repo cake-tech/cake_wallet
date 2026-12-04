@@ -164,6 +164,7 @@ void main() {
     wow.wownero = wowneroAdapter;
     when(() => appStore.wallet).thenReturn(wallet);
     when(() => wallet.hasNativeAccounts).thenReturn(true);
+    when(() => wallet.hasLightningSupport).thenReturn(false);
     when(() => wallet.name).thenReturn("Wownero Wallet");
     when(() => wallet.id).thenReturn("wownero-wallet");
     when(() => wallet.type).thenReturn(WalletType.wownero);
