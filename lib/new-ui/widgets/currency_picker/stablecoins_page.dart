@@ -40,6 +40,7 @@ class _StablecoinsPageState extends State<StablecoinsPage> with SingleTickerProv
       _drag.drive(Tween<Offset>(begin: Offset.zero, end: const Offset(0, 1)));
   late final ScrollController _scrollController =
       _PullToDismissScrollController(onPull: _pullBy, onRelease: _release);
+  bool _isClosing = false;
 
   @override
   void initState() {
@@ -56,6 +57,9 @@ class _StablecoinsPageState extends State<StablecoinsPage> with SingleTickerProv
   }
 
   Future<void> _onTap(CryptoCurrency stablecoin) async {
+    if (!_drag.isDismissed) {
+      return;
+    }
     final picked = await widget.pickNetwork(stablecoin);
     if (picked != null && mounted) {
       Navigator.of(context).pop(picked);
@@ -63,6 +67,9 @@ class _StablecoinsPageState extends State<StablecoinsPage> with SingleTickerProv
   }
 
   bool _pullBy(double delta) {
+    if (_isClosing) {
+      return true;
+    }
     if (_drag.isDismissed && delta <= 0) {
       return false;
     }
@@ -71,18 +78,19 @@ class _StablecoinsPageState extends State<StablecoinsPage> with SingleTickerProv
   }
 
   void _release(double velocity) {
-    if (_drag.isDismissed) {
+    if (_drag.isDismissed || _isClosing) {
       return;
     }
     if (velocity > _dismissVelocity || _drag.value > _dismissFraction) {
+      setState(() => _isClosing = true);
       final flingVelocity = velocity / context.size!.height;
       _drag.fling(velocity: flingVelocity > 1 ? flingVelocity : 1).then((_) {
-        if (mounted) {
+        if (mounted && ModalRoute.of(context)!.isCurrent) {
           Navigator.of(context).pop();
         }
       });
     } else {
-      _drag.animateTo(0, curve: Curves.easeOut);
+      _drag.animateBack(0, curve: Curves.easeOut);
     }
   }
 
@@ -179,7 +187,7 @@ class _StablecoinsPageState extends State<StablecoinsPage> with SingleTickerProv
         ),
       ),
     );
-    return _swipeToDismiss(page);
+    return _swipeToDismiss(AbsorbPointer(absorbing: _isClosing, child: page));
   }
 }
 
