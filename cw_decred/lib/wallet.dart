@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/exceptions/cake_exception.dart" show BadMnemonicException;
 import 'package:path/path.dart' as p;
 import 'package:cw_core/exceptions.dart';
 import 'package:cw_core/transaction_direction.dart';
@@ -137,12 +138,16 @@ abstract class DecredWalletBase
   String get pubkey => _pubkey;
 
   Future<void> init() async {
-    final getSeed = () async {
+    Future<void> getSeed() async {
       if (!watchingOnly) {
-        _seed = await _libwallet.walletSeed(walletInfo.name, _password) ?? "";
+        final seed = await _libwallet.walletSeed(walletInfo.name, _password);
+        if (seed == null) {
+          throw const BadMnemonicException("Seed can't be null");
+        }
+        _seed = seed;
       }
       _pubkey = await _libwallet.defaultPubkey(walletInfo.name);
-    };
+    }
     await Future.wait([
       updateBalance(),
       updateTransactionHistory(),
@@ -544,6 +549,9 @@ abstract class DecredWalletBase
 
   @override
   bool get hasRescan => walletBirthdayBlockHeight() != -1;
+
+  @override
+  bool get hasBlockSync => true;
 
   @override
   bool get hasCoinControl => true;

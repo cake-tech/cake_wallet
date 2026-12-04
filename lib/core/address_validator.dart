@@ -208,7 +208,7 @@ class AddressValidator extends TextValidator {
       case CryptoCurrency.xnok:
       case CryptoCurrency.xnzd:
       case CryptoCurrency.xusd:
-      case CryptoCurrency.usdt:
+      case CryptoCurrency.usdtOmni:
       case CryptoCurrency.usdterc20:
       case CryptoCurrency.xlm:
       case CryptoCurrency.usdcXlm:
@@ -380,7 +380,7 @@ class AddressValidator extends TextValidator {
         return [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44];
       case CryptoCurrency.trx:
         return [34];
-      case CryptoCurrency.usdt:
+      case CryptoCurrency.usdtOmni:
         return [34];
       case CryptoCurrency.usdttrc20:
       case CryptoCurrency.usd1Trx:

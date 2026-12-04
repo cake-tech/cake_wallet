@@ -86,7 +86,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     CryptoCurrency.btt,
     CryptoCurrency.bttc,
     CryptoCurrency.firo,
-    CryptoCurrency.usdt,
+    CryptoCurrency.usdtOmni,
     CryptoCurrency.hbar,
     CryptoCurrency.sc,
     CryptoCurrency.usdcsol,
@@ -315,14 +315,14 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       decimals: 6,
       flatIconPath: "assets/new-ui/balance_card_icons/tron.svg",
       chainIconPath: "assets/new-ui/chain_badges/tron.svg");
-  static const usdt = CryptoCurrency(
+  static const usdtOmni = CryptoCurrency(
       title: 'USDT',
       tag: 'OMNI',
       fullName: 'Tether',
       raw: 12,
       name: 'usdt',
       iconPath: 'assets/new-ui/crypto_full_icons/usdt.svg',
-      decimals: 6,
+      decimals: 8,
       groups: const {CurrencyGroups.stablecoin});
   static const usdterc20 = CryptoCurrency(
       title: 'USDT',
@@ -399,7 +399,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 31,
       name: 'avaxc',
       iconPath: 'assets/new-ui/crypto_full_icons/avax.svg',
-      decimals: 9);
+      decimals: 18);
   static const btt = CryptoCurrency(
       title: 'BTT',
       tag: 'ETH',
@@ -450,7 +450,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 38,
       name: 'sc',
       iconPath: 'assets/images/sc_icon.png',
-      decimals: 16);
+      decimals: 24);
   static const sol = CryptoCurrency(
       title: 'SOL',
       fullName: 'Solana',
@@ -507,7 +507,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 45,
       name: 'xvg',
       iconPath: 'assets/images/xvg_icon.png',
-      decimals: 8);
+      decimals: 6);
 
   static const usdcpoly = CryptoCurrency(
       title: 'USDC',
@@ -599,7 +599,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 57,
       name: 'rune',
       iconPath: 'assets/images/rune_icon.png',
-      decimals: 18);
+      decimals: 8);
   static const rvn = CryptoCurrency(
       title: 'RVN',
       fullName: 'Ravencoin',
@@ -628,7 +628,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 61,
       name: 'stx',
       iconPath: 'assets/images/stx_icon.png',
-      decimals: 8);
+      decimals: 6);
   static const btcln = CryptoCurrency(
       title: 'BTC',
       tag: 'LN',
@@ -900,7 +900,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 95,
       name: 'ton',
       iconPath: 'assets/new-ui/crypto_full_icons/ton.svg',
-      decimals: 8,
+      decimals: 9,
       memoLabelType: MemoLabelType.memo,
   );
   static const zano = CryptoCurrency(
@@ -1486,7 +1486,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     'avalanche': avaxc,
     'avax': avaxc,
     'binance': bnb,
-    'tether': usdt,
+    'tether': usdtOmni,
     'usdcoin': usdc,
     'wrappedbitcoin': wbtc,
     'wrappedether': weth,
