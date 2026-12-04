@@ -57,6 +57,7 @@ jobs:
       suite: ${{ steps.validate.outputs.suite }}
       lane: ${{ steps.validate.outputs.lane }}
       shards: ${{ steps.validate.outputs.shards }}
+      marker: ${{ steps.validate.outputs.marker }}
     steps:
       - name: Validate dispatch inputs
         id: validate
@@ -71,7 +72,8 @@ jobs:
           set -euo pipefail
           SUITE="${INPUT_TEST_FILE:-${INPUT_SUITE:-tests/generated/no-funds.e2e.ts}}"
           [[ "$SUITE" =~ ^tests/[a-zA-Z0-9._/-]+\.e2e\.ts$ ]] || { echo "::error::invalid test_file/suite: $SUITE"; exit 1; }
-          case "$SUITE" in
+          SUITE_LOWER=$(printf '%s' "$SUITE" | tr '[:upper:]' '[:lower:]')
+          case "$SUITE_LOWER" in
             *..*|*//*|*/./*|tests/shadow/funds.e2e.ts|*/funds.e2e.ts)
               echo "::error::disallowed test_file/suite for no-funds qa lane: $SUITE"
               exit 1
@@ -79,18 +81,35 @@ jobs:
           esac
           if [ -n "$INPUT_PR" ]; then
             [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "::error::invalid pr input"; exit 1; }
-            HEAD_REPO=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$INPUT_PR" | python3 -c 'import json,sys; r=(json.load(sys.stdin).get("head") or {}).get("repo") or {}; print(r.get("full_name") or "")')
-            [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing fork PR #$INPUT_PR"; exit 1; }
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$INPUT_PR" | python3 -c '
+          import json, os, sys
+          pr = json.load(sys.stdin)
+          head = pr.get("head") or {}
+          repo = (head.get("repo") or {}).get("full_name") or ""
+          if repo != os.environ["GITHUB_REPOSITORY"]:
+            print("::error::refusing fork PR #" + os.environ["INPUT_PR"])
+            sys.exit(1)
+          sha = head.get("sha") or ""
+          ref = head.get("ref") or ""
+          if sha != os.environ["GITHUB_SHA"] and ref != os.environ["GITHUB_REF_NAME"]:
+            print("::error::PR #" + os.environ["INPUT_PR"] + " head (" + ref + " @ " + sha + ") does not match dispatched ref (" + os.environ["GITHUB_REF_NAME"] + " @ " + os.environ["GITHUB_SHA"] + ")")
+            sys.exit(1)
+          '
           fi
           LANE="no-funds"
-          case "$SUITE" in
+          case "$SUITE_LOWER" in
             tests/shadow/*) LANE="shadow" ;;
           esac
+          MARKER="<!-- qa-e2e-ios -->"
+          if [ -n "$INPUT_SHARD" ] || [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ]; then
+            MARKER="<!-- qa-e2e-ios-partial -->"
+          fi
           echo "suite=$SUITE" >> "$GITHUB_OUTPUT"
           echo "lane=$LANE" >> "$GITHUB_OUTPUT"
+          echo "marker=$MARKER" >> "$GITHUB_OUTPUT"
           if [ -n "$INPUT_SHARD" ]; then
             python3 -c 'import json,os; print("shards=" + json.dumps([os.environ["INPUT_SHARD"]]))' >> "$GITHUB_OUTPUT"
-          elif [ -n "$INPUT_GREP" ] || [ "$SUITE" != "tests/generated/no-funds.e2e.ts" ]; then
+          elif [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ]; then
             echo 'shards=["1/1"]' >> "$GITHUB_OUTPUT"
           else
             echo 'shards=["1/3","2/3","3/3"]' >> "$GITHUB_OUTPUT"
@@ -143,8 +162,6 @@ jobs:
     environment: qa
     continue-on-error: true
     timeout-minutes: 230
-    outputs:
-      shards: ${{ steps.boot.outputs.shards }}
     steps:
       - name: Check LLM router health
         env:
@@ -217,11 +234,8 @@ jobs:
           available
 
       - name: Boot simulators and install
-        id: boot
         env:
-          SHARD: ${{ inputs.shard }}
-          GREP: ${{ inputs.grep }}
-          SUITE: ${{ needs.build.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          SHARDS_JSON: ${{ needs.build.outputs.shards || '["1/3","2/3","3/3"]' }}
         run: |
           set -euo pipefail
           read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
@@ -234,14 +248,11 @@ jobs:
           print(rt['identifier'], pick['identifier'])")
           echo "runtime=$RUNTIME device=$DEVICE_TYPE"
           echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
-          if [ -n "$SHARD" ]; then
-            SHARDS=("$SHARD")
-          elif [ -n "$GREP" ] || [ "$SUITE" != "tests/generated/no-funds.e2e.ts" ]; then
-            SHARDS=("1/1")
-          else
-            SHARDS=("1/3" "2/3" "3/3")
-          fi
-          python3 -c 'import json,sys; print("shards=" + json.dumps(sys.argv[1:]))' "${SHARDS[@]}" >> "$GITHUB_OUTPUT"
+          SHARDS=()
+          while IFS= read -r s; do
+            if [ -n "$s" ]; then SHARDS+=("$s"); fi
+          done < <(python3 -c 'import json,os; print("\n".join(json.loads(os.environ["SHARDS_JSON"])))')
+          [ "${#SHARDS[@]}" -gt 0 ] || { echo "::error::no shards configured"; exit 1; }
           : > "$RUNNER_TEMP/sim-udids.txt"
           : > "$RUNNER_TEMP/sim-shards.txt"
           UDIDS=()
@@ -413,8 +424,10 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           TRACE_ARTIFACT: e2e-trace-ios
           WORKFLOW_FILE: e2e_ios.yml
+          TEST_FILE: ${{ needs.build.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          GREP: ${{ inputs.grep }}
           REPO: ${{ github.repository }}
-          MARKER: "<!-- qa-e2e-ios -->"
+          MARKER: ${{ needs.build.outputs.marker || '<!-- qa-e2e-ios -->' }}
         run: |
           set -euo pipefail
           [ -d cake-qa ] || exit 0
@@ -500,8 +513,15 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::invalid pr input"; exit 1; }
-          HEAD_REPO=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.head.repo.full_name // empty')
+          PR_JSON=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          HEAD_REPO=$(jq -r '.head.repo.full_name // empty' <<< "$PR_JSON")
+          PR_HEAD_SHA=$(jq -r '.head.sha // empty' <<< "$PR_JSON")
+          PR_HEAD_REF=$(jq -r '.head.ref // empty' <<< "$PR_JSON")
           [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing fork PR #$PR_NUMBER"; exit 1; }
+          if [ "$PR_HEAD_SHA" != "$GITHUB_SHA" ] && [ "$PR_HEAD_REF" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::PR #$PR_NUMBER head ($PR_HEAD_REF @ $PR_HEAD_SHA) does not match dispatched ref ($GITHUB_REF_NAME @ $GITHUB_SHA)"
+            exit 1
+          fi
 
       - name: Checkout the QA project
         uses: actions/checkout@v4
@@ -542,7 +562,14 @@ jobs:
                 run_id: context.runId,
                 per_page: 100,
               });
-              jobs = all.map((j) => ({ name: j.name, html_url: j.html_url }));
+              jobs = all.map((j) => ({
+                name: j.name,
+                html_url: j.html_url,
+                conclusion: j.conclusion,
+                started_at: j.started_at,
+                completed_at: j.completed_at,
+                steps: (j.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
+              }));
             } catch {}
             fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'jobs.json'), JSON.stringify(jobs));
             let changed = [];
@@ -564,14 +591,16 @@ jobs:
         env:
           PLATFORM: ios
           LANE: ${{ needs.build.outputs.lane || 'no-funds' }}
-          EXPECTED_SHARDS: ${{ needs.e2e.outputs.shards || needs.build.outputs.shards || '["1/3","2/3","3/3"]' }}
+          EXPECTED_SHARDS: ${{ needs.build.outputs.shards || '["1/3","2/3","3/3"]' }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           BUILD_RUN_ID: ${{ github.run_id }}
           HEAD_SHA: ${{ github.sha }}
           RUNNER_LABEL: cake-ios-qa
           TRACE_ARTIFACT: e2e-trace-ios
-          MARKER: "<!-- qa-e2e-ios -->"
+          TEST_FILE: ${{ needs.build.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          GREP: ${{ inputs.grep }}
+          MARKER: ${{ needs.build.outputs.marker || '<!-- qa-e2e-ios -->' }}
         run: |
           set -euo pipefail
           mkdir -p shard-results
@@ -579,13 +608,14 @@ jobs:
             --expected-shards "$EXPECTED_SHARDS" \
             --jobs-json "$RUNNER_TEMP/jobs.json" \
             --changed-files "$RUNNER_TEMP/changed-files.json" \
+            --marker "$MARKER" \
             --out "$RUNNER_TEMP/comment.md"
 
       - name: Post or update PR comment
         uses: actions/github-script@v7
         env:
           PR_NUMBER: ${{ inputs.pr }}
-          MARKER: "<!-- qa-e2e-ios -->"
+          MARKER: ${{ needs.build.outputs.marker || '<!-- qa-e2e-ios -->' }}
         with:
           script: |
             const fs = require('fs');
@@ -594,8 +624,10 @@ jobs:
             const { owner, repo } = context.repo;
             const issue_number = Number(process.env.PR_NUMBER);
             if (!Number.isInteger(issue_number) || issue_number <= 0) return;
+            const markerMatch = body.match(/^<!--\s*[A-Za-z0-9._-]+\s*-->/);
+            const marker = markerMatch ? markerMatch[0] : process.env.MARKER;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find((c) => c.body && c.body.includes(process.env.MARKER));
+            const prev = comments.find((c) => c.body && c.body.includes(marker));
             if (prev) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
             } else {

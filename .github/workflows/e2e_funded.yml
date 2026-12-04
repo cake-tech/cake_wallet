@@ -358,7 +358,14 @@ jobs:
                 run_id: context.runId,
                 per_page: 100,
               });
-              jobs = all.map((j) => ({ name: j.name, html_url: j.html_url }));
+              jobs = all.map((j) => ({
+                name: j.name,
+                html_url: j.html_url,
+                conclusion: j.conclusion,
+                started_at: j.started_at,
+                completed_at: j.completed_at,
+                steps: (j.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
+              }));
             } catch {}
             fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'jobs.json'), JSON.stringify(jobs));
             let changed = [];
