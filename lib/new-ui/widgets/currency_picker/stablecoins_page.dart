@@ -7,7 +7,6 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
-import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class StablecoinsPage extends StatefulWidget {
   const StablecoinsPage({
@@ -28,7 +27,11 @@ class StablecoinsPage extends StatefulWidget {
 }
 
 class _StablecoinsPageState extends State<StablecoinsPage> {
+  static const double _dismissDistance = 100;
+  static const double _dismissVelocity = 700;
+
   final TextEditingController _searchController = TextEditingController();
+  double? _pull;
 
   @override
   void initState() {
@@ -49,6 +52,56 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
     }
   }
 
+  void _addPull(double delta) {
+    final pull = _pull;
+    if (pull == null) {
+      return;
+    }
+    _pull = pull + delta;
+    if (pull + delta > _dismissDistance) {
+      _dismiss();
+    }
+  }
+
+  void _dismiss() {
+    _pull = null;
+    Navigator.of(context).maybePop();
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    final metrics = notification.metrics;
+    if (metrics.axis != Axis.vertical) {
+      return true;
+    }
+    final atTop = metrics.pixels <= metrics.minScrollExtent;
+    switch (notification) {
+      case ScrollStartNotification(:final dragDetails):
+        _pull = dragDetails != null && atTop ? 0 : null;
+      case ScrollUpdateNotification(:final dragDetails?) when atTop:
+        _addPull(dragDetails.delta.dy);
+      case OverscrollNotification(:final dragDetails?) when atTop:
+        _addPull(dragDetails.delta.dy);
+      case _ when !atTop:
+        _pull = null;
+    }
+    return true;
+  }
+
+  Widget _swipeToDismiss(Widget child) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (_) => _pull = 0,
+        onVerticalDragUpdate: (details) => _addPull(details.delta.dy),
+        onVerticalDragEnd: (details) {
+          if (_pull != null && (details.primaryVelocity ?? 0) > _dismissVelocity) {
+            _dismiss();
+          }
+        },
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScrollNotification,
+          child: child,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim().toLowerCase();
@@ -62,7 +115,7 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
     final groups = groupStablecoins(matches);
     final selectedTitle = widget.selected?.title.toUpperCase();
     final footerHeight = CurrencyPickerFooter.heightFor(hasAction: false);
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: Column(
@@ -92,7 +145,6 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
                     )
                   else
                     ListView(
-                      controller: ModalScrollController.of(context),
                       padding: EdgeInsets.fromLTRB(16, 8, 16, footerHeight),
                       children: [
                         for (final (title, coins) in [
@@ -129,5 +181,6 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
         ),
       ),
     );
+    return _swipeToDismiss(page);
   }
 }
