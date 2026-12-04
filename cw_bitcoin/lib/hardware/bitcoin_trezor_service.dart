@@ -104,7 +104,7 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
       final path = derivation.$2;
 
       if (!listEquals(derivation.$1, masterFingerprint)) {
-        throw ArgumentError("Fingerprint missmatch with the PSBT");
+        throw ArgumentError("Fingerprint mismatch with the PSBT");
       }
 
       inputs.add(
@@ -236,15 +236,8 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
   ) async {
     final fingerprint = hex.decode(masterFingerprint);
     final nodes = config.signers.map((s) => sdk.TrezorHDNode.fromXpub(s.xPub)).toList();
-
     final signer = config.signers.firstWhere((s) => s.masterFingerprint == masterFingerprint);
     final accountDepth = BIPPath.fromString(signer.derivationPath).toPathArray().length;
-
-    sdk.TrezorMultisig multisigAt(List<int> fullPath) => sdk.TrezorMultisig(
-          nodes: nodes,
-          addressPath: fullPath.sublist(accountDepth),
-          m: config.threshold,
-        );
 
     final inputs = <sdk.TrezorTxInput>[];
     final ownPubkeys = <Uint8List>[];
@@ -256,9 +249,9 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
       if (rawPrevTx == null) {
         throw StateError("PSBT input $i is missing its previous transaction");
       }
+
       final prevTx = BtcTransaction.fromRaw(hex.encode(rawPrevTx));
       final vout = psbt.getInputOutputIndex(i);
-
       final txidBytes = psbt.getInputPreviousTxid(i).reversed.toList();
 
       final own = _ownDerivation(
@@ -280,7 +273,11 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
           amount: prevTx.outputs[vout].amount.toInt(),
           sequence: psbt.getInputSequence(i),
           scriptType: "SPENDWITNESS",
-          multisig: multisigAt(own.$2),
+          multisig: sdk.TrezorMultisig(
+            nodes: nodes,
+            addressPath: own.$2.sublist(accountDepth),
+            m: config.threshold,
+          ),
         ),
       );
 
@@ -302,7 +299,11 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
             addressPath: change.$2,
             amount: psbt.getOutputAmount(i),
             scriptType: "PAYTOWITNESS",
-            multisig: multisigAt(change.$2),
+            multisig: sdk.TrezorMultisig(
+              nodes: nodes,
+              addressPath: change.$2.sublist(accountDepth),
+              m: config.threshold,
+            ),
           ),
         );
         continue;
