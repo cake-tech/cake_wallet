@@ -8,7 +8,6 @@ import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/view_model/bridge/bridge_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
-import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 
 class BridgeReceiveAddressInputPage extends StatefulWidget {
   const BridgeReceiveAddressInputPage({super.key, required this.bridgeViewModel});
@@ -22,8 +21,11 @@ class BridgeReceiveAddressInputPage extends StatefulWidget {
 class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInputPage> {
   BridgeViewModel get bridgeViewModel => widget.bridgeViewModel;
 
+  late final _chain = bridgeViewModel.destinationChainInfo;
+
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
+  final _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -42,6 +44,7 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final chainName = _chain?.name;
 
     return KeyboardHideOverlay(
       unfocusOnTap: true,
@@ -54,7 +57,7 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
           children: [
             ModalTopBar(
               testId: "bridge_receive_address_input_page_top_bar",
-              title: 'Input Receive Address',
+              title: S.of(context).input_receive_address,
               leadingIcon: const Icon(Icons.arrow_back_ios_new, size: 18),
               leadingSemanticLabel: S.of(context).seed_alert_back,
               onLeadingPressed: () => Navigator.of(context).pop(),
@@ -67,73 +70,73 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Observer(
-                        builder: (_) {
-                          final chainName = bridgeViewModel.destinationChainInfo?.name;
-
-                          return Column(
+                      Column(
+                        children: [
+                          Text(
+                            S.of(context).bridge_address_compatible_with,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: -0.07,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
+                              CakeImageWidget(
+                                imageUrl:
+                                    'assets/new-ui/chain_badges/${chainName?.toLowerCase()}.svg',
+                                width: 24,
+                                height: 24,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 4),
                               Text(
-                                'Make sure it is compatible with:',
-                                textAlign: TextAlign.center,
+                                chainName ?? '',
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
                                   fontSize: 14,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w400,
                                   letterSpacing: -0.07,
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  CakeImageWidget(
-                                    imageUrl:
-                                        'assets/new-ui/chain_badges/${chainName?.toLowerCase()}.svg',
-                                    width: 24,
-                                    height: 24,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    chainName ?? '',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontSize: 14,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w400,
-                                      letterSpacing: -0.07,
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ],
-                          );
-                        },
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 24),
-                      NewSendAddressInput(
-                        hintText: 'Enter Address',
-                        addressController: _controller,
-                        focusNode: _focusNode,
-                        selectedCurrency: bridgeViewModel.wallet.currency,
-                        onEditingComplete: () {},
-                        validator:
-                            AddressValidator(type: bridgeViewModel.destinationChainInfo!.currency),
+                      Form(
+                        key: _formKey,
+                        child: NewSendAddressInput(
+                          hintText: S.of(context).enter_address,
+                          addressController: _controller,
+                          focusNode: _focusNode,
+                          selectedCurrency: bridgeViewModel.wallet.currency,
+                          onEditingComplete: () {},
+                          validator: (value) =>
+                              AddressValidator(type: _chain!.currency)(value?.trim()),
+                        ),
                       ),
                       const Spacer(),
                       Observer(
                         builder: (_) {
                           return FilledButton(
                             onPressed: () {
+                              if (!_formKey.currentState!.validate()) {
+                                return;
+                              }
+
                               final overlayCtx = Navigator.of(context).overlay?.context;
                               bridgeViewModel.setRecipientAddress(_controller.text.trim());
 
                               WidgetsBinding.instance.addPostFrameCallback((_) {
                                 if (overlayCtx != null && overlayCtx.mounted) {
-                                  showMaterialModalBottomSheet<void>(
+                                  BridgeConfirmSheet.show(
                                     context: overlayCtx,
-                                    backgroundColor: Colors.transparent,
-                                    builder: (ctx) => BridgeConfirmSheet(bridgeViewModel),
+                                    bridgeViewModel: bridgeViewModel,
                                   );
                                 }
                               });
