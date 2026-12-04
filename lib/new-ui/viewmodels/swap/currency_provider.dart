@@ -17,12 +17,12 @@ class SwapCurrencyStore {
 
   static const excludeDepositCurrencies = [
     CryptoCurrency.btt,
-    CryptoCurrency.usdt,
+    CryptoCurrency.usdtOmni,
     CryptoCurrency.avaxc,
   ];
   static const excludeReceiveCurrencies = [
     CryptoCurrency.btt,
-    CryptoCurrency.usdt,
+    CryptoCurrency.usdtOmni,
     CryptoCurrency.avaxc,
   ];
 
