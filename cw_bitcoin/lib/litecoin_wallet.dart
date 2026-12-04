@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import "dart:io";
 import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
@@ -175,6 +176,9 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
   @override
   bool get hasRescan => true;
+
+  @override
+  bool get hasBlockSync => mwebEnabled && (Platform.isIOS || Platform.isAndroid);
 
   final String? scanSecretOverride;
   final String? spendPubkeyOverride;

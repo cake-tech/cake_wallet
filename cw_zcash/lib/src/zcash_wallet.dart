@@ -1034,6 +1034,9 @@ abstract class ZcashWalletBase
   @override
   bool get hasRescan => true;
 
+  @override
+  bool get hasBlockSync => true;
+
   static int? lastKnownRestoreHeight = null;
 
   static int zashiAnnouncedBlockHeight = 2419420;
