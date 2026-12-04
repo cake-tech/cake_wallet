@@ -121,22 +121,53 @@ class DisplaySettingsPage extends StatelessWidget {
               ),
             ),
             _SettingsGroup(
+              title: S.of(context).transaction_history,
+              child: NewListSections(
+                sections: {
+                  "transaction_history": [
+                    ListItemToggle(
+                      keyValue: "display_settings_show_notes_on_history",
+                      label: S.of(context).show_notes_on_history,
+                      value: _displaySettingsViewModel.showTransactionNotesInHistory,
+                      onChanged: _displaySettingsViewModel.setShowTransactionNotesInHistory,
+                    ),
+                  ],
+                },
+              ),
+            ),
+            _SettingsGroup(
               title: S.of(context).other_preferences,
               child: NewListSections(
                 sections: {
                   "other_preferences": [
-                    ListItemSelector(
-                      keyValue: "display_settings_sync_status_display",
-                      label: S.of(context).sync_status_display_mode,
-                      options: [_displaySettingsViewModel.syncStatusDisplayMode.title],
-                      onTap: () => _showSyncStatusDisplayPicker(context),
-                    ),
+                    if (_displaySettingsViewModel.showSyncStatusDisplaySetting)
+                      ListItemSelector(
+                        keyValue: "display_settings_sync_status_display",
+                        label: S.of(context).sync_status_display_mode,
+                        options: [_displaySettingsViewModel.syncStatusDisplayMode.title],
+                        onTap: () => _showSyncStatusDisplayPicker(context),
+                      ),
                     ListItemToggle(
                       keyValue: "display_settings_show_buy_sell",
                       label: S.of(context).show_buy_sell_options,
                       value: !_displaySettingsViewModel.disableTradeOption,
                       onChanged: (show) => _displaySettingsViewModel.setDisableTradeOption(!show),
                     ),
+                    if (_displaySettingsViewModel.showNftsTabSetting)
+                      ListItemToggle(
+                        keyValue: "display_settings_show_nfts_tab",
+                        label: S.of(context).show_nfts_tab,
+                        subtitle: S.of(context).on_networks_that_support_them,
+                        value: _displaySettingsViewModel.shouldShowNftsTab,
+                        onChanged: _displaySettingsViewModel.setShouldShowNftsTab,
+                      ),
+                    if (DeviceInfo.instance.isMobile)
+                      ListItemToggle(
+                        keyValue: "display_settings_show_phone_call_warning",
+                        label: S.of(context).show_phone_call_warning,
+                        value: _displaySettingsViewModel.shouldShowCallScamWarning,
+                        onChanged: _displaySettingsViewModel.setShouldShowCallScamWarning,
+                      ),
                     ListItemToggle(
                       keyValue: "display_settings_show_nfts_tab",
                       label: S.of(context).show_nfts_tab,
