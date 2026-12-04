@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cw_mweb/generated_bindings.g.dart';
-import 'package:cw_mweb/print_verbose.dart';
+import 'package:cw_printv/cw_printv.dart';
 import 'package:ffi/ffi.dart';
 
 String libPath = (() {

@@ -4,7 +4,26 @@ import 'package:flutter/foundation.dart';
 
 enum LogLevel { info, debug, warn, error }
 
-/// Pass an optional [file] to also write the log to a file.
+String? _logDirectory;
+String _defaultLogFile = "app.log";
+
+void setPrintVLogDirectory(String dir, {String defaultFile = "app.log"}) {
+  try {
+    Directory(dir).createSync(recursive: true);
+  } catch (e) {
+    // saving logs will be broken... there's not much we can do here.
+  }
+  _logDirectory = dir;
+  _defaultLogFile = defaultFile;
+}
+
+String? get printVLogDirectory => _logDirectory;
+
+List<File> get printVLogFiles {
+  if (_logDirectory == null || !Directory(_logDirectory!).existsSync()) return [];
+  return Directory(_logDirectory!).listSync().whereType<File>().toList();
+}
+
 void printV(
   dynamic content, {
   String? file,
@@ -16,12 +35,18 @@ void printV(
 
   print(logLine);
 
-  if (file != null) {
-    final logFile = File(file);
-    if (!logFile.existsSync()) {
-      logFile.createSync(recursive: true);
+  if (_logDirectory == null) return;
+  final path = "$_logDirectory/${file ?? _defaultLogFile}";
+
+  try {
+    File(path).writeAsStringSync(
+      "${DateTime.now().toUtc().toIso8601String()} $logLine\n",
+      mode: FileMode.append,
+    );
+  } catch (e) {
+    if (kDebugMode) {
+      print("Unable to write log file $path (printV): $e");
     }
-    logFile.writeAsStringSync("$logLine\n", mode: FileMode.append, flush: true);
   }
 }
 

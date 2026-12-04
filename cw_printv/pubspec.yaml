@@ -1,0 +1,19 @@
+name: cw_printv
+description: printV and the app's log files.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: '>=3.0.6 <4.0.0'
+  flutter: ">=3.3.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^4.0.3
+  path: ^1.8.0
+  path_provider: ^2.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

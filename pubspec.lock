@@ -653,6 +653,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  cw_printv:
+    dependency: transitive
+    description:
+      path: cw_printv
+      relative: true
+    source: path
+    version: "0.0.1"
   cw_solana:
     dependency: "direct main"
     description:

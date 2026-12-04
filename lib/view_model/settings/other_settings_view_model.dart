@@ -11,10 +11,10 @@ import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:collection/collection.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
-import "package:cw_core/pathForWallet.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
 import "package:cw_core/transaction_priority.dart";
+import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
@@ -210,21 +210,19 @@ abstract class OtherSettingsViewModelBase with Store {
   bool get hasLightning => _wallet.hasLightningSupport;
 
   Future<File?> getLightningLog() async {
-    final path = await pathForWalletDir(name: _wallet.name, type: walletType);
-    final logFile = File("$path/lightning.log");
+    final logFile = File("$printVLogDirectory/lightning.log");
 
     return logFile.existsSync() ? logFile : null;
   }
 
   Future<File?> getPayjoinLog() async {
-    final path = await pathForWalletDir(name: _wallet.name, type: walletType);
-    final logFile = File("$path/payjoin.log");
+    final logFile = File("$printVLogDirectory/payjoin.log");
 
     return logFile.existsSync() ? logFile : null;
   }
 
   Future<File?> getTrezorLog() async {
-    final logFile = File(await TrezorConnectViewModelBase.logFile);
+    final logFile = File("$printVLogDirectory/${await TrezorConnectViewModelBase.logFile}");
     return logFile.existsSync() ? logFile : null;
   }
 

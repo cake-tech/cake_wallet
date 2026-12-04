@@ -232,6 +232,8 @@ Future<void> initializeAppAtRoot({bool reInitializing = false}) async {
 Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   setRootDirFromEnv();
   final appDir = await getAppDir();
+  startPrintVSession("${appDir.path}/logs");
+  unawaited(deleteOldLogSessions());
   CakeHive.init(appDir.path);
 
   if (!CakeHive.isAdapterRegistered(Contact.typeId)) {

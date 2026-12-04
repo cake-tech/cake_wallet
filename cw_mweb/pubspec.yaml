@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  cw_printv:
+    path: ../cw_printv
   grpc: 4.0.1
   path_provider: ^2.1.2
   ffi: ^2.1.0
