@@ -9,6 +9,7 @@ import "package:cake_wallet/exchange/trade.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
 import "package:cake_wallet/exchange/trade_state.dart";
 import "package:cake_wallet/exchange/utils/provider_api.dart";
+import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/exchange_limits.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
 import "package:cake_wallet/reactions/wallet_connect.dart";
@@ -18,6 +19,7 @@ import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/erc20_token.dart";
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/utils/print_verbose.dart";
@@ -686,6 +688,8 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
     final tokenContract = trade.sourceTokenAddress.toLowerCase();
     final priority = _settingsStore.getPriority(wallet.type, chainId: wallet.chainId);
     final routerValueWei = BigInt.tryParse(trade.routerValue) ?? BigInt.zero;
+    final requiredAmount =
+        BigInt.tryParse(trade.sourceTokenAmountRaw.replaceAll("n", "")) ?? BigInt.zero;
 
     final selector = _decodeMethodSelector(routerData);
     const transferSig = "0xa9059cbb";
@@ -693,6 +697,7 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
 
     // Direct Transfer (Simple routing, no approval needed)
     if (selector == transferSig) {
+      _ensureSufficientBalance(wallet, trade, tokenContract, requiredAmount, BigInt.zero);
       return evm!.createRawCallDataTransaction(
         wallet,
         routerTo,
@@ -707,8 +712,7 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
 
     // Smart Swap (Requires Approval)
     if (selector == swapAndExecuteSig) {
-      final requiredAmount =
-          BigInt.tryParse(trade.sourceTokenAmountRaw.replaceAll("n", "")) ?? BigInt.zero;
+      _ensureSufficientBalance(wallet, trade, tokenContract, requiredAmount, routerValueWei);
 
       Future<PendingTransaction> buildSwap() {
         printV("[Swaps.xyz sending flow] Building swap transaction");
@@ -808,6 +812,38 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
     }
 
     throw Exception("invalid selector");
+  }
+
+  void _ensureSufficientBalance(
+    WalletBase wallet,
+    SwapsXyzTrade trade,
+    String tokenContract,
+    BigInt tokenAmount,
+    BigInt nativeAmount,
+  ) {
+    final native = wallet.currency;
+    final nativeBalance = wallet.balance[native]?.available ?? Money.zero(native);
+    if (nativeBalance < Money(nativeAmount, native)) {
+      throw TransactionGenerationException(S.current.tx_wrong_balance_exception(native.title));
+    }
+
+    final isNativeSource = tokenContract.isEmpty ||
+        tokenContract == "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ||
+        tokenContract == "0x0000000000000000000000000000000000000000";
+    if (isNativeSource || tokenAmount <= BigInt.zero) {
+      return;
+    }
+
+    final token = wallet.balance.keys
+        .whereType<Erc20Token>()
+        .where((t) => t.contractAddress.toLowerCase() == tokenContract)
+        .firstOrNull;
+    final tokenBalance = token != null ? wallet.balance[token]?.available : null;
+    if (token == null || tokenBalance == null || tokenBalance < Money(tokenAmount, token)) {
+      throw TransactionGenerationException(
+        S.current.tx_wrong_balance_exception((token ?? trade.depositCurrency).title),
+      );
+    }
   }
 
   Future<PendingTransaction?> buildApprovalNeeded({
