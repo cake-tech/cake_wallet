@@ -168,6 +168,20 @@ jobs:
           GIT_CONFIG_VALUE_0: ci@example.invalid
           GIT_CONFIG_KEY_1: user.name
           GIT_CONFIG_VALUE_1: CI
+          POLYGON_SCAN_API_KEY: ${{ secrets.POLYGON_SCAN_API_KEY }}
+          ETHER_SCAN_API_KEY: ${{ secrets.ETHER_SCAN_API_KEY }}
+          MORALIS_API_KEY: ${{ secrets.MORALIS_API_KEY }}
+          EVM_NOWNODES_API_KEY: ${{ secrets.EVM_NOWNODES_API_KEY }}
+          BLINK_API_KEY: ${{ secrets.BLINK_API_KEY }}
+          ALCHEMY_API_KEY: ${{ secrets.ALCHEMY_API_KEY }}
+          ANKR_API_KEY: ${{ secrets.ANKR_API_KEY }}
+          CHAIN_STACK_API_KEY: ${{ secrets.CHAIN_STACK_API_KEY }}
+          NANO2_API_KEY: ${{ secrets.NANO2_API_KEY }}
+          NANO_NOW_NODES_API_KEY: ${{ secrets.NANO_NOW_NODES_API_KEY }}
+          TRON_GRID_API_KEY: ${{ secrets.TRON_GRID_API_KEY }}
+          TRON_NOW_NODES_API_KEY: ${{ secrets.TRON_NOW_NODES_API_KEY }}
+          BREEZ_API_KEY: ${{ secrets.BREEZ_API_KEY }}
+          MAIN_SECRETS_FILE: ${{ secrets.MAIN_SECRETS_FILE }}
         run: bash scripts/ci/ios_sim_build.sh "$GITHUB_WORKSPACE"
 
       - name: Pack the app
