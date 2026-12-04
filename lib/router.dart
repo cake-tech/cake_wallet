@@ -84,6 +84,7 @@ import 'package:cake_wallet/src/screens/seed/wallet_seed_page.dart';
 import 'package:cake_wallet/src/screens/settings/background_sync_page.dart';
 import 'package:cake_wallet/src/screens/settings/connection_sync_page.dart';
 import 'package:cake_wallet/src/screens/settings/display_settings_page.dart';
+import 'package:cake_wallet/src/screens/settings/log_files_page.dart';
 import 'package:cake_wallet/src/screens/settings/domain_lookups_page.dart';
 import 'package:cake_wallet/src/screens/settings/manage_nodes_page.dart';
 import 'package:cake_wallet/src/screens/settings/mweb_logs_page.dart';
@@ -596,6 +597,13 @@ Route<dynamic> createRoute(RouteSettings settings) {
       return handleRouteWithPlatformAwareness(
         (context) => getIt.get<OtherSettingsPage>(),
       );
+
+    case Routes.logFilesPage:
+      return handleRouteWithPlatformAwareness((context) => LogFilesPage());
+
+    case Routes.logSessionPage:
+      return handleRouteWithPlatformAwareness(
+          (context) => LogSessionPage(settings.arguments as Directory));
 
     case Routes.newNode:
       final args = settings.arguments as Map<String, dynamic>?;
