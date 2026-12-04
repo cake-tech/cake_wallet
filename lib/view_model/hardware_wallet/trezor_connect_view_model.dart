@@ -54,8 +54,11 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
     hierarchicalLoggingEnabled = true;
     _trezorLogger.level = Level.FINE;
     logFile.then(
-      (file) => _trezorLogger.onRecord
-          .listen((r) => printV("[${r.loggerName}][${r.level}]${r.message}", file: file)),
+      (file) => _trezorLogger.onRecord.listen((r) {
+        try {
+          printV("[${r.loggerName}][${r.level}]${r.message}", file: file);
+        } catch (_) {}
+      }),
     );
   }
 
@@ -235,7 +238,12 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       final trezorInterface =
           device.connectionType == HardwareWalletConnectionType.ble ? trezorBLE : trezorUSB;
 
-      printV("Establishing connection to ${device.name}(${device.connectionType})", file: _logFile);
+      try {
+        printV(
+          "Establishing connection to ${device.name}(${device.connectionType})",
+          file: _logFile,
+        );
+      } catch (_) {}
       final connection = await trezorInterface.connect(device.device);
 
       _connectionChangeSubscription ??=
