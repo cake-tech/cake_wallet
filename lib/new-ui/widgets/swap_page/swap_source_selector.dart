@@ -2,6 +2,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/wallet_type.dart";
@@ -131,7 +132,14 @@ class SwapSourceSelector extends StatelessWidget {
                     builder: (_) => Text(
                       S
                           .of(context)
-                          .available_balance_short(bloc.spendingBalance.toStringWithSymbol()),
+                          .available_balance_short(
+                            bloc.spendingBalance.toStringWithSymbol(
+                              useBaseUnit: BaseUnit.useBaseUnitOf(
+                                context,
+                                bloc.spendingBalance.currency,
+                              ),
+                            ),
+                          ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w500,
                         letterSpacing: -0.06,

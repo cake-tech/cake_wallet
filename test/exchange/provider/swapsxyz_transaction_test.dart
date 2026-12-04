@@ -3,9 +3,12 @@ import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_api_schema.dart";
 import "package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart";
 import "package:cake_wallet/exchange/trade_state.dart";
+import "package:cake_wallet/generated/i18n.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/erc20_token.dart";
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/wallet_base.dart";
@@ -19,11 +22,14 @@ const _usdt = "0xdac17f958d2ee523a2206206994597c13d831ec7";
 const _otherToken = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const _router = "0x1b6257cae4192e62b629efca21771be3d759183d";
 const _required = 1000000;
+const _native = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+const _transferData = "0xa9059cbb0000000000000000000000000000000000000000000000000000000000000000";
 const _swapAndExecuteData = "0x9be111d10000000000000000000000000000000000000000000000000000000000000000";
 
 void main() {
   late EVM? realEvm;
 
+  setUpAll(() => S.current = S());
   setUp(() => realEvm = evm);
   tearDown(() => evm = realEvm);
 
@@ -32,14 +38,17 @@ void main() {
     required int allowance,
     String routerData = _swapAndExecuteData,
     WalletType walletType = WalletType.ethereum,
+    int? tokenBalance = _required,
+    int routerValue = 0,
+    int ethBalance = 0,
   }) async {
     final chain = _FakeEvm(token: token, allowance: BigInt.from(allowance));
     evm = chain;
 
     final provider = SwapsXyzExchangeProvider(settingsStore: _Settings());
     final tx = await provider.createTransaction(
-      _FakeWallet(walletType),
-      _trade(token, routerData: routerData),
+      _FakeWallet(walletType, token: token, tokenBalance: tokenBalance, ethBalance: ethBalance),
+      _trade(token, routerData: routerData, value: routerValue),
     );
     return (tx, chain);
   }
@@ -108,6 +117,61 @@ void main() {
     });
   }
 
+  for (final (name, routerData) in [
+    ("swap", _swapAndExecuteData),
+    ("direct transfer", _transferData),
+  ]) {
+    test("a $name with too little token balance fails before anything is signed", () async {
+      final (chain, error) = await _capture(
+        () => createTransaction(
+          token: _otherToken,
+          allowance: 0,
+          routerData: routerData,
+          tokenBalance: _required - 1,
+        ),
+      );
+
+      expect(error, isA<TransactionGenerationException>());
+      expect(chain.log, isEmpty);
+    });
+  }
+
+  test("a token missing from the wallet fails before anything is signed", () async {
+    final (chain, error) = await _capture(
+      () => createTransaction(token: _otherToken, allowance: 0, tokenBalance: null),
+    );
+
+    expect(error, isA<TransactionGenerationException>());
+    expect(chain.log, isEmpty);
+  });
+
+  test("a router value above the native balance fails before anything is signed", () async {
+    final (chain, error) = await _capture(
+      () => createTransaction(
+        token: _otherToken,
+        allowance: 0,
+        routerValue: 10,
+        ethBalance: 9,
+      ),
+    );
+
+    expect(error, isA<TransactionGenerationException>());
+    expect(chain.log, isEmpty);
+  });
+
+  test("a native source is checked against the router value only", () async {
+    final (tx, chain) = await createTransaction(
+      token: _native,
+      allowance: _required,
+      tokenBalance: null,
+      routerValue: 10,
+      ethBalance: 10,
+    );
+
+    expect(tx, isNotNull);
+    expect(chain.log, ["sign swap"]);
+  });
+
   test("an alt-vm source wallet is left to the regular send", () async {
     final (tx, chain) = await createTransaction(
       token: _otherToken,
@@ -120,7 +184,16 @@ void main() {
   });
 }
 
-SwapsXyzTrade _trade(String token, {required String routerData}) => SwapsXyzTrade(
+Future<(_FakeEvm, Object?)> _capture(Future<Object?> Function() run) async {
+  try {
+    await run();
+    return (evm as _FakeEvm, null);
+  } catch (e) {
+    return (evm as _FakeEvm, e);
+  }
+}
+
+SwapsXyzTrade _trade(String token, {required String routerData, int value = 0}) => SwapsXyzTrade(
   vmId: SwapsXyzVmId.evm,
   needToRegister: false,
   sourceTokenAddress: token,
@@ -136,7 +209,7 @@ SwapsXyzTrade _trade(String token, {required String routerData}) => SwapsXyzTrad
   payoutAddress: "payout-address",
   refundAddress: "refund-address",
   routerData: routerData,
-  routerValue: "0",
+  routerValue: "$value",
 );
 
 class _FakeEvm implements EVM {
@@ -243,7 +316,22 @@ class _FakeTx with PendingTransaction {
 }
 
 class _FakeWallet implements WalletBase {
-  _FakeWallet(this.type);
+  _FakeWallet(this.type, {required String token, int? tokenBalance, int ethBalance = 0})
+    : balance = ObservableMap.of(<CryptoCurrency, Balance>{
+        CryptoCurrency.eth: _FakeBalance(Money(BigInt.from(ethBalance), CryptoCurrency.eth)),
+        if (tokenBalance != null) ..._tokenBalance(token, tokenBalance),
+      });
+
+  static Map<CryptoCurrency, Balance> _tokenBalance(String contract, int amount) {
+    final token = Erc20Token(
+      name: "Token",
+      symbol: "TKN",
+      contractAddress: contract,
+      decimal: 6,
+      enabled: true,
+    );
+    return {token: _FakeBalance(Money(BigInt.from(amount), token))};
+  }
 
   @override
   final WalletType type;
@@ -255,11 +343,15 @@ class _FakeWallet implements WalletBase {
   CryptoCurrency get currency => CryptoCurrency.eth;
 
   @override
-  ObservableMap<CryptoCurrency, Balance> get balance => ObservableMap();
+  final ObservableMap<CryptoCurrency, Balance> balance;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError("${invocation.memberName} is not faked on _FakeWallet");
+}
+
+class _FakeBalance extends Balance {
+  _FakeBalance(Money available) : super(available, Money.zero(available.currency));
 }
 
 class _Settings extends FakeSettingsStore {
