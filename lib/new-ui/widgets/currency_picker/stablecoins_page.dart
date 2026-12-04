@@ -7,6 +7,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class StablecoinsPage extends StatefulWidget {
   const StablecoinsPage({
@@ -91,6 +92,7 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
                     )
                   else
                     ListView(
+                      controller: ModalScrollController.of(context),
                       padding: EdgeInsets.fromLTRB(16, 8, 16, footerHeight),
                       children: [
                         for (final (title, coins) in [
