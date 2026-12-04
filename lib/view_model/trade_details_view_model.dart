@@ -15,20 +15,11 @@ import 'package:cake_wallet/exchange/provider/whynot/whynot_exchange_provider.da
 import 'package:cake_wallet/exchange/provider/xoswap/xoswap_exchange_provider.dart';
 import 'package:cake_wallet/exchange/trade.dart';
 import "package:cake_wallet/exchange/trade_display_status.dart";
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/src/screens/trade_details/track_trade_list_item.dart';
-import 'package:cake_wallet/src/screens/trade_details/trade_details_list_card.dart';
-import 'package:cake_wallet/src/screens/trade_details/trade_details_status_item.dart';
-import 'package:cake_wallet/src/screens/trade_details/trade_provider_unsupported_item.dart';
-import 'package:cake_wallet/src/screens/transaction_details/standart_list_item.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/utils/date_formatter.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
-import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/transaction_info.dart";
 import 'package:cw_core/utils/print_verbose.dart';
 import "package:collection/collection.dart";
-import 'package:flutter/services.dart';
 import 'package:mobx/mobx.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -40,8 +31,7 @@ abstract class TradeDetailsViewModelBase with Store {
   TradeDetailsViewModelBase({
     required Trade tradeForDetails,
     required this.appStore,
-  })  : items = ObservableList<StandartListItem>(),
-        trade = tradeForDetails {
+  }) : trade = tradeForDetails {
     switch (trade.provider) {
       case ExchangeProviderDescription.changeNow:
         _provider = ChangeNowExchangeProvider(settingsStore: appStore.settingsStore);
@@ -85,8 +75,6 @@ abstract class TradeDetailsViewModelBase with Store {
         _provider = null;
     }
 
-    _updateItems();
-
     if (_provider != null) {
       _updateTrade();
       timer = Timer.periodic(Duration(seconds: 20), (_) async => _updateTrade());
@@ -115,9 +103,6 @@ abstract class TradeDetailsViewModelBase with Store {
   @observable
   Trade trade;
 
-  @observable
-  ObservableList<StandartListItem> items;
-
   ExchangeProvider? _provider;
 
   Timer? timer;
@@ -129,78 +114,8 @@ abstract class TradeDetailsViewModelBase with Store {
     try {
       trade = (await _provider!.updateTrade(trade)).copyWith(note: trade.note);
       await trade.save();
-
-      _updateItems();
     } catch (e) {
       printV(e.toString());
-    }
-  }
-
-  void _updateItems() {
-    final dateFormat = DateFormatter.withCurrentLocal(reverse: true);
-
-    items.clear();
-
-    if (_provider == null)
-      items.add(TradeProviderUnsupportedItem(
-          error: S.current.exchange_provider_unsupported(trade.provider.title)));
-
-    items.add(
-        DetailsListStatusItem(title: S.current.trade_details_state, value: trade.state.toString()));
-
-    final tradeFrom = trade.depositCurrency;
-    final tradeTo = trade.payoutCurrency;
-
-      items.add(TradeDetailsListCardItem.tradeDetails(
-        id: trade.id,
-        extraId: trade.extraId,
-        createdAt: trade.createdAt != null ? dateFormat.format(trade.createdAt!) : '',
-        from: tradeFrom,
-        to: tradeTo,
-        onTap: (context) {
-          Clipboard.setData(ClipboardData(text: trade.id));
-          showBar<void>(context, S.of(context).copied_to_clipboard);
-        },
-      ));
-
-    final destinationMemo = trade.toAddressExtraId;
-    final destinationCurrency = trade.payoutCurrency;
-    if (destinationMemo != null && destinationMemo.isNotEmpty) {
-      final isDestinationTag =
-          destinationCurrency.memoLabelType == MemoLabelType.destinationTag;
-      items.add(StandartListItem(
-          title: isDestinationTag ? S.current.destination_tag : S.current.memo,
-          value: destinationMemo));
-    }
-
-    items.add(StandartListItem(
-        title: S.current.trade_details_provider, value: trade.provider.title));
-
-    final trackUrl = TradeDetailsViewModelBase.getTrackUrl(trade.provider, trade);
-    if (trackUrl != null) {
-      items.add(TrackTradeListItem(
-          title: S.current.track, value: trackUrl, onTap: () => _launchUrl(trackUrl)));
-    }
-
-    if (trade.isRefund == true) {
-      items.add(StandartListItem(title: 'Refund', value: trade.refundAddress ?? ''));
-    }
-
-    if (trade.provider == ExchangeProviderDescription.trocador) {
-      items.add(StandartListItem(
-          title: '${trade.providerName} ${S.current.id.toUpperCase()}',
-          value: trade.providerId ?? ''));
-
-      if (trade.password != null && trade.password!.isNotEmpty) {
-        items.add(StandartListItem(
-            title: '${trade.providerName} ${S.current.password}', value: trade.password ?? ''));
-      }
-    }
-
-    if (trade.provider == ExchangeProviderDescription.swapsXyz &&
-        trade.txId != null &&
-        trade.txId!.isNotEmpty) {
-      items.add(StandartListItem(title: 'Transaction ID', value: trade.txId!));
     }
   }
 

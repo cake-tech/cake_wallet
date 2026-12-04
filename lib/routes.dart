@@ -40,7 +40,6 @@ class Routes {
   static const showKeysDisclaimer = "/show_keys_disclaimer";
   static const exchangeConfirm = '/exchange_confirm';
   static const tradeHistory = '/trade_history';
-  static const tradeDetails = '/trade_details';
   static const exchangeFunds = '/exchange_funds';
   static const exchange = '/exchange';
   static const settings = '/settings';
