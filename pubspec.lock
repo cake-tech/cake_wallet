@@ -3190,8 +3190,8 @@ packages:
     dependency: "direct main"
     description:
       path: trezor-flutter
-      ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
-      resolved-ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
+      ref: "3222841129b29605a47be4286a8a4f3cb9d7d05a"
+      resolved-ref: "3222841129b29605a47be4286a8a4f3cb9d7d05a"
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.1.0"
@@ -3199,8 +3199,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: trezor_usb_transport
-      ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
-      resolved-ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
+      ref: "3222841129b29605a47be4286a8a4f3cb9d7d05a"
+      resolved-ref: "3222841129b29605a47be4286a8a4f3cb9d7d05a"
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.0.1"

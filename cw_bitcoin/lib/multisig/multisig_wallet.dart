@@ -110,11 +110,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
         ),
       );
 
-  /// Fee-preview sizing computed from the actual quorum (F9). A k-of-n P2WSH
-  /// input ≈ 41 base vB + witness/4, where the witness is the empty item, k
-  /// signatures (~73 B each), and the witness script (OP_k + n·34 + OP_n +
-  /// OP_CHECKMULTISIG ≈ 3 + 34n). For 2-of-3 this is ~104.5 vB (matching the
-  /// old constant); it scales correctly for restored k-of-n wallets.
   int estimatedTransactionSize(int inputsCount, int outputsCount) {
     final k = multisigConfig.threshold;
     final n = multisigConfig.signers.length;

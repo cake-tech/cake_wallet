@@ -118,32 +118,7 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
         ),
       );
 
-      prevTxs[hex.encode(txidBytes)] = sdk.TrezorPrevTx(
-        meta: sdk.TrezorPrevTxMeta(
-          version: Uint8List.fromList(prevTx.version).readUint32LE(0),
-          lockTime: Uint8List.fromList(prevTx.locktime).readUint32LE(0),
-          inputsCount: prevTx.inputs.length,
-          outputsCount: prevTx.outputs.length,
-        ),
-        inputs: prevTx.inputs
-            .map(
-              (e) => sdk.TrezorPrevInput(
-                prevHash: hex.decode(e.txId),
-                prevIndex: e.txIndex,
-                scriptSig: e.scriptSig.toBytes(),
-                sequence: Uint8List.fromList(e.sequence).readUint32LE(0),
-              ),
-            )
-            .toList(),
-        outputs: prevTx.outputs
-            .map(
-              (e) => sdk.TrezorPrevOutput(
-                amount: e.amount.toInt(),
-                scriptPubkey: e.scriptPubKey.toBytes(),
-              ),
-            )
-            .toList(),
-      );
+      prevTxs[hex.encode(txidBytes)] = _toTrezorPrevTx(prevTx);
     }
 
     final outputs = <sdk.TrezorTxOutput>[];
@@ -197,6 +172,51 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
         message: message,
       );
 
+  sdk.TrezorPrevTx _toTrezorPrevTx(BtcTransaction prevTx) => sdk.TrezorPrevTx(
+        meta: sdk.TrezorPrevTxMeta(
+          version: Uint8List.fromList(prevTx.version).readUint32LE(0),
+          lockTime: Uint8List.fromList(prevTx.locktime).readUint32LE(0),
+          inputsCount: prevTx.inputs.length,
+          outputsCount: prevTx.outputs.length,
+        ),
+        inputs: prevTx.inputs
+            .map(
+              (e) => sdk.TrezorPrevInput(
+                prevHash: hex.decode(e.txId),
+                prevIndex: e.txIndex,
+                scriptSig: e.scriptSig.toBytes(),
+                sequence: Uint8List.fromList(e.sequence).readUint32LE(0),
+              ),
+            )
+            .toList(),
+        outputs: prevTx.outputs
+            .map(
+              (e) => sdk.TrezorPrevOutput(
+                amount: e.amount.toInt(),
+                scriptPubkey: e.scriptPubKey.toBytes(),
+              ),
+            )
+            .toList(),
+      );
+
+  /// Finds the pubkey and full path of the BIP32-derivation record in [map]
+  /// ([keyTypeHex] `06` for inputs, `02` for outputs) that belongs to [fingerprint].
+  (Uint8List, List<int>)? _ownDerivation(
+    Map<String, Uint8List> map,
+    String keyTypeHex,
+    List<int> fingerprint,
+    (Uint8List, List<int>)? Function(Uint8List pubkey) getDerivation,
+  ) {
+    for (final key in map.keys.where((mapKey) => mapKey.startsWith(keyTypeHex))) {
+      final pubkey = Uint8List.fromList(hex.decode(key.substring(2)));
+      final derivation = getDerivation(pubkey);
+      if (derivation != null && listEquals(derivation.$1, fingerprint)) {
+        return (pubkey, derivation.$2);
+      }
+    }
+    return null;
+  }
+
   /// Extracts the pubkey from the first BIP32-derivation record
   /// ([keyTypeHex] `06` for inputs, `02` for outputs) of a PSBT key-value map.
   Uint8List? _firstDerivationPubkey(Map<String, Uint8List> map, String keyTypeHex) {
@@ -209,6 +229,111 @@ class BitcoinTrezorService extends HardwareWalletService with BitcoinHardwareWal
       null;
 
   @override
-  Future<PsbtV2> signMultisigTransaction(PsbtV2 psbt, BitcoinMultisigConfig config, String masterFingerprint) => throw UnimplementedError();
+  Future<PsbtV2> signMultisigTransaction(
+    PsbtV2 psbt,
+    BitcoinMultisigConfig config,
+    String masterFingerprint,
+  ) async {
+    final fingerprint = hex.decode(masterFingerprint);
+    final nodes = config.signers.map((s) => sdk.TrezorHDNode.fromXpub(s.xPub)).toList();
 
+    final signer = config.signers.firstWhere((s) => s.masterFingerprint == masterFingerprint);
+    final accountDepth = BIPPath.fromString(signer.derivationPath).toPathArray().length;
+
+    sdk.TrezorMultisig multisigAt(List<int> fullPath) => sdk.TrezorMultisig(
+          nodes: nodes,
+          addressPath: fullPath.sublist(accountDepth),
+          m: config.threshold,
+        );
+
+    final inputs = <sdk.TrezorTxInput>[];
+    final ownPubkeys = <Uint8List>[];
+    final prevTxs = <String, sdk.TrezorPrevTx>{};
+
+    final inputCount = psbt.getGlobalInputCount();
+    for (var i = 0; i < inputCount; i++) {
+      final rawPrevTx = psbt.getInputNonWitnessUtxo(i);
+      if (rawPrevTx == null) {
+        throw StateError("PSBT input $i is missing its previous transaction");
+      }
+      final prevTx = BtcTransaction.fromRaw(hex.encode(rawPrevTx));
+      final vout = psbt.getInputOutputIndex(i);
+
+      final txidBytes = psbt.getInputPreviousTxid(i).reversed.toList();
+
+      final own = _ownDerivation(
+        psbt.inputMaps[i],
+        "06",
+        fingerprint,
+        (pubkey) => psbt.getInputBip32Derivation(i, pubkey),
+      );
+      if (own == null) {
+        throw StateError("PSBT input $i has no BIP32 derivation for $masterFingerprint");
+      }
+      ownPubkeys.add(own.$1);
+
+      inputs.add(
+        sdk.TrezorTxInput(
+          addressPath: own.$2,
+          prevHash: txidBytes,
+          prevIndex: vout,
+          amount: prevTx.outputs[vout].amount.toInt(),
+          sequence: psbt.getInputSequence(i),
+          scriptType: "SPENDWITNESS",
+          multisig: multisigAt(own.$2),
+        ),
+      );
+
+      prevTxs[hex.encode(txidBytes)] = _toTrezorPrevTx(prevTx);
+    }
+
+    final outputs = <sdk.TrezorTxOutput>[];
+    final outputCount = psbt.getGlobalOutputCount();
+    for (var i = 0; i < outputCount; i++) {
+      final change = _ownDerivation(
+        psbt.outputMaps[i],
+        "02",
+        fingerprint,
+        (pubkey) => psbt.getOutputBip32Derivation(i, pubkey),
+      );
+      if (change != null) {
+        outputs.add(
+          sdk.TrezorTxOutput(
+            addressPath: change.$2,
+            amount: psbt.getOutputAmount(i),
+            scriptType: "PAYTOWITNESS",
+            multisig: multisigAt(change.$2),
+          ),
+        );
+        continue;
+      }
+
+      final script = Script.fromRaw(byteData: psbt.getOutputScript(i));
+      outputs.add(
+        sdk.TrezorTxOutput(
+          address: script.toAddress(),
+          amount: psbt.getOutputAmount(i),
+          scriptType: "PAYTOADDRESS",
+        ),
+      );
+    }
+
+    final signed = await _trezorBitcoin.signTransaction(
+      inputs: inputs,
+      outputs: outputs,
+      prevTxs: prevTxs,
+      version: psbt.getGlobalTxVersion(),
+      lockTime: psbt.getGlobalFallbackLocktime() ?? 0,
+    );
+
+    for (var i = 0; i < inputCount; i++) {
+      psbt.setInputPartialSig(
+        i,
+        ownPubkeys[i],
+        Uint8List.fromList([...signed.signatures[i], BitcoinOpCodeConst.SIGHASH_ALL]),
+      );
+    }
+
+    return psbt;
+  }
 }
