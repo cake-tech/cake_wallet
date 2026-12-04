@@ -45,6 +45,7 @@ Future<void> migrateTradeTableToNewSchema(Database db) async {
         "txId": row["txId"],
         "isRefund": row["isRefund"],
         "chainId": row["chainId"],
+        "isExternal": 0,
       };
 
       await db.insert("Trade", newRow, conflictAlgorithm: ConflictAlgorithm.replace);

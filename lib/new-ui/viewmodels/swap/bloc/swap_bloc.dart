@@ -771,7 +771,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       }
 
       if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider) {
-        await _creator.persistTrade(trade);
+        await _creator.persistTrade(trade, isExternal: s.source is ExternalSwapSource);
       }
 
       final depositFiatAmount =
@@ -932,7 +932,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         );
       }
 
-      await _creator.persistTrade(registered);
+      await _creator.persistTrade(registered, isExternal: false);
       return registered;
     }
 
