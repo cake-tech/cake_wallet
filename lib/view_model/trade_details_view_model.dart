@@ -127,7 +127,7 @@ abstract class TradeDetailsViewModelBase with Store {
   @action
   Future<void> _updateTrade() async {
     try {
-      trade = await _provider!.updateTrade(trade);
+      trade = (await _provider!.updateTrade(trade)).copyWith(note: trade.note);
       await trade.save();
 
       _updateItems();
@@ -231,6 +231,12 @@ abstract class TradeDetailsViewModelBase with Store {
 
     return appStore.wallet?.transactionHistory.transactions.values
         .firstWhereOrNull((tx) => tx.txHash == txId || tx.id == txId);
+  }
+
+  @action
+  Future<void> updateNote(String note) async {
+    trade = trade.copyWith(note: note);
+    await trade.save();
   }
 
   void _launchUrl(String url) {

@@ -223,6 +223,12 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
           column: "isExternal",
           definition: "BOOLEAN DEFAULT FALSE",
         );
+        await _addColumnIfNotExists(
+          db,
+          table: "Trade",
+          column: "note",
+          definition: "TEXT",
+        );
       }
     },
     onCreate: (Database db, int version) async {
@@ -443,7 +449,8 @@ CREATE TABLE Trade (
     isRefund INTEGER,
     chainId INTEGER,
     fromWalletAddress TEXT,
-    isExternal BOOLEAN DEFAULT FALSE
+    isExternal BOOLEAN DEFAULT FALSE,
+    note TEXT
 );
 """);
 }
