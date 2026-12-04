@@ -1,0 +1,444 @@
+name: E2E funded (iOS)
+run-name: >-
+  E2E funded (iOS) · ${{ inputs.pr != '' && format('PR #{0}', inputs.pr) || (inputs.build_run != '' && format('run {0}', inputs.build_run) || 'dev') }}${{ inputs.sha != '' && format(' @ {0}', inputs.sha) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number whose iOS simulator build to test"
+        type: string
+        default: ""
+      sha:
+        description: "exact commit SHA to test (optional; overrides PR head lookup)"
+        type: string
+        default: ""
+      build_run:
+        description: "Workflow run id owning an e2e-ios-app or e2e-funded-ios-app artifact (empty = reuse PR build or compile)"
+        type: string
+        default: ""
+      spend:
+        description: "broadcast the allowlisted self-sends (off = stop at the confirm screen)"
+        type: boolean
+        default: false
+      grep:
+        description: "only tests whose title matches this regular expression (empty = the five core send tests)"
+        type: string
+        default: ""
+      qa_ref:
+        description: "cake-qa git ref to test (empty = that repo's default branch)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+env:
+  PR: ${{ inputs.pr }}
+  MARKER: "<!-- qa-e2e-funded-ios -->"
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      has_app: ${{ steps.resolve.outputs.has_app }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+    steps:
+      - name: Resolve simulator build or commit to compile
+        id: resolve
+        env:
+          RUN_ID: ${{ inputs.build_run }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PR" ]; then
+            [[ "$PR" =~ ^[0-9]+$ ]] || { echo "invalid PR number" > reason; exit 1; }
+            HEAD_REPO=$(gh api "repos/$R/pulls/$PR" --jq '.head.repo.full_name // empty')
+            [ "$HEAD_REPO" = "$R" ] || { echo "refusing to build or test fork PR #$PR" > reason; exit 1; }
+          fi
+          if [ -n "$RUN_ID" ]; then
+            [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "invalid build run id" > reason; exit 1; }
+          fi
+          SHA=""
+          if [ -n "$INPUT_SHA" ]; then
+            [[ "$INPUT_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] || { echo "invalid commit SHA" > reason; exit 1; }
+            SHA=$(gh api "repos/$R/commits/$INPUT_SHA" --jq .sha) || { echo "commit $INPUT_SHA not found in $R" > reason; exit 1; }
+          fi
+          sim_art() {
+            gh api "repos/$R/actions/runs/$1/artifacts" --jq '[.artifacts[] | select(.expired == false) | .name | select(. == "e2e-ios-app" or . == "e2e-funded-ios-app")][0] // empty'
+          }
+          HAS_APP=false
+          if [ -n "$RUN_ID" ]; then
+            ART=$(sim_art "$RUN_ID")
+            [ -n "$ART" ] || { echo "build run $RUN_ID has no iOS simulator app artifact" > reason; exit 1; }
+            rm -rf app-dl
+            gh run download "$RUN_ID" -n "$ART" -D app-dl -R "$R"
+            TGZ=$(find app-dl -maxdepth 2 \( -name '*.tgz' -o -name '*.tar.gz' \) | head -n 1 || true)
+            [ -n "$TGZ" ] && [ -f "$TGZ" ] || { echo "artifact $ART from run $RUN_ID contains no simulator tarball" > reason; exit 1; }
+            mkdir -p app-pkg
+            mv "$TGZ" app-pkg/Runner.app.tgz
+            if [ -z "$SHA" ]; then
+              SHA=$(gh api "repos/$R/actions/runs/$RUN_ID" --jq '.head_sha // empty' || true)
+            fi
+            HAS_APP=true
+          else
+            if [ -z "$SHA" ]; then
+              if [ -n "$PR" ]; then
+                SHA=$(gh api "repos/$R/pulls/$PR" --jq .head.sha)
+              else
+                SHA="$GITHUB_SHA"
+              fi
+            fi
+            for id in $(gh api "repos/$R/actions/workflows/e2e_ios.yml/runs?head_sha=$SHA&per_page=10" --jq '.workflow_runs[].id'); do
+              ART=$(sim_art "$id")
+              if [ -n "$ART" ]; then
+                rm -rf app-dl
+                gh run download "$id" -n "$ART" -D app-dl -R "$R"
+                TGZ=$(find app-dl -maxdepth 2 \( -name '*.tgz' -o -name '*.tar.gz' \) | head -n 1 || true)
+                if [ -n "$TGZ" ] && [ -f "$TGZ" ]; then
+                  mkdir -p app-pkg
+                  mv "$TGZ" app-pkg/Runner.app.tgz
+                  RUN_ID=$id
+                  HAS_APP=true
+                  break
+                fi
+              fi
+            done
+          fi
+          echo "run_id=${RUN_ID:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHA:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "has_app=$HAS_APP" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the prebuilt simulator app to the suite job
+        if: steps.resolve.outputs.has_app == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-funded-ios-app
+          path: app-pkg/Runner.app.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Say why nothing ran
+        if: failure() && env.PR != ''
+        run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || exit 0
+          gh pr comment "$PR" -R "$R" --body "$MARKER
+          #### QA e2e funded (iOS): not started
+
+          $(cat reason 2>/dev/null || echo 'could not resolve the simulator build') ([run]($GITHUB_SERVER_URL/$R/actions/runs/$GITHUB_RUN_ID))"
+
+  build:
+    needs: resolve
+    if: needs.resolve.result == 'success' && needs.resolve.outputs.has_app != 'true'
+    runs-on: [self-hosted, macOS, ARM64, cake-m5-ultra]
+    permissions:
+      contents: read
+    timeout-minutes: 90
+    outputs:
+      built: ${{ steps.pack.outputs.built }}
+    steps:
+      - name: Checkout the app
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+
+      - name: Install protoc
+        env:
+          PROTOC_VERSION: "35.1"
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/protoc.zip" \
+            "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-osx-universal_binary.zip"
+          unzip -q -o "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/protoc/bin/protoc" --version
+
+      - name: Build the simulator app
+        env:
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: user.email
+          GIT_CONFIG_VALUE_0: ci@example.invalid
+          GIT_CONFIG_KEY_1: user.name
+          GIT_CONFIG_VALUE_1: CI
+        run: bash scripts/ci/ios_sim_build.sh "$GITHUB_WORKSPACE"
+
+      - name: Pack the app
+        id: pack
+        run: |
+          tar -C build/ios/iphonesimulator -czf "$RUNNER_TEMP/Runner.app.tgz" Runner.app
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the simulator app to the suite job
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-funded-ios-app
+          path: ${{ runner.temp }}/Runner.app.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+  report_build_failure:
+    needs: [resolve, build]
+    if: >-
+      always() && !cancelled() &&
+      needs.build.result == 'failure' &&
+      inputs.pr != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+    steps:
+      - name: Report simulator build failure on PR
+        run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || exit 0
+          gh pr comment "$PR" -R "$R" --body "$MARKER
+          #### QA e2e funded (iOS): simulator build failed (\`${SHA:0:9}\`)
+
+          The iOS simulator build failed before funded tests could start ([run]($GITHUB_SERVER_URL/$R/actions/runs/$GITHUB_RUN_ID))."
+
+  e2e:
+    needs: [resolve, build]
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve.result == 'success' &&
+      (needs.resolve.outputs.has_app == 'true' || needs.build.outputs.built == 'true')
+    runs-on: [self-hosted, macOS, ARM64, cake-ios-qa]
+    environment: e2e-funded
+    concurrency:
+      group: e2e-funded
+      cancel-in-progress: false
+      queue: max
+    timeout-minutes: 230
+    env:
+      SPEND: ${{ inputs.spend }}
+    steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
+      - name: Checkout the QA project
+        uses: actions/checkout@v4
+        with:
+          repository: cake-tech/cake-qa
+          ref: ${{ inputs.qa_ref || 'main' }}
+          path: cake-qa
+          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Install the QA project
+        working-directory: cake-qa
+        run: npm ci
+
+      - name: Download the simulator app
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-funded-ios-app
+          path: ${{ runner.temp }}
+
+      - name: Unpack the simulator app
+        run: |
+          mkdir -p app
+          tar -C app -xzf "$RUNNER_TEMP/Runner.app.tgz"
+          test -d app/Runner.app
+
+      - name: Simulator runtime
+        run: |
+          set -euo pipefail
+          available() {
+            xcrun simctl list runtimes -j | python3 -c "
+          import json,sys
+          sys.exit(0 if any(r.get('platform')=='iOS' and r.get('isAvailable') for r in json.load(sys.stdin)['runtimes']) else 1)"
+          }
+          available || xcodebuild -downloadPlatform iOS
+          available
+
+      - name: Boot the simulator and install
+        run: |
+          set -euo pipefail
+          read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
+          import json,re,sys
+          rts=[r for r in json.load(sys.stdin)['runtimes'] if r.get('platform')=='iOS' and r.get('isAvailable',True)]
+          rts.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
+          rt=rts[-1]
+          ds=[d for d in rt['supportedDeviceTypes'] if d.get('productFamily')=='iPhone']
+          pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
+          print(rt['identifier'], pick['identifier'])")
+          echo "runtime=$RUNTIME device=$DEVICE_TYPE"
+          UDID=$(xcrun simctl create qa-funded-ios "$DEVICE_TYPE" "$RUNTIME")
+          echo "$UDID" > "$RUNNER_TEMP/sim-udid.txt"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" app/Runner.app
+
+      - name: Run the funded tests
+        working-directory: cake-qa
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          NOWNODES_API_KEY: ${{ secrets.NOWNODES_API_KEY }}
+          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
+          E2E_SECRET_SEED_ZEC: ${{ secrets.E2E_SECRET_SEED_ZEC }}
+          E2E_SECRET_SEED_LTC: ${{ secrets.E2E_SECRET_SEED_LTC }}
+          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
+          E2E_RESTORE_HEIGHT_XMR: ${{ vars.E2E_RESTORE_HEIGHT_XMR }}
+          E2E_RESTORE_HEIGHT_ZEC: ${{ vars.E2E_RESTORE_HEIGHT_ZEC }}
+          E2E_RESTORE_HEIGHT_LTC: ${{ vars.E2E_RESTORE_HEIGHT_LTC }}
+          CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
+          CW_IOS_SESSION: qa-funded-ios
+          SHADOW_BUILD: ${{ format('run-{0}', needs.resolve.outputs.run_id) }}
+          GREP: "${{ inputs.grep || 'funded: (history order|multi-recipient|MWEB peg-in|transparent balance|POL and USDT)' }}"
+        run: |
+          set -euo pipefail
+          nohup node tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          sleep 2
+          CW_IOS_DEVICE="$UDID" UDID="$UDID" node node_modules/.bin/e2e run --target sim tests/shadow/funds.e2e.ts --reporter list,junit,markdown --grep "$GREP"
+
+      - name: Clean up simulator
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/sim-udid.txt" ] || exit 0
+          u=$(cat "$RUNNER_TEMP/sim-udid.txt")
+          [ -n "$u" ] || exit 0
+          xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
+          xcrun simctl delete "$u" >/dev/null 2>&1 || true
+
+      - name: Redact seed-like word runs from the results
+        id: redact
+        if: always()
+        run: |
+          if [ -d cake-qa/.e2e ]; then
+            node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+          fi
+
+      - name: Upload results
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-funded-ios-results
+          path: cake-qa/.e2e/summary.md
+          include-hidden-files: true
+          if-no-files-found: warn
+
+      - name: Encrypt the agent trace and screenshots
+        if: always() && steps.redact.outcome == 'success'
+        env:
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
+        run: |
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d cake-qa/.e2e ] || exit 0
+          cd cake-qa/.e2e
+          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
+          [ -n "$FILES" ] || exit 0
+          command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-funded-ios-trace.tgz.gpg"
+
+      - name: Upload the encrypted trace
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-funded-ios-trace
+          path: ${{ runner.temp }}/e2e-funded-ios-trace.tgz.gpg
+          if-no-files-found: ignore
+
+      - name: PR comment with the result and each failure's reason
+        if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' }}
+        uses: actions/github-script@v7
+        env:
+          RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const { pathToFileURL } = require('url');
+            const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+            const hasResults = fs.existsSync('cake-qa/.e2e/junit.xml') || fs.existsSync('cake-qa/.e2e/summary.md');
+            const redactPath = path.join(process.env.GITHUB_WORKSPACE || process.cwd(), 'cake-qa', 'tools', 'qa', 'redact.mjs');
+            const { redact } = hasResults
+              ? await import(pathToFileURL(redactPath).href)
+              : { redact: (s) => s };
+            const decodeChar = (m, n) => (n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m);
+            const plain = (s) => s
+              .replace(/&#[xX]([0-9a-fA-F]+);/g, (m, h) => decodeChar(m, parseInt(h, 16)))
+              .replace(/&#([0-9]+);/g, (m, d) => decodeChar(m, parseInt(d, 10)))
+              .replace(/&quot;/g, '"')
+              .replace(/&apos;/g, "'")
+              .replace(/&lt;/g, '<')
+              .replace(/&gt;/g, '>')
+              .replace(/&amp;/g, '&');
+            const kind = (m) =>
+              /MODEL_PROVIDER|model provider|Service Unavailable/i.test(m) ? 'model provider unavailable, not the app'
+              : /insufficient|not enough|balance is above 0/i.test(m) ? 'wallet not synced or underfunded'
+              : /TIMEOUT|timed out/i.test(m) ? 'timed out'
+              : /shadow check\(s\) failed/.test(m) ? 'checks failed'
+              : 'error';
+            const failures = [...read('cake-qa/.e2e/junit.xml').matchAll(/<testcase\b[^>]*\bname="([^"]*)"[^>]*>\s*<(?:failure|error)\b([^>]*)>/g)]
+              .map(([, name, attrs]) => [
+                redact(plain(name)),
+                redact(plain(attrs.match(/\bmessage="([^"]*)"/)?.[1] ?? '')),
+                redact(plain(attrs)),
+              ])
+              .map(([name, message, attrs]) => `- **${name}** (${kind(attrs)})\n  \`\`\`\n  ${message.slice(0, 600).replace(/\n/g, '\n  ')}\n  \`\`\``);
+            const counts = redact(read('cake-qa/.e2e/summary.md')).split('\n').slice(0, 2).join('\n') || '_the run produced no summary; the job log has the reason_';
+            const sha = (process.env.HEAD_SHA || '').slice(0, 9);
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              process.env.MARKER,
+              `#### QA e2e funded (iOS, ${process.env.SPEND === 'true' ? 'self-sends broadcast' : 'dry run, nothing broadcast'}${sha ? ` · \`${sha}\`` : ''})`,
+              counts,
+              failures.length ? `Failed:\n${failures.join('\n')}` : '',
+              `[Run](${run}) against build run ${process.env.RUN_ID}. Re-dispatch the workflow to re-run.`,
+            ].filter(Boolean).join('\n\n');
+            const { owner, repo } = context.repo;
+            const issue_number = Number(process.env.PR);
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const prev = comments.find((c) => c.body && c.body.includes(process.env.MARKER));
+            if (prev) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

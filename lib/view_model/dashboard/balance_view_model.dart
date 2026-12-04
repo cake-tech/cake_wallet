@@ -12,6 +12,7 @@ import 'package:cake_wallet/solana/solana.dart';
 import 'package:cake_wallet/tron/tron.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
+import "package:cw_core/account_wallet.dart";
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_amount_format.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -163,7 +164,7 @@ abstract class BalanceViewModelBase with Store {
   bool get isEVMCompatible => isEVMCompatibleChain(wallet.type);
 
   @computed
-  bool get hasAccounts => wallet.hasAccountsSupport;
+  bool get hasAccounts => wallet is AccountWallet && wallet.hasAccountsSupport;
 
   @computed
   SortBalanceBy get sortBalanceBy => settingsStore.sortBalanceBy;
