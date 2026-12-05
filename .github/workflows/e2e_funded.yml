@@ -96,6 +96,7 @@ jobs:
           elif [ -z "$SHA" ]; then
             SHA=$(gh api "repos/$R/actions/runs/$RUN_ID" --jq '.head_sha // empty' || true)
           fi
+          [ "$(gh api "repos/$R/actions/runs/$RUN_ID" --jq '.head_repository.full_name // empty')" = "$R" ] || { echo "refusing build run $RUN_ID: not built from a branch of $R" > reason; exit 1; }
           ART=$(apk "$RUN_ID")
           [ -n "$ART" ] || { echo "build run $RUN_ID has no ${ARCH} APK artifact" > reason; exit 1; }
           gh run download "$RUN_ID" -n "$ART" -D apk-dl -R "$R"
