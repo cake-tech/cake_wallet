@@ -1685,7 +1685,7 @@
   "wc_warning_origin_mismatch": "Tabbatar da adireshin wannan app bai dace da adireshin da yake nunawa ba. Yana iya yin kwaikwayon wani app.",
   "wc_warning_permit2_approval": "Aikace-aikace kamar Uniswap suna neman wannan sau ɗaya don Permit2 ya iya motsa wannan alamar. Kowane musanyawa har yanzu yana buƙatar sa hannun sa, kuma wannan sa hannun ya tsara adadin.",
   "wc_warning_permit_review": "Sa hannu na izini na iya barin app ya kashe alamun ku. Yi nazari a hankali.",
-  "wc_warning_permit_unlisted_tokens": "Wannan izinin ya kuma shafi ƙarin alamomi ${count} waɗanda ba a jera su ba. Duba su a cikin danyen bayanai kafin amincewa.",
+  "wc_warning_permit_unlisted_tokens": "Wannan izinin ya shafi alamomi fiye da waɗanda aka jera a nan (ba a nuna ba: ${count}). Duba su a cikin danyen bayanai kafin amincewa.",
   "wc_warning_raw_token_amount": "Ba a iya tantance adadin ƙima ba; Adadin da aka nuna shine ɗanyen ƙimar kan sarkar.",
   "wc_warning_recipient_not_you": "Kudade daga wannan buƙatar suna zuwa adireshin da ba wannan wallet ɗin ba. Bincika mai karɓa kafin amincewa.",
   "wc_warning_new_account_funded": "Wannan buƙatar tana tura SOL daga wannan wallet ɗin zuwa sabon lissafi wanda wannan wallet ɗin ba lallai ne ya sarrafa shi ba. Bincika sabon lissafin da mai shi kafin amincewa.",

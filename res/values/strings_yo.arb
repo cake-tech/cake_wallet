@@ -1684,7 +1684,7 @@
   "wc_warning_origin_mismatch": "Àdírẹ́ẹ̀sì ìṣàfilọ́lẹ̀ yìí kò bá àdírẹ́ẹ̀sì tí ó fihàn. O le jẹ alafarawe ohun elo miiran.",
   "wc_warning_permit2_approval": "Awọn ohun elo bii Uniswap beere fun eyi ni ẹẹkan ki Permit2 le gbe ami-ami yii. Siwopu kọọkan tun nilo ibuwọlu tirẹ, ati pe ibuwọlu naa ṣeto iye naa.",
   "wc_warning_permit_review": "Awọn ibuwọlu iyọọda le jẹ ki ohun elo kan na awọn ami rẹ. Ṣe ayẹwo ni pẹkipẹki.",
-  "wc_warning_permit_unlisted_tokens": "Iyọọda yii tun bo awọn ami ${count} miiran ti a ko ṣe akojọ. Ṣayẹwo wọn ninu awọn aise data ṣaaju ki o to fọwọsi.",
+  "wc_warning_permit_unlisted_tokens": "Iyọọda yii bo awọn ami diẹ sii ju awọn ti a ṣe akojọ nibi (ti a ko fihan: ${count}). Ṣayẹwo wọn ninu awọn aise data ṣaaju ki o to fọwọsi.",
   "wc_warning_raw_token_amount": "Awọn eleemewa tokini ko le ṣe ipinnu; iye ti o han ni iye aise on-pq.",
   "wc_warning_recipient_not_you": "Awọn owo lati inu ibeere yii lọ si adirẹsi ti kii ṣe apamọwọ yii. Ṣayẹwo olugba ṣaaju ki o to fọwọsi.",
   "wc_warning_new_account_funded": "Ibeere yii n gbe SOL lati apamọwọ yii lọ si iroyin titun ti apamọwọ yii le ma ṣakoso. Ṣayẹwo iroyin titun naa ati eni rẹ ṣaaju ki o to fọwọsi.",

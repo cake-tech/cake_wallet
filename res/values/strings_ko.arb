@@ -1683,7 +1683,7 @@
   "wc_warning_origin_mismatch": "이 앱의 확인된 주소가 표시된 주소와 일치하지 않습니다. 다른 앱을 가장하고 있을 수 있습니다.",
   "wc_warning_permit2_approval": "Uniswap과 같은 앱은 Permit2가 이 토큰을 이동할 수 있도록 이를 한 번 요청합니다. 각 스왑에는 여전히 자체 서명이 필요하며 해당 서명이 금액을 설정합니다.",
   "wc_warning_permit_review": "허가 서명을 통해 앱이 토큰을 사용할 수 있습니다. 신중하게 검토하세요.",
-  "wc_warning_permit_unlisted_tokens": "이 허가는 목록에 없는 토큰 ${count}개도 포함합니다. 승인하기 전에 원시 데이터에서 확인하세요.",
+  "wc_warning_permit_unlisted_tokens": "이 허가는 여기에 표시된 것보다 많은 토큰을 포함합니다(표시되지 않음: ${count}). 승인하기 전에 원시 데이터에서 확인하세요.",
   "wc_warning_raw_token_amount": "토큰 소수점을 결정할 수 없습니다. 표시된 금액은 실제 온체인 가치입니다.",
   "wc_warning_recipient_not_you": "이 요청으로 발생한 자금은 이 지갑이 아닌 주소로 이동됩니다. 승인하기 전에 수신자를 확인하세요.",
   "wc_warning_new_account_funded": "이 요청은 이 지갑의 SOL을 이 지갑이 제어하지 못할 수 있는 새 계정으로 옮깁니다. 승인하기 전에 새 계정과 그 소유자를 확인하세요.",

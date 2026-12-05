@@ -1684,7 +1684,7 @@
   "wc_warning_origin_mismatch": "La dirección verificada de esta aplicación no coincide con la dirección que muestra. Puede que se esté haciendo pasar por otra aplicación.",
   "wc_warning_permit2_approval": "Aplicaciones como Uniswap solicitan esto una vez para que Permit2 pueda mover este token. Cada swap todavía necesita su propia firma, y ​​esa firma establece el monto.",
   "wc_warning_permit_review": "Las firmas de permisos pueden permitir que una aplicación gaste sus tokens. Revisa atentamente.",
-  "wc_warning_permit_unlisted_tokens": "Este permiso también cubre ${count} tokens más que no aparecen en la lista. Revísalos en los datos sin procesar antes de aprobar.",
+  "wc_warning_permit_unlisted_tokens": "Este permiso cubre más tokens de los que aparecen aquí (sin mostrar: ${count}). Revísalos en los datos sin procesar antes de aprobar.",
   "wc_warning_raw_token_amount": "No se pudieron determinar los decimales de los tokens; la cantidad que se muestra es el valor bruto en la cadena.",
   "wc_warning_recipient_not_you": "Los fondos de esta solicitud van a una dirección que no es esta billetera. Verifique el destinatario antes de aprobar.",
   "wc_warning_new_account_funded": "Esta solicitud mueve SOL de esta billetera a una nueva cuenta que esta billetera podría no controlar. Verifique la nueva cuenta y su dueño antes de aprobar.",

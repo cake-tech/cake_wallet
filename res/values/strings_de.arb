@@ -1739,7 +1739,7 @@
   "wc_warning_origin_mismatch": "Die bestätigte Adresse dieser App stimmt nicht mit der angezeigten Adresse überein. Möglicherweise gibt es sich als eine andere App aus.",
   "wc_warning_permit2_approval": "Apps wie Uniswap fragen einmal danach, damit Permit2 diesen Token verschieben kann. Jeder Swap benötigt weiterhin eine eigene Signatur, und diese Signatur legt den Betrag fest.",
   "wc_warning_permit_review": "Mit Genehmigungssignaturen kann eine App Ihre Token ausgeben. Überprüfen Sie sorgfältig.",
-  "wc_warning_permit_unlisted_tokens": "Diese Genehmigung umfasst außerdem ${count} weitere Token, die nicht aufgeführt sind. Prüfen Sie sie vor der Genehmigung in den Rohdaten.",
+  "wc_warning_permit_unlisted_tokens": "Diese Genehmigung umfasst mehr Token, als hier aufgeführt sind (nicht angezeigt: ${count}). Prüfen Sie sie vor der Genehmigung in den Rohdaten.",
   "wc_warning_raw_token_amount": "Token-Dezimalstellen konnten nicht ermittelt werden; Der angezeigte Betrag ist der Rohwert in der Kette.",
   "wc_warning_recipient_not_you": "Gelder aus dieser Anfrage gehen an eine Adresse, die nicht diese Wallet ist. Überprüfen Sie vor der Genehmigung den Empfänger.",
   "wc_warning_new_account_funded": "Diese Anfrage überweist SOL aus dieser Wallet auf ein neues Konto, das diese Wallet möglicherweise nicht kontrolliert. Überprüfen Sie vor der Genehmigung das neue Konto und seinen Eigentümer.",

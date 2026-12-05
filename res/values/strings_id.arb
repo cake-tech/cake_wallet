@@ -1686,7 +1686,7 @@
   "wc_warning_origin_mismatch": "Alamat terverifikasi aplikasi ini tidak cocok dengan alamat yang ditampilkan. Ini mungkin meniru aplikasi lain.",
   "wc_warning_permit2_approval": "Aplikasi seperti Uniswap meminta ini sekali agar Permit2 dapat memindahkan token ini. Setiap pertukaran masih memerlukan tanda tangannya sendiri, dan tanda tangan tersebut menentukan jumlahnya.",
   "wc_warning_permit_review": "Tanda tangan izin memungkinkan aplikasi membelanjakan token Anda. Tinjau dengan cermat.",
-  "wc_warning_permit_unlisted_tokens": "Izin ini juga mencakup ${count} token lain yang tidak tercantum. Periksa token tersebut di data mentah sebelum menyetujui.",
+  "wc_warning_permit_unlisted_tokens": "Izin ini mencakup lebih banyak token daripada yang tercantum di sini (tidak ditampilkan: ${count}). Periksa token tersebut di data mentah sebelum menyetujui.",
   "wc_warning_raw_token_amount": "Desimal token tidak dapat ditentukan; jumlah yang ditampilkan adalah nilai mentah on-chain.",
   "wc_warning_recipient_not_you": "Dana dari permintaan ini dikirim ke alamat yang bukan dompet ini. Periksa penerima sebelum menyetujui.",
   "wc_warning_new_account_funded": "Permintaan ini memindahkan SOL dari dompet ini ke akun baru yang mungkin tidak dikendalikan oleh dompet ini. Periksa akun baru dan pemiliknya sebelum menyetujui.",

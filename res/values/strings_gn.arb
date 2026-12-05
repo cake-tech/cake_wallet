@@ -1686,7 +1686,7 @@
   "wc_warning_origin_mismatch": "Ko app dirección verificada ndojoajúi dirección ohechaukáva ndive. Ikatu oime oñembojegua ambue app ramo.",
   "wc_warning_permit2_approval": "Umi aplicación Uniswap-ichagua ojerure kóva peteĩ jey ikatu hag̃uáicha Permit2 omomýi ko token. Káda intercambio oikotevẽ gueteri ifirma tee, ha upe firma omoĩ pe monto.",
   "wc_warning_permit_review": "Umi firma permiso rehegua ikatu oheja peteĩ app ogasta nde fichas. Ehecha jey porã.",
-  "wc_warning_permit_unlisted_tokens": "Ko permiso oguereko avei ${count} ficha ndaipóriva ko listape. Ehecha umíva umi dato brutope omoneĩ mboyve.",
+  "wc_warning_permit_unlisted_tokens": "Ko permiso oguereko hetave ficha umi ojehechaukáva ko'ápe ári (ndojehechaukáiva: ${count}). Ehecha umíva umi dato brutope omoneĩ mboyve.",
   "wc_warning_raw_token_amount": "Ndaikatúi ojekuaa umi decimal token rehegua; pe monto ojehechaukáva ha’e pe valor crudo en cadena rehegua.",
   "wc_warning_recipient_not_you": "Umi fondo oúva ko pedido-gui oho peteî dirección ndaha'éiva ko billetera. Ejesareko pe ohupytysévare omoneĩ mboyve.",
   "wc_warning_new_account_funded": "Ko pedido omongu'e SOL ko billetera guive peteĩ cuenta pyahúpe ikatúva ndaha'éi ko billetera mba'e. Ejesareko pe cuenta pyahu ha ijára omoneĩ mboyve.",

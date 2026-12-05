@@ -1683,7 +1683,7 @@
   "wc_warning_origin_mismatch": "Zweryfikowany adres tej aplikacji nie jest zgodny z adresem, który wyświetla. Może to być podszywanie się pod inną aplikację.",
   "wc_warning_permit2_approval": "Aplikacje takie jak Uniswap proszą o to raz, aby Permit2 mógł przenieść ten token. Każda zamiana nadal wymaga własnego podpisu, który określa kwotę.",
   "wc_warning_permit_review": "Podpisy zezwoleń mogą pozwolić aplikacji na wykorzystanie Twoich tokenów. Przejrzyj uważnie.",
-  "wc_warning_permit_unlisted_tokens": "To zezwolenie obejmuje także ${count} innych tokenów, których nie ma na liście. Przed zatwierdzeniem sprawdź je w surowych danych.",
+  "wc_warning_permit_unlisted_tokens": "To zezwolenie obejmuje więcej tokenów, niż tu wymieniono (niewyświetlone: ${count}). Przed zatwierdzeniem sprawdź je w surowych danych.",
   "wc_warning_raw_token_amount": "Nie można określić miejsc dziesiętnych tokenu; pokazana kwota jest surową wartością w łańcuchu.",
   "wc_warning_recipient_not_you": "Środki z tego żądania trafiają na adres, który nie jest tym portfelem. Sprawdź odbiorcę przed zatwierdzeniem.",
   "wc_warning_new_account_funded": "To żądanie przenosi SOL z tego portfela na nowe konto, którego ten portfel może nie kontrolować. Przed zatwierdzeniem sprawdź nowe konto i jego właściciela.",

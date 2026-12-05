@@ -1683,7 +1683,7 @@
   "wc_warning_origin_mismatch": "Bu uygulamanın doğrulanmış adresi, gösterdiği adresle eşleşmiyor. Başka bir uygulamayı taklit ediyor olabilir.",
   "wc_warning_permit2_approval": "Uniswap gibi uygulamalar, Permit2'nin bu jetonu taşıyabilmesi için bunu bir kez ister. Her takasın yine de kendi imzasına ihtiyacı vardır ve bu imza tutarı belirler.",
   "wc_warning_permit_review": "İzin imzaları, bir uygulamanın jetonlarınızı harcamasına izin verebilir. Dikkatlice inceleyin.",
-  "wc_warning_permit_unlisted_tokens": "Bu izin, listelenmeyen ${count} jetonu daha kapsıyor. Onaylamadan önce bunları ham verilerde kontrol edin.",
+  "wc_warning_permit_unlisted_tokens": "Bu izin, burada listelenenden daha fazla jetonu kapsıyor (gösterilmeyen: ${count}). Onaylamadan önce bunları ham verilerde kontrol edin.",
   "wc_warning_raw_token_amount": "Belirteç ondalıkları belirlenemedi; gösterilen miktar ham zincir üstü değerdir.",
   "wc_warning_recipient_not_you": "Bu istekten elde edilen fonlar bu cüzdanın dışındaki bir adrese gidiyor. Onaylamadan önce alıcıyı kontrol edin.",
   "wc_warning_new_account_funded": "Bu istek, bu cüzdandan SOL'u bu cüzdanın kontrol edemeyebileceği yeni bir hesaba taşır. Onaylamadan önce yeni hesabı ve sahibini kontrol edin.",

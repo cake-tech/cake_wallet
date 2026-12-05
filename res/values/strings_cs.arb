@@ -1683,7 +1683,7 @@
   "wc_warning_origin_mismatch": "Ověřená adresa této aplikace neodpovídá adrese, kterou zobrazuje. Může se vydávat za jinou aplikaci.",
   "wc_warning_permit2_approval": "Aplikace jako Uniswap o to jednou požádají, aby Permit2 mohl přesunout tento token. Každý swap stále potřebuje svůj vlastní podpis a tento podpis určuje částku.",
   "wc_warning_permit_review": "Podpisy povolení mohou aplikaci umožnit utratit vaše tokeny. Pečlivě zkontrolujte.",
-  "wc_warning_permit_unlisted_tokens": "Toto povolení se týká také dalších ${count} tokenů, které nejsou uvedeny. Před schválením je zkontrolujte v nezpracovaných datech.",
+  "wc_warning_permit_unlisted_tokens": "Toto povolení zahrnuje více tokenů, než je zde uvedeno (neuvedeno: ${count}). Před schválením je zkontrolujte v nezpracovaných datech.",
   "wc_warning_raw_token_amount": "Nelze určit desetinná místa tokenu; uvedená částka je nezpracovaná hodnota na řetězci.",
   "wc_warning_recipient_not_you": "Prostředky z této žádosti jdou na adresu, která není touto peněženkou. Před schválením zkontrolujte příjemce.",
   "wc_warning_new_account_funded": "Tento požadavek přesouvá SOL z této peněženky na nový účet, který tato peněženka nemusí ovládat. Před schválením zkontrolujte nový účet a jeho majitele.",

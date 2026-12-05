@@ -1684,7 +1684,7 @@
   "wc_warning_origin_mismatch": "Het geverifieerde adres van deze app komt niet overeen met het adres dat wordt weergegeven. Mogelijk wordt de identiteit van een andere app nagebootst.",
   "wc_warning_permit2_approval": "Apps als Uniswap vragen hier eenmalig om, zodat Permit2 dit token kan verplaatsen. Elke ruil heeft nog steeds een eigen handtekening nodig, en die handtekening bepaalt het bedrag.",
   "wc_warning_permit_review": "Met vergunningshandtekeningen kan een app uw tokens uitgeven. Zorgvuldig beoordelen.",
-  "wc_warning_permit_unlisted_tokens": "Deze vergunning dekt ook nog ${count} tokens die niet in de lijst staan. Controleer ze in de ruwe data voordat u goedkeurt.",
+  "wc_warning_permit_unlisted_tokens": "Deze vergunning dekt meer tokens dan hier vermeld (niet getoond: ${count}). Controleer ze in de ruwe data voordat u goedkeurt.",
   "wc_warning_raw_token_amount": "Token-decimalen konden niet worden bepaald; het getoonde bedrag is de ruwe waarde in de keten.",
   "wc_warning_recipient_not_you": "Het geld uit dit verzoek gaat naar een adres dat niet deze portemonnee is. Controleer de ontvanger voordat u deze goedkeurt.",
   "wc_warning_new_account_funded": "Dit verzoek verplaatst SOL van deze portemonnee naar een nieuw account dat deze portemonnee mogelijk niet beheert. Controleer het nieuwe account en de eigenaar ervan voordat u het goedkeurt.",
