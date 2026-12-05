@@ -1,4 +1,5 @@
 import "dart:convert";
+import "dart:math" show min;
 
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/erc20_token_resolver.dart";
@@ -46,6 +47,8 @@ class TypedDataDecoder {
   static const _maxListedTokens = 16;
 
   static const _maxGenericRows = 200;
+
+  static const _maxListedElements = 16;
 
   static const _maxNestingDepth = 32;
 
@@ -330,7 +333,7 @@ class TypedDataDecoder {
     rawFallback: typedData.signedJson,
   );
 
-  Future<WCDecodedRequest?> _buildPermit2(
+  Future<WCDecodedRequest> _buildPermit2(
     _TypedData typedData, {
     required dynamic permissions,
     required BigInt deadline,
@@ -339,12 +342,10 @@ class TypedDataDecoder {
     final tokens = [
       if (permissions is List) ...permissions else permissions,
     ].cast<Map<String, dynamic>>();
-    if (tokens.length > _maxListedTokens) {
-      return null;
-    }
+    final unlistedTokens = tokens.length - _maxListedTokens;
 
     final tokenRows = await Future.wait(
-      tokens.map((token) async {
+      tokens.take(_maxListedTokens).map((token) async {
         final expiration = token["expiration"];
         return [
           ...await _tokenAmountRows(token["token"] as String, _integer(token["amount"])),
@@ -362,6 +363,11 @@ class TypedDataDecoder {
       actionSubtitle: "Permit2",
       rows: [
         ...tokenRows.expand((rows) => rows),
+        if (unlistedTokens > 0)
+          WCDecodedRow(
+            label: S.current.wc_token,
+            value: S.current.wc_plus_n_more(unlistedTokens.toString()),
+          ),
         WCDecodedRow(
           label: S.current.wc_approved_spender,
           value: typedData.message["spender"] as String,
@@ -605,7 +611,8 @@ class TypedDataDecoder {
     if (value is List) {
       final elementType = type.substring(0, type.lastIndexOf("["));
       rows.add(WCDecodedRow(label: label, value: "[${value.length}]"));
-      for (int index = 0; index < value.length && rows.length < _maxGenericRows; index++) {
+      final listed = min(value.length, _maxListedElements);
+      for (int index = 0; index < listed && rows.length < _maxGenericRows; index++) {
         _flatten(elementType, value[index], types, rows, name: name, label: "$label[$index]");
       }
       return;

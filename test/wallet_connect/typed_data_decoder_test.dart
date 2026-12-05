@@ -1409,17 +1409,31 @@ void main() {
       ]);
     });
 
-    test("PermitBatch with more tokens than the sheet lists gets the generic view", () async {
+    test("PermitBatch with more tokens than the sheet lists keeps its view and warnings", () async {
       final decoded = await decode(
         permitBatch(
           details: [
-            for (int nonce = 0; nonce < 17; nonce++)
+            for (int nonce = 0; nonce < 49; nonce++)
               {"token": usdc, "amount": "1000000", "expiration": "1700000000", "nonce": nonce},
+            {"token": unlistedToken, "amount": uint160Max, "expiration": "1700000000", "nonce": 49},
           ],
         ),
       );
-      expect(decoded.actionTitle, S.current.wc_action_permit);
-      expect(decoded.warnings, contains(S.current.wc_warning_typed_data_unrecognized));
+      expect(decoded.actionTitle, S.current.wc_action_permit2);
+      final lines = rowLines(decoded.rows);
+      expect(lines.where((line) => line == "${S.current.wc_contract}: $usdc"), hasLength(16));
+      expect(lines.skip(16 * 4), [
+        "${S.current.wc_token}: ${S.current.wc_plus_n_more("34")}",
+        "${S.current.wc_approved_spender}: $spender",
+        "${S.current.wc_signature_valid_until}: ${at(1700003600)}",
+        "${S.current.chain_id}: 1",
+        "${S.current.wc_verifying_contract}: $permit2",
+      ]);
+      expect(decoded.warnings, [
+        S.current.wc_warning_permit_review,
+        S.current.wc_warning_unlimited_approval,
+        S.current.wc_warning_unknown_token,
+      ]);
     });
 
     test("PermitTransferFrom for the whole uint256 range reads as unlimited", () async {
@@ -1881,24 +1895,25 @@ void main() {
       ]);
     });
 
-    test("lists 200 fields and says how many more the raw data holds", () async {
+    const contextRows = 4;
+
+    test("lists 16 elements of an array and says how many more the raw data holds", () async {
       Map<String, dynamic> amounts(int count) =>
           singleField("uint256[]", [for (int i = 0; i < count; i++) 1000 + i]);
-      const contextRows = 4;
 
-      final fits = await decode(amounts(199));
-      expect(fits.rows.length, contextRows + 200);
-      expect(rowLines(fits.rows).last, "field[198]: 1198");
+      final fits = await decode(amounts(16));
+      expect(fits.rows.length, contextRows + 17);
+      expect(rowLines(fits.rows).last, "field[15]: 1015");
 
       final overflows = await decode(amounts(250));
-      expect(overflows.rows.length, contextRows + 201);
-      expect(rowLines(overflows.rows).skip(contextRows + 199), [
-        "field[198]: 1198",
-        "…: ${S.current.wc_more_rows("51")}",
+      expect(rowLines(overflows.rows).skip(contextRows), [
+        "field: [250]",
+        for (int i = 0; i < 16; i++) "field[$i]: ${1000 + i}",
+        "…: ${S.current.wc_more_rows("234")}",
       ]);
       expect(overflows.rawFallback, contains("1249"));
 
-      final nestedOverflow = await decode(
+      final items = await decode(
         singleField(
           "Item[]",
           [
@@ -1909,10 +1924,49 @@ void main() {
           },
         ),
       );
-      expect(nestedOverflow.rows.length, contextRows + 201);
-      expect(rowLines(nestedOverflow.rows).skip(contextRows + 199), [
-        "field[99].recipient: $stranger",
-        "…: ${S.current.wc_more_rows("101")}",
+      expect(rowLines(items.rows).skip(contextRows + 31), [
+        "field[15].recipient: $stranger",
+        "field[15].amount: 1015",
+        "…: ${S.current.wc_more_rows("268")}",
+      ]);
+    });
+
+    test("a field declared after a long array still shows", () async {
+      final decoded = await decode(
+        typedData(
+          primaryType: "Batch",
+          structs: {
+            "Batch": {"amounts": "uint256[]", "spender": "address"},
+          },
+          domainFields: tokenDomainFields,
+          domain: {
+            "name": "Sample dApp",
+            "version": "1",
+            "chainId": 1,
+            "verifyingContract": spender,
+          },
+          message: {
+            "amounts": [for (int i = 0; i < 300; i++) i],
+            "spender": stranger,
+          },
+        ),
+      );
+      expect(rowLines(decoded.rows).skip(contextRows + 17), [
+        "spender: $stranger",
+        "…: ${S.current.wc_more_rows("284")}",
+      ]);
+    });
+
+    test("nested arrays still stop at 200 rows", () async {
+      final decoded = await decode(
+        singleField("uint256[][]", [
+          for (int i = 0; i < 16; i++) [for (int j = 0; j < 16; j++) i * 16 + j],
+        ]),
+      );
+      expect(decoded.rows.length, contextRows + 201);
+      expect(rowLines(decoded.rows).skip(contextRows + 199), [
+        "field[11][10]: ${11 * 16 + 10}",
+        "…: ${S.current.wc_more_rows("73")}",
       ]);
     });
 
