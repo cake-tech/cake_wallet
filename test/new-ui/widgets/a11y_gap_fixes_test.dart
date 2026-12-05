@@ -101,6 +101,7 @@ void main() {
     when(() => viewModel.selectedCurrencyDecimals).thenReturn(8);
     when(() => viewModel.useSatoshi).thenReturn(false);
     when(() => viewModel.selectedCurrencySymbol).thenReturn("BTC");
+    when(() => viewModel.isLightning).thenReturn(false);
     await tester.pumpWidget(
       wrap(ReceiveAmountModal(walletAddressListViewModel: viewModel, onSubmitted: (_) {})),
     );

@@ -681,6 +681,8 @@
   "lightning_deposit_desc": "जेव्हा तुम्ही Lightning मध्ये जमा करता, तेव्हा तुम्ही या वॉलेटमधील तुमचे ऑन-चेन Bitcoin तुमच्या Lightning खात्यात स्वॅप करत आहात.",
   "lightning_deposit_disclaimer": "Bitcoin व्यवहार पूर्णपणे पुष्टी होईपर्यंत नवीन Lightning शिल्लक उपलब्ध होणार नाही.",
   "lightning_external_disclaimer": "निधी पाठवेपर्यंत हे पृष्ठ बंद करू नका, अन्यथा जमा पुढे जाणार नाही.",
+  "lightning_memo_not_accepted": "प्राप्तकर्ता मेमो स्वीकारत नाही",
+  "lightning_memo_too_long": "प्राप्तकर्त्याकडून ${limit} वर्णांपर्यंतचे मेमो स्वीकारले जातात",
   "lightning_mode": "Lightning मोड",
   "lightning_username_desc": "खाली सानुकूल नाव निवडून किंवा यादृच्छिकपणे तयार केलेले नाव वापरून Lightning वापरकर्तानावासह Lightning पेमेंट्स सहज प्राप्त करा.",
   "lightning_username_desc_completed": "कोणत्याही Lightning वॉलेटमधून पेमेंट्स प्राप्त करण्यासाठी तुम्ही हे वापरकर्तानाव वापरू शकता.",
