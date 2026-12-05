@@ -21,9 +21,10 @@ class CurrencyPickerSheet extends StatelessWidget {
     required CurrencyPickerArgs args,
   }) => showModalBottomSheet<CryptoCurrency>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      enableDrag: false,
+      enableDrag: true,
       isDismissible: false,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => args.otherAssets != null && args.useSingleNetworkLayout

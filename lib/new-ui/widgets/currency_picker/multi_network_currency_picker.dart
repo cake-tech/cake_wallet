@@ -115,7 +115,7 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
       return variants.isNotEmpty ? variants.first : tapped;
     }
 
-    return Navigator.of(context).push(
+    return Navigator.of(context, rootNavigator: true).push(
       _slideUpRoute(
         SelectNetworkPage(
           assetTitle: tapped.title,
@@ -136,14 +136,23 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
   }
 
   Future<void> _onSeeAllStablecoins(List<CryptoCurrency> stablecoins) async {
-    final picked = await Navigator.of(context).push(
-      _slideUpRoute(
-        StablecoinsPage(
-          stablecoins: stablecoins,
-          selected: widget.args.selected,
-          symbolResolver: widget.args.symbolResolver,
-          pickNetwork: _pickStablecoinNetwork,
-        ),
+    final picked = await showModalBottomSheet<CryptoCurrency>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      enableDrag: true,
+      isDismissible: false,
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      builder: (_) => StablecoinsPage(
+        stablecoins: stablecoins,
+        selected: widget.args.selected,
+        symbolResolver: widget.args.symbolResolver,
+        pickNetwork: _pickStablecoinNetwork,
       ),
     );
     if (picked != null && mounted) {
