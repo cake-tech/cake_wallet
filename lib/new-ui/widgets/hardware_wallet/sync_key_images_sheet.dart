@@ -98,11 +98,15 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<SyncKeyImagesSheet>
                         curve: Curves.easeOutQuad,
                         opacity: _state == _KeyImageSyncState.initial ? 1 : 0,
                         duration: const Duration(milliseconds: 300),
-                        child: PrimaryButton(
-                          text: S.of(context).continue_text,
-                          color: Theme.of(context).colorScheme.primary,
-                          textColor: Theme.of(context).colorScheme.onPrimary,
-                          onPressed: _onContinuePressed,
+                        child: IgnorePointer(
+                          // The button is only hidden while syncing, it would still take taps
+                          ignoring: _state != _KeyImageSyncState.initial,
+                          child: PrimaryButton(
+                            text: S.of(context).continue_text,
+                            color: Theme.of(context).colorScheme.primary,
+                            textColor: Theme.of(context).colorScheme.onPrimary,
+                            onPressed: _onContinuePressed,
+                          ),
                         ),
                       ),
                     ),
@@ -186,14 +190,26 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<SyncKeyImagesSheet>
   );
 
   Future<void> _onContinuePressed() async {
-    setState(() => _state = _KeyImageSyncState.syncing);
-
-    if (!(await widget.trezorConnectVM.ensureDeviceConnection(context, widget.wallet))) {
-      setState(() => _state = _KeyImageSyncState.initial);
+    if (_state != _KeyImageSyncState.initial) {
       return;
     }
+    setState(() => _state = _KeyImageSyncState.syncing);
 
-    final error = await widget.trezorConnectVM.syncKeyImages(widget.wallet);
+    String? error;
+    try {
+      if (!(await widget.trezorConnectVM.ensureDeviceConnection(context, widget.wallet))) {
+        if (mounted) {
+          setState(() => _state = _KeyImageSyncState.initial);
+        }
+        return;
+      }
+
+      error = await widget.trezorConnectVM.syncKeyImages(widget.wallet);
+    } catch (e) {
+      // Connecting to the device can throw as well, do not leave the sheet stuck on syncing
+      error = e.toString();
+    }
+
     if (!mounted) {
       return;
     }
@@ -202,12 +218,13 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<SyncKeyImagesSheet>
       return;
     }
 
+    final alertContent = error;
     setState(() => _state = _KeyImageSyncState.initial);
     await showPopUp<void>(
       context: context,
       builder: (context) => AlertWithOneAction(
         alertTitle: S.of(context).error,
-        alertContent: error,
+        alertContent: alertContent,
         buttonText: S.of(context).ok,
         buttonAction: Navigator.of(context).pop,
       ),
