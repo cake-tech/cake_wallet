@@ -543,6 +543,7 @@ class TypedDataDecoder {
           label: entry["name"] as String,
         ),
     ],
+    warnings: [S.current.wc_warning_typed_data_unrecognized],
     rawFallback: const JsonEncoder.withIndent("  ").convert(payload),
   );
 

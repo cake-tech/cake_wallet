@@ -2101,7 +2101,7 @@ void main() {
   });
 
   group("payload forms", () {
-    test("legacy V1 entries render as rows", () async {
+    test("legacy V1 entries render as rows under the unrecognized warning", () async {
       final decoded = await decoder.decode(
         jsonEncode(legacyMessage),
         walletAddress: wallet,
@@ -2113,7 +2113,7 @@ void main() {
         "greeting: Hello from a legacy dApp",
         "deadline: ${at(1700000000)}",
       ]);
-      expect(decoded.warnings, isEmpty);
+      expect(decoded.warnings, [S.current.wc_warning_typed_data_unrecognized]);
       expect(decoded.rawFallback, contains("Hello from a legacy dApp"));
     });
   });
