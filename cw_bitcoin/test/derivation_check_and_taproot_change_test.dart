@@ -717,8 +717,8 @@ void main() {
       }
     });
 
-    test("with a Taproot input is Taproot, on the wallet's Taproot change branch", () async {
-      final wallet = await _open(_preV610(_bip86));
+    test("with a Taproot input is Taproot, on the BIP86 change branch", () async {
+      final wallet = await _open([], path: _bip84);
 
       final first = await wallet.walletAddresses.getChangeAddress(spendsTaproot: true);
       final second = await wallet.walletAddresses.getChangeAddress(spendsTaproot: true);
@@ -753,7 +753,7 @@ void main() {
     });
 
     test("with a Taproot input and every Taproot change address used gets a new one", () async {
-      final wallet = await _open(_preV610(_bip86));
+      final wallet = await _open([], path: _bip84);
       for (final record in wallet.walletAddresses.allAddresses) {
         if (record.type == SegwitAddresType.p2tr && record.isHidden) {
           record.setAsUsed();
@@ -793,6 +793,12 @@ void main() {
       ),
       "a watch-only wallet": ("$_bip84/1", () => _open([], path: _bip84, watchOnly: true)),
       "a second account": ("$_bip84Account1/1", () => _open([], currentAccountIndex: 1)),
+      "a BIP86-path wallet saved before v6.1.0": ("$_bip84/1", () => _open(_preV610(_bip86))),
+      "a BIP86-path wallet restored on this version": ("$_bip84/1", () => _open([])),
+      "an Electrum seed": (
+        "$_electrum/1",
+        () => _open(_preV610(_electrum), path: _electrum, derivationType: DerivationType.electrum),
+      ),
     };
     for (final entry in p2wpkhOnly.entries) {
       test("with a Taproot input stays P2WPKH on ${entry.key}", () async {
@@ -827,13 +833,14 @@ void main() {
       _fund(wallet, coins);
     });
 
-    test("spending every coin signs every input and puts the change on Taproot", () async {
+    test("spending every coin signs every input and puts the change on the standard P2WPKH branch",
+        () async {
       final pending = await _send(wallet, amount: 360000);
 
       final spent = _expectValidSignatures(pending, coins);
       expect(spent.toSet(), coins.toSet());
       final change = _changeOf(pending);
-      expect(_indexOn("$_bip86/1", change, SegwitAddresType.p2tr), isNotNull);
+      expect(_indexOn("$_bip84/1", change), isNotNull);
       expect(_record(wallet, change).isHidden, isTrue);
     });
 
@@ -895,7 +902,8 @@ void main() {
       expect(_indexOn("$_bip86/1", _changeOf(pending), SegwitAddresType.p2tr), isNotNull);
     });
 
-    test("Electrum: Taproot change stays on the wallet's own chain", () async {
+    test("Electrum: a Taproot send gets P2WPKH change, as every type shares the wallet's chain",
+        () async {
       final wallet = await _open(
         _preV610(_electrum),
         path: _electrum,
@@ -910,7 +918,7 @@ void main() {
       final pending = await _send(wallet, amount: 120000);
 
       expect(_expectValidSignatures(pending, coins).toSet(), coins.toSet());
-      expect(_indexOn("$_electrum/1", _changeOf(pending), SegwitAddresType.p2tr), isNotNull);
+      expect(_indexOn("$_electrum/1", _changeOf(pending)), isNotNull);
     });
 
     for (final signer in [
@@ -978,6 +986,24 @@ void main() {
 
   group("replace by fee", () {
     test("adding a coin to a Taproot send signs every input and adds Taproot change", () async {
+      final wallet = await _open(_preV610(_bip84), path: _bip84);
+      final taproot = _Coin(_address("$_bip84/0", 0, SegwitAddresType.p2tr), 100000);
+      final added = _Coin(_address("$_bip84/1", 0), 114275);
+      _fund(wallet, [taproot, added]);
+      _unspent(wallet, added).isSending = false;
+      final original = await _send(wallet);
+      _broadcast(wallet, original, [taproot, added]);
+      _fund(wallet, [added]);
+
+      final replacement = await wallet.replaceByFee(original.id, _bumped(original));
+
+      final spent = _expectValidSignatures(replacement, [taproot, added]);
+      expect(spent.toSet(), {taproot, added});
+      expect(_indexOn("$_bip86/1", _changeOf(replacement), SegwitAddresType.p2tr), isNotNull);
+    });
+
+    test("adding an old P2WPKH coin to a BIP86 wallet's Taproot send adds standard P2WPKH change",
+        () async {
       final wallet = await _open(_preV610(_bip86));
       final taproot = _Coin(_address("$_bip86/0", 0, SegwitAddresType.p2tr), 100000);
       final oldChange = _Coin(_address("$_bip86/1", 0), 114275);
@@ -991,7 +1017,7 @@ void main() {
 
       final spent = _expectValidSignatures(replacement, [taproot, oldChange]);
       expect(spent.toSet(), {taproot, oldChange});
-      expect(_indexOn("$_bip86/1", _changeOf(replacement), SegwitAddresType.p2tr), isNotNull);
+      expect(_indexOn("$_bip84/1", _changeOf(replacement)), isNotNull);
     });
 
     test("adding a P2WPKH coin to a P2WPKH send adds standard P2WPKH change", () async {

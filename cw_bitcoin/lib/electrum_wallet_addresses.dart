@@ -496,7 +496,15 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
       walletInfo.type == WalletType.bitcoin &&
       _hasSeed &&
       !isHardwareWallet &&
-      _isAddressTypeSupportedForAccount(SegwitAddresType.p2tr, currentAccountIndex);
+      _isAddressTypeSupportedForAccount(SegwitAddresType.p2tr, currentAccountIndex) &&
+      _taprootChangeHasOwnKeys;
+
+  /// The wallet's own chain (Electrum seeds, BIP86 paths) holds the keys of every address type.
+  bool get _taprootChangeHasOwnKeys => !_legacyIsStandardChain(
+        SegwitAddresType.p2tr,
+        isHidden: true,
+        accountIndex: currentAccountIndex,
+      );
 
   Future<BitcoinAddressRecord> _taprootChangeAddress() async {
     List<BitcoinAddressRecord> unusedChange() => _addresses
