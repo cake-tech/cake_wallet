@@ -536,8 +536,11 @@ abstract class TransactionDetailsViewModelBase with Store {
 
     if (transactionInfo.fee != null && rawTransaction.isNotEmpty) {
       final size = bitcoin!.getTransactionVSize(wallet, rawTransaction);
-      final recommendedRate = (transactionInfo.fee! / BigInt.from(size)) +
-          transactionInfo.fee!.copyWith(amount: BigInt.one);
+      final currentFeeInSats = transactionInfo.fee!.amount.toInt();
+      final currentFeeRate = (currentFeeInSats / size).floor();
+      final minimumReplacementRate = currentFeeRate + 1;
+      final priorityRate = bitcoin!.getFeeRate(wallet, transactionPriority!);
+      final recommendedRate = max(minimumReplacementRate, priorityRate);
 
       rbfListItems.add(
         StandartListItem(title: "New recommended fee rate", value: "$recommendedRate sat/byte"),
