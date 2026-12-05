@@ -98,9 +98,31 @@ void main() {
         expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
       });
 
-      test("a system account given exactly its rent", () {
+      test("an empty system account given exactly its rent", () {
         final decoded = created(createAccount(890880, 0, SolanaProgramIds.systemProgram));
         expect(decoded!.warnings, isEmpty);
+      });
+
+      test("a system account given the rent of a large space, with or without a seed", () {
+        const space = 7183780;
+        const rentForSpace = (128 + space) * 6960;
+        expect(rentForSpace, 49999999680);
+
+        final plain = created(createAccount(rentForSpace, space, SolanaProgramIds.systemProgram));
+        expect(plain!.warnings, [S.current.wc_warning_recipient_not_you]);
+
+        const seed = "vault";
+        final withSeed = created([
+          ...u32Le(3),
+          ...SolAddress(attacker).toBytes(),
+          ...u64Le(BigInt.from(seed.length)),
+          ...seed.codeUnits,
+          ...u64Le(BigInt.from(rentForSpace)),
+          ...u64Le(BigInt.from(space)),
+          ...SolAddress(SolanaProgramIds.systemProgram).toBytes(),
+        ]);
+        expect(rowValue(withSeed!.rows, S.current.wc_amount), "49.99999968 SOL");
+        expect(withSeed.warnings, [S.current.wc_warning_recipient_not_you]);
       });
 
       test("an account someone else pays for", () {

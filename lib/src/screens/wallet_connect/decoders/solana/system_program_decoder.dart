@@ -39,7 +39,7 @@ class SystemProgramDecoder {
 
   static String formatSol(BigInt lamports) => formatFixed(lamports, 9);
 
-  static BigInt _rentExemptLamports(BigInt space) => (BigInt.from(128) + space) * BigInt.from(6960);
+  static final _emptyAccountRentLamports = BigInt.from(128 * 6960);
 
   SolDecodedInstruction? decode({
     required List<int> data,
@@ -91,7 +91,10 @@ class SystemProgramDecoder {
         return null;
       }
       final isFundedByWallet = wallet != null && accounts[0] == wallet;
-      final isMoreThanRent = lamports > _rentExemptLamports(space);
+      final isOnlyAnEmptyAccountsRent =
+          owner == SolanaProgramIds.systemProgram &&
+          space == BigInt.zero &&
+          lamports <= _emptyAccountRentLamports;
       return SolDecodedInstruction(
         title: S.current.wc_action_create_account,
         rows: [
@@ -101,7 +104,7 @@ class SystemProgramDecoder {
           SolDecodedInstruction.accountRow(S.current.wc_owner, owner),
         ],
         warnings: [
-          if (isFundedByWallet && (isMoreThanRent || owner != SolanaProgramIds.systemProgram))
+          if (isFundedByWallet && !isOnlyAnEmptyAccountsRent)
             S.current.wc_warning_recipient_not_you,
         ],
       );
