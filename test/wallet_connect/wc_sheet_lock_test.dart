@@ -18,6 +18,8 @@ import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.d
 import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import "package:cake_wallet/src/screens/wallet_connect/widgets/bottom_sheet/bottom_sheet_listener_widget.dart";
 import "package:cake_wallet/src/screens/wallet_connect/widgets/wc_signing_request_sheet.dart";
+import "package:cake_wallet/src/screens/wallet_unlock/wallet_unlock_arguments.dart";
+import "package:cake_wallet/src/screens/wallet_unlock/wallet_unlock_page.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/authentication_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
@@ -25,8 +27,10 @@ import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/view_model/auth_view_model.dart";
 import "package:cake_wallet/view_model/link_view_model.dart";
 import "package:cake_wallet/view_model/set_up_2fa_viewmodel.dart";
+import "package:cake_wallet/view_model/wallet_unlock_view_model.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:mobx/mobx.dart" show Observable, runInAction;
 import "package:mocktail/mocktail.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:trezor_connect/trezor_connect.dart";
@@ -53,6 +57,31 @@ class _MockSharedPreferences extends Mock implements SharedPreferences {}
 
 class _MockBiometricAuth extends Mock implements BiometricAuth {}
 
+class _PasswordUnlockViewModel implements WalletUnlockViewModel {
+  final _state = Observable<ExecutionState>(InitialExecutionState());
+
+  @override
+  String get walletName => "EthTest";
+
+  @override
+  String password = "";
+
+  @override
+  void setPassword(String password) => this.password = password;
+
+  @override
+  ExecutionState get state => _state.value;
+
+  @override
+  Future<void> unlock() async => success();
+
+  @override
+  void success() => runInAction(() => _state.value = ExecutedSuccessfullyState());
+
+  @override
+  void failure(dynamic e) => runInAction(() => _state.value = FailureState(e.toString()));
+}
+
 const _signMessage = WCDecodedRequest(
   actionTitle: "Sign message",
   rows: [WCDecodedRow(label: "Message", value: "sign in to the lock test")],
@@ -65,6 +94,9 @@ void main() {
   late AuthViewModel authViewModel;
   late Setup2FAViewModel setup2FAViewModel;
   late bool isPinDue;
+  final unlockPage = find.byType(
+    SettingsStoreBase.walletPasswordDirectInput ? WalletUnlockPage : AuthPage,
+  );
 
   setUpAll(() async {
     S.current = const S();
@@ -96,6 +128,15 @@ void main() {
         closable: closable,
       ),
     );
+    getIt.registerFactoryParam<WalletUnlockPage, WalletUnlockArguments, bool>(
+      (arguments, closable) => WalletUnlockPage(
+        _PasswordUnlockViewModel(),
+        arguments.callback,
+        arguments.authPasswordHandler,
+        closable: closable,
+      ),
+      instanceName: "wallet_unlock_verifiable",
+    );
     getIt.registerFactoryParam<TotpAuthCodePage, TotpAuthArgumentsModel, void>(
       (arguments, _) => TotpAuthCodePage(setup2FAViewModel, totpArguments: arguments),
     );
@@ -103,6 +144,7 @@ void main() {
 
   tearDown(() async {
     await getIt.unregister<AuthPage>();
+    await getIt.unregister<WalletUnlockPage>(instanceName: "wallet_unlock_verifiable");
     await getIt.unregister<TotpAuthCodePage>();
   });
 
@@ -196,10 +238,15 @@ void main() {
     return answers;
   }
 
-  Future<void> enterPin(WidgetTester tester) async {
-    for (var digit = 1; digit <= 4; digit++) {
-      await tester.tap(find.byKey(ValueKey("pin_code_button_${digit}_key")));
+  Future<void> unlock(WidgetTester tester) async {
+    if (SettingsStoreBase.walletPasswordDirectInput) {
+      await tester.tap(find.text(S.current.unlock));
       await tester.pump();
+    } else {
+      for (var digit = 1; digit <= 4; digit++) {
+        await tester.tap(find.byKey(ValueKey("pin_code_button_${digit}_key")));
+        await tester.pump();
+      }
     }
     await pumpFor(tester, const Duration(seconds: 1));
   }
@@ -216,7 +263,7 @@ void main() {
     await background(tester);
     isPinDue = true;
     await reopen(tester);
-    expect(find.byType(AuthPage), findsOneWidget);
+    expect(unlockPage, findsOneWidget);
 
     final answers = queueSigningRequest();
     await pumpFor(tester, const Duration(seconds: 1));
@@ -225,9 +272,9 @@ void main() {
     expect(find.text(S.current.wc_swipe_to_sign), findsNothing);
     expect(answers, isEmpty);
 
-    await enterPin(tester);
+    await unlock(tester);
 
-    expect(find.byType(AuthPage), findsNothing);
+    expect(unlockPage, findsNothing);
     expect(find.byType(WCSigningRequestSheet), findsOneWidget);
     expect(answers, isEmpty, reason: "closing the PIN page must not pop the sheet");
 
@@ -247,7 +294,7 @@ void main() {
 
     await reopen(tester);
 
-    expect(find.byType(AuthPage), findsNothing);
+    expect(unlockPage, findsNothing);
     expect(find.byType(WCSigningRequestSheet), findsOneWidget);
     expect(answers, isEmpty);
   });
@@ -261,7 +308,7 @@ void main() {
     await reopen(tester);
     final answers = queueSigningRequest();
 
-    await enterPin(tester);
+    await unlock(tester);
     expect(find.byType(TotpAuthCodePage), findsOneWidget);
     expect(find.byType(WCSigningRequestSheet), findsNothing);
 
@@ -289,10 +336,10 @@ void main() {
     await reopen(tester);
     final answers = queueSigningRequest();
 
-    final navigator = Navigator.of(tester.element(find.byType(AuthPage)));
+    final navigator = Navigator.of(tester.element(unlockPage));
     unawaited(navigator.pushNamedAndRemoveUntil("/", (route) => false));
     await pumpFor(tester, const Duration(seconds: 1));
-    expect(find.byType(AuthPage), findsNothing);
+    expect(unlockPage, findsNothing);
     expect(find.byType(WCSigningRequestSheet), findsNothing);
 
     isPinDue = false;
