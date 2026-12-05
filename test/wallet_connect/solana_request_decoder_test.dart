@@ -204,6 +204,29 @@ void main() {
     expect(decoded.rawFallback, const JsonEncoder.withIndent("  ").convert(transferParams()));
   });
 
+  test("an account the wallet funds for someone else names the wallet and warns", () async {
+    final decoded = await decode([
+      instruction(
+        systemProgram,
+        [
+          ...u32Le(0),
+          ...u64Le(BigInt.from(50000000000)),
+          ...u64Le(BigInt.zero),
+          ...SolAddress(systemProgram).toBytes(),
+        ],
+        [meta(wallet, signer: true, writable: true), meta(attacker, signer: true, writable: true)],
+      ),
+    ]);
+    expect(rowLines(decoded.rows).take(5), [
+      row(S.current.wc_instruction_n("1"), S.current.wc_action_create_account),
+      row(S.current.wc_amount, "50 SOL"),
+      row(S.current.from, wallet),
+      row(S.current.wc_new_account, attacker),
+      row(S.current.wc_owner, systemProgram),
+    ]);
+    expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+  });
+
   test("ComputeBudget instructions add the priority fee", () async {
     final decoded = await decoder.decodeTransaction(
       transferParams(withPriorityFee: true),

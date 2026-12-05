@@ -75,6 +75,44 @@ void main() {
       expect(decoder.decode(data: u32Le(9), accounts: [source, dest]), isNull);
     });
 
+    group("create account says who pays and warns when the wallet funds someone else", () {
+      List<int> createAccount(int lamports, int space, String owner) => [
+        ...u32Le(0),
+        ...u64Le(BigInt.from(lamports)),
+        ...u64Le(BigInt.from(space)),
+        ...SolAddress(owner).toBytes(),
+      ];
+
+      SolDecodedInstruction? created(List<int> data, {String funder = wallet}) =>
+          decoder.decode(data: data, accounts: [funder, dest], wallet: wallet);
+
+      test("an account for a program, paid for by the wallet", () {
+        final decoded = created(createAccount(2039280, 165, newOwnerProgram));
+        expect(rowValue(decoded!.rows, S.current.from), wallet);
+        expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+      });
+
+      test("a system account given more than its rent", () {
+        final decoded = created(createAccount(50000000000, 0, SolanaProgramIds.systemProgram));
+        expect(rowValue(decoded!.rows, S.current.wc_amount), "50 SOL");
+        expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+      });
+
+      test("a system account given exactly its rent", () {
+        final decoded = created(createAccount(890880, 0, SolanaProgramIds.systemProgram));
+        expect(decoded!.warnings, isEmpty);
+      });
+
+      test("an account someone else pays for", () {
+        final decoded = created(
+          createAccount(50000000000, 0, SolanaProgramIds.systemProgram),
+          funder: attacker,
+        );
+        expect(rowValue(decoded!.rows, S.current.from), attacker);
+        expect(decoded.warnings, isEmpty);
+      });
+    });
+
     test("create account with seed reads the lamports and the owner from after the seed", () {
       const seed = "vault";
       final created = decoder.decode(

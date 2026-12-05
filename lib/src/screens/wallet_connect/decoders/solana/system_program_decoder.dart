@@ -1,5 +1,6 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/sol_instruction_bytes.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_program_ids.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/spl_token_resolver.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -38,10 +39,13 @@ class SystemProgramDecoder {
 
   static String formatSol(BigInt lamports) => formatFixed(lamports, 9);
 
+  static BigInt _rentExemptLamports(BigInt space) => (BigInt.from(128) + space) * BigInt.from(6960);
+
   SolDecodedInstruction? decode({
     required List<int> data,
     required List<String?> accounts,
     String? nonceAuthority,
+    String? wallet,
   }) {
     final bytes = SolInstructionBytes(data);
     final instructionTag = bytes.u32Le(0);
@@ -81,16 +85,24 @@ class SystemProgramDecoder {
     if (instructionTag == 0 || instructionTag == 3) {
       final lamportsOffset = instructionTag == 0 ? 4 : _offsetAfterSeed(bytes);
       final lamports = lamportsOffset == null ? null : bytes.u64Le(lamportsOffset);
+      final space = lamportsOffset == null ? null : bytes.u64Le(lamportsOffset + 8);
       final owner = lamportsOffset == null ? null : bytes.address(lamportsOffset + 16);
-      if (lamports == null || owner == null || accounts.length < 2) {
+      if (lamports == null || space == null || owner == null || accounts.length < 2) {
         return null;
       }
+      final isFundedByWallet = wallet != null && accounts[0] == wallet;
+      final isMoreThanRent = lamports > _rentExemptLamports(space);
       return SolDecodedInstruction(
         title: S.current.wc_action_create_account,
         rows: [
           _solAmountRow(lamports),
+          SolDecodedInstruction.accountRow(S.current.from, accounts[0]),
           SolDecodedInstruction.accountRow(S.current.wc_new_account, accounts[1]),
           SolDecodedInstruction.accountRow(S.current.wc_owner, owner),
+        ],
+        warnings: [
+          if (isFundedByWallet && (isMoreThanRent || owner != SolanaProgramIds.systemProgram))
+            S.current.wc_warning_recipient_not_you,
         ],
       );
     }

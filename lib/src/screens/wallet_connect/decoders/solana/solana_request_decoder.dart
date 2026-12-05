@@ -218,6 +218,7 @@ class SolanaRequestDecoder {
           data: data,
           accounts: accounts,
           nonceAuthority: nonceAuthority,
+          wallet: walletAddress,
         );
       }
 
