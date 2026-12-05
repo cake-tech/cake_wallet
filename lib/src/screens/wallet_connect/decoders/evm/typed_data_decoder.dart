@@ -8,6 +8,7 @@ import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/evm_selector
 import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/universal_router_decoder.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
+import "package:cw_core/erc20_token.dart";
 import "package:eth_sig_util/eth_sig_util.dart";
 import "package:eth_sig_util/model/typed_data.dart";
 
@@ -49,6 +50,8 @@ class TypedDataDecoder {
   static const _maxGenericRows = 200;
 
   static const _maxListedElements = 16;
+
+  static const _maxListedPermitEntries = _maxGenericRows ~/ 4;
 
   static const _maxNestingDepth = 32;
 
@@ -343,27 +346,34 @@ class TypedDataDecoder {
     final tokens = [
       if (permissions is List) ...permissions else permissions,
     ].cast<Map<String, dynamic>>();
-    final unlistedTokens = tokens.length - _maxListedTokens;
+    final listed = tokens.take(_maxListedPermitEntries).toList();
+    final unlistedTokens = tokens.length - listed.length;
+    final lookups = <String, Future<Erc20Token?>>{};
+    for (final token in listed.take(_maxListedTokens)) {
+      final address = token["token"] as String;
+      lookups.putIfAbsent(address.toLowerCase(), () => tokenResolver.resolve(address));
+    }
 
-    final tokenRows = await Future.wait(
-      tokens.take(_maxListedTokens).map((token) async {
-        final expiration = token["expiration"];
-        return [
-          ...await _tokenAmountRows(token["token"] as String, _integer(token["amount"])),
-          if (expiration != null)
-            WCDecodedRow(
-              label: S.current.wc_expiration,
-              value: tokenResolver.formatExpiry(_integer(expiration)),
-            ),
-        ];
-      }),
-    );
+    final tokenRows = [
+      for (final token in listed) ...[
+        ..._amountRows(
+          token["token"] as String,
+          _integer(token["amount"]),
+          await (lookups[(token["token"] as String).toLowerCase()] ?? Future.value(null)),
+        ),
+        if (token["expiration"] != null)
+          WCDecodedRow(
+            label: S.current.wc_expiration,
+            value: tokenResolver.formatExpiry(_integer(token["expiration"])),
+          ),
+      ],
+    ];
 
     return WCDecodedRequest(
       actionTitle: S.current.wc_action_permit2,
       actionSubtitle: "Permit2",
       rows: [
-        ...tokenRows.expand((rows) => rows),
+        ...tokenRows,
         if (unlistedTokens > 0)
           WCDecodedRow(
             label: S.current.wc_token,
@@ -555,8 +565,10 @@ class TypedDataDecoder {
     rawFallback: const JsonEncoder.withIndent("  ").convert(payload),
   );
 
-  Future<List<WCDecodedRow>> _tokenAmountRows(String tokenAddress, BigInt amount) async {
-    final token = await tokenResolver.resolve(tokenAddress);
+  Future<List<WCDecodedRow>> _tokenAmountRows(String tokenAddress, BigInt amount) async =>
+      _amountRows(tokenAddress, amount, await tokenResolver.resolve(tokenAddress));
+
+  List<WCDecodedRow> _amountRows(String tokenAddress, BigInt amount, Erc20Token? token) {
     final symbol = tokenResolver.symbolOrShort(token, tokenAddress);
     return [
       WCDecodedRow(label: S.current.wc_token, value: tokenResolver.displayName(token, symbol)),

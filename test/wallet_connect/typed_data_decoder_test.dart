@@ -1416,53 +1416,74 @@ void main() {
       ]);
     });
 
-    test("PermitBatch with more tokens than the sheet lists keeps its view and warnings", () async {
+    test("PermitBatch lists every entry that fits, looking up only the first tokens", () async {
+      final wethAmount = "${BigInt.one << 159}";
       final decoded = await decode(
         permitBatch(
           details: [
-            for (int nonce = 0; nonce < 49; nonce++)
-              {"token": usdc, "amount": "1000000", "expiration": "1700000000", "nonce": nonce},
-            {"token": unlistedToken, "amount": uint160Max, "expiration": "1700000000", "nonce": 49},
+            for (int nonce = 0; nonce < 19; nonce++)
+              {"token": usdc, "amount": "1", "expiration": "1700000000", "nonce": nonce},
+            {"token": weth, "amount": wethAmount, "expiration": "1700000000", "nonce": 19},
           ],
         ),
       );
       expect(decoded.actionTitle, S.current.wc_action_permit2);
       final lines = rowLines(decoded.rows);
-      expect(lines.where((line) => line == "${S.current.wc_contract}: $usdc"), hasLength(16));
-      expect(lines.skip(16 * 4), [
-        "${S.current.wc_token}: ${S.current.wc_plus_n_more("34")}",
+      expect(
+        lines.where((line) => line == "${S.current.wc_token}: USD Coin (USDC)"),
+        hasLength(19),
+      );
+      expect(lines.skip(19 * 4), [
+        "${S.current.wc_token}: ${shortAddress(weth)}",
+        "${S.current.wc_contract}: $weth",
+        "${S.current.wc_amount}: $wethAmount ${shortAddress(weth)}",
+        "${S.current.wc_expiration}: ${at(1700000000)}",
         "${S.current.wc_approved_spender}: $spender",
         "${S.current.wc_signature_valid_until}: ${at(1700003600)}",
         "${S.current.chain_id}: 1",
         "${S.current.wc_verifying_contract}: $permit2",
       ]);
-      expect(decoded.warnings, [
-        S.current.wc_warning_permit_review,
-        S.current.wc_warning_permit_unlisted_tokens("34"),
-        S.current.wc_warning_unlimited_approval,
-        S.current.wc_warning_unknown_token,
-      ]);
+      expect(decoded.warnings, [S.current.wc_warning_permit_review]);
     });
 
-    test("PermitBatch warns about a known token it does not list, whatever its amount", () async {
-      final decoded = await decode(
+    test("PermitBatch past 50 entries says how many it does not list and warns", () async {
+      Map<String, dynamic> entry(String token, String amount, int nonce) => {
+        "token": token,
+        "amount": amount,
+        "expiration": "1700000000",
+        "nonce": nonce,
+      };
+
+      final hidingAKnownToken = await decode(
         permitBatch(
           details: [
-            for (int nonce = 0; nonce < 16; nonce++)
-              {"token": usdc, "amount": "1", "expiration": "1700000000", "nonce": nonce},
-            {
-              "token": weth,
-              "amount": "${BigInt.one << 159}",
-              "expiration": "281474976710655",
-              "nonce": 16,
-            },
+            for (int nonce = 0; nonce < 50; nonce++) entry(usdc, "1", nonce),
+            entry(weth, "${BigInt.one << 159}", 50),
           ],
         ),
       );
-      expect(rowLines(decoded.rows), isNot(contains("${S.current.wc_contract}: $weth")));
-      expect(decoded.warnings, [
+      final lines = rowLines(hidingAKnownToken.rows);
+      expect(lines, isNot(contains("${S.current.wc_contract}: $weth")));
+      expect(lines.skip(50 * 4).first, "${S.current.wc_token}: ${S.current.wc_plus_n_more("1")}");
+      expect(lines, contains("${S.current.wc_approved_spender}: $spender"));
+      expect(hidingAKnownToken.warnings, [
         S.current.wc_warning_permit_review,
         S.current.wc_warning_permit_unlisted_tokens("1"),
+      ]);
+
+      final hidingAnUnlimitedUnknownToken = await decode(
+        permitBatch(
+          details: [
+            for (int nonce = 0; nonce < 59; nonce++) entry(usdc, "1000000", nonce),
+            entry(unlistedToken, uint160Max, 59),
+          ],
+        ),
+      );
+      expect(hidingAnUnlimitedUnknownToken.warnings, [
+        S.current.wc_warning_permit_review,
+        S.current.wc_warning_permit_unlisted_tokens("10"),
+        S.current.wc_warning_unlimited_approval,
+        S.current.wc_warning_unknown_token,
       ]);
     });
 
