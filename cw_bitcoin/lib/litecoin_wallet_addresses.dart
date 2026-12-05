@@ -168,10 +168,12 @@ abstract class LitecoinWalletAddressesBase extends ElectrumWalletAddresses with 
 
   @action
   @override
-  Future<BitcoinAddressRecord> getChangeAddress(
-      {List<BitcoinUnspent>? inputs,
-      List<BitcoinOutput>? outputs,
-      UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any}) async {
+  Future<BitcoinAddressRecord> getChangeAddress({
+    List<BitcoinUnspent>? inputs,
+    List<BitcoinOutput>? outputs,
+    UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any,
+    bool spendsTaproot = false,
+  }) async {
     // use regular change address on peg in, otherwise use mweb for change address:
 
     if (!mwebEnabled || coinTypeToSpendFrom == UnspentCoinType.nonMweb) {

@@ -185,7 +185,7 @@ class CWBitcoin extends Bitcoin {
             balance: addr.balance,
             isChange: addr.isHidden,
             isLegacyDerivation: addr.isLegacyDerivation,
-            derivationPath: addr.derivationPath))
+            derivationPath: electrumWallet.derivationPathFor(addr)))
         .toList();
   }
 

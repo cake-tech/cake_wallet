@@ -1289,7 +1289,7 @@ abstract class ElectrumWalletBase
       final address = RegexUtils.addressTypeFromStr(utx.address, network);
       ECPrivate? privkey;
       bool? isSilentPayment = false;
-      final hd = _hdForAddressRecord(record: utx.bitcoinAddressRecord);
+      final hd = hdForAddressRecord(record: utx.bitcoinAddressRecord);
 
       if (utx.bitcoinAddressRecord is BitcoinSilentPaymentAddressRecord) {
         final unspentAddress = utx.bitcoinAddressRecord as BitcoinSilentPaymentAddressRecord;
@@ -1538,6 +1538,7 @@ abstract class ElectrumWalletBase
       inputs: utxoDetails.availableInputs,
       outputs: updatedOutputs,
       coinTypeToSpendFrom: coinTypeToSpendFrom,
+      spendsTaproot: utxoDetails.utxos.any((utxo) => utxo.utxo.isP2tr()),
     );
     final address = RegexUtils.addressTypeFromStr(changeAddress.address, network);
     updatedOutputs.add(BitcoinOutput(
@@ -1557,7 +1558,7 @@ abstract class ElectrumWalletBase
         "/${changeAddress.isHidden ? "1" : "0"}"
         "/${changeAddress.index}";
     final changeHd =
-        _hdForAddressRecord(record: changeAddress).childKey(Bip32KeyIndex(changeAddress.index));
+        hdForAddressRecord(record: changeAddress).childKey(Bip32KeyIndex(changeAddress.index));
     final changePubKeyHex = changeHd.publicKey.toHex();
 
     utxoDetails.publicKeys[address.pubKeyHash()] =
@@ -1909,6 +1910,8 @@ abstract class ElectrumWalletBase
             await updateBalance();
           });
       }
+
+      _checkInputKeys(estimatedTx.utxos);
 
       final locktime = await _antiFeeSnipingLocktime();
 
@@ -2571,7 +2574,7 @@ abstract class ElectrumWalletBase
             walletAddresses.allAddresses.firstWhere((element) => element.address == address);
         final btcAddress = RegexUtils.addressTypeFromStr(addressRecord.address, network);
 
-        final hd = _hdForAddressRecord(record: addressRecord);
+        final hd = hdForAddressRecord(record: addressRecord);
 
         final privkey = generateECPrivate(hd: hd, index: addressRecord.index, network: network);
 
@@ -2660,7 +2663,7 @@ abstract class ElectrumWalletBase
         for (final utxo in unusedUtxos) {
           final address = RegexUtils.addressTypeFromStr(utxo.address, network);
 
-          final hd = _hdForAddressRecord(record: utxo.bitcoinAddressRecord);
+          final hd = hdForAddressRecord(record: utxo.bitcoinAddressRecord);
 
           final privkey = generateECPrivate(
             hd: hd,
@@ -2690,7 +2693,9 @@ abstract class ElectrumWalletBase
               outputs[outputs.indexOf(changeOutput)] =
                   BitcoinOutput(address: changeOutput.address, value: newValue);
             } else {
-              final changeAddress = await walletAddresses.getChangeAddress();
+              final changeAddress = await walletAddresses.getChangeAddress(
+                spendsTaproot: utxos.any((utxo) => utxo.utxo.isP2tr()),
+              );
               outputs.add(BitcoinOutput(
                   address: RegexUtils.addressTypeFromStr(changeAddress.address, network),
                   value: -remainingFee));
@@ -2740,6 +2745,8 @@ abstract class ElectrumWalletBase
 
       // The final amount that the receiver will receive
       int sendingAmount = allInputsAmount - newFee - totalChangeAmount;
+
+      _checkInputKeys(utxos);
 
       final txb = BitcoinTransactionBuilder(
         utxos: utxos,
@@ -4269,7 +4276,7 @@ abstract class ElectrumWalletBase
     }
 
     final hd = addressRecord != null
-        ? _hdForAddressRecord(record: addressRecord).childKey(Bip32KeyIndex(addressRecord.index))
+        ? hdForAddressRecord(record: addressRecord).childKey(Bip32KeyIndex(addressRecord.index))
         : mainHd;
 
     return signMessageWithKey(message, hd);
@@ -4703,7 +4710,7 @@ abstract class ElectrumWalletBase
     }
   }
 
-  Bip32Slip10Secp256k1 _hdForAddressRecord({required BaseBitcoinAddressRecord record}) =>
+  Bip32Slip10Secp256k1 hdForAddressRecord({required BaseBitcoinAddressRecord record}) =>
       accounts.hdFor(
         accountIndex: record.accountIndex,
         type: record.type,
@@ -4711,6 +4718,51 @@ abstract class ElectrumWalletBase
         isLegacy: record.isLegacyDerivation,
       ) ??
       (record.isHidden ? sideHd : mainHd);
+
+  /// The path the wallet derives [record]'s key on.
+  String derivationPathFor(BaseBitcoinAddressRecord record) {
+    if (record is! BitcoinAddressRecord || record.type == SegwitAddresType.mweb) {
+      return record.derivationPath;
+    }
+
+    return "${_accountDerivationPathForRecord(record)}/${record.isHidden ? 1 : 0}/${record.index}";
+  }
+
+  /// A coin signed with a key its address doesn't pay to gets the whole transaction rejected, and
+  /// with Taproot inputs it invalidates the other inputs' signatures too.
+  void _checkInputKeys(List<UtxoWithAddress> utxos) {
+    final misKeyedAddresses = {
+      for (final utxo in utxos)
+        if (utxo.utxo.isSilentPayment != true && !_isKeyedToItsAddress(utxo))
+          utxo.ownerDetails.address.toAddress(network),
+    };
+
+    if (misKeyedAddresses.isNotEmpty) {
+      throw BitcoinTransactionInputKeyMismatchException(misKeyedAddresses.toList());
+    }
+  }
+}
+
+bool _isKeyedToItsAddress(UtxoWithAddress utxo) {
+  final key = utxo.public();
+  final type = utxo.utxo.scriptType;
+
+  final Script script;
+  if (type == P2pkhAddressType.p2pkh) {
+    script = key.toP2pkhAddress().toScriptPubKey();
+  } else if (type == P2shAddressType.p2wpkhInP2sh) {
+    script = key.toP2wpkhInP2sh().toScriptPubKey();
+  } else if (type == SegwitAddresType.p2wpkh) {
+    script = key.toP2wpkhAddress().toScriptPubKey();
+  } else if (type == SegwitAddresType.p2wsh) {
+    script = key.toP2wshAddress().toScriptPubKey();
+  } else if (type == SegwitAddresType.p2tr) {
+    script = key.toTaprootAddress().toScriptPubKey();
+  } else {
+    return true;
+  }
+
+  return script.toHex() == utxo.ownerDetails.address.toScriptPubKey().toHex();
 }
 
 class ScanNode {
