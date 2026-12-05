@@ -8,6 +8,17 @@ import 'package:cw_core/utils/print_verbose.dart';
 import 'package:ledger_bitcoin/psbt.dart';
 import 'package:ledger_bitcoin/src/utils/uint8list_extension.dart';
 
+/// The transaction in a payjoin session's stored original: a base64 PSBT v0
+/// or `RAW:`-prefixed hex. A PSBT's unsigned-tx txid is final for segwit
+/// inputs.
+BtcTransaction storedOriginalTransaction(String data) {
+  if (data.startsWith("RAW:")) {
+    return BtcTransaction.fromRaw(data.substring(4));
+  }
+  final psbt = PsbtV2()..deserializeV0(base64.decode(data));
+  return BtcTransaction.fromRaw(BytesUtils.toHexString(psbt.extractUnsignedTX(false)));
+}
+
 String getTxIdFromPsbtV0(String psbt) {
   final psbtV2 = PsbtV2()..deserializeV0(base64.decode(psbt));
 

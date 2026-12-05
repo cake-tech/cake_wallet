@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:cw_bitcoin/psbt/utils.dart";
 import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/payjoin_session.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
@@ -58,7 +59,19 @@ class PayjoinStorage {
         "originalPsbt": session.originalPsbt,
         "usedFallback": session.usedFallback ? 1 : 0,
         "recipientAddress": session.recipientAddress,
+        "originalTxId": _originalTxId(session.originalPsbt),
       };
+
+  static String? _originalTxId(String? originalPsbt) {
+    if (originalPsbt == null || originalPsbt.isEmpty) {
+      return null;
+    }
+    try {
+      return storedOriginalTransaction(originalPsbt).txId();
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _upsert(String sessionId, PayjoinSession session) async {
     final row = _toRow(sessionId, session);
@@ -494,17 +507,41 @@ class PayjoinStorage {
     return rows.map(_fromRow).toList();
   }
 
-  /// Sessions in [walletId] with a stored original transaction and no
-  /// recorded fallback, i.e. whose original may still be broadcast.
-  Future<List<PayjoinSession>> readFallbackCandidates(String walletId) async {
+  /// Sessions in [walletId] whose stored original transaction is [txId] and
+  /// that have no recorded fallback, i.e. whose original may still be
+  /// broadcast.
+  Future<List<PayjoinSession>> readFallbackCandidates(String walletId, String txId) async {
     final rows = await _db.query(
       _tableName,
-      where: "walletId = ? AND originalPsbt IS NOT NULL AND originalPsbt != '' "
-          "AND usedFallback = 0",
-      whereArgs: [walletId],
+      where: "walletId = ? AND originalTxId = ? AND usedFallback = 0",
+      whereArgs: [walletId, txId],
       orderBy: "rowid ASC",
     );
     return rows.map(_fromRow).toList();
+  }
+
+  /// Records the original's txid for sessions stored before that column
+  /// existed.
+  Future<void> backfillOriginalTxIds(String walletId) async {
+    final rows = await _db.query(
+      _tableName,
+      columns: ["sessionId", "originalPsbt"],
+      where: "walletId = ? AND originalTxId IS NULL "
+          "AND originalPsbt IS NOT NULL AND originalPsbt != ''",
+      whereArgs: [walletId],
+    );
+    for (final row in rows) {
+      final txId = _originalTxId(row["originalPsbt"] as String?);
+      if (txId == null) {
+        continue;
+      }
+      await _db.update(
+        _tableName,
+        {"originalTxId": txId},
+        where: "sessionId = ?",
+        whereArgs: [row["sessionId"]],
+      );
+    }
   }
 
   Future<List<PayjoinSession>> readAllSessions(String walletId) async {

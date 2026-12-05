@@ -348,7 +348,8 @@ Future<void> _createPayjoinTables(Database db) async {
     usedFallback INTEGER NOT NULL DEFAULT 0,
     recipientAddress TEXT,
     contributedInputs TEXT,
-    contributedAt INTEGER
+    contributedAt INTEGER,
+    originalTxId TEXT
   );
   """);
   await _addColumnIfNotExists(
@@ -363,6 +364,12 @@ Future<void> _createPayjoinTables(Database db) async {
     column: "contributedAt",
     definition: "INTEGER",
   );
+  await _addColumnIfNotExists(
+    db,
+    table: "PayjoinSession",
+    column: "originalTxId",
+    definition: "TEXT",
+  );
   await db.execute("""
   CREATE INDEX IF NOT EXISTS idx_payjoinsession_wallet
   ON PayjoinSession (walletId);
@@ -370,6 +377,10 @@ Future<void> _createPayjoinTables(Database db) async {
   await db.execute("""
   CREATE INDEX IF NOT EXISTS idx_payjoinsession_txid
   ON PayjoinSession (txId);
+  """);
+  await db.execute("""
+  CREATE INDEX IF NOT EXISTS idx_payjoinsession_originaltxid
+  ON PayjoinSession (originalTxId);
   """);
   await db.execute("""
   CREATE TABLE IF NOT EXISTS PayjoinSessionEvents (

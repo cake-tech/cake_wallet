@@ -58,7 +58,7 @@ void main() {
     expect(tables.map((row) => row["name"]), ["PayjoinSession", "PayjoinSessionEvents"]);
   });
 
-  test("a version 16 payjoin session table gets the input reservation columns", () async {
+  test("a version 16 payjoin session table gets the new columns and index", () async {
     await _createVersion16Db(
       payjoinSessionTable: """
       CREATE TABLE PayjoinSession (
@@ -82,6 +82,11 @@ void main() {
     await initDb();
 
     final columns = await db!.rawQuery("PRAGMA table_info(PayjoinSession)");
-    expect(columns.map((row) => row["name"]), containsAll(["contributedInputs", "contributedAt"]));
+    expect(
+      columns.map((row) => row["name"]),
+      containsAll(["contributedInputs", "contributedAt", "originalTxId"]),
+    );
+    final indexes = await db!.rawQuery("PRAGMA index_list(PayjoinSession)");
+    expect(indexes.map((row) => row["name"]), contains("idx_payjoinsession_originaltxid"));
   });
 }

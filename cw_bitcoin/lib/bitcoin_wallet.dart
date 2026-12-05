@@ -439,6 +439,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       return false;
     }
 
+    final amount = info.amount;
+    final direction = info.direction;
+    final netFlow = info.additionalInfo["pjNetFlow"];
     if (session.isSenderSession) {
       info.amount = session.amount;
       info.additionalInfo["pjNetFlow"] = -session.amount.amount.toInt();
@@ -452,7 +455,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       }
     }
 
-    return true;
+    return info.amount != amount ||
+        info.direction != direction ||
+        info.additionalInfo["pjNetFlow"] != netFlow;
   }
 
   @override

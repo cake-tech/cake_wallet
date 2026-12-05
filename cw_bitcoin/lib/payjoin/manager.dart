@@ -18,14 +18,12 @@ import "package:cw_bitcoin/payjoin/storage.dart";
 import "package:cw_bitcoin/pending_bitcoin_transaction.dart";
 import "package:cw_bitcoin/psbt/signer.dart" show UtxoWithPrivateKey;
 import "package:cw_bitcoin/psbt/utils.dart";
-import "package:cw_bitcoin/psbt/v0_deserialize.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/cake_hive.dart";
 import "package:cw_core/pathForWallet.dart";
 import "package:cw_core/payjoin_default_servers.dart";
 import "package:cw_core/payjoin_session.dart";
 import "package:cw_core/utils/print_verbose.dart";
-import "package:ledger_bitcoin/psbt.dart";
 import "package:payjoin/payjoin.dart" as pj;
 
 class PayjoinManager {
@@ -64,6 +62,8 @@ class PayjoinManager {
   /// proposal or [_reservationLifetime] passes.
   final Map<String, ReceiverReservation> _receiverReservations = {};
   static const _reservationLifetime = Duration(hours: 24);
+
+  Future<void>? _originalTxIdBackfill;
 
   var _logStreamController = StreamController<String>.broadcast();
 
@@ -1401,15 +1401,15 @@ class PayjoinManager {
   /// marking it as completed by fallback, or null when [txId] is no
   /// session's original.
   Future<PayjoinSession?> _detectFallback(String txId) async {
-    for (final session in await _payjoinStorage.readFallbackCandidates(_wallet.id)) {
+    await (_originalTxIdBackfill ??= _payjoinStorage.backfillOriginalTxIds(_wallet.id).catchError(
+          (Object e) => writePayjoinLog("[WARNING] Original txid backfill: $e"),
+        ));
+    for (final session in await _payjoinStorage.readFallbackCandidates(_wallet.id, txId)) {
       final endpoint = session.isSenderSession ? session.pjUri : session.receiver;
       if (endpoint == null) {
         continue;
       }
       final data = session.originalPsbt!;
-      if (_originalTx(data)?.txId() != txId) {
-        continue;
-      }
 
       if (session.isSenderSession) {
         _runningSenders.remove(endpoint)
@@ -1439,15 +1439,9 @@ class PayjoinManager {
     return null;
   }
 
-  /// Parses stored fallback data: a base64 PSBT v0 or `RAW:`-prefixed hex.
-  /// A PSBT's unsigned-tx txid is final for segwit inputs.
   BtcTransaction? _originalTx(String data) {
     try {
-      if (data.startsWith("RAW:")) {
-        return BtcTransaction.fromRaw(data.substring(4));
-      }
-      final psbt = PsbtV2()..deserializeV0(base64.decode(data));
-      return BtcTransaction.fromRaw(BytesUtils.toHexString(psbt.extractUnsignedTX(false)));
+      return storedOriginalTransaction(data);
     } catch (e) {
       writePayjoinLog("[WARNING] Original tx parse: $e");
       return null;
