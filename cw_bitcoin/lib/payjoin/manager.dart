@@ -16,6 +16,7 @@ import "package:cw_bitcoin/payjoin/payjoin_send_worker.dart";
 import "package:cw_bitcoin/payjoin/payjoin_session_errors.dart";
 import "package:cw_bitcoin/payjoin/storage.dart";
 import "package:cw_bitcoin/pending_bitcoin_transaction.dart";
+import "package:cw_bitcoin/psbt/signer.dart" show UtxoWithPrivateKey;
 import "package:cw_bitcoin/psbt/utils.dart";
 import "package:cw_bitcoin/psbt/v0_deserialize.dart";
 import "package:cw_core/amount/money.dart";
@@ -59,6 +60,17 @@ class PayjoinManager {
   final PayjoinEventStore _eventStore = PayjoinEventStore();
   final Map<String, PayjoinReceiverWorker> _runningReceivers = {};
   final Map<String, PayjoinSenderWorker> _runningSenders = {};
+
+  /// Receive address of each receiver session that is still waiting for a
+  /// proposal, keyed by endpoint.
+  final Map<String, String> _waitingReceiverAddresses = {};
+  final Set<String> _creatingReceiverAddresses = {};
+
+  /// Inputs each receiver session put into its proposal, keyed by endpoint.
+  /// Other sessions don't offer them until the session ends without its
+  /// proposal or [_reservationLifetime] passes.
+  final Map<String, ReceiverReservation> _receiverReservations = {};
+  static const _reservationLifetime = Duration(hours: 24);
 
   var _logStreamController = StreamController<String>.broadcast();
 
@@ -118,6 +130,12 @@ class PayjoinManager {
   }
 
   Future<void> resumeSessions() async {
+    _receiverReservations.addAll(
+      await _payjoinStorage.readReceiverReservations(
+        _wallet.id,
+        DateTime.now().subtract(_reservationLifetime),
+      ),
+    );
     final allSessions = await _payjoinStorage.readAllOpenSessions(_wallet.id);
 
     for (final session in allSessions) {
@@ -206,6 +224,11 @@ class PayjoinManager {
       // worker respawn replays past the payload-retrieval callback.
       await _tryProcessOriginalPayloadFromEvents(sessionId);
       await _maybeResumeReceiverWorker(sessionId);
+      if (state is pj.InitializedReceiveSession && _runningReceivers.containsKey(sessionId)) {
+        final pjUri = state.inner.pjUri();
+        _waitingReceiverAddresses[sessionId] = pjUri.address();
+        pjUri.dispose();
+      }
     } on pj.ReceiverReplayException catch (e) {
       if (e.isExpired()) {
         await _payjoinStorage.markReceiverSessionUnrecoverable(
@@ -551,6 +574,28 @@ class PayjoinManager {
       throw StateError("Cannot start payjoin receiver: no spendable UTXOs available");
     }
 
+    // Another call is already creating this address's session and shows it.
+    if (!_creatingReceiverAddresses.add(address)) {
+      return "";
+    }
+    try {
+      final endpoint = await _createReceiverSession(
+        address,
+        retryCount: retryCount,
+        shouldSaveRecipientAddress: shouldSaveRecipientAddress,
+      );
+      _waitingReceiverAddresses[endpoint] = address;
+      return endpoint;
+    } finally {
+      _creatingReceiverAddresses.remove(address);
+    }
+  }
+
+  Future<String> _createReceiverSession(
+    String address, {
+    required int retryCount,
+    required bool shouldSaveRecipientAddress,
+  }) async {
     if (retryCount > 0) {
       writePayjoinLog("Retrying initReceiver ${retryCount + 1} attempt");
     }
@@ -631,17 +676,31 @@ class PayjoinManager {
       // leaves the persisted session without a polling worker.
       _payjoinStorage.markReceiverSessionWaiting(pjEndpoint).ignore();
 
-      final worker = await _startReceiverWorker(
+      final worker = _startReceiverWorker(
         pjEndpoint,
         PayjoinReceiverPersister(_eventStore, pjEndpoint),
       );
       await _driveReceiverToCompletion(worker, pjEndpoint);
     } catch (e) {
+      _waitingReceiverAddresses.remove(pjEndpoint);
       writePayjoinLog("[ERROR] Receiver($pjEndpoint) $e");
     }
   }
 
+  /// The endpoint of [address]'s receiver session that hasn't received a
+  /// proposal yet, so its payment request can be shown again.
+  String? waitingReceiverEndpoint(String address) {
+    for (final MapEntry(key: endpoint, value: sessionAddress)
+        in _waitingReceiverAddresses.entries) {
+      if (sessionAddress == address) {
+        return endpoint;
+      }
+    }
+    return null;
+  }
+
   Future<void> cancelReceiver(String pjEndpoint) async {
+    _waitingReceiverAddresses.remove(pjEndpoint);
     final worker = _runningReceivers.remove(pjEndpoint);
     worker?.cancel();
     worker?.dispose();
@@ -677,7 +736,7 @@ class PayjoinManager {
       return;
     }
 
-    final worker = await _startReceiverWorker(endpoint, persister);
+    final worker = _startReceiverWorker(endpoint, persister);
     writePayjoinLog("Receiver($endpoint) resuming worker from event log");
 
     unawaited(_driveReceiverToCompletion(worker, endpoint));
@@ -685,22 +744,15 @@ class PayjoinManager {
 
   /// Builds a receiver worker that continues [endpoint]'s session from its
   /// persisted event log and registers it as the endpoint's running worker.
-  Future<PayjoinReceiverWorker> _startReceiverWorker(
+  PayjoinReceiverWorker _startReceiverWorker(
     String endpoint,
     PayjoinReceiverPersister persister,
-  ) async {
-    var utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true);
-    if (utxos.isEmpty) {
-      await _wallet.updateAllUnspents();
-      utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true);
-    }
-    // Candidates arrive in wallet scan order (address, then age), which is
-    // predictable; shuffle so the receiver's input choice can't mirror it.
-    utxos.shuffle(Random.secure());
-
+  ) {
     final worker = PayjoinReceiverWorker(
       mailroomManager: _mailroomManager,
-      utxos: utxos,
+      getCandidateUtxos: () => _receiverCandidateUtxos(endpoint),
+      getSigningUtxos: () => _wallet.getUtxoWithPrivateKeys(confirmedOnly: true),
+      onInputsContributed: (outpoints) => _reserveReceiverInputs(endpoint, outpoints),
       isMineChecker: (scriptBytes) {
         final script = Script.fromRaw(byteData: scriptBytes);
         return _wallet.isMine(script);
@@ -711,6 +763,7 @@ class PayjoinManager {
       directory: endpoint,
       persister: persister,
       onProposalReceived: () {
+        _waitingReceiverAddresses.remove(endpoint);
         unawaited(_payjoinStorage.markReceiverSessionInProgress(endpoint));
         // Sender's original PSBT is now in the event log.  Extract the
         // receiver's output amount so the dashboard displays a real value
@@ -721,6 +774,42 @@ class PayjoinManager {
     );
     _runningReceivers[endpoint] = worker;
     return worker;
+  }
+
+  /// Confirmed spendable coins, minus those another receiver session put into
+  /// a proposal that can still be broadcast.
+  Future<List<UtxoWithPrivateKey>> _receiverCandidateUtxos(String endpoint) async {
+    final released = await _payjoinStorage.readReleasedReceivers(_receiverReservations.keys);
+    var utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true);
+    if (utxos.isEmpty) {
+      await _wallet.updateAllUnspents();
+      utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true);
+    }
+
+    final reservedSince = DateTime.now().subtract(_reservationLifetime);
+    _receiverReservations.removeWhere(
+      (key, reservation) => released.contains(key) || reservation.at.isBefore(reservedSince),
+    );
+    final reserved = {
+      for (final MapEntry(:key, :value) in _receiverReservations.entries)
+        if (key != endpoint) ...value.outpoints,
+    };
+    // Candidates arrive in wallet scan order (address, then age), which is
+    // predictable; shuffle so the receiver's input choice can't mirror it.
+    return utxos
+        .where((utxo) => !reserved.contains("${utxo.utxo.txHash}:${utxo.utxo.vout}"))
+        .toList()
+      ..shuffle(Random.secure());
+  }
+
+  void _reserveReceiverInputs(String endpoint, Set<String> outpoints) {
+    final at = DateTime.now();
+    _receiverReservations[endpoint] = (outpoints: outpoints, at: at);
+    unawaited(
+      _payjoinStorage.reserveReceiverInputs(endpoint, outpoints, at).catchError(
+            (Object e) => writePayjoinLog("[WARNING] Receiver($endpoint) reserving inputs: $e"),
+          ),
+    );
   }
 
   Future<void> _driveReceiverToCompletion(
@@ -797,6 +886,7 @@ class PayjoinManager {
   void _removeReceiverWorker(String endpoint, PayjoinReceiverWorker worker) {
     if (identical(_runningReceivers[endpoint], worker)) {
       _runningReceivers.remove(endpoint);
+      _waitingReceiverAddresses.remove(endpoint);
     }
     worker.dispose();
   }
@@ -1130,6 +1220,7 @@ class PayjoinManager {
       worker.dispose();
     }
     _runningReceivers.clear();
+    _waitingReceiverAddresses.clear();
   }
 
   void cancelSender(String pjUri) {

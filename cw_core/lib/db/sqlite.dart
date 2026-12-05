@@ -346,9 +346,23 @@ Future<void> _createPayjoinTables(Database db) async {
     error TEXT,
     originalPsbt TEXT,
     usedFallback INTEGER NOT NULL DEFAULT 0,
-    recipientAddress TEXT
+    recipientAddress TEXT,
+    contributedInputs TEXT,
+    contributedAt INTEGER
   );
   """);
+  await _addColumnIfNotExists(
+    db,
+    table: "PayjoinSession",
+    column: "contributedInputs",
+    definition: "TEXT",
+  );
+  await _addColumnIfNotExists(
+    db,
+    table: "PayjoinSession",
+    column: "contributedAt",
+    definition: "INTEGER",
+  );
   await db.execute("""
   CREATE INDEX IF NOT EXISTS idx_payjoinsession_wallet
   ON PayjoinSession (walletId);

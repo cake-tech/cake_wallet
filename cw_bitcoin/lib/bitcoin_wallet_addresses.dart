@@ -94,8 +94,14 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
       payjoinAddress = null;
       return;
     }
+    final address = this.address;
+    final waitingEndpoint = payjoinManager.waitingReceiverEndpoint(address);
+    if (waitingEndpoint != null) {
+      payjoinEndpoint = waitingEndpoint;
+      payjoinAddress = address;
+      return;
+    }
     try {
-      final address = this.address;
       final endpoint = await payjoinManager.initReceiver(
         address,
         retryCount: 0,

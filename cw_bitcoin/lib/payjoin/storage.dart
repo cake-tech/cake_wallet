@@ -4,6 +4,8 @@ import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/payjoin_session.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
+typedef ReceiverReservation = ({Set<String> outpoints, DateTime at});
+
 /// SQLite-backed persistence for payjoin sessions (table `PayjoinSession`).
 ///
 /// Replaces the former Hive `PayjoinSessions` box. Rows are keyed by the same
@@ -392,6 +394,68 @@ class PayjoinStorage {
   Future<PayjoinSession?> getSessionByEndpoint(String endpoint) async =>
       await _getSessionByKey("$_senderPrefix$endpoint") ??
       await _getSessionByKey("$_receiverPrefix$endpoint");
+
+  /// Records the inputs [endpoint]'s receiver session put into its proposal.
+  Future<void> reserveReceiverInputs(String endpoint, Set<String> outpoints, DateTime at) async {
+    await _db.update(
+      _tableName,
+      {
+        "contributedInputs": outpoints.join(","),
+        "contributedAt": at.millisecondsSinceEpoch,
+      },
+      where: "sessionId = ?",
+      whereArgs: ["$_receiverPrefix$endpoint"],
+    );
+  }
+
+  /// Inputs that [walletId]'s receiver sessions contributed since [since] to a
+  /// proposal that can still be broadcast, keyed by endpoint.
+  Future<Map<String, ReceiverReservation>> readReceiverReservations(
+    String walletId,
+    DateTime since,
+  ) async {
+    final rows = await _db.query(
+      _tableName,
+      columns: ["receiver", "contributedInputs", "contributedAt"],
+      where: "walletId = ? AND sender IS NULL AND usedFallback = 0 AND status IN (?, ?, ?) "
+          "AND contributedInputs IS NOT NULL AND contributedInputs != '' AND contributedAt >= ?",
+      whereArgs: [
+        walletId,
+        PayjoinSessionStatus.waiting.name,
+        PayjoinSessionStatus.inProgress.name,
+        PayjoinSessionStatus.success.name,
+        since.millisecondsSinceEpoch,
+      ],
+    );
+    return {
+      for (final row in rows)
+        row["receiver"]! as String: (
+          outpoints: (row["contributedInputs"]! as String).split(",").toSet(),
+          at: DateTime.fromMillisecondsSinceEpoch(row["contributedAt"]! as int),
+        ),
+    };
+  }
+
+  /// The receiver sessions among [endpoints] whose proposal can no longer be
+  /// broadcast: cancelled, failed, or settled by the sender's original.
+  Future<Set<String>> readReleasedReceivers(Iterable<String> endpoints) async {
+    final keys = endpoints.map((endpoint) => "$_receiverPrefix$endpoint").toList();
+    if (keys.isEmpty) {
+      return {};
+    }
+    final rows = await _db.query(
+      _tableName,
+      columns: ["receiver"],
+      where: "sessionId IN (${List.filled(keys.length, "?").join(", ")}) "
+          "AND (status IN (?, ?) OR usedFallback = 1)",
+      whereArgs: [
+        ...keys,
+        PayjoinSessionStatus.cancelled.name,
+        PayjoinSessionStatus.unrecoverable.name,
+      ],
+    );
+    return {for (final row in rows) row["receiver"]! as String};
+  }
 
   /// Include unrecoverable sessions that have a stored fallback PSBT so the
   /// "keep around until fallback broadcast" pattern works — the user can

@@ -18,24 +18,37 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
   Future<String?> getApplicationSupportPath() async => root;
 }
 
+Future<void> _createVersion16Db({String? payjoinSessionTable}) async {
+  final version16 = await databaseFactoryFfi.openDatabase(
+    "${(await getAppDir()).path}/cake.db",
+    options: OpenDatabaseOptions(
+      version: 16,
+      onCreate: (db, _) async {
+        if (payjoinSessionTable != null) {
+          await db.execute(payjoinSessionTable);
+        }
+      },
+    ),
+  );
+  await version16.close();
+}
+
 void main() {
   setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() {
     final root = Directory.systemTemp.createTempSync("cw_payjoin_tables_migration_");
     PathProviderPlatform.instance = _FakePathProviderPlatform(root.path);
     Directory("${root.path}/cake_wallet").createSync(recursive: true);
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
   });
 
   tearDownAll(() => db?.close());
 
   test("a version 16 database gets the payjoin tables on upgrade", () async {
-    final dbPath = "${(await getAppDir()).path}/cake.db";
-    final version16 = await databaseFactoryFfi.openDatabase(
-      dbPath,
-      options: OpenDatabaseOptions(version: 16, onCreate: (_, _) {}),
-    );
-    await version16.close();
+    await _createVersion16Db();
 
     await initDb();
 
@@ -43,5 +56,32 @@ void main() {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'Payjoin%' ORDER BY name",
     );
     expect(tables.map((row) => row["name"]), ["PayjoinSession", "PayjoinSessionEvents"]);
+  });
+
+  test("a version 16 payjoin session table gets the input reservation columns", () async {
+    await _createVersion16Db(
+      payjoinSessionTable: """
+      CREATE TABLE PayjoinSession (
+        sessionId TEXT NOT NULL PRIMARY KEY,
+        walletId TEXT NOT NULL,
+        sender TEXT,
+        receiver TEXT,
+        pjUri TEXT,
+        status TEXT NOT NULL,
+        inProgressSince INTEGER,
+        txId TEXT,
+        rawAmount TEXT,
+        error TEXT,
+        originalPsbt TEXT,
+        usedFallback INTEGER NOT NULL DEFAULT 0,
+        recipientAddress TEXT
+      )
+      """,
+    );
+
+    await initDb();
+
+    final columns = await db!.rawQuery("PRAGMA table_info(PayjoinSession)");
+    expect(columns.map((row) => row["name"]), containsAll(["contributedInputs", "contributedAt"]));
   });
 }

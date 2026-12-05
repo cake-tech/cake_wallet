@@ -55,20 +55,26 @@ class _ProcessPsbt extends pj.ProcessPsbt {
 class PayjoinReceiverWorker {
   PayjoinReceiverWorker({
     required MailroomManager mailroomManager,
-    required this.utxos,
+    required this.getCandidateUtxos,
+    required this.getSigningUtxos,
     required this.isMineChecker,
     required this.isOutpointOwned,
     required this.getMaxFeeRateSatPerVb,
     this.directory,
     pj.JsonReceiverSessionPersister? persister,
     void Function()? onProposalReceived,
+    void Function(Set<String> outpoints)? onInputsContributed,
   })  : _mailroomManager = mailroomManager,
         _persister = persister,
-        _onProposalReceived = onProposalReceived;
+        _onProposalReceived = onProposalReceived,
+        _onInputsContributed = onInputsContributed;
 
   final client = ProxyWrapper().getHttpIOClient();
   final MailroomManager _mailroomManager;
-  final List<UtxoWithPrivateKey> utxos;
+
+  // Read when the proposal is built, since a session can wait for hours.
+  final Future<List<UtxoWithPrivateKey>> Function() getCandidateUtxos;
+  final List<UtxoWithPrivateKey> Function() getSigningUtxos;
   final bool Function(Uint8List) isMineChecker;
 
   // Consults the wallet's full tracked UTXO set (frozen, unconfirmed,
@@ -89,6 +95,7 @@ class PayjoinReceiverWorker {
   final String? directory;
   final pj.JsonReceiverSessionPersister? _persister;
   final void Function()? _onProposalReceived;
+  final void Function(Set<String> outpoints)? _onInputsContributed;
   bool _cancelled = false;
   bool _disposed = false;
 
@@ -335,7 +342,7 @@ class PayjoinReceiverWorker {
 
       // WantsInputs → WantsFeeRange
       if (current is pj.WantsInputs) {
-        final candidateInputs = _buildInputPairs();
+        final candidateInputs = await _buildInputPairs();
         if (candidateInputs.isEmpty) {
           throw const RecoverableError("No unspent outputs available");
         }
@@ -350,6 +357,8 @@ class PayjoinReceiverWorker {
         );
         final commitTransition = current.commitInputs();
         current = commitTransition.save(persister: persister);
+        final outpoint = selectedUtxo.outpoint();
+        _onInputsContributed?.call({"${outpoint.txid}:${outpoint.vout}"});
       }
 
       // WantsFeeRange → ProvisionalProposal
@@ -372,7 +381,7 @@ class PayjoinReceiverWorker {
         final finalizeTransition = _wrapSync(
           () => current.finalizeProposal(
             processPsbt: _ProcessPsbt(
-              (psbt) => signPsbtSync(psbt, utxos),
+              (psbt) => signPsbtSync(psbt, getSigningUtxos()),
             ),
           ),
           "finalizeProposal",
@@ -398,7 +407,8 @@ class PayjoinReceiverWorker {
     }
   }
 
-  List<pj.InputPair> _buildInputPairs() {
+  Future<List<pj.InputPair>> _buildInputPairs() async {
+    final utxos = await getCandidateUtxos();
     printV("PayjoinReceiverWorker: building input pairs from ${utxos.length} utxos");
     return buildInputPairs(utxos);
   }
