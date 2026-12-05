@@ -1691,7 +1691,7 @@
   "wc_warning_swap_amounts_estimated": "Částky swapů jsou dekódovány z dat volání a mohou se lišit od konečného zúčtování.",
   "wc_warning_swap_extra_transfers": "Tato transakce dělá více než jen swap. Před schválením zkontrolujte níže uvedené převody a schválení.",
   "wc_warning_typed_data_invalid": "Užitná zátěž zadávaných dat je chybná a nelze ji analyzovat.",
-  "wc_warning_typed_data_unrecognized": "Cake Wallet nerozpozná tento požadavek na podpis. Schvalujte ji pouze v případě, že aplikaci důvěřujete.",
+  "wc_warning_typed_data_unrecognized": "Cake Wallet nerozpozná tento požadavek na podpis. Schvalujte jej pouze v případě, že aplikaci důvěřujete.",
   "wc_warning_unknown_contract": "Tato smlouva není uznána. Před schválením ověřte adresu smlouvy.",
   "wc_warning_unknown_instruction": "Jedna nebo více instrukcí v této transakci není rozpoznáno.",
   "wc_warning_unknown_token": "Tento token není ve vaší peněžence. Symbol a částka mohou být nepřesné.",
