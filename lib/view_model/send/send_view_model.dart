@@ -1438,12 +1438,16 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   bool get hasActivePayjoin => hasPayjoinOption && isPayjoinEnabled;
 
   /// True when the send form should show the payjoin row at all: a Bitcoin
-  /// wallet with payjoin enabled in settings and a `pj=` endpoint on the
-  /// current form. Keeps the row visible after the user turns the switch
-  /// off so it can be turned back on.
+  /// wallet that can sign payjoins (not a hardware or watch-only one), with
+  /// payjoin enabled in settings and a `pj=` endpoint on the current form.
+  /// Keeps the row visible after the user turns the switch off so it can be
+  /// turned back on.
   @computed
   bool get hasPayjoinOption =>
-      wallet.type == WalletType.bitcoin && usePayjoin && _formMatchesPayjoinUri;
+      wallet.type == WalletType.bitcoin &&
+      wallet.hasPayjoinSupport &&
+      usePayjoin &&
+      _formMatchesPayjoinUri;
 
   /// Whether the form still pays the request [payjoinUri] came from: one
   /// output, to the request's address, for its `amount=` when it set one.

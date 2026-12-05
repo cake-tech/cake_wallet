@@ -615,7 +615,8 @@ abstract class BitcoinWalletBase extends ElectrumWallet
 
     final tx = (await super.createTransaction(credentials)) as PendingBitcoinTransaction;
 
-    final payjoinUri = credentials.payjoinUri;
+    // Hardware and watch-only wallets can't sign the original or the proposal.
+    final payjoinUri = hasPayjoinSupport ? credentials.payjoinUri : null;
     // Defensive: the send view model should have already stripped self-send
     // payjoin URIs at scan time via SendViewModel.setPayjoinUri. Keep this
     // check as a backstop in case a self-send URI reaches here directly.
