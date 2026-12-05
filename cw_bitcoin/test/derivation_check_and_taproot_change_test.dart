@@ -14,6 +14,7 @@ import "package:cw_bitcoin/electrum_transaction_info.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_bitcoin/electrum_wallet_addresses.dart";
 import "package:cw_bitcoin/exceptions.dart";
+import "package:cw_bitcoin/lightning/lightning_addres_type.dart";
 import "package:cw_bitcoin/litecoin_wallet.dart";
 import "package:cw_bitcoin/litecoin_wallet_addresses.dart";
 import "package:cw_bitcoin/pending_bitcoin_transaction.dart";
@@ -539,6 +540,25 @@ void main() {
       expect(wallet.walletAddresses.address, _address("$_bip84/0", 0));
     });
 
+    test("give Buy a standard BIP84 address, not an old one", () async {
+      final wallet = await _open(_preV610(_bip86));
+
+      expect(wallet.walletAddresses.addressForBuy, _address("$_bip84/0", 0));
+    });
+
+    final pagesWithoutOnChainAddress = <String, BitcoinAddressType>{
+      "Silent Payments": SilentPaymentsAddresType.p2sp,
+      "Lightning": LightningAddressType.p2l,
+    };
+    for (final page in pagesWithoutOnChainAddress.entries) {
+      test("give a swap from the ${page.key} page a standard BIP84 address", () async {
+        final wallet = await _open(_preV610(_bip86), addressPageType: page.value);
+
+        expect(wallet.walletAddresses.addressPageType, page.value);
+        expect(wallet.walletAddresses.addressForExchange, _address("$_bip84/0", 0));
+      });
+    }
+
     test("are checked once: a record checked before isn't derived again", () async {
       final wallet = await _open([
         _saved(
@@ -723,7 +743,7 @@ void main() {
     }
   });
 
-  group("send from the #94313 wallet: BIP86, Taproot coins and old P2WPKH change", () {
+  group("send from a BIP86 wallet saved before v6.1.0: Taproot coins, old P2WPKH change", () {
     late _Wallet wallet;
     late List<_Coin> coins;
     late _Coin taproot0;
@@ -917,6 +937,9 @@ void main() {
     final wallets = <String, Future<_Wallet> Function()>{
       "BIP86 seed opened from before v6.1.0": () => _open(_preV610(_bip86, types: allTypes)),
       "BIP84 seed": () => _open(_preV610(_bip84, types: allTypes), path: _bip84),
+      "BIP84 seed saved with its receive branch in the path": () =>
+          _open(_preV610(_bip84, types: allTypes), path: "$_bip84/0"),
+      "BIP39 seed saved with an empty path": () => _open(_preV610("m", types: allTypes), path: ""),
       "Electrum seed": () => _open(
             _preV610(_electrum, types: allTypes),
             path: _electrum,
@@ -933,6 +956,7 @@ void main() {
 
         for (final record in wallet.walletAddresses.allAddresses) {
           final path = wallet.derivationPathFor(record);
+          expect(path, startsWith("m/"), reason: record.address);
           expect(_addressAtPath(path, record.type), record.address, reason: path);
         }
       });
@@ -967,6 +991,8 @@ void main() {
 
     Future<(LitecoinWalletAddresses, ElectrumAccounts)> openLitecoin({
       bool mwebEnabled = false,
+      BitcoinAddressType? addressPageType,
+      List<BitcoinAddressRecord> extra = const [],
     }) async {
       final accounts = ElectrumAccounts(
         primaryTypes: LITECOIN_ADDRESS_TYPES,
@@ -976,7 +1002,7 @@ void main() {
         coinType: 2,
       )..getOrCreate(0);
       final addresses = LitecoinWalletAddresses(
-        _walletInfo(WalletType.litecoin),
+        _walletInfo(WalletType.litecoin, addressPageType: addressPageType),
         accounts: accounts,
         network: network,
         isHardwareWallet: false,
@@ -984,7 +1010,7 @@ void main() {
         mwebEnabled: mwebEnabled,
         scanSecretOverride: null,
         spendPubkeyOverride: null,
-        initialAddresses: savedOn(_bip84),
+        initialAddresses: [...savedOn(_bip84), ...extra],
       );
       await addresses.init();
       return (addresses, accounts);
@@ -1053,11 +1079,33 @@ void main() {
       expect(change.address, "mweb_change");
     });
 
+    test("Buy and swaps from the MWEB page get an address on Litecoin's path", () async {
+      const mwebAddress = "ltcmweb1-placeholder";
+      final (addresses, _) = await openLitecoin(
+        mwebEnabled: true,
+        addressPageType: SegwitAddresType.mweb,
+        extra: [
+          BitcoinAddressRecord(
+            mwebAddress,
+            index: 0,
+            type: SegwitAddresType.mweb,
+            network: network,
+          ),
+        ],
+      );
+
+      expect(addresses.address, mwebAddress);
+      expect(addresses.addressForExchange, litecoinAddress("$_bip84Litecoin/0", 0));
+      expect(addresses.addressForBuy, litecoinAddress("$_bip84Litecoin/0", 0));
+    });
+
     group("send", () {
       final destination = strangerAddress(0);
 
-      Future<_LitecoinWallet> open(String path,
-          {List<BitcoinAddressRecord> extra = const []}) async {
+      Future<_LitecoinWallet> open(
+        String path, {
+        List<BitcoinAddressRecord> extra = const [],
+      }) async {
         final wallet = _LitecoinWallet(path: path, addresses: [...savedOn(path), ...extra])
           ..currentChainTip = 900000;
         await wallet.walletAddresses.init();

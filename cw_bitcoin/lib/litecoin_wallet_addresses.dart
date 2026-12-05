@@ -265,6 +265,7 @@ abstract class LitecoinWalletAddressesBase extends ElectrumWalletAddresses with 
               e.type == SegwitAddresType.p2wpkh &&
               !e.isUsed &&
               !e.isHidden &&
+              !e.isLegacyDerivation &&
               !hiddenAddresses.contains(e.address))
           .map((e) => e.address)
           .toList();

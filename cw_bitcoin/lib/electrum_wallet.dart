@@ -4725,7 +4725,8 @@ abstract class ElectrumWalletBase
       return record.derivationPath;
     }
 
-    return "${_accountDerivationPathForRecord(record)}/${record.isHidden ? 1 : 0}/${record.index}";
+    final accountPath = _hardenedDerivationPath(_accountDerivationPathForRecord(record));
+    return "${accountPath.isEmpty ? "m" : accountPath}/${record.isHidden ? 1 : 0}/${record.index}";
   }
 
   /// A coin signed with a key its address doesn't pay to gets the whole transaction rejected, and
