@@ -19,6 +19,17 @@
 		73138617307FA4F838D21D62 /* ServiceLogger.swift in Resources */ = {isa = PBXBuildFile; fileRef = F42258C3697CFE3C8C8D1933 /* ServiceLogger.swift */; settings = {ASSET_TAGS = (BreezSDK, ); }; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		8482AC522FBB29FF00FFF059 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC512FBB29FF00FFF059 /* AppIcon.icon */; };
+		8482AC622FBB29FF00FFF059 /* AppIconMoneroCom.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC612FBB29FF00FFF059 /* AppIconMoneroCom.icon */; };
+		8482AC642FBB29FF00FFF059 /* AppIconCakeLabs.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC632FBB29FF00FFF059 /* AppIconCakeLabs.icon */; };
+		8482AC662FBB29FF00FFF059 /* AppIconCakeOG.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC652FBB29FF00FFF059 /* AppIconCakeOG.icon */; };
+		8482AC682FBB29FF00FFF059 /* AppIconBetaTester.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC672FBB29FF00FFF059 /* AppIconBetaTester.icon */; };
+		8482AC6A2FBB29FF00FFF059 /* AppIconCakeEU.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC692FBB29FF00FFF059 /* AppIconCakeEU.icon */; };
+		8482AC6C2FBB29FF00FFF059 /* AppIconCakeUS.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC6B2FBB29FF00FFF059 /* AppIconCakeUS.icon */; };
+		8482AC6E2FBB29FF00FFF059 /* AppIconRetro.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC6D2FBB29FF00FFF059 /* AppIconRetro.icon */; };
+		8482AC702FBB29FF00FFF059 /* AppIconBitcoin.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC6F2FBB29FF00FFF059 /* AppIconBitcoin.icon */; };
+		8482AC722FBB29FF00FFF059 /* AppIconMonero.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC712FBB29FF00FFF059 /* AppIconMonero.icon */; };
+		8482AC742FBB29FF00FFF059 /* AppIconMoneroOG.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC732FBB29FF00FFF059 /* AppIconMoneroOG.icon */; };
+		8482AC762FBB29FF00FFF059 /* AppIconMonoNero.icon in Resources */ = {isa = PBXBuildFile; fileRef = 8482AC752FBB29FF00FFF059 /* AppIconMonoNero.icon */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -73,6 +84,17 @@
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		7D3364C03978A8A74B6D586E /* LnurlPay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LnurlPay.swift; path = "../.symlinks/plugins/breez_sdk/ios/bindings-swift/Sources/BreezSDK/Task/LnurlPay.swift"; sourceTree = "<group>"; };
 		8482AC512FBB29FF00FFF059 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		8482AC612FBB29FF00FFF059 /* AppIconMoneroCom.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconMoneroCom.icon; sourceTree = "<group>"; };
+		8482AC632FBB29FF00FFF059 /* AppIconCakeLabs.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconCakeLabs.icon; sourceTree = "<group>"; };
+		8482AC652FBB29FF00FFF059 /* AppIconCakeOG.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconCakeOG.icon; sourceTree = "<group>"; };
+		8482AC672FBB29FF00FFF059 /* AppIconBetaTester.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconBetaTester.icon; sourceTree = "<group>"; };
+		8482AC692FBB29FF00FFF059 /* AppIconCakeEU.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconCakeEU.icon; sourceTree = "<group>"; };
+		8482AC6B2FBB29FF00FFF059 /* AppIconCakeUS.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconCakeUS.icon; sourceTree = "<group>"; };
+		8482AC6D2FBB29FF00FFF059 /* AppIconRetro.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconRetro.icon; sourceTree = "<group>"; };
+		8482AC6F2FBB29FF00FFF059 /* AppIconBitcoin.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconBitcoin.icon; sourceTree = "<group>"; };
+		8482AC712FBB29FF00FFF059 /* AppIconMonero.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconMonero.icon; sourceTree = "<group>"; };
+		8482AC732FBB29FF00FFF059 /* AppIconMoneroOG.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconMoneroOG.icon; sourceTree = "<group>"; };
+		8482AC752FBB29FF00FFF059 /* AppIconMonoNero.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconMonoNero.icon; sourceTree = "<group>"; };
 		91C524F800843E0A3F17E004 /* ReceivePayment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReceivePayment.swift; path = "../.symlinks/plugins/breez_sdk/ios/bindings-swift/Sources/BreezSDK/Task/ReceivePayment.swift"; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
@@ -174,7 +196,26 @@
 				84389F1A05D5860790D82820 /* Pods */,
 				06957875428D0F5AAE053765 /* Frameworks */,
 				8482AC512FBB29FF00FFF059 /* AppIcon.icon */,
+				8482AC602FBB29FF00FFF059 /* AppIcons */,
 			);
+			sourceTree = "<group>";
+		};
+		8482AC602FBB29FF00FFF059 /* AppIcons */ = {
+			isa = PBXGroup;
+			children = (
+				8482AC612FBB29FF00FFF059 /* AppIconMoneroCom.icon */,
+				8482AC632FBB29FF00FFF059 /* AppIconCakeLabs.icon */,
+				8482AC652FBB29FF00FFF059 /* AppIconCakeOG.icon */,
+				8482AC672FBB29FF00FFF059 /* AppIconBetaTester.icon */,
+				8482AC692FBB29FF00FFF059 /* AppIconCakeEU.icon */,
+				8482AC6B2FBB29FF00FFF059 /* AppIconCakeUS.icon */,
+				8482AC6D2FBB29FF00FFF059 /* AppIconRetro.icon */,
+				8482AC6F2FBB29FF00FFF059 /* AppIconBitcoin.icon */,
+				8482AC712FBB29FF00FFF059 /* AppIconMonero.icon */,
+				8482AC732FBB29FF00FFF059 /* AppIconMoneroOG.icon */,
+				8482AC752FBB29FF00FFF059 /* AppIconMonoNero.icon */,
+			);
+			path = AppIcons;
 			sourceTree = "<group>";
 		};
 		97C146EF1CF9000F007C117D /* Products */ = {
@@ -301,6 +342,17 @@
 				F5EE19868D6F10D814BF73AD /* SDKNotificationService.swift in Resources */,
 				B6C6E59403ACDE44724C12F4 /* ServiceConfig.swift in Resources */,
 				8482AC522FBB29FF00FFF059 /* AppIcon.icon in Resources */,
+				8482AC622FBB29FF00FFF059 /* AppIconMoneroCom.icon in Resources */,
+				8482AC642FBB29FF00FFF059 /* AppIconCakeLabs.icon in Resources */,
+				8482AC662FBB29FF00FFF059 /* AppIconCakeOG.icon in Resources */,
+				8482AC682FBB29FF00FFF059 /* AppIconBetaTester.icon in Resources */,
+				8482AC6A2FBB29FF00FFF059 /* AppIconCakeEU.icon in Resources */,
+				8482AC6C2FBB29FF00FFF059 /* AppIconCakeUS.icon in Resources */,
+				8482AC6E2FBB29FF00FFF059 /* AppIconRetro.icon in Resources */,
+				8482AC702FBB29FF00FFF059 /* AppIconBitcoin.icon in Resources */,
+				8482AC722FBB29FF00FFF059 /* AppIconMonero.icon in Resources */,
+				8482AC742FBB29FF00FFF059 /* AppIconMoneroOG.icon in Resources */,
+				8482AC762FBB29FF00FFF059 /* AppIconMonoNero.icon in Resources */,
 				73138617307FA4F838D21D62 /* ServiceLogger.swift in Resources */,
 				495FEFF9B395392FED3425DE /* TaskProtocol.swift in Resources */,
 				A1B4A70C9CFA13AB71662216 /* LnurlPay.swift in Resources */,
@@ -493,6 +545,7 @@
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
 				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconMoneroCom AppIconCakeLabs AppIconCakeOG AppIconBetaTester AppIconCakeEU AppIconCakeUS AppIconRetro AppIconBitcoin AppIconMonero AppIconMoneroOG AppIconMonoNero";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
@@ -644,6 +697,7 @@
 			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
 			buildSettings = {
 				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconMoneroCom AppIconCakeLabs AppIconCakeOG AppIconBetaTester AppIconCakeEU AppIconCakeUS AppIconRetro AppIconBitcoin AppIconMonero AppIconMoneroOG AppIconMonoNero";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
@@ -688,6 +742,7 @@
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
 				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconMoneroCom AppIconCakeLabs AppIconCakeOG AppIconBetaTester AppIconCakeEU AppIconCakeUS AppIconRetro AppIconBitcoin AppIconMonero AppIconMoneroOG AppIconMonoNero";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;

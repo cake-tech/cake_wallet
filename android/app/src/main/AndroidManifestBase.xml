@@ -44,16 +44,17 @@
             android:foregroundServiceType="dataSync"
             android:exported="false" />
         <activity
-            android:name=".MainActivity"
+            android:name=".WalletActivity"
             android:launchMode="singleInstance"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
+            <!-- launch intent for notifications and quick actions, whichever app icon is active -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.INFO"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -143,6 +144,151 @@
                        android:resource="@xml/device_filter" />
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
+        <!-- default app icon, only forwards to .WalletActivity: disabling an activity's own launcher entry closes it -->
+        <!-- existing home screen icons point to this name -->
+        <activity
+            android:name=".MainActivity"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- app icon options, never remove or rename one: its users would lose their launcher entry -->
+        <activity-alias
+            android:name=".AppIconMoneroCom"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_monero_com"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconCakeLabs"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_cake_labs"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconCakeOG"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_cake_og"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconBetaTester"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_beta_tester"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconCakeEU"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_cake_eu"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconCakeUS"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_cake_us"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconRetro"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_retro"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconBitcoin"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_bitcoin"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconMonero"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_monero"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconMoneroOG"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_monero_og"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconMonoNero"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/app_icon_mono_nero"
+            android:targetActivity=".WalletActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity-alias>
         <meta-data
                 android:name="flutterEmbedding"
                 android:value="2" />
