@@ -1743,8 +1743,8 @@ void main() {
   });
 
   group("typed data with no view of its own", () {
-    test("warns only for the primary types that put funds at risk", () async {
-      const riskTypes = [
+    test("warns for every primary type it has no view of", () async {
+      const primaryTypes = [
         "Permit",
         "PermitSingle",
         "PermitBatch",
@@ -1763,8 +1763,20 @@ void main() {
         "HyperliquidTransaction:Withdraw",
         "HyperliquidTransaction:SendMultiSig",
         "HyperliquidTransaction:ConvertToMultiSigUser",
+        "HyperliquidTransaction:ApproveAgent",
+        "HyperliquidTransaction:ApproveBuilderFee",
+        "HyperliquidTransaction:UserSetAbstraction",
+        "HyperliquidTransaction:UsdClassTransfer",
+        "SafeTx",
+        "PackedUserOperation",
+        "Delegation",
+        "ForwardRequest",
+        "LimitOrder",
+        "Mail",
+        "Orders",
+        "order",
       ];
-      for (final primaryType in riskTypes) {
+      for (final primaryType in primaryTypes) {
         final decoded = await decode(singleField("uint8", 5, primaryType: primaryType));
         expect(
           decoded.warnings,
@@ -1772,24 +1784,9 @@ void main() {
           reason: primaryType,
         );
       }
-
-      const otherTypes = [
-        "Mail",
-        "Orders",
-        "order",
-        "HyperliquidTransaction:ApproveAgent",
-        "HyperliquidTransaction:ApproveBuilderFee",
-        "HyperliquidTransaction:UserSetAbstraction",
-        "HyperliquidTransaction:UsdClassTransfer",
-      ];
-      for (final primaryType in otherTypes) {
-        final decoded = await decode(singleField("uint8", 5, primaryType: primaryType));
-        expect(decoded.actionTitle, S.current.wc_action_sign_typed_data, reason: primaryType);
-        expect(decoded.warnings, isEmpty, reason: primaryType);
-      }
     });
 
-    test("a Hyperliquid action shows its fields and carries no warning", () async {
+    test("a Hyperliquid action shows its fields under the warning", () async {
       final decoded = await decode(hyperliquidApproveAgent());
       expect(decoded.actionTitle, S.current.wc_action_sign_typed_data);
       expect(decoded.actionSubtitle, "HyperliquidTransaction:ApproveAgent");
@@ -1803,7 +1800,7 @@ void main() {
         "agentName: ",
         "nonce: 1732600000000",
       ]);
-      expect(decoded.warnings, isEmpty);
+      expect(decoded.warnings, [S.current.wc_warning_typed_data_unrecognized]);
     });
 
     test("a Hyperliquid transfer or withdrawal shows its fields under the warning", () async {
@@ -1878,7 +1875,10 @@ void main() {
       ]);
 
       final cancel = await decode(authorization("CancelAuthorization"));
-      expect(cancel.warnings, [S.current.wc_warning_permit_review]);
+      expect(cancel.warnings, [
+        S.current.wc_warning_permit_review,
+        S.current.wc_warning_typed_data_unrecognized,
+      ]);
     });
 
     test("lists 200 fields and says how many more the raw data holds", () async {

@@ -43,27 +43,6 @@ class TypedDataDecoder {
     "validbefore",
   };
 
-  static const _riskPrimaryTypes = {
-    "Permit",
-    "PermitSingle",
-    "PermitBatch",
-    "PermitTransferFrom",
-    "PermitBatchTransferFrom",
-    "PermitWitnessTransferFrom",
-    "Order",
-    "OrderComponents",
-    "BulkOrder",
-    "TransferWithAuthorization",
-    "ReceiveWithAuthorization",
-    "MetaTransaction",
-    "HyperliquidTransaction:UsdSend",
-    "HyperliquidTransaction:SpotSend",
-    "HyperliquidTransaction:SendAsset",
-    "HyperliquidTransaction:Withdraw",
-    "HyperliquidTransaction:SendMultiSig",
-    "HyperliquidTransaction:ConvertToMultiSigUser",
-  };
-
   static const _maxListedTokens = 16;
 
   static const _maxGenericRows = 200;
@@ -538,7 +517,7 @@ class TypedDataDecoder {
       ],
       warnings: [
         if (isPermit || isAuthorization) S.current.wc_warning_permit_review,
-        if (_riskPrimaryTypes.contains(primaryType)) S.current.wc_warning_typed_data_unrecognized,
+        S.current.wc_warning_typed_data_unrecognized,
       ],
       rawFallback: typedData.signedJson,
     );
