@@ -16,6 +16,7 @@ import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_monero/api/account_list.dart';
+import 'package:cw_monero/api/wallet_group_seed.dart';
 import 'package:cw_monero/api/wallet_manager.dart' as monero_wallet_manager;
 import 'package:cw_monero/api/wallet_manager.dart';
 import 'package:cw_monero/bip39_seed.dart';
@@ -24,6 +25,7 @@ import 'package:cw_monero/monero_wallet.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:hive/hive.dart';
 import 'package:monero/monero.dart' as monero;
+import 'package:monero/src/monero.dart' as native;
 import 'package:polyseed/polyseed.dart';
 
 enum MoneroSeedType { polyseed, legacy, bip39 }
@@ -181,22 +183,16 @@ class MoneroWalletService extends WalletService<
     if (cachedWallet != null && cachedWallet.getPassword() != password) {
       throw MoneroWalletLoadingException();
     }
+    if (cachedWallet != null) return readWalletGroupSeed(cachedWallet);
+
+    // Preserve the legacy Android directory migration before opening a source.
+    if (walletFilesExist(path)) await repairOldAndroidWallet(name);
+
     // Do not use openWallet: it replaces the active native wallet and starts
-    // listeners and timers. A temporary handle belongs only to this read.
-    final wallet = cachedWallet ?? monero_wallet_manager.wmPtr.openWallet(
-      path: path,
-      password: password,
-    );
-    try {
-      if (wallet.status() != 0) throw MoneroWalletLoadingException();
-      // Only BIP39 Monero wallets are eligible for wallet groups. Never fall
-      // back to the derived legacy mnemonic, which is not the shared seed.
-      final seed = wallet.getCacheAttribute(key: 'cakewallet.seed.bip39');
-      if (seed.trim().isEmpty) throw MoneroWalletLoadingException();
-      return seed;
-    } finally {
-      if (cachedWallet == null) monero_wallet_manager.wmPtr.closeWallet(wallet, false);
-    }
+    // listeners and timers. Keep blocking open/read/close work off the UI isolate.
+    final managerAddress = monero_wallet_manager.wmPtr.ffiAddress();
+    return Isolate.run(() => readTemporaryWalletGroupSeed(
+          native.MoneroWalletManager(Pointer.fromAddress(managerAddress)), path, password));
   }
 
   @override
