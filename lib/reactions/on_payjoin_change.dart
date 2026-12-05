@@ -9,11 +9,16 @@ void startPayjoinConfigReaction(
   SettingsStore settingsStore,
   SharedPreferences sharedPreferences,
 ) {
-  reaction<bool>((_) => settingsStore.usePayjoin, (usePayjoin) {
+  void applyToCurrentWallet() {
     final wallet = appStore.wallet;
-    if (!usePayjoin || wallet == null) {
+    if (!settingsStore.usePayjoin || wallet == null) {
       return;
     }
     PayjoinServer.applyMailroomConfig(wallet, sharedPreferences);
-  });
+  }
+
+  reaction<bool>((_) => settingsStore.usePayjoin, (_) => applyToCurrentWallet());
+  // Wallet loading applies the list itself; a created or restored wallet
+  // only gets it here.
+  reaction((_) => appStore.wallet, (_) => applyToCurrentWallet());
 }

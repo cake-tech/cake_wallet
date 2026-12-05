@@ -22,6 +22,7 @@ import "package:cw_bitcoin/psbt/v0_deserialize.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/cake_hive.dart";
 import "package:cw_core/pathForWallet.dart";
+import "package:cw_core/payjoin_default_servers.dart";
 import "package:cw_core/payjoin_session.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:ledger_bitcoin/psbt.dart";
@@ -31,16 +32,8 @@ class PayjoinManager {
   PayjoinManager(this._payjoinStorage, this._wallet, {MailroomManager? mailroomManager})
       : _mailroomManager = mailroomManager ??
             MailroomManager(
-              relayUrls: const [
-                "https://pj.bobspacebkk.com",
-                "https://pj.pow.plan-b.foundation",
-                "https://payjoin.lab.vinteum.org",
-              ],
-              directoryUrls: const [
-                "https://pj.bobspacebkk.com",
-                "https://pj.pow.plan-b.foundation",
-                "https://payjoin.lab.vinteum.org",
-              ],
+              relayUrls: payjoinDefaultRelays,
+              directoryUrls: payjoinDefaultDirectories,
             );
 
   final PayjoinStorage _payjoinStorage;

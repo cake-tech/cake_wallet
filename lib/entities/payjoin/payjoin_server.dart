@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/entities/preferences_key.dart";
+import "package:cw_core/payjoin_default_servers.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:shared_preferences/shared_preferences.dart";
@@ -44,17 +45,9 @@ class PayjoinServer {
         "isDefault": isDefault,
       };
 
-  static const defaultRelays = [
-    "https://pj.bobspacebkk.com",
-    "https://pj.benalleng.com",
-    "https://ohttp.achow101.com",
-  ];
+  static const defaultRelays = payjoinDefaultRelays;
 
-  static const defaultDirectories = [
-    "https://pj.benalleng.com",
-    "https://payjo.in",
-    "https://lets.payjo.in",
-  ];
+  static const defaultDirectories = payjoinDefaultDirectories;
 
   static List<PayjoinServer> builtinRelays() => defaultRelays
       .map((u) => PayjoinServer(url: u, type: PayjoinServerType.relay, isDefault: true))
