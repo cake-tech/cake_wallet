@@ -32,13 +32,17 @@ class SystemProgramDecoder {
   const SystemProgramDecoder();
 
   static const advanceNonceAccountTag = 4;
-  static const nonceAuthorityPosition = 2;
+  static const _advanceNonceAccountCount = 3;
 
   static const _recipientPositions = {2: 1, 5: 1, 11: 2};
 
   static String formatSol(BigInt lamports) => formatFixed(lamports, 9);
 
-  SolDecodedInstruction? decode({required List<int> data, required List<String?> accounts}) {
+  SolDecodedInstruction? decode({
+    required List<int> data,
+    required List<String?> accounts,
+    String? nonceAuthority,
+  }) {
     final bytes = SolInstructionBytes(data);
     final instructionTag = bytes.u32Le(0);
     if (instructionTag == null) {
@@ -62,17 +66,14 @@ class SystemProgramDecoder {
     }
 
     if (instructionTag == advanceNonceAccountTag) {
-      if (accounts.length <= nonceAuthorityPosition) {
+      if (accounts.length < _advanceNonceAccountCount) {
         return null;
       }
       return SolDecodedInstruction(
         title: S.current.wc_action_advance_nonce,
         rows: [
           SolDecodedInstruction.accountRow(S.current.wc_nonce_account, accounts[0]),
-          SolDecodedInstruction.accountRow(
-            S.current.wc_nonce_authority,
-            accounts[nonceAuthorityPosition],
-          ),
+          SolDecodedInstruction.accountRow(S.current.wc_nonce_authority, nonceAuthority),
         ],
       );
     }

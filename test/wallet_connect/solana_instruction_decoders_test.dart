@@ -198,15 +198,22 @@ void main() {
       expect(decoder.decode(data: transferWithSeed, accounts: [source, wallet]), isNull);
     });
 
-    test("AdvanceNonceAccount names the nonce account and its authority", () {
+    test("AdvanceNonceAccount names the nonce account and the authority it holds", () {
       final decoded = decoder.decode(
         data: u32Le(4),
-        accounts: [nonceAccount, recentBlockhashesSysvar, authority],
+        accounts: [nonceAccount, recentBlockhashesSysvar, wallet],
+        nonceAuthority: authority,
       );
       expect(decoded!.title, S.current.wc_action_advance_nonce);
       expect(rowValue(decoded.rows, S.current.wc_nonce_account), nonceAccount);
       expect(rowValue(decoded.rows, S.current.wc_nonce_authority), authority);
       expect(decoded.rows, hasLength(2));
+
+      final unread = decoder.decode(
+        data: u32Le(4),
+        accounts: [nonceAccount, recentBlockhashesSysvar, wallet],
+      );
+      expect(rowValue(unread!.rows, S.current.wc_nonce_authority), S.current.wc_unresolved_account);
     });
 
     test("AdvanceNonceAccount that stops short of its authority account is not decoded", () {

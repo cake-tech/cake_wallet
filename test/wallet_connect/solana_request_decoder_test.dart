@@ -854,15 +854,40 @@ void main() {
   });
 
   group("signers and expiry", () {
-    TransactionInstruction advanceNonce({String authority = wallet}) =>
+    TransactionInstruction advanceNonce({String authority = wallet, String? otherSigner}) =>
         instruction(systemProgram, u32Le(4), [
           meta(nonceAccount, writable: true),
           meta(recentBlockhashesSysvar),
           meta(authority, signer: true),
+          if (otherSigner != null) meta(otherSigner, signer: true),
         ]);
 
+    Future<WCDecodedRequest> decodeWithNonceAuthority(
+      String authority,
+      List<TransactionInstruction> instructions,
+    ) {
+      solana = FakeSolanaNode(
+        latency: Duration.zero,
+        accounts: {
+          nonceAccount: [
+            ...u32Le(1),
+            ...u32Le(1),
+            ...SolAddress(authority).toBytes(),
+            ...List.filled(40, 0),
+          ],
+        },
+        token: null,
+      );
+      return SolanaRequestDecoder(
+        WalletOnlyAppStore(),
+      ).decodeTransaction({"transaction": encoded(instructions)}, walletAddress: wallet);
+    }
+
     test("a leading AdvanceNonceAccount is decoded and warns that nothing expires", () async {
-      final decoded = await decode([advanceNonce(), solTransfer(attacker, 50000000000)]);
+      final decoded = await decodeWithNonceAuthority(wallet, [
+        advanceNonce(),
+        solTransfer(attacker, 50000000000),
+      ]);
       expect(
         rowValue(decoded.rows, S.current.wc_instruction_n("1")),
         S.current.wc_action_advance_nonce,
@@ -873,7 +898,7 @@ void main() {
     });
 
     test("a durable nonce someone else controls warns that the wallet cannot cancel", () async {
-      final decoded = await decode([
+      final decoded = await decodeWithNonceAuthority(attacker, [
         advanceNonce(authority: attacker),
         solTransfer(dest, 50000000000),
       ]);
@@ -884,8 +909,29 @@ void main() {
       ]);
     });
 
+    test("the nonce authority is the one in the nonce account, not the third account", () async {
+      final decoded = await decodeWithNonceAuthority(attacker, [
+        advanceNonce(otherSigner: attacker),
+        solTransfer(dest, 50000000000),
+      ]);
+      expect(rowValue(decoded.rows, S.current.wc_nonce_authority), attacker);
+      expect(decoded.warnings, [
+        S.current.wc_warning_durable_nonce,
+        S.current.wc_warning_nonce_authority_not_you,
+      ]);
+    });
+
+    test("a nonce account that cannot be read is not taken to be the wallet's", () async {
+      final decoded = await decode([advanceNonce(), solTransfer(dest, 50000000000)]);
+      expect(rowValue(decoded.rows, S.current.wc_nonce_authority), S.current.wc_unresolved_account);
+      expect(decoded.warnings, [
+        S.current.wc_warning_durable_nonce,
+        S.current.wc_warning_nonce_authority_not_you,
+      ]);
+    });
+
     test("AdvanceNonceAccount later in the transaction does not make it durable", () async {
-      final decoded = await decode([
+      final decoded = await decodeWithNonceAuthority(attacker, [
         solTransfer(dest, 50000000000),
         advanceNonce(authority: attacker),
       ]);

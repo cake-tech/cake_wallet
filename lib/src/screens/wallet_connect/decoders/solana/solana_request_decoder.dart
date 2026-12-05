@@ -124,15 +124,16 @@ class SolanaRequestDecoder {
         warnings.add(S.current.wc_warning_unresolved_accounts);
       }
 
-      if (index == 0 &&
+      final isAdvanceNonce =
           programId == SolanaProgramIds.systemProgram &&
           SolInstructionBytes(compiled.data).u32Le(0) ==
-              SystemProgramDecoder.advanceNonceAccountTag) {
+              SystemProgramDecoder.advanceNonceAccountTag;
+      final nonceAuthority = isAdvanceNonce
+          ? await _nonceAuthority(accountAddresses.firstOrNull, lookups.fetcher)
+          : null;
+      if (index == 0 && isAdvanceNonce) {
         warnings.add(S.current.wc_warning_durable_nonce);
-        final authority = accountAddresses.elementAtOrNull(
-          SystemProgramDecoder.nonceAuthorityPosition,
-        );
-        if (authority != walletAddress) {
+        if (nonceAuthority != walletAddress) {
           warnings.add(S.current.wc_warning_nonce_authority_not_you);
         }
       }
@@ -145,6 +146,7 @@ class SolanaRequestDecoder {
               accountAddresses,
               walletAddress,
               lookups,
+              nonceAuthority: nonceAuthority,
             );
       if (decoded != null) {
         decodedTitle = decoded.title;
@@ -207,11 +209,16 @@ class SolanaRequestDecoder {
     List<int> data,
     List<String?> accounts,
     String walletAddress,
-    _RequestLookups lookups,
-  ) async {
+    _RequestLookups lookups, {
+    String? nonceAuthority,
+  }) async {
     try {
       if (programId == SolanaProgramIds.systemProgram) {
-        return const SystemProgramDecoder().decode(data: data, accounts: accounts);
+        return const SystemProgramDecoder().decode(
+          data: data,
+          accounts: accounts,
+          nonceAuthority: nonceAuthority,
+        );
       }
 
       if (SolanaProgramIds.isTokenProgram(programId)) {
@@ -234,6 +241,18 @@ class SolanaRequestDecoder {
       printV("SolanaRequestDecoder: $programId instruction decode failed: $e\n$s");
     }
     return null;
+  }
+
+  Future<String?> _nonceAuthority(String? nonceAccount, SolanaAccountFetcher fetcher) async {
+    if (nonceAccount == null) {
+      return null;
+    }
+
+    final data = (await fetcher.fetchAccountsData([nonceAccount]))?.firstOrNull;
+    if (data == null || data.length < 40 || SolInstructionBytes(data).u32Le(4) != 1) {
+      return null;
+    }
+    return SolAddress.uncheckBytes(data.sublist(8, 40)).address;
   }
 
   BigInt _feeLamports(SolanaTransaction transaction, List<String> accounts) {
