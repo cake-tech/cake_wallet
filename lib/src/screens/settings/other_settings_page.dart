@@ -178,6 +178,7 @@ class OtherSettingsPage extends BasePage {
                         onTap: () => onExportPJLog(context),
                       ),
                   ],
+                ],
                 "image_cache": [
                   ListItemRegularRow(
                   keyValue: "clear_image_cache",
