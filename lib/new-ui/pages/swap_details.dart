@@ -69,7 +69,7 @@ class _TradeDetailsModalState extends State<TradeDetailsModal> {
                 ModalTopBar(
                   title: S.of(context).transaction,
                   leadingIcon: const Icon(Icons.close),
-                  onLeadingPressed: Navigator.of(context).pop,
+                  onLeadingPressed: Navigator.of(context).maybePop,
                   leadingSemanticLabel: S.of(context).close,
                 ),
                 Expanded(
