@@ -78,7 +78,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 16,
+    version: 17,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -216,7 +216,7 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
       if(oldVersion <= 15) {
         await migrateTradeTableToNewSchema(db);
       }
-      if (oldVersion <= 15) {
+      if (oldVersion <= 16) {
         await _createPayjoinTables(db);
       }
     },
