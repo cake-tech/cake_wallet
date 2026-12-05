@@ -587,6 +587,27 @@ void main() {
       }
     });
 
+    test("keep the address book's P2WSH address off the old branch", () async {
+      final wallet = await _open(
+        _preV610(_bip86, types: const [SegwitAddresType.p2wpkh, SegwitAddresType.p2wsh]),
+      );
+
+      await wallet.walletAddresses.updateAddressesInBox();
+
+      final p2wsh = wallet.walletAddresses.addressesMap.entries
+          .singleWhere((entry) => entry.value.contains("P2WSH"))
+          .key;
+      final record = _record(wallet, p2wsh);
+      expect(record.isLegacyDerivation, isFalse);
+      expect(_addressAtPath(wallet.derivationPathFor(record), SegwitAddresType.p2wsh), p2wsh);
+    });
+
+    test("give a withdrawal to on-chain a standard BIP84 address", () async {
+      final ElectrumWallet wallet = await _open(_preV610(_bip86));
+
+      expect(wallet.walletAddresses.unusedSegwitAddress, _address("$_bip84/0", 0));
+    });
+
     test("are checked once: a record checked before isn't derived again", () async {
       final wallet = await _open([
         _saved(
@@ -1154,6 +1175,12 @@ void main() {
         final record = addresses.allAddresses.firstWhere((r) => r.address == entry.key);
         expect(entry.key, litecoinAddress("$_bip84Litecoin/0", record.index));
       }
+    });
+
+    test("a withdrawal to on-chain gets an address on Litecoin's path", () async {
+      final (addresses, _) = await openLitecoin(extra: [mwebRecord()]);
+
+      expect(addresses.unusedSegwitAddress, litecoinAddress("$_bip84Litecoin/0", 0));
     });
 
     group("send", () {

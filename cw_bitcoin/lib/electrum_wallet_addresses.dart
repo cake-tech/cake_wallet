@@ -352,6 +352,16 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     return _firstReceiveAddressForType(addrType);
   }
 
+  String? get unusedSegwitAddress => allAddresses
+      .firstWhereOrNull(
+        (record) =>
+            !record.isUsed &&
+            !record.isLegacyDerivation &&
+            record.type == SegwitAddresType.p2wpkh &&
+            record.accountIndex == currentAccountIndex,
+      )
+      ?.address;
+
   String _firstReceiveAddressForType(BitcoinAddressType addrType) {
     final hd = accounts.receiveHd(currentAccountIndex, addrType);
     if (hd == null) return "";
@@ -692,7 +702,10 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     }
 
     final lastP2wsh = _addresses.firstWhereOrNull(
-            (addressRecord) => _isUnusedReceiveAddressByType(addressRecord, SegwitAddresType.p2wsh));
+      (addressRecord) =>
+          _isUnusedReceiveAddressByType(addressRecord, SegwitAddresType.p2wsh) &&
+          !addressRecord.isLegacyDerivation,
+    );
     if (lastP2wsh != null) {
       if (lastP2wsh.address != activeAddress) {
         addressesMap[lastP2wsh.address] = 'P2WSH';
