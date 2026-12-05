@@ -1,7 +1,6 @@
 import 'package:cake_wallet/core/key_service.dart';
 import 'package:cake_wallet/core/wallet_loading_service.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
-import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _KeyService extends Mock implements KeyService {}
 class _WalletService extends Mock implements WalletService {}
-class _Wallet extends Mock implements WalletBase {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,14 +29,11 @@ void main() {
   });
 
   test('seed reuse does not migrate a Monero password with an unset migration flag', () async {
-    final wallet = _Wallet();
-    when(() => wallets.openWalletForSeed('source', 'password')).thenAnswer((_) async => wallet);
-    when(() => wallet.seed).thenReturn('original mnemonic');
+    when(() => wallets.getWalletGroupSeed('source', 'password'))
+        .thenAnswer((_) async => 'original mnemonic');
 
     expect(await loader.getWalletSeed(WalletType.monero, 'source', password: 'password'),
         'original mnemonic');
-    verify(() => wallet.seed).called(1);
-    verifyNoMoreInteractions(wallet);
     verifyNoMoreInteractions(keys);
     expect(preferences.getBool(PreferencesKey.moneroWalletUpdateV1Key('source')), isFalse);
     expect(preferences.getString(PreferencesKey.currentWalletName), 'current');
@@ -46,28 +41,25 @@ void main() {
 
   test('wrong password propagates without recovery, another wallet, or preference changes', () async {
     final error = StateError('Incorrect password');
-    when(() => wallets.openWalletForSeed('source', 'wrong')).thenThrow(error);
+    when(() => wallets.getWalletGroupSeed('source', 'wrong')).thenThrow(error);
     await expectLater(loader.getWalletSeed(WalletType.monero, 'source', password: 'wrong'),
         throwsA(same(error)));
-    verify(() => wallets.openWalletForSeed('source', 'wrong')).called(1);
+    verify(() => wallets.getWalletGroupSeed('source', 'wrong')).called(1);
     verifyNoMoreInteractions(wallets);
     verifyNoMoreInteractions(keys);
     expect(preferences.getString(PreferencesKey.currentWalletName), 'current');
   });
 
   test('retains stored-password loading on other platforms', () async {
-    final wallet = _Wallet();
     when(() => keys.getWalletPassword(walletName: 'source')).thenAnswer((_) async => 'stored');
-    when(() => wallets.openWalletForSeed('source', 'stored')).thenAnswer((_) async => wallet);
-    when(() => wallet.seed).thenReturn('original mnemonic');
+    when(() => wallets.getWalletGroupSeed('source', 'stored'))
+        .thenAnswer((_) async => 'original mnemonic');
     expect(await loader.getWalletSeed(WalletType.bitcoin, 'source'), 'original mnemonic');
   });
 
   for (final seed in <String?>[null, '', '   ']) {
     test('rejects missing seed: $seed', () async {
-      final wallet = _Wallet();
-      when(() => wallets.openWalletForSeed('source', 'password')).thenAnswer((_) async => wallet);
-      when(() => wallet.seed).thenReturn(seed);
+      when(() => wallets.getWalletGroupSeed('source', 'password')).thenAnswer((_) async => seed);
       await expectLater(loader.getWalletSeed(WalletType.monero, 'source', password: 'password'),
           throwsStateError);
     });

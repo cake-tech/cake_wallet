@@ -175,14 +175,28 @@ class MoneroWalletService extends WalletService<
   }
 
   @override
-  Future<MoneroWallet> openWalletForSeed(String name, String password) async {
+  Future<String> getWalletGroupSeed(String name, String password) async {
     final path = await pathForWallet(name: name, type: getType());
     final cachedWallet = monero_wallet_manager.openedWalletsByPath[path];
     if (cachedWallet != null && cachedWallet.getPassword() != password) {
       throw MoneroWalletLoadingException();
     }
-    // Skip the cache-restore/removal retries for password entry in the group wizard.
-    return openWallet(name, password, openWalletTry: OpenWalletTry.cacheRemoved);
+    // Do not use openWallet: it replaces the active native wallet and starts
+    // listeners and timers. A temporary handle belongs only to this read.
+    final wallet = cachedWallet ?? monero_wallet_manager.wmPtr.openWallet(
+      path: path,
+      password: password,
+    );
+    try {
+      if (wallet.status() != 0) throw MoneroWalletLoadingException();
+      // Only BIP39 Monero wallets are eligible for wallet groups. Never fall
+      // back to the derived legacy mnemonic, which is not the shared seed.
+      final seed = wallet.getCacheAttribute(key: 'cakewallet.seed.bip39');
+      if (seed.trim().isEmpty) throw MoneroWalletLoadingException();
+      return seed;
+    } finally {
+      if (cachedWallet == null) monero_wallet_manager.wmPtr.closeWallet(wallet, false);
+    }
   }
 
   @override

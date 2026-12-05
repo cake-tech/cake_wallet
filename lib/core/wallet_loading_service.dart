@@ -35,8 +35,7 @@ class WalletLoadingService {
   /// Seed reuse must not migrate passwords or fall back to a different wallet.
   Future<String> getWalletSeed(WalletType type, String name, {String? password}) async {
     final walletPassword = password ?? await keyService.getWalletPassword(walletName: name);
-    final wallet = await walletServiceFactory(type).openWalletForSeed(name, walletPassword);
-    final seed = wallet.seed;
+    final seed = await walletServiceFactory(type).getWalletGroupSeed(name, walletPassword);
     if (seed == null || seed.trim().isEmpty) {
       throw StateError('Unable to retrieve wallet seed');
     }
