@@ -26,7 +26,9 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/erc20_token.dart';
 import 'package:cw_core/spl_token.dart';
 import 'package:cw_core/transaction_info.dart';
+import "package:cw_core/tron_token.dart";
 import 'package:cw_core/wallet_type.dart';
+import "package:cw_core/zano_asset.dart";
 import 'package:mobx/mobx.dart';
 
 part 'balance_view_model.g.dart';
@@ -463,11 +465,11 @@ abstract class BalanceViewModelBase with Store {
   }
 
   String? getTokenAddressBasedOnWallet(CryptoCurrency asset) {
-    if (wallet.type == WalletType.tron) {
+    if (wallet.type == WalletType.tron && asset is TronToken) {
       return tron!.getTokenAddress(asset);
     }
 
-    if (wallet.type == WalletType.solana) {
+    if (wallet.type == WalletType.solana && asset is SPLToken) {
       return solana!.getTokenAddress(asset);
     }
 
@@ -475,7 +477,7 @@ abstract class BalanceViewModelBase with Store {
       return evm!.getTokenAddress(asset);
     }
 
-    if (wallet.type == WalletType.zano) {
+    if (wallet.type == WalletType.zano && asset is ZanoAsset) {
       return zano!.getZanoAssetAddress(asset);
     }
 

@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       shard:
-        description: "e.g. 2/3 (empty = single run)"
+        description: "e.g. 2/3 (empty = 3-way parallel shards 1/3..3/3, or 1/1 when grep is set)"
         type: string
         default: ""
       qa_ref:
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: [self-hosted, cake-m5-ultra]
+    runs-on: [self-hosted, macOS, ARM64, cake-m5-ultra]
     # REPORT-ONLY, permanently until Seth says otherwise.
     continue-on-error: true
     timeout-minutes: 90
@@ -86,14 +86,32 @@ jobs:
 
   e2e:
     needs: build
-    # build is report-only, so it "succeeds" even when it fails: run only when it handed over an app.
     if: needs.build.outputs.built == 'true'
-    runs-on: [self-hosted, cake-m4-qa]
+    runs-on: [self-hosted, macOS, ARM64, cake-ios-qa]
     environment: qa
-    # REPORT-ONLY, permanently until Seth says otherwise.
     continue-on-error: true
-    timeout-minutes: 180
+    timeout-minutes: 230
     steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
       - name: Checkout the QA project (cake-qa, via deploy key)
         uses: actions/checkout@v4
         with:
@@ -136,7 +154,10 @@ jobs:
           available || xcodebuild -downloadPlatform iOS
           available
 
-      - name: Boot the simulator and install
+      - name: Boot simulators and install
+        env:
+          SHARD: ${{ inputs.shard }}
+          GREP: ${{ inputs.grep }}
         run: |
           set -euo pipefail
           read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
@@ -148,10 +169,33 @@ jobs:
           pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
           print(rt['identifier'], pick['identifier'])")
           echo "runtime=$RUNTIME device=$DEVICE_TYPE"
-          UDID=$(xcrun simctl create qa-e2e "$DEVICE_TYPE" "$RUNTIME")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" app/Runner.app
+          if [ -n "$SHARD" ]; then
+            SHARDS=("$SHARD")
+          elif [ -n "$GREP" ]; then
+            SHARDS=("1/1")
+          else
+            SHARDS=("1/3" "2/3" "3/3")
+          fi
+          : > "$RUNNER_TEMP/sim-udids.txt"
+          : > "$RUNNER_TEMP/sim-shards.txt"
+          UDIDS=()
+          for idx in "${!SHARDS[@]}"; do
+            i=$((idx + 1))
+            u=$(xcrun simctl create "qa-e2e-$i" "$DEVICE_TYPE" "$RUNTIME")
+            echo "$u" >> "$RUNNER_TEMP/sim-udids.txt"
+            echo "${SHARDS[$idx]}" >> "$RUNNER_TEMP/sim-shards.txt"
+            UDIDS+=("$u")
+          done
+          BOOT_PIDS=()
+          for u in "${UDIDS[@]}"; do
+            xcrun simctl boot "$u" >/dev/null 2>&1 || true
+            xcrun simctl bootstatus "$u" -b &
+            BOOT_PIDS+=($!)
+          done
+          for pid in "${BOOT_PIDS[@]}"; do wait "$pid"; done
+          for u in "${UDIDS[@]}"; do
+            xcrun simctl install "$u" app/Runner.app
+          done
 
       - name: Run the no-funds slice
         working-directory: cake-qa
@@ -162,52 +206,171 @@ jobs:
           E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
           E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
-          CW_IOS_DEVICE: qa-e2e
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
           CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
           SUITE: ${{ inputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
-          SHARD: ${{ inputs.shard }}
         run: |
           set -euo pipefail
           nohup node tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
           sleep 2
-          ARGS=(--target sim --reporter "list,junit,markdown")
-          if [ -n "$SHARD" ]; then ARGS+=(--shard "$SHARD"); fi
-          if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
-          # node directly, not npx: npm rewrites its process title and on macOS the overflow
-          # exposes the job's environment (the wallet seeds) to `ps`.
-          node node_modules/.bin/e2e run "$SUITE" "${ARGS[@]}"
+          UDIDS=()
+          while IFS= read -r u; do [ -n "$u" ] && UDIDS+=("$u"); done < "$RUNNER_TEMP/sim-udids.txt"
+          SHARDS=()
+          while IFS= read -r s; do [ -n "$s" ] && SHARDS+=("$s"); done < "$RUNNER_TEMP/sim-shards.txt"
+          PIDS=()
+          for idx in "${!SHARDS[@]}"; do
+            i=$((idx + 1))
+            [ "$i" -gt 1 ] && sleep 5
+            S="${SHARDS[$idx]}"
+            U="${UDIDS[$idx]}"
+            ARGS=(--target sim --reporter "list,junit,markdown" --output ".e2e-shard-$i" --shard "$S")
+            if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
+            (
+              CW_IOS_DEVICE="$U" \
+              UDID="$U" \
+              CW_IOS_SESSION="qa-e2e-$i" \
+              SHADOW_OUT_ROOT=".e2e-shard-$i" \
+              node node_modules/.bin/e2e run "$SUITE" "${ARGS[@]}" > "$RUNNER_TEMP/shard-$i.log" 2>&1
+            ) &
+            PIDS+=($!)
+          done
+          RC=0
+          for idx in "${!PIDS[@]}"; do
+            i=$((idx + 1))
+            set +e
+            wait "${PIDS[$idx]}"
+            st=$?
+            set -e
+            echo "::group::Shard $i (${SHARDS[$idx]}) exit=$st"
+            cat "$RUNNER_TEMP/shard-$i.log" 2>/dev/null || true
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then RC=1; fi
+          done
+          exit "$RC"
+
+      - name: Clean up simulators
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/sim-udids.txt" ] || exit 0
+          while IFS= read -r u; do
+            [ -n "$u" ] || continue
+            xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
+            xcrun simctl delete "$u" >/dev/null 2>&1 || true
+          done < "$RUNNER_TEMP/sim-udids.txt"
+
+      - name: Merge shard results
+        if: always()
+        run: |
+          [ -d cake-qa ] || exit 0
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const root = 'cake-qa';
+          const outDir = path.join(root, '.e2e');
+          const shardsRaw = fs.existsSync(path.join(process.env.RUNNER_TEMP || '', 'sim-shards.txt'))
+            ? fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'sim-shards.txt'), 'utf8').trim().split('\n').filter(Boolean)
+            : [];
+          const existing = fs.readdirSync(root)
+            .filter((d) => /^\.e2e-shard-\d+$/.test(d))
+            .sort((a, b) => Number(a.split('-').pop()) - Number(b.split('-').pop()));
+          const count = Math.max(shardsRaw.length, existing.length);
+          if (!count) process.exit(0);
+          fs.mkdirSync(outDir, { recursive: true });
+          let totalPassed = 0;
+          let totalFailed = 0;
+          let missing = 0;
+          const sections = [];
+          const suites = [];
+          for (let idx = 1; idx <= count; idx += 1) {
+            const label = shardsRaw[idx - 1] || String(idx);
+            const src = path.join(root, `.e2e-shard-${idx}`);
+            const mdPath = path.join(src, 'summary.md');
+            if (fs.existsSync(mdPath)) {
+              const md = fs.readFileSync(mdPath, 'utf8');
+              const first = md.split('\n')[0] || '';
+              const p = first.match(/(\d+)\s+passed/);
+              const f = first.match(/(\d+)\s+failed/);
+              if (p) totalPassed += Number(p[1]);
+              if (f) totalFailed += Number(f[1]);
+              const lines = md.split('<details>')[0].trim().split('\n').slice(0, 6).join('\n').replace(/^#+\s*/, '').trim();
+              sections.push(`**Shard ${label}**: ${lines}`);
+            } else {
+              missing += 1;
+              sections.push(`**Shard ${label}**: _summary.md missing_`);
+            }
+            const junitPath = path.join(src, 'junit.xml');
+            if (fs.existsSync(junitPath)) {
+              const xml = fs.readFileSync(junitPath, 'utf8').replace(/<\?xml[^>]*\?>/g, '').trim();
+              const inner = xml.replace(/^<testsuites\b[^>]*>/, '').replace(/<\/testsuites>\s*$/, '').trim();
+              if (inner) suites.push(inner);
+            }
+            const dstShard = path.join(outDir, 'shards', `shard-${idx}`);
+            for (const entry of ['report.json', 'junit.xml', 'results', 'artifacts']) {
+              const p = path.join(src, entry);
+              if (fs.existsSync(p)) {
+                fs.mkdirSync(dstShard, { recursive: true });
+                fs.cpSync(p, path.join(dstShard, entry), { recursive: true });
+              }
+            }
+          }
+          const icon = totalFailed > 0 || missing > 0 ? '🔴' : '🟢';
+          const counts = [];
+          if (totalFailed > 0) counts.push(`${totalFailed} failed`);
+          if (totalPassed > 0) counts.push(`${totalPassed} passed`);
+          if (missing > 0) counts.push(`${missing} shard(s) missing`);
+          const headline = counts.length ? `### ${icon} e2e: ${counts.join(', ')}` : `### ${icon} e2e: no results`;
+          fs.writeFileSync(path.join(outDir, 'summary.md'), `${headline}\n\n${sections.join('\n\n')}\n`);
+          if (suites.length) {
+            fs.writeFileSync(path.join(outDir, 'junit.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n${suites.join('\n')}\n</testsuites>\n`);
+          }
+          NODE
 
       - name: Redact seed-like word runs from the results
         id: redact
         if: always()
-        run: node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+        run: |
+          if [ -d cake-qa/.e2e ]; then
+            node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+          fi
 
       - name: Upload results
         if: always() && steps.redact.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results-ios
-          path: |
-            cake-qa/.e2e/junit.xml
-            cake-qa/.e2e/summary.md
+          path: cake-qa/.e2e/summary.md
+          include-hidden-files: true
           if-no-files-found: warn
 
       - name: Encrypt the agent trace and screenshots
         if: always() && steps.redact.outcome == 'success'
-        working-directory: cake-qa/.e2e
         env:
-          QA_ARTIFACT_PASSPHRASE: ${{ secrets.QA_ARTIFACT_PASSPHRASE }}
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
         run: |
-          [ -n "$QA_ARTIFACT_PASSPHRASE" ] || exit 0
-          FILES=$(ls -d report.json artifacts 2>/dev/null || true)
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d cake-qa/.e2e ] || exit 0
+          cd cake-qa/.e2e
+          FILES=$(ls -d report.json junit.xml results artifacts shards 2>/dev/null || true)
           [ -n "$FILES" ] || exit 0
-          tar czf - $FILES | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:QA_ARTIFACT_PASSPHRASE -out "$RUNNER_TEMP/e2e-trace-ios.tgz.enc"
+          command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-trace-ios.tgz.gpg"
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-trace-ios
-          path: ${{ runner.temp }}/e2e-trace-ios.tgz.enc
+          path: ${{ runner.temp }}/e2e-trace-ios.tgz.gpg
           if-no-files-found: ignore
