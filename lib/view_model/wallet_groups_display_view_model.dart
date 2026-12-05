@@ -55,25 +55,20 @@ abstract class WalletGroupsDisplayViewModelBase with Store {
     return singleWalletsList.isEmpty && multiWalletGroups.isEmpty;
   }
 
+  WalletInfo? get selectedWallet => selectedWalletGroup?.wallets.first ?? selectedSingleWallet;
+
   @action
-  Future<String?> getSelectedWalletMnemonic() async {
-    WalletListItem walletToUse;
-
-    bool isGroupSelected = selectedWalletGroup != null;
-
-    if (isGroupSelected) {
-      walletToUse = convertWalletInfoToWalletListItem(selectedWalletGroup!.wallets.first);
-    } else {
-      walletToUse = convertWalletInfoToWalletListItem(selectedSingleWallet!);
-    }
+  Future<String?> getSelectedWalletMnemonic({String? password}) async {
+    final walletToUse = selectedWallet;
+    if (walletToUse == null) return null;
 
     try {
       isFetchingMnemonic = true;
       final wallet = await _walletLoadingService.load(
         walletToUse.type,
         walletToUse.name,
+        password: password,
       );
-
       return wallet.seed;
     } catch (e) {
       return null;
