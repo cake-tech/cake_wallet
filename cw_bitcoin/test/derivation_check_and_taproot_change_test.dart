@@ -9,6 +9,7 @@ import "package:cw_bitcoin/bitcoin_transaction_credentials.dart";
 import "package:cw_bitcoin/bitcoin_transaction_priority.dart";
 import "package:cw_bitcoin/bitcoin_unspent.dart";
 import "package:cw_bitcoin/bitcoin_wallet.dart";
+import "package:cw_bitcoin/electrum.dart" show ElectrumClient;
 import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_transaction_info.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
@@ -285,6 +286,20 @@ class _Coin {
   final BtcTransaction parent;
 
   String get hash => parent.txId();
+}
+
+/// A server that only knows the parent transactions of [coins], which an unsigned PSBT carries.
+class _ParentsServer extends ElectrumClient {
+  _ParentsServer(this.coins);
+
+  final List<_Coin> coins;
+  final requested = <String>[];
+
+  @override
+  Future<String> getTransactionHex({required String hash}) async {
+    requested.add(hash);
+    return coins.firstWhere((coin) => coin.hash == hash).parent.toHex();
+  }
 }
 
 void _fund(ElectrumWallet wallet, List<_Coin> coins) {
@@ -897,6 +912,68 @@ void main() {
       expect(_expectValidSignatures(pending, coins).toSet(), coins.toSet());
       expect(_indexOn("$_electrum/1", _changeOf(pending), SegwitAddresType.p2tr), isNotNull);
     });
+
+    for (final signer in [
+      HardwareWalletType.cupcake,
+      HardwareWalletType.coldcard,
+      HardwareWalletType.keystone,
+      HardwareWalletType.seedsigner,
+    ]) {
+      Set<String> spentBy(PendingBitcoinTransaction pending) =>
+          {for (final utxo in pending.utxos) utxo.utxo.txHash};
+
+      test("${signer.label}: send max over a coin of every address type builds the unsigned PSBT",
+          () async {
+        final wallet = await _open([], path: _bip84, hardwareWalletType: signer);
+        final coins = [
+          for (final type in [
+            SegwitAddresType.p2wpkh,
+            P2pkhAddressType.p2pkh,
+            P2shAddressType.p2wpkhInP2sh,
+            SegwitAddresType.p2tr,
+            SegwitAddresType.p2wsh,
+          ])
+            for (final branch in [0, 1]) _Coin(_address("$_bip84/$branch", 0, type), 50000),
+        ];
+        _fund(wallet, coins);
+        wallet.electrumClient = _ParentsServer(coins);
+
+        final pending = await _send(wallet);
+
+        expect(pending.isViewOnly, isTrue);
+        expect(pending.unsignedPsbt, isNotNull);
+        expect(spentBy(pending), {for (final coin in coins) coin.hash});
+      });
+
+      test("${signer.label}: a coin its xpub doesn't derive stops the send before the PSBT",
+          () async {
+        final wallet = await _open(
+          [_saved(_foreignAddress, index: 40, isHidden: false)],
+          path: _bip84,
+          hardwareWalletType: signer,
+        );
+        final coins = [
+          _Coin(_address("$_bip84/0", 0), 50000),
+          _Coin(_address("$_bip84/1", 0), 30000),
+        ];
+        final foreign = _Coin(_foreignAddress, 20000);
+        _fund(wallet, [...coins, foreign]);
+        final server = _ParentsServer([...coins, foreign]);
+        wallet.electrumClient = server;
+
+        await expectLater(
+          _send(wallet),
+          throwsA(
+            isA<BitcoinTransactionInputKeyMismatchException>()
+                .having((e) => e.addresses, "addresses", [_foreignAddress]),
+          ),
+        );
+        expect(server.requested, isEmpty);
+
+        _unspent(wallet, foreign).isSending = false;
+        expect(spentBy(await _send(wallet)), {for (final coin in coins) coin.hash});
+      });
+    }
   });
 
   group("replace by fee", () {
