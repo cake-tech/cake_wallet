@@ -86,7 +86,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     CryptoCurrency.btt,
     CryptoCurrency.bttc,
     CryptoCurrency.firo,
-    CryptoCurrency.usdt,
+    CryptoCurrency.usdtOmni,
     CryptoCurrency.hbar,
     CryptoCurrency.sc,
     CryptoCurrency.usdcsol,
@@ -152,6 +152,45 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     CryptoCurrency.usdcArb,
     CryptoCurrency.usdtArb,
     CryptoCurrency.robEth,
+    CryptoCurrency.usdeEth,
+    CryptoCurrency.usdeSol,
+    CryptoCurrency.usdsEth,
+    CryptoCurrency.usdsSol,
+    CryptoCurrency.usd1Bsc,
+    CryptoCurrency.usd1Eth,
+    CryptoCurrency.usd1Sol,
+    CryptoCurrency.usd1Trx,
+    CryptoCurrency.usdgSol,
+    CryptoCurrency.usdgEth,
+    CryptoCurrency.pyusdEth,
+    CryptoCurrency.pyusdSol,
+    CryptoCurrency.rlusdEth,
+    CryptoCurrency.usddTrx,
+    CryptoCurrency.eurcEth,
+    CryptoCurrency.eurcBase,
+    CryptoCurrency.eurcSol,
+    CryptoCurrency.usdtPlasma,
+    CryptoCurrency.usdtApt,
+    CryptoCurrency.usdtTon,
+    CryptoCurrency.usdtAvax,
+    CryptoCurrency.usdtOp,
+    CryptoCurrency.usdtKaia,
+    CryptoCurrency.usdtXlayer,
+    CryptoCurrency.usdtCelo,
+    CryptoCurrency.usdtMon,
+    CryptoCurrency.usdtNear,
+    CryptoCurrency.usdcArc,
+    CryptoCurrency.usdcAvax,
+    CryptoCurrency.usdcApt,
+    CryptoCurrency.usdcSui,
+    CryptoCurrency.usdcMon,
+    CryptoCurrency.usdcOp,
+    CryptoCurrency.usdcAlgo,
+    CryptoCurrency.usdeTon,
+    CryptoCurrency.usd1Apt,
+    CryptoCurrency.rlusdXrp,
+    CryptoCurrency.usddEth,
+    CryptoCurrency.usdcXlm,
   ];
 
   static const havenCurrencies = [
@@ -276,14 +315,14 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       decimals: 6,
       flatIconPath: "assets/new-ui/balance_card_icons/tron.svg",
       chainIconPath: "assets/new-ui/chain_badges/tron.svg");
-  static const usdt = CryptoCurrency(
+  static const usdtOmni = CryptoCurrency(
       title: 'USDT',
       tag: 'OMNI',
       fullName: 'Tether',
       raw: 12,
       name: 'usdt',
       iconPath: 'assets/new-ui/crypto_full_icons/usdt.svg',
-      decimals: 6,
+      decimals: 8,
       groups: const {CurrencyGroups.stablecoin});
   static const usdterc20 = CryptoCurrency(
       title: 'USDT',
@@ -360,7 +399,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 31,
       name: 'avaxc',
       iconPath: 'assets/new-ui/crypto_full_icons/avax.svg',
-      decimals: 9);
+      decimals: 18);
   static const btt = CryptoCurrency(
       title: 'BTT',
       tag: 'ETH',
@@ -411,7 +450,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 38,
       name: 'sc',
       iconPath: 'assets/images/sc_icon.png',
-      decimals: 16);
+      decimals: 24);
   static const sol = CryptoCurrency(
       title: 'SOL',
       fullName: 'Solana',
@@ -468,7 +507,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 45,
       name: 'xvg',
       iconPath: 'assets/images/xvg_icon.png',
-      decimals: 8);
+      decimals: 6);
 
   static const usdcpoly = CryptoCurrency(
       title: 'USDC',
@@ -560,7 +599,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 57,
       name: 'rune',
       iconPath: 'assets/images/rune_icon.png',
-      decimals: 18);
+      decimals: 8);
   static const rvn = CryptoCurrency(
       title: 'RVN',
       fullName: 'Ravencoin',
@@ -589,7 +628,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 61,
       name: 'stx',
       iconPath: 'assets/images/stx_icon.png',
-      decimals: 8);
+      decimals: 6);
   static const btcln = CryptoCurrency(
       title: 'BTC',
       tag: 'LN',
@@ -861,7 +900,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       raw: 95,
       name: 'ton',
       iconPath: 'assets/new-ui/crypto_full_icons/ton.svg',
-      decimals: 8,
+      decimals: 9,
       memoLabelType: MemoLabelType.memo,
   );
   static const zano = CryptoCurrency(
@@ -1003,6 +1042,401 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       decimals: 18,
       flatIconPath: "assets/new-ui/balance_card_icons/robinhood.svg",
       chainIconPath: "assets/new-ui/chain_badges/robinhood.svg");
+  static const usdeEth = CryptoCurrency(
+    title: "USDE",
+    tag: "ETH",
+    fullName: "Ethena USDE",
+    raw: 112,
+    name: "usdeeth",
+    iconPath: "assets/new-ui/crypto_full_icons/usde.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdeSol = CryptoCurrency(
+    title: "USDE",
+    tag: "SOL",
+    fullName: "Ethena USDE",
+    raw: 113,
+    name: "usdesol",
+    iconPath: "assets/new-ui/crypto_full_icons/usde.svg",
+    decimals: 9,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdsEth = CryptoCurrency(
+    title: "USDS",
+    tag: "ETH",
+    fullName: "Sky Dollar",
+    raw: 114,
+    name: "usdseth",
+    iconPath: "assets/new-ui/crypto_full_icons/usds.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdsSol = CryptoCurrency(
+    title: "USDS",
+    tag: "SOL",
+    fullName: "Sky Dollar",
+    raw: 115,
+    name: "usdssol",
+    iconPath: "assets/new-ui/crypto_full_icons/usds.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usd1Bsc = CryptoCurrency(
+    title: "USD1",
+    tag: "BSC",
+    fullName: "World Liberty Financial USD",
+    raw: 116,
+    name: "usd1bsc",
+    iconPath: "assets/new-ui/crypto_full_icons/usd1.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usd1Eth = CryptoCurrency(
+    title: "USD1",
+    tag: "ETH",
+    fullName: "World Liberty Financial USD",
+    raw: 117,
+    name: "usd1eth",
+    iconPath: "assets/new-ui/crypto_full_icons/usd1.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usd1Sol = CryptoCurrency(
+    title: "USD1",
+    tag: "SOL",
+    fullName: "World Liberty Financial USD",
+    raw: 118,
+    name: "usd1sol",
+    iconPath: "assets/new-ui/crypto_full_icons/usd1.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usd1Trx = CryptoCurrency(
+    title: "USD1",
+    tag: "TRX",
+    fullName: "World Liberty Financial USD",
+    raw: 119,
+    name: "usd1trx",
+    iconPath: "assets/new-ui/crypto_full_icons/usd1.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdgSol = CryptoCurrency(
+    title: "USDG",
+    tag: "SOL",
+    fullName: "Global Dollar",
+    raw: 120,
+    name: "usdgsol",
+    iconPath: "assets/new-ui/crypto_full_icons/usdg.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdgEth = CryptoCurrency(
+    title: "USDG",
+    tag: "ETH",
+    fullName: "Global Dollar",
+    raw: 121,
+    name: "usdgeth",
+    iconPath: "assets/new-ui/crypto_full_icons/usdg.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const pyusdEth = CryptoCurrency(
+    title: "PYUSD",
+    tag: "ETH",
+    fullName: "PayPal USD",
+    raw: 122,
+    name: "pyusdeth",
+    iconPath: "assets/new-ui/crypto_full_icons/pyusd.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const pyusdSol = CryptoCurrency(
+    title: "PYUSD",
+    tag: "SOL",
+    fullName: "PayPal USD",
+    raw: 123,
+    name: "pyusdsol",
+    iconPath: "assets/new-ui/crypto_full_icons/pyusd.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const rlusdEth = CryptoCurrency(
+    title: "RLUSD",
+    tag: "ETH",
+    fullName: "Ripple USD",
+    raw: 124,
+    name: "rlusdeth",
+    iconPath: "assets/new-ui/crypto_full_icons/rlusd.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usddTrx = CryptoCurrency(
+    title: "USDD",
+    tag: "TRX",
+    fullName: "USDD",
+    raw: 125,
+    name: "usddtrx",
+    iconPath: "assets/new-ui/crypto_full_icons/usdd.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const eurcEth = CryptoCurrency(
+    title: "EURC",
+    tag: "ETH",
+    fullName: "EURC",
+    raw: 126,
+    name: "eurceth",
+    iconPath: "assets/new-ui/crypto_full_icons/eurc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const eurcBase = CryptoCurrency(
+    title: "EURC",
+    tag: "BASE",
+    fullName: "EURC",
+    raw: 127,
+    name: "eurcbase",
+    iconPath: "assets/new-ui/crypto_full_icons/eurc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const eurcSol = CryptoCurrency(
+    title: "EURC",
+    tag: "SOL",
+    fullName: "EURC",
+    raw: 128,
+    name: "eurcsol",
+    iconPath: "assets/new-ui/crypto_full_icons/eurc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtPlasma = CryptoCurrency(
+    title: "USDT",
+    tag: "PLASMA",
+    fullName: "Tether",
+    raw: 129,
+    name: "usdtplasma",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtApt = CryptoCurrency(
+    title: "USDT",
+    tag: "APT",
+    fullName: "Tether",
+    raw: 130,
+    name: "usdtapt",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtTon = CryptoCurrency(
+    title: "USDT",
+    tag: "TON",
+    fullName: "Tether",
+    raw: 131,
+    name: "usdtton",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+    memoLabelType: MemoLabelType.memo,
+  );
+  static const usdtAvax = CryptoCurrency(
+    title: "USDT",
+    tag: "AVAXC",
+    fullName: "Tether",
+    raw: 132,
+    name: "usdtavax",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtOp = CryptoCurrency(
+    title: "USDT",
+    tag: "OP",
+    fullName: "Tether",
+    raw: 133,
+    name: "usdtop",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtKaia = CryptoCurrency(
+    title: "USDT",
+    tag: "KAIA",
+    fullName: "Tether",
+    raw: 150,
+    name: "usdtkaia",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtXlayer = CryptoCurrency(
+    title: "USDT",
+    tag: "XLAYER",
+    fullName: "Tether",
+    raw: 134,
+    name: "usdtxlayer",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtCelo = CryptoCurrency(
+    title: "USDT",
+    tag: "CELO",
+    fullName: "Tether",
+    raw: 135,
+    name: "usdtcelo",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtMon = CryptoCurrency(
+    title: "USDT",
+    tag: "MON",
+    fullName: "Tether",
+    raw: 136,
+    name: "usdtmon",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdtNear = CryptoCurrency(
+    title: "USDT",
+    tag: "NEAR",
+    fullName: "Tether",
+    raw: 137,
+    name: "usdtnear",
+    iconPath: "assets/new-ui/crypto_full_icons/usdt.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcArc = CryptoCurrency(
+    title: "USDC",
+    tag: "ARC",
+    fullName: "USDC",
+    raw: 138,
+    name: "usdcarc",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcAvax = CryptoCurrency(
+    title: "USDC",
+    tag: "AVAXC",
+    fullName: "USDC",
+    raw: 139,
+    name: "usdcavax",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcApt = CryptoCurrency(
+    title: "USDC",
+    tag: "APT",
+    fullName: "USDC",
+    raw: 140,
+    name: "usdcapt",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcSui = CryptoCurrency(
+    title: "USDC",
+    tag: "SUI",
+    fullName: "USDC",
+    raw: 141,
+    name: "usdcsui",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcMon = CryptoCurrency(
+    title: "USDC",
+    tag: "MON",
+    fullName: "USDC",
+    raw: 142,
+    name: "usdcmon",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcOp = CryptoCurrency(
+    title: "USDC",
+    tag: "OP",
+    fullName: "USDC",
+    raw: 143,
+    name: "usdcop",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcAlgo = CryptoCurrency(
+    title: "USDC",
+    tag: "ALGO",
+    fullName: "USDC",
+    raw: 144,
+    name: "usdcalgo",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdeTon = CryptoCurrency(
+    title: "USDE",
+    tag: "TON",
+    fullName: "Ethena USDE",
+    raw: 145,
+    name: "usdeton",
+    iconPath: "assets/new-ui/crypto_full_icons/usde.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+    memoLabelType: MemoLabelType.memo,
+  );
+  static const usd1Apt = CryptoCurrency(
+    title: "USD1",
+    tag: "APT",
+    fullName: "World Liberty Financial USD",
+    raw: 146,
+    name: "usd1apt",
+    iconPath: "assets/new-ui/crypto_full_icons/usd1.svg",
+    decimals: 6,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  // XRPL issued currencies have no decimals field; 15 matches XOSwap's listing
+  static const rlusdXrp = CryptoCurrency(
+    title: "RLUSD",
+    tag: "XRP",
+    fullName: "Ripple USD",
+    raw: 147,
+    name: "rlusdxrp",
+    iconPath: "assets/new-ui/crypto_full_icons/rlusd.svg",
+    decimals: 15,
+    groups: {CurrencyGroups.stablecoin},
+    memoLabelType: MemoLabelType.destinationTag,
+  );
+  static const usddEth = CryptoCurrency(
+    title: "USDD",
+    tag: "ETH",
+    fullName: "USDD",
+    raw: 148,
+    name: "usddeth",
+    iconPath: "assets/new-ui/crypto_full_icons/usdd.svg",
+    decimals: 18,
+    groups: {CurrencyGroups.stablecoin},
+  );
+  static const usdcXlm = CryptoCurrency(
+    title: "USDC",
+    tag: "XLM",
+    fullName: "USDC",
+    raw: 149,
+    name: "usdcxlm",
+    iconPath: "assets/new-ui/crypto_full_icons/usdc.svg",
+    decimals: 7,
+    groups: {CurrencyGroups.stablecoin},
+    memoLabelType: MemoLabelType.memo,
+  );
 
   static final Map<int, CryptoCurrency> _rawCurrencyMap = [
     ...all,
@@ -1052,7 +1486,7 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     'avalanche': avaxc,
     'avax': avaxc,
     'binance': bnb,
-    'tether': usdt,
+    'tether': usdtOmni,
     'usdcoin': usdc,
     'wrappedbitcoin': wbtc,
     'wrappedether': weth,

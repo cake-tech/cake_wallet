@@ -75,6 +75,8 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
 
   bool get hasRescan => false;
 
+  bool get hasBlockSync => false;
+
   Future<void> connectToNode({required Node node});
 
   // there is a default definition here because only coins with a pow node (nano based) need to override this
@@ -146,6 +148,8 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
   bool get hasAccountsSupport => false;
   bool get hasNativeAccounts => false;
   bool get canToggleMultiAccounts => hasAccountsSupport && !hasNativeAccounts;
+
+  int get currentAccountIndex => 0;
 
   // hardware wallet - bitbox, ledger, trezor.
   // we also have airgap wallets but those can't sign messages
