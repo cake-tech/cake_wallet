@@ -2380,15 +2380,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.25.1"
-  payjoin_flutter:
-    dependency: "direct overridden"
-    description:
-      path: "."
-      ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
-      resolved-ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
-      url: "https://github.com/konstantinullrich/payjoin-flutter"
-    source: git
-    version: "0.23.0"
   pedantic:
     dependency: "direct dev"
     description:
