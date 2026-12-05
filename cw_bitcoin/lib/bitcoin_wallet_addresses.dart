@@ -21,12 +21,7 @@ class BitcoinWalletAddresses = BitcoinWalletAddressesBase with _$BitcoinWalletAd
 abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with Store {
   BitcoinWalletAddressesBase(
     super.walletInfo, {
-    required super.mainHdByTypeAndAccount,
-    required super.sideHdByTypeAndAccount,
-    required super.accountIndexes,
-    required super.currentAccountIndex,
-    required super.legacySideHd,
-    required super.legacyMainHd,
+    required super.accounts,
     required super.network,
     required super.isHardwareWallet,
     required this.payjoinManager,
@@ -37,6 +32,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
     super.initialSilentAddressIndex = 0,
     super.masterHd,
     super.lightningWallet,
+    super.currentAccountIndex,
   });
 
   final PayjoinManager payjoinManager;
@@ -148,14 +144,14 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
   }
 
   @override
-  Future<PaymentURI> getPaymentRequestUri(String amount) async {
+  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) async {
     if (addressPageType is LightningAddressType && lightningWallet != null) {
       final amountSats = amount.isNotEmpty ? tryParseFixed(amount, 8) : null;
       final lnUrl = getLnurlOfLightningAddress(address);
       if (amountSats == null) {
         return LightningPaymentRequest(address: address, lnURL: lnUrl, amount: amount);
       }
-      final invoice = await lightningWallet!.getBolt11Invoice(amountSats, "Send to Cake Wallet");
+      final invoice = await lightningWallet!.getBolt11Invoice(amountSats, description);
       return LightningPaymentRequest(
           address: address, lnURL: lnUrl, amount: amount, bolt11Invoice: invoice);
     }

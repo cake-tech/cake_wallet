@@ -59,7 +59,7 @@ abstract class PayjoinTransactionsStoreBase with Store {
           PayjoinTransactionListItem(
             sessionId: key,
             session: session,
-            key: ValueKey("payjoin_transaction_list_item_${key}_key"),
+            key: ValueKey("payjoin_transaction_list_item_${updatedTransactions.length}_key"),
           ),
         );
       }
