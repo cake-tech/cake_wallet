@@ -72,13 +72,6 @@ class SwapOptionsPage extends StatelessWidget {
                   updateCheckboxValue: (key, val) {},
                   sections: {
                     "": [
-                      ListItemToggle(
-                          keyValue: "fixed rate",
-                          label: S.of(context).fixed_rate,
-                          value: state.isFixedRate,
-                          onChanged: (val) {
-                            bloc.add(FixedRateToggled());
-                          }),
                       ListItemRegularRow(
                           keyValue: "refund",
                           label: S.of(context).set_refund_address,
