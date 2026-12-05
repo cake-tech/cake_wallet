@@ -509,9 +509,17 @@ class TypedDataDecoder {
     final isPermit = primaryType.toLowerCase().contains("permit");
     final isAuthorization = primaryType.endsWith("Authorization");
     final fieldRows = <WCDecodedRow>[];
-    _flatten(primaryType, typedData.message, typedData.types, fieldRows, name: "", label: "");
-    final hiddenRows =
-        _rowCount(primaryType, typedData.message, typedData.types) - fieldRows.length;
+    final allRows = _rowCount(primaryType, typedData.message, typedData.types);
+    _flatten(
+      primaryType,
+      typedData.message,
+      typedData.types,
+      fieldRows,
+      name: "",
+      label: "",
+      capsArrays: allRows > _maxGenericRows,
+    );
+    final hiddenRows = allRows - fieldRows.length;
     return WCDecodedRequest(
       actionTitle: isPermit ? S.current.wc_action_permit : S.current.wc_action_sign_typed_data,
       actionSubtitle: primaryType,
@@ -592,6 +600,7 @@ class TypedDataDecoder {
     List<WCDecodedRow> rows, {
     required String name,
     required String label,
+    required bool capsArrays,
   }) {
     final fields = types[type];
     if (fields != null && value is Map<String, dynamic>) {
@@ -607,6 +616,7 @@ class TypedDataDecoder {
           rows,
           name: field.key,
           label: label.isEmpty ? field.key : "$label.${field.key}",
+          capsArrays: capsArrays,
         );
       }
       return;
@@ -615,9 +625,17 @@ class TypedDataDecoder {
     if (value is List) {
       final elementType = type.substring(0, type.lastIndexOf("["));
       rows.add(WCDecodedRow(label: label, value: "[${value.length}]"));
-      final listed = min(value.length, _maxListedElements);
+      final listed = capsArrays ? min(value.length, _maxListedElements) : value.length;
       for (int index = 0; index < listed && rows.length < _maxGenericRows; index++) {
-        _flatten(elementType, value[index], types, rows, name: name, label: "$label[$index]");
+        _flatten(
+          elementType,
+          value[index],
+          types,
+          rows,
+          name: name,
+          label: "$label[$index]",
+          capsArrays: capsArrays,
+        );
       }
       return;
     }

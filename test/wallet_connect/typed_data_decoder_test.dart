@@ -1961,6 +1961,24 @@ void main() {
       ]);
     });
 
+    test("an array that fits in 200 rows is listed in full", () async {
+      final decoded = await decode(
+        singleField(
+          "Transfer[]",
+          [
+            for (int i = 0; i < 20; i++) {"to": i == 16 ? stranger : spender, "amount": 1000 + i},
+          ],
+          structs: {
+            "Transfer": {"to": "address", "amount": "uint256"},
+          },
+        ),
+      );
+      final lines = rowLines(decoded.rows);
+      expect(lines, hasLength(contextRows + 41));
+      expect(lines, contains("field[16].to: $stranger"));
+      expect(lines.last, "field[19].amount: 1019");
+    });
+
     test("a field declared after a long array still shows", () async {
       final decoded = await decode(
         typedData(
