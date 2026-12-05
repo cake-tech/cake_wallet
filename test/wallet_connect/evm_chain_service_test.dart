@@ -209,31 +209,34 @@ void main() {
     "message": {"contents": contents},
   });
 
-  String typedDataAuthorizing({String verifyingContract = _recipient, String? delegator}) =>
-      jsonEncode({
-        "types": {
-          "EIP712Domain": [
-            {"name": "name", "type": "string"},
-            {"name": "chainId", "type": "uint256"},
-            {"name": "verifyingContract", "type": "address"},
-          ],
-          if (delegator == null)
-            "PackedUserOperation": [
-              {"name": "sender", "type": "address"},
-              {"name": "callData", "type": "bytes"},
-            ]
-          else
-            "Delegation": [
-              {"name": "delegate", "type": "address"},
-              {"name": "delegator", "type": "address"},
-            ],
-        },
-        "primaryType": delegator == null ? "PackedUserOperation" : "Delegation",
-        "domain": {"name": "Rig", "chainId": 1, "verifyingContract": verifyingContract},
-        "message": delegator == null
-            ? {"sender": verifyingContract, "callData": "0x"}
-            : {"delegate": _recipient, "delegator": delegator},
-      });
+  String typedDataAuthorizing({
+    String verifyingContract = _recipient,
+    String sender = _recipient,
+    String? delegator,
+  }) => jsonEncode({
+    "types": {
+      "EIP712Domain": [
+        {"name": "name", "type": "string"},
+        {"name": "chainId", "type": "uint256"},
+        {"name": "verifyingContract", "type": "address"},
+      ],
+      if (delegator == null)
+        "PackedUserOperation": [
+          {"name": "sender", "type": "address"},
+          {"name": "callData", "type": "bytes"},
+        ]
+      else
+        "Delegation": [
+          {"name": "delegate", "type": "address"},
+          {"name": "delegator", "type": "address"},
+        ],
+    },
+    "primaryType": delegator == null ? "PackedUserOperation" : "Delegation",
+    "domain": {"name": "Rig", "chainId": 1, "verifyingContract": verifyingContract},
+    "message": delegator == null
+        ? {"sender": sender, "callData": "0x"}
+        : {"delegate": _recipient, "delegator": delegator},
+  });
 
   Future<Completer<WCBottomSheetResult?>> openSheet(
     String method,
@@ -963,6 +966,7 @@ void main() {
         verifyingContract: _addressA.toUpperCase().replaceFirst("0X", "0x"),
       ),
       "a delegation from this wallet": typedDataAuthorizing(delegator: _addressA),
+      "a user operation this wallet sends": typedDataAuthorizing(sender: _addressA),
     }.entries) {
       test(authorization.key, () async {
         await rig.deliver(_topic, "eip155:1", "eth_signTypedData_v4", [
@@ -974,7 +978,7 @@ void main() {
         expectRefusal(
           await onlyReply(),
           code: 11002,
-          told: "Signature requests cannot use this wallet as the verifying contract or delegator.",
+          told: "Signature requests cannot authorize this wallet's own account.",
           shown: S.current.wc_typed_data_self_authorization,
         );
         expect(sheets.signingSheets, isEmpty);

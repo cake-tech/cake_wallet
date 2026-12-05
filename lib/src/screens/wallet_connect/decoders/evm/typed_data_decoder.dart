@@ -195,7 +195,8 @@ class TypedDataDecoder {
     bool isSigner(dynamic address) =>
         address is String && address.toLowerCase() == signer.toLowerCase();
     return isSigner(typedData.domain["verifyingContract"]) ||
-        (typedData.primaryType == "Delegation" && isSigner(typedData.message["delegator"]));
+        (typedData.primaryType == "Delegation" && isSigner(typedData.message["delegator"])) ||
+        (typedData.primaryType == "PackedUserOperation" && isSigner(typedData.message["sender"]));
   }
 
   static int? _signedChainId(Map<String, dynamic> domain) {

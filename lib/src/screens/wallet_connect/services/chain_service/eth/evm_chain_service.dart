@@ -244,7 +244,7 @@ class EvmChainServiceImpl {
         response,
         code: _malformed.code,
         message: S.current.wc_typed_data_self_authorization,
-        reply: "Signature requests cannot use this wallet as the verifying contract or delegator.",
+        reply: "Signature requests cannot authorize this wallet's own account.",
       );
       return;
     }

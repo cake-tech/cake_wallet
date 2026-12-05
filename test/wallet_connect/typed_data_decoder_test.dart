@@ -1042,7 +1042,9 @@ void main() {
       {"name": "verifyingContract", "type": "address"},
     ];
 
-    Map<String, dynamic> userOperation({required String account}) => {
+    const entryPoint = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108";
+
+    Map<String, dynamic> userOperation({required String account, String? verifyingContract}) => {
       "types": {
         "EIP712Domain": domainFields,
         "PackedUserOperation": [
@@ -1056,7 +1058,7 @@ void main() {
         "name": "EIP7702StatelessDeleGator",
         "version": "1",
         "chainId": sessionChainId,
-        "verifyingContract": account,
+        "verifyingContract": verifyingContract ?? account,
       },
       "message": {"sender": account, "nonce": 0, "callData": "0x"},
     };
@@ -1109,6 +1111,11 @@ void main() {
       expect(authorizes(userOperation(account: wallet)), isTrue);
       expect(authorizes(userOperation(account: wallet.toLowerCase())), isTrue);
       expect(authorizes(userOperation(account: stranger)), isFalse);
+    });
+
+    test("a user operation the signing wallet sends, verified by an EntryPoint", () {
+      expect(authorizes(userOperation(account: wallet, verifyingContract: entryPoint)), isTrue);
+      expect(authorizes(userOperation(account: stranger, verifyingContract: entryPoint)), isFalse);
     });
 
     test("a Delegation whose delegator is the signing wallet", () {
