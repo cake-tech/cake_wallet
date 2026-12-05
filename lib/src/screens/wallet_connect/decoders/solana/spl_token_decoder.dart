@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/sol_instruction_bytes.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_account_fetcher.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_program_ids.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/spl_token_resolver.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/system_program_decoder.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
@@ -85,7 +86,7 @@ class SplTokenDecoder {
       case 9:
         return _decodeCloseAccount(accounts, wallet);
       case 17:
-        return _decodeSyncNative(accounts);
+        return _decodeSyncNative(accounts, wallet);
     }
     return null;
   }
@@ -278,13 +279,44 @@ class SplTokenDecoder {
     return _tokenInstruction(title: S.current.wc_action_burn, mint: accounts[1], amount: amount);
   }
 
-  SolDecodedInstruction _decodeSyncNative(List<String?> accounts) => SolDecodedInstruction(
-    title: S.current.wc_action_wrap("SOL"),
-    rows: [
-      if (accounts.isNotEmpty)
-        SolDecodedInstruction.accountRow(S.current.wc_token_account, accounts.first),
-    ],
-  );
+  Future<SolDecodedInstruction> _decodeSyncNative(List<String?> accounts, String wallet) async {
+    final owner = await _tokenAccountOwner(accounts.firstOrNull, wallet);
+    return SolDecodedInstruction(
+      title: S.current.wc_action_wrap("SOL"),
+      rows: [
+        if (accounts.isNotEmpty)
+          SolDecodedInstruction.accountRow(S.current.wc_token_account, accounts.first),
+        if (owner != null) SolDecodedInstruction.accountRow(S.current.wc_owner, owner),
+      ],
+      warnings: [if (owner != wallet) S.current.wc_warning_recipient_not_you],
+    );
+  }
+
+  Future<String?> _tokenAccountOwner(String? tokenAccount, String wallet) async {
+    if (tokenAccount == null) {
+      return null;
+    }
+
+    try {
+      final fetched = await accountFetcher.fetchAccountsData([tokenAccount]);
+      if (fetched == null || fetched.length != 1) {
+        return null;
+      }
+
+      final data = fetched.first;
+      if (data == null) {
+        final walletWrappedSol = AssociatedTokenAccountProgramUtils.associatedTokenAccount(
+          mint: SolAddress(SolanaProgramIds.wrappedSolMint),
+          owner: SolAddress(wallet),
+        ).address.address;
+        return tokenAccount == walletWrappedSol ? wallet : null;
+      }
+      return data.length < 64 ? null : SolAddress.uncheckBytes(data.sublist(32, 64)).address;
+    } catch (e) {
+      printV("SplTokenDecoder: owner lookup failed for $tokenAccount: $e");
+      return null;
+    }
+  }
 
   SolDecodedInstruction _decodeCloseAccount(List<String?> accounts, String wallet) =>
       SolDecodedInstruction(

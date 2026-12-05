@@ -1303,12 +1303,14 @@ void main() {
       ],
     };
 
-    Future<WCDecodedRequest> decodeCaptured(List<Map<String, dynamic>> instructions) =>
-        decoder.decodeTransaction({
-          "feePayer": wallet,
-          "recentBlockhash": blockhash,
-          "instructions": instructions,
-        }, walletAddress: wallet);
+    Future<WCDecodedRequest> decodeCaptured(List<Map<String, dynamic>> instructions) {
+      solana = FakeSolanaNode(latency: Duration.zero, accounts: const {}, token: null);
+      return SolanaRequestDecoder(WalletOnlyAppStore()).decodeTransaction({
+        "feePayer": wallet,
+        "recentBlockhash": blockhash,
+        "instructions": instructions,
+      }, walletAddress: wallet);
+    }
 
     const capturedWsolAccount = "2484ax8f261sDW3YmAkeK1ggEDkN7aSrUNCnnz9FxRup";
     const capturedUsd1Account = "474qb3Fap63qvjdBWLEpuecL3wiwL4QbUbKoDhqPmmJy";
@@ -1329,6 +1331,7 @@ void main() {
       "${S.current.to}: $capturedWsolAccount",
       "${S.current.wc_instruction_n("${instruction + 1}")}: ${S.current.wc_action_wrap("SOL")}",
       "${S.current.wc_token_account}: $capturedWsolAccount",
+      "${S.current.wc_owner}: $wallet",
     ];
 
     List<String> closeWsolRows(int instruction) => [
@@ -1693,10 +1696,15 @@ void main() {
 typedef AnyWallet = WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>;
 
 class FakeSolanaNode extends Fake implements Solana {
-  FakeSolanaNode({required this.latency, required this.accounts});
+  FakeSolanaNode({
+    required this.latency,
+    required this.accounts,
+    this.token = const CryptoCurrency(title: "TKN", name: "tkn", decimals: 6),
+  });
 
   final Duration latency;
   final Map<String, List<int>> accounts;
+  final CryptoCurrency? token;
   final accountLookups = <String>[];
   final tokenLookups = <String>[];
 
@@ -1710,7 +1718,7 @@ class FakeSolanaNode extends Fake implements Solana {
   @override
   Future<CryptoCurrency?> getSPLToken(AnyWallet wallet, String contractAddress) async {
     tokenLookups.add(contractAddress);
-    return const CryptoCurrency(title: "TKN", name: "tkn", decimals: 6);
+    return token;
   }
 
   @override

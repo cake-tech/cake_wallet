@@ -4,6 +4,7 @@ import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/memo_deco
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/sol_instruction_bytes.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_account_fetcher.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_lookup_budget.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_program_ids.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/spl_token_decoder.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/spl_token_resolver.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/system_program_decoder.dart";
@@ -269,11 +270,54 @@ void main() {
       expect(close.warnings, [S.current.wc_warning_recipient_not_you]);
     });
 
-    test("SyncNative is shown as wrapping SOL into the token account", () async {
-      final decoded = await decoder.decode(data: [17], accounts: [source], wallet: wallet);
-      expect(decoded!.title, S.current.wc_action_wrap("SOL"));
-      expect(rowValue(decoded.rows, S.current.wc_token_account), source);
-      expect(decoded.warnings, isEmpty);
+    group("SyncNative names whose wrapped SOL it is", () {
+      List<int> wrappedSolAccountOf(String owner) => [
+        ...SolAddress(SolanaProgramIds.wrappedSolMint).toBytes(),
+        ...SolAddress(owner).toBytes(),
+        ...List.filled(101, 0),
+      ];
+
+      Future<SolDecodedInstruction?> syncNative(SolanaAccountFetcher fetcher, String account) =>
+          SplTokenDecoder(
+            resolver,
+            fetcher,
+          ).decode(data: [17], accounts: [account], wallet: wallet);
+
+      test("an account the wallet owns", () async {
+        final fetcher = StubAccountFetcher({source: wrappedSolAccountOf(wallet)});
+        final decoded = await syncNative(fetcher, source);
+        expect(decoded!.title, S.current.wc_action_wrap("SOL"));
+        expect(rowValue(decoded.rows, S.current.wc_token_account), source);
+        expect(rowValue(decoded.rows, S.current.wc_owner), wallet);
+        expect(decoded.warnings, isEmpty);
+      });
+
+      test("an account someone else owns", () async {
+        final fetcher = StubAccountFetcher({source: wrappedSolAccountOf(attacker)});
+        final decoded = await syncNative(fetcher, source);
+        expect(rowValue(decoded!.rows, S.current.wc_owner), attacker);
+        expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+      });
+
+      test("an account that cannot be looked up", () async {
+        final decoded = await syncNative(noWalletFetcher, source);
+        expect(rowValue(decoded!.rows, S.current.wc_owner), isNull);
+        expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+      });
+
+      test("the wallet's own wrapped SOL account before it is created", () async {
+        final walletAccount = ataFor(wallet, SolanaProgramIds.wrappedSolMint);
+        final decoded = await syncNative(StubAccountFetcher(const {}), walletAccount);
+        expect(rowValue(decoded!.rows, S.current.wc_owner), wallet);
+        expect(decoded.warnings, isEmpty);
+      });
+
+      test("someone else's wrapped SOL account before it is created", () async {
+        final attackerAccount = ataFor(attacker, SolanaProgramIds.wrappedSolMint);
+        final decoded = await syncNative(StubAccountFetcher(const {}), attackerAccount);
+        expect(rowValue(decoded!.rows, S.current.wc_owner), isNull);
+        expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+      });
     });
 
     test("SetAuthority shows the account, the authority handed over and who gets it", () async {
