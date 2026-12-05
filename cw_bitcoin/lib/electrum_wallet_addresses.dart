@@ -647,8 +647,11 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
   void addBitcoinAddressTypes(String activeAddress) {
     final lastP2wpkh = _addresses
-        .where((addressRecord) =>
-        _isUnusedReceiveAddressByType(addressRecord, SegwitAddresType.p2wpkh))
+        .where(
+          (addressRecord) =>
+              _isUnusedReceiveAddressByType(addressRecord, SegwitAddresType.p2wpkh) &&
+              !addressRecord.isLegacyDerivation,
+        )
         .lastOrNull;
     if (lastP2wpkh != null) {
       if (lastP2wpkh.address != activeAddress) {
@@ -720,14 +723,18 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
   void addLitecoinAddressTypes() {
     final lastP2wpkh = _addresses
-        .where((addressRecord) =>
-            _isUnusedReceiveAddressByType(addressRecord, SegwitAddresType.p2wpkh))
-        .toList()
-        .last;
-    if (lastP2wpkh.address != address) {
-      addressesMap[lastP2wpkh.address] = 'P2WPKH';
-    } else {
-      addressesMap[address] = 'Active - P2WPKH';
+        .where(
+          (addressRecord) =>
+              _isUnusedReceiveAddressByType(addressRecord, SegwitAddresType.p2wpkh) &&
+              !addressRecord.isLegacyDerivation,
+        )
+        .lastOrNull;
+    if (lastP2wpkh != null) {
+      if (lastP2wpkh.address != address) {
+        addressesMap[lastP2wpkh.address] = 'P2WPKH';
+      } else {
+        addressesMap[address] = 'Active - P2WPKH';
+      }
     }
 
     final lastMweb = _addresses.firstWhere(

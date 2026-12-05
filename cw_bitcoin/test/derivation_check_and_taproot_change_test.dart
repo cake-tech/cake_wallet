@@ -559,6 +559,34 @@ void main() {
       });
     }
 
+    test("keep the address book's P2WPKH address standard once sync extends the old branch",
+        () async {
+      final wallet = await _open(_preV610(_bip86));
+      final addresses = wallet.walletAddresses;
+      final discovered = await addresses.discoverAddressesBatch(
+        [
+          for (final record in addresses.allAddresses)
+            if (record.type == SegwitAddresType.p2wpkh &&
+                record.isLegacyDerivation &&
+                !record.isHidden)
+              record,
+        ],
+        false,
+        (_) async => <String>{},
+        isLegacyDerivation: true,
+      );
+      expect(discovered.first.address, _address("$_bip86/0", 22));
+
+      await addresses.updateAddressesInBox();
+
+      final p2wpkhEntries =
+          addresses.addressesMap.entries.where((entry) => entry.value.contains("P2WPKH"));
+      expect(p2wpkhEntries, isNotEmpty);
+      for (final entry in p2wpkhEntries) {
+        expect(entry.key, _address("$_bip84/0", _record(wallet, entry.key).index));
+      }
+    });
+
     test("are checked once: a record checked before isn't derived again", () async {
       final wallet = await _open([
         _saved(
@@ -1079,24 +1107,53 @@ void main() {
       expect(change.address, "mweb_change");
     });
 
+    const mwebAddress = "ltcmweb1-placeholder";
+
+    BitcoinAddressRecord mwebRecord() => BitcoinAddressRecord(
+          mwebAddress,
+          index: 0,
+          type: SegwitAddresType.mweb,
+          network: network,
+        );
+
     test("Buy and swaps from the MWEB page get an address on Litecoin's path", () async {
-      const mwebAddress = "ltcmweb1-placeholder";
       final (addresses, _) = await openLitecoin(
         mwebEnabled: true,
         addressPageType: SegwitAddresType.mweb,
-        extra: [
-          BitcoinAddressRecord(
-            mwebAddress,
-            index: 0,
-            type: SegwitAddresType.mweb,
-            network: network,
-          ),
-        ],
+        extra: [mwebRecord()],
       );
 
       expect(addresses.address, mwebAddress);
       expect(addresses.addressForExchange, litecoinAddress("$_bip84Litecoin/0", 0));
       expect(addresses.addressForBuy, litecoinAddress("$_bip84Litecoin/0", 0));
+    });
+
+    test("the address book's P2WPKH address stays on Litecoin's path once sync extends the old one",
+        () async {
+      final (addresses, _) = await openLitecoin(extra: [mwebRecord()]);
+      final discovered = await addresses.discoverAddressesBatch(
+        [
+          for (final record in addresses.allAddresses)
+            if (record.type == SegwitAddresType.p2wpkh &&
+                record.isLegacyDerivation &&
+                !record.isHidden)
+              record,
+        ],
+        false,
+        (_) async => <String>{},
+        isLegacyDerivation: true,
+      );
+      expect(discovered.first.address, litecoinAddress("$_bip84/0", 22));
+
+      await addresses.updateAddressesInBox();
+
+      final p2wpkhEntries =
+          addresses.addressesMap.entries.where((entry) => entry.value.contains("P2WPKH"));
+      expect(p2wpkhEntries, isNotEmpty);
+      for (final entry in p2wpkhEntries) {
+        final record = addresses.allAddresses.firstWhere((r) => r.address == entry.key);
+        expect(entry.key, litecoinAddress("$_bip84Litecoin/0", record.index));
+      }
     });
 
     group("send", () {
