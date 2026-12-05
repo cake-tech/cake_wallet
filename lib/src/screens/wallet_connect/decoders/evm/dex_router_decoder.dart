@@ -501,7 +501,12 @@ class _StepRows {
         );
         _addParty(S.current.wc_recipient, step.recipient);
       case SwapTransfer():
-        _addAmount(paymentLabel, step.token, step.amount, kind: WCDecodedRowKind.amount);
+        _addAmount(
+          step.isMaximum ? S.current.wc_swap_from_max : paymentLabel,
+          step.token,
+          step.amount,
+          kind: WCDecodedRowKind.amount,
+        );
         _addParty(S.current.to, step.recipient);
       case SwapPortion():
         final symbol = step.token == SwapPlan.nativeToken
@@ -535,6 +540,10 @@ class _StepRows {
           );
         }
         hasUnlimitedApproval = hasUnlimitedApproval || tokenResolver.isUnlimitedAmount(step.amount);
+      case SwapUnread():
+        rows.add(
+          WCDecodedRow(label: S.current.wc_step_n(step.step), value: S.current.wc_decode_failed),
+        );
     }
   }
 

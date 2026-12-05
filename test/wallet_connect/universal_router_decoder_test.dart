@@ -208,6 +208,7 @@ void main() {
       row(S.current.wc_expiration, decoder.tokenResolver.formatTimestamp(BigInt.from(seconds)));
   String sentTo(String address) => row(S.current.to, address);
   String routerRow(String address) => row(S.current.wc_router, address);
+  String notRead(String step) => row(S.current.wc_step_n(step), S.current.wc_decode_failed);
   late final recipientYou = recipient(S.current.wc_recipient_you);
   late final recipientRouter = recipient(S.current.wc_recipient_router_hold);
   late final sentToYou = sentTo(S.current.wc_recipient_you);
@@ -1826,7 +1827,7 @@ void main() {
     test("a command that cannot be read keeps the rest of the list", () async {
       for (final unreadable in ["03", "0d", "0e", "12", "14"]) {
         final decoded = await decode(execute("00$unreadable", [swapToSender, wordInt(1)]));
-        expectStepList(decoded, [...wethForUsdc, recipientYou]);
+        expectStepList(decoded, [...wethForUsdc, recipientYou, notRead("2")]);
       }
     });
 
@@ -1837,7 +1838,7 @@ void main() {
           execute("000e", [swapToSender, tokenRecipientAmount(attacker, usdc, usd(1))]),
           router: routerV12,
         );
-        expectStepList(decoded, [...wethForUsdc, recipientYou], router: routerV12);
+        expectStepList(decoded, [...wethForUsdc, recipientYou, notRead("2")], router: routerV12);
       },
     );
 
@@ -2409,7 +2410,19 @@ void main() {
             swapHead(msgSender, usd(1000), oneEth, payerIsUser: true) + bytesBlob(paddedPath),
           ]),
         );
-        expectStepList(decoded, []);
+        expectStepList(decoded, [notRead("1")]);
+      });
+
+      test("a swap that cannot be read keeps its row next to the SWEEP after it", () async {
+        final pathWithTrailingByte = "${v3Path([usdc, weth])}00";
+        final decoded = await decode(
+          execute("0004", [
+            swapHead(addressThis, usd(100000), BigInt.zero, payerIsUser: true) +
+                bytesBlob(pathWithTrailingByte),
+            tokenRecipientAmount(weth, msgSender, BigInt.zero),
+          ]),
+        );
+        expectStepList(decoded, [notRead("1"), receiveMin("0 WETH"), token(weth), recipientYou]);
       });
     });
 
@@ -2486,7 +2499,7 @@ void main() {
       test("commands that cannot be read are still named for their router", () async {
         final decoded = await decode(execute("0e", [tokenRecipientAmount(attacker, usdc, usd(1))]));
         expect(decoded!.actionSubtitle, S.current.wc_via("Uniswap Universal Router"));
-        expectStepList(decoded, []);
+        expectStepList(decoded, [notRead("1")]);
       });
     });
   });
@@ -2529,14 +2542,14 @@ void main() {
       final onV1 = await decode(execute("20", [toSender]), router: routerV1);
       expectSwap(onV1, [...wethForUsdc, recipientYou], router: routerV1);
 
-      expectStepList(await decode(execute("20", [toSender])), []);
+      expectStepList(await decode(execute("20", [toSender])), [notRead("1")]);
     });
 
     test("byte 0x40 folds onto a V3 swap under the 2.0 mask, on 2.1.1 it is the bridge", () async {
       expectSwap(await decode(execute("40", [toSender])), [...wethForUsdc, recipientYou]);
 
       final onV211 = await decode(execute("40", [toSender]), router: routerV211);
-      expectStepList(onV211, [], router: routerV211);
+      expectStepList(onV211, [notRead("1")], router: routerV211);
     });
 
     test("byte 0x10 is Seaport before 2.0, never a V4 swap", () async {
@@ -2548,12 +2561,12 @@ void main() {
         ]),
       ]);
       final onV12 = await decode(seaportShapedLikeV4, router: routerV12, value: oneEth);
-      expectStepList(onV12, [], router: routerV12);
+      expectStepList(onV12, [notRead("1")], router: routerV12);
 
       final onUnlisted = await decode(seaportShapedLikeV4, router: attacker, value: oneEth);
       expectStepList(
         onUnlisted,
-        [],
+        [notRead("1")],
         router: attacker,
         warnings: [S.current.wc_warning_unknown_contract],
       );
@@ -2588,6 +2601,7 @@ void main() {
           receiveMin("0 USDC"),
           token(usdc),
           recipientRouter,
+          notRead("2"),
           receiveMin("2990 USDC"),
           recipientYou,
         ],
@@ -2624,7 +2638,7 @@ void main() {
 
       expectStepList(
         await decode(execute("20", [toSender]), router: attacker),
-        [],
+        [notRead("1")],
         router: attacker,
         warnings: [S.current.wc_warning_unknown_contract],
       );
@@ -2721,6 +2735,15 @@ void main() {
         token(usdc),
         recipientYou,
       ];
+      final heldRows = [
+        payMax("1.2 WETH"),
+        token(weth),
+        receive("3000 USDC"),
+        token(usdc),
+        recipientRouter,
+        payMax("2 WETH"),
+        sentToRouter,
+      ];
 
       final takeOfTheAmount = await decodeV4("080c0e", [
         exactOut,
@@ -2734,21 +2757,33 @@ void main() {
         settleAll,
         addressAmount(usdc, justShort),
       ]);
-      expectStepList(takeAllBelow, [receiveMin("2999.999999 USDC"), token(usdc), recipientYou]);
+      expectStepList(
+        takeAllBelow,
+        [...heldRows, receiveMin("2999.999999 USDC"), recipientYou],
+        warnings: [notYou],
+      );
 
       final takeOfLess = await decodeV4("080c0e", [
         exactOut,
         settleAll,
         tokenRecipientAmount(usdc, msgSender, justShort),
       ]);
-      expectStepList(takeOfLess, [receiveMin("2999.999999 USDC"), token(usdc), recipientYou]);
+      expectStepList(
+        takeOfLess,
+        [...heldRows, receiveMin("2999.999999 USDC"), recipientYou],
+        warnings: [notYou],
+      );
 
       final takeOfTheOpenCredit = await decodeV4("080c0e", [
         exactOut,
         settleAll,
         tokenRecipientAmount(usdc, msgSender, BigInt.zero),
       ]);
-      expectStepList(takeOfTheOpenCredit, [receiveMin("0 USDC"), token(usdc), recipientYou]);
+      expectStepList(
+        takeOfTheOpenCredit,
+        [...heldRows, receiveMin("0 USDC"), recipientYou],
+        warnings: [notYou],
+      );
     });
 
     test("the 2.1.1 single-hop struct with its extra word reads the same amounts", () async {
@@ -2925,8 +2960,13 @@ void main() {
         expectStepList(
           decoded,
           [
-            receiveMin("1 USDC"),
+            pay("1 ETH"),
+            receiveMin("3000 USDC"),
             token(usdc),
+            recipientRouter,
+            payMax("1 ETH"),
+            sentToRouter,
+            receiveMin("1 USDC"),
             recipientYou,
             receiveMin("0 USDC"),
             recipient(attacker),
@@ -2945,8 +2985,11 @@ void main() {
         expectStepList(
           decoded,
           [
+            ...wethForUsdc,
+            recipientRouter,
+            payMax("1 WETH"),
+            sentToRouter,
             transfer("0.25% USDC"),
-            token(usdc),
             sentTo(feeTaker),
             receiveMin("2990 USDC"),
             recipientYou,
@@ -2963,7 +3006,39 @@ void main() {
         ]);
         expectStepList(
           decoded,
-          [transfer("100% USDC"), token(usdc), sentTo(attacker)],
+          [
+            ...wethForUsdc,
+            recipientRouter,
+            payMax("1 WETH"),
+            sentToRouter,
+            transfer("100% USDC"),
+            sentTo(attacker),
+          ],
+          warnings: [notYou],
+        );
+      });
+
+      test("a TAKE_PORTION of nothing next to the SDK's plan keeps its swap listed", () async {
+        final decoded = await decodeV4("070b0e10", [
+          v4MultiHopFourWordHead(usdc, usd(100000), BigInt.zero, [weth]),
+          v4Settle(usdc, BigInt.zero, payerIsUser: true),
+          tokenRecipientAmount(weth, msgSender, BigInt.zero),
+          tokenRecipientAmount(weth, feeTaker, BigInt.zero),
+        ]);
+        expectStepList(
+          decoded,
+          [
+            pay("100000 USDC"),
+            token(usdc),
+            receiveMin("0 WETH"),
+            token(weth),
+            recipientRouter,
+            notRead("1.2"),
+            receiveMin("0 WETH"),
+            recipientYou,
+            transfer("0% WETH"),
+            sentTo(feeTaker),
+          ],
           warnings: [notYou],
         );
       });
@@ -3006,7 +3081,23 @@ void main() {
           addressAmount(nativeEth, eth(6)),
           addressAmount(usdc, usd(2)),
         ], value: eth(6));
-        expectStepList(decoded, [receiveMin("2 USDC"), token(usdc), recipientYou]);
+        expectStepList(
+          decoded,
+          [
+            pay("1 ETH"),
+            receiveMin("3000 USDC"),
+            token(usdc),
+            recipientRouter,
+            pay("5 ETH"),
+            receiveMin("0 USDC"),
+            recipientRouter,
+            payMax("6 ETH"),
+            sentToRouter,
+            receiveMin("2 USDC"),
+            recipientYou,
+          ],
+          warnings: [notYou],
+        );
       });
 
       test("a second SETTLE of the input currency", () async {
@@ -3022,7 +3113,20 @@ void main() {
           ),
           addressAmount(nativeEth, threeHundredthsEth),
         ]);
-        expectStepList(decoded, [receiveMin("0.03 ETH"), recipientYou]);
+        expectStepList(
+          decoded,
+          [
+            transfer("100 USDC"),
+            token(usdc),
+            sentToRouter,
+            transfer("1000000 USDC"),
+            sentToRouter,
+            notRead("1.3"),
+            receiveMin("0.03 ETH"),
+            recipientYou,
+          ],
+          warnings: [notYou],
+        );
       });
 
       test("an amount in of 0 with nothing settled before it", () async {
@@ -3036,10 +3140,14 @@ void main() {
         final takeAll = addressAmount(nativeEth, threeHundredthsEth);
         final takeRows = [receiveMin("0.03 ETH"), recipientYou];
 
-        expectStepList(await decodeV4("060f", [swapOfOpenCredit, takeAll]), takeRows);
+        expectStepList(await decodeV4("060f", [swapOfOpenCredit, takeAll]), [
+          notRead("1.1"),
+          ...takeRows,
+        ]);
         expectStepList(
           await decodeV4("060c0f", [swapOfOpenCredit, addressAmount(usdc, usd(100)), takeAll]),
-          takeRows,
+          [notRead("1.1"), payMax("100 USDC"), token(usdc), sentToRouter, ...takeRows],
+          warnings: [notYou],
         );
         expectStepList(
           await decodeV4("060b0f", [
@@ -3047,7 +3155,7 @@ void main() {
             v4Settle(usdc, BigInt.zero, payerIsUser: true),
             takeAll,
           ]),
-          takeRows,
+          [notRead("1.1"), notRead("1.2"), ...takeRows],
         );
       });
 
@@ -3057,7 +3165,19 @@ void main() {
           v4Single(nativeEth, usdc, zeroForOne: false, amount: usd(100), limit: threeHundredthsEth),
           addressAmount(nativeEth, threeHundredthsEth),
         ]);
-        expectStepList(decoded, [receiveMin("0.03 ETH"), recipientYou]);
+        final settleAndSwapRows = [
+          transfer("1000000 USDC"),
+          token(usdc),
+          sentToRouter,
+          pay("100 USDC"),
+          receiveMin("0.03 ETH"),
+          recipientRouter,
+        ];
+        expectStepList(
+          decoded,
+          [...settleAndSwapRows, receiveMin("0.03 ETH"), recipientYou],
+          warnings: [notYou],
+        );
 
         final restTakenBySomeoneElse = await decodeV4("0b060f0e", [
           v4Settle(usdc, usd(1000000), payerIsUser: true),
@@ -3068,10 +3188,10 @@ void main() {
         expectStepList(
           restTakenBySomeoneElse,
           [
+            ...settleAndSwapRows,
             receiveMin("0.03 ETH"),
             recipientYou,
             receiveMin("0 USDC"),
-            token(usdc),
             recipient(attacker),
           ],
           warnings: [notYou],
@@ -3086,14 +3206,38 @@ void main() {
           addressAmount(dai, oneEth),
           addressAmount(usdc, usd(3000)),
         ]);
-        expectStepList(settlesDai, [receiveMin("3000 USDC"), token(usdc), recipientYou]);
+        expectStepList(
+          settlesDai,
+          [
+            ...wethForUsdc,
+            recipientRouter,
+            payMax("1 DAI"),
+            token(dai),
+            sentToRouter,
+            receiveMin("3000 USDC"),
+            recipientYou,
+          ],
+          warnings: [notYou],
+        );
 
         final takesDai = await decodeV4("060c0f", [
           swap,
           addressAmount(weth, oneEth),
           addressAmount(dai, eth(3000)),
         ]);
-        expectStepList(takesDai, [receiveMin("3000 DAI"), token(dai), recipientYou]);
+        expectStepList(
+          takesDai,
+          [
+            ...wethForUsdc,
+            recipientRouter,
+            payMax("1 WETH"),
+            sentToRouter,
+            receiveMin("3000 DAI"),
+            token(dai),
+            recipientYou,
+          ],
+          warnings: [notYou],
+        );
       });
 
       test("takes and settles without a swap", () async {
@@ -3102,9 +3246,14 @@ void main() {
           addressAmount(usdc, usd(1000000)),
         ]);
         final takeRows = [receiveMin("1000000 USDC"), recipient(attacker)];
+        final settleRows = [payMax("1000000 USDC"), sentToRouter];
 
         final alone = await decode(execute("10", [takeAndSettle]));
-        expectStepList(alone, [takeRows.first, token(usdc), takeRows.last], warnings: [notYou]);
+        expectStepList(
+          alone,
+          [takeRows.first, token(usdc), takeRows.last, ...settleRows],
+          warnings: [notYou],
+        );
 
         final besideSwap = await decode(
           execute("0010", [
@@ -3112,7 +3261,11 @@ void main() {
             takeAndSettle,
           ]),
         );
-        expectStepList(besideSwap, [...wethForUsdc, recipientYou, ...takeRows], warnings: [notYou]);
+        expectStepList(
+          besideSwap,
+          [...wethForUsdc, recipientYou, ...takeRows, ...settleRows],
+          warnings: [notYou],
+        );
       });
 
       test("an action the V4 router does not run", () async {
@@ -3121,7 +3274,19 @@ void main() {
           addressAmount(nativeEth, oneEth),
           wordAddr(usdc),
         ]);
-        expectStepList(decoded, []);
+        expectStepList(
+          decoded,
+          [
+            pay("1 ETH"),
+            receiveMin("3000 USDC"),
+            token(usdc),
+            recipientRouter,
+            payMax("1 ETH"),
+            sentToRouter,
+            notRead("1.3"),
+          ],
+          warnings: [notYou],
+        );
       });
     });
 
@@ -3141,7 +3306,14 @@ void main() {
         receiveMin("0.03 ETH"),
         recipientYou,
       ];
-      late final onlyTheTake = [receiveMin("0.02 ETH"), recipientYou];
+      late final unreadSwap = [
+        notRead("1.1"),
+        payMax("10000 USDC"),
+        token(usdc),
+        sentToRouter,
+        receiveMin("0.02 ETH"),
+        recipientYou,
+      ];
 
       test("the 4-word head decodes on 2.0", () async {
         expectSwap(await decodeV4("070c0f", [fourWordHead, ...settleAndTake]), decodedRows);
@@ -3158,10 +3330,15 @@ void main() {
       test("each head is refused on the other version", () async {
         expectStepList(
           await decodeV4("070c0f", [fourWordHead, ...settleAndTake], router: routerV211),
-          onlyTheTake,
+          unreadSwap,
           router: routerV211,
+          warnings: [notYou],
         );
-        expectStepList(await decodeV4("070c0f", [fiveWordHead, ...settleAndTake]), onlyTheTake);
+        expectStepList(
+          await decodeV4("070c0f", [fiveWordHead, ...settleAndTake]),
+          unreadSwap,
+          warnings: [notYou],
+        );
       });
 
       test("a gapped path offset on 2.0 cannot move the amount words", () async {
@@ -3173,7 +3350,11 @@ void main() {
             word(usd(100)) +
             word(threeHundredthsEth) +
             v4Path([dai, nativeEth]);
-        expectStepList(await decodeV4("070c0f", [gapped, ...settleAndTake]), onlyTheTake);
+        expectStepList(
+          await decodeV4("070c0f", [gapped, ...settleAndTake]),
+          unreadSwap,
+          warnings: [notYou],
+        );
       });
 
       test(
@@ -3189,7 +3370,11 @@ void main() {
               wordInt(1) +
               wordInt(0x20) +
               v4PathKey(fakeWeth);
-          expectStepList(await decodeV4("070c0f", [gapped, ...settleAndTake]), onlyTheTake);
+          expectStepList(
+            await decodeV4("070c0f", [gapped, ...settleAndTake]),
+            unreadSwap,
+            warnings: [notYou],
+          );
         },
       );
 
@@ -3208,14 +3393,26 @@ void main() {
           v4Settle(usdc, BigInt.zero, payerIsUser: true),
           tokenRecipientAmount(weth, msgSender, oneEth),
         ]);
-        expectStepList(exactOut, [receiveMin("1 WETH"), token(weth), recipientYou]);
+        expectStepList(exactOut, [
+          notRead("1.1"),
+          notRead("1.2"),
+          receiveMin("1 WETH"),
+          token(weth),
+          recipientYou,
+        ]);
 
         final exactIn = await decodeV4("070b0e", [
           v4MultiHopFourWordHead(usdc, usd(3000), oneEth, [weth, usdc, weth]),
           v4Settle(usdc, BigInt.zero, payerIsUser: true),
           tokenRecipientAmount(weth, msgSender, BigInt.zero),
         ]);
-        expectStepList(exactIn, [receiveMin("0 WETH"), token(weth), recipientYou]);
+        expectStepList(exactIn, [
+          notRead("1.1"),
+          notRead("1.2"),
+          receiveMin("0 WETH"),
+          token(weth),
+          recipientYou,
+        ]);
       });
 
       test("a path whose only hop is the given currency is not one swap", () async {
@@ -3224,7 +3421,18 @@ void main() {
           addressAmount(usdc, usd(3100)),
           addressAmount(usdc, usd(3000)),
         ]);
-        expectStepList(decoded, [receiveMin("3000 USDC"), token(usdc), recipientYou]);
+        expectStepList(
+          decoded,
+          [
+            notRead("1.1"),
+            payMax("3100 USDC"),
+            token(usdc),
+            sentToRouter,
+            receiveMin("3000 USDC"),
+            recipientYou,
+          ],
+          warnings: [notYou],
+        );
       });
     });
 
@@ -3249,13 +3457,31 @@ void main() {
         addressAmount(usdc, usd(10000)),
         addressAmount(nativeEth, eth(0.9)),
       ]);
-      expectStepList(decoded, [receiveMin("0.9 ETH"), recipientYou]);
+      expectStepList(
+        decoded,
+        [
+          notRead("1.1"),
+          payMax("10000 USDC"),
+          token(usdc),
+          sentToRouter,
+          receiveMin("0.9 ETH"),
+          recipientYou,
+        ],
+        warnings: [notYou],
+      );
     });
 
     group("offsets and lengths larger than the data", () {
       final huge = (BigInt.one << 256) - BigInt.one;
       final settleAndTake = [addressAmount(usdc, usd(10000)), addressAmount(nativeEth, eth(0.02))];
-      late final onlyTheTake = [receiveMin("0.02 ETH"), recipientYou];
+      late final unreadSwap = [
+        notRead("1.1"),
+        payMax("10000 USDC"),
+        token(usdc),
+        sentToRouter,
+        receiveMin("0.02 ETH"),
+        recipientYou,
+      ];
 
       test("a hop count larger than the data", () async {
         final struct =
@@ -3267,7 +3493,11 @@ void main() {
             word(huge) +
             wordInt(0x20) +
             v4PathKey(nativeEth);
-        expectStepList(await decodeV4("070c0f", [struct, ...settleAndTake]), onlyTheTake);
+        expectStepList(
+          await decodeV4("070c0f", [struct, ...settleAndTake]),
+          unreadSwap,
+          warnings: [notYou],
+        );
       });
 
       test("a hop offset larger than the data", () async {
@@ -3280,7 +3510,11 @@ void main() {
             wordInt(1) +
             word(huge) +
             v4PathKey(nativeEth);
-        expectStepList(await decodeV4("070c0f", [struct, ...settleAndTake]), onlyTheTake);
+        expectStepList(
+          await decodeV4("070c0f", [struct, ...settleAndTake]),
+          unreadSwap,
+          warnings: [notYou],
+        );
       });
 
       test("a hop offset that is not word aligned", () async {
@@ -3294,18 +3528,22 @@ void main() {
             wordInt(0x21) +
             v4PathKey(nativeEth) +
             wordInt(0);
-        expectStepList(await decodeV4("070c0f", [struct, ...settleAndTake]), onlyTheTake);
+        expectStepList(
+          await decodeV4("070c0f", [struct, ...settleAndTake]),
+          unreadSwap,
+          warnings: [notYou],
+        );
       });
 
       test("a params array shorter than the actions", () async {
         final decoded = await decodeV4("060c0f", [
           v4Single(nativeEth, usdc, zeroForOne: true, amount: oneEth, limit: usd(3000)),
         ]);
-        expectStepList(decoded, []);
+        expectStepList(decoded, [notRead("1")]);
       });
 
       test("a V4 input that is one stray word", () async {
-        expectStepList(await decode(execute("10", [wordInt(1)])), []);
+        expectStepList(await decode(execute("10", [wordInt(1)])), [notRead("1")]);
       });
     });
 
@@ -3394,12 +3632,12 @@ void main() {
         nested = subPlan("21", [nested]);
       }
       final decoded = await decode(execute("0021", [swapToSender, nested]));
-      expectStepList(decoded, [...wethForUsdc, recipientYou]);
+      expectStepList(decoded, [...wethForUsdc, recipientYou, notRead("6")]);
     });
 
     test("a sub-plan that cannot be read", () async {
       final decoded = await decode(execute("0021", [swapToSender, wordInt(1)]));
-      expectStepList(decoded, [...wethForUsdc, recipientYou]);
+      expectStepList(decoded, [...wethForUsdc, recipientYou, notRead("2")]);
     });
 
     test("0x21 is not a sub-plan on a router that is not listed", () async {
@@ -3412,7 +3650,7 @@ void main() {
       );
       expectStepList(
         decoded,
-        [...wethForUsdc, recipientYou],
+        [...wethForUsdc, recipientYou, notRead("2")],
         router: attacker,
         warnings: [S.current.wc_warning_unknown_contract],
       );
@@ -3462,7 +3700,7 @@ void main() {
         }
 
         for (final levels in [2, 5]) {
-          expectStepList(await nesting(levels), [...wethForUsdc, recipientYou]);
+          expectStepList(await nesting(levels), [...wethForUsdc, recipientYou, notRead("2")]);
         }
       },
       timeout: const Timeout(Duration(seconds: 10)),
@@ -3545,7 +3783,7 @@ void main() {
       final decoded = await decode(
         execute("00", [wordAddr(msgSender) + word(oneEth) + word(usd(3000)) + wordInt(0xa0)]),
       );
-      expectStepList(decoded, []);
+      expectStepList(decoded, [notRead("1")]);
     });
 
     test("a batch length larger than the data keeps the swap rows", () async {
@@ -3555,7 +3793,7 @@ void main() {
           wordInt(0x20) + word(BigInt.one << 64),
         ]),
       );
-      expectStepList(decoded, [...wethForUsdc, recipientYou]);
+      expectStepList(decoded, [...wethForUsdc, recipientYou, notRead("2")]);
     });
   });
 }

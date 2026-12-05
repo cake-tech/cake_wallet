@@ -352,6 +352,7 @@ class SwapTransfer extends SwapStep {
     required this.amount,
     this.isFromWallet = false,
     this.isWrap = false,
+    this.isMaximum = false,
   });
 
   final String token;
@@ -360,6 +361,7 @@ class SwapTransfer extends SwapStep {
   final bool isFromWallet;
 
   final bool isWrap;
+  final bool isMaximum;
 }
 
 class SwapPortion extends SwapStep {
@@ -387,6 +389,12 @@ class SwapPermit extends SwapStep {
   final BigInt amount;
   final String spender;
   final BigInt? expiration;
+}
+
+class SwapUnread extends SwapStep {
+  const SwapUnread(this.step);
+
+  final String step;
 }
 
 class UniversalRouterDecoder {
@@ -432,7 +440,8 @@ class UniversalRouterDecoder {
     final version = EvmSelectors.universalRouterVersion(chainId, routerAddress);
     final commands = <int>[];
     final inputs = <EvmCalldata>[];
-    if (!_flatten(calldata, version, commands, inputs, 0) || commands.isEmpty) {
+    final subPlans = <int>{};
+    if (!_flatten(calldata, version, commands, inputs, subPlans, 0) || commands.isEmpty) {
       return null;
     }
 
@@ -443,13 +452,14 @@ class UniversalRouterDecoder {
       valueWei: valueWei,
     );
     for (var index = 0; index < commands.length; index++) {
-      final isRead = _readCommand(
-        plan,
-        version,
-        commands[index] & version.commandMask,
-        inputs[index],
-      );
-      if (!isRead || commands[index] & _allowRevertFlag != 0) {
+      final step = index + 1;
+      final command = commands[index] & version.commandMask;
+      final isSubPlan = subPlans.contains(index);
+      final isListed = isSubPlan || _readCommand(plan, version, command, inputs[index], step);
+      if (!isListed) {
+        plan.steps.add(SwapUnread("$step"));
+      }
+      if (!isListed || isSubPlan || commands[index] & _allowRevertFlag != 0) {
         plan.hasUnexpectedStep = true;
       }
     }
@@ -461,6 +471,7 @@ class UniversalRouterDecoder {
     UniversalRouterVersion version,
     List<int> commands,
     List<EvmCalldata> inputs,
+    Set<int> subPlans,
     int depth,
   ) {
     final ownCommands = plan.dynamicBytesAt(0);
@@ -471,20 +482,27 @@ class UniversalRouterDecoder {
 
     for (var index = 0; index < ownCommands.length; index++) {
       final input = EvmCalldata.fromBody(ownInputs[index]);
+      final position = commands.length;
       commands.add(ownCommands[index]);
       inputs.add(input);
       final isSubPlan =
           ownCommands[index] & version.commandMask == _executeSubPlan &&
           version.hasV12Commands &&
           depth < _maxSubPlanDepth;
-      if (isSubPlan) {
-        _flatten(input, version, commands, inputs, depth + 1);
+      if (isSubPlan && _flatten(input, version, commands, inputs, subPlans, depth + 1)) {
+        subPlans.add(position);
       }
     }
     return true;
   }
 
-  bool _readCommand(SwapPlan plan, UniversalRouterVersion version, int command, EvmCalldata input) {
+  bool _readCommand(
+    SwapPlan plan,
+    UniversalRouterVersion version,
+    int command,
+    EvmCalldata input,
+    int step,
+  ) {
     switch (command) {
       case _v3SwapExactIn:
         return _readSwap(plan, input, SwapPlan.v3PathTokens(input.dynamicBytesAt(3)));
@@ -502,7 +520,7 @@ class UniversalRouterDecoder {
         );
       case _v4Swap:
         final headWords = version.v4MultiHopHeadWords;
-        return headWords != null && _readV4Swap(plan, input, headWords);
+        return headWords != null && _readV4Swap(plan, input, headWords, step);
       case _sweep:
         return _readPayout(plan, input, isUnwrap: false);
       case _unwrapWeth:
@@ -701,7 +719,7 @@ class UniversalRouterDecoder {
     return true;
   }
 
-  bool _readV4Swap(SwapPlan plan, EvmCalldata input, int multiHopHeadWords) {
+  bool _readV4Swap(SwapPlan plan, EvmCalldata input, int multiHopHeadWords, int step) {
     final actions = input.dynamicBytesAt(0, lengthBits: 32);
     final params = input.bytesArrayAt(1, lengthBits: 32);
     if (actions == null || params == null || actions.length != params.length) {
@@ -711,20 +729,25 @@ class UniversalRouterDecoder {
     _V4Swap? swap;
     _V4Settle? settle;
     final takes = <SwapStep>[];
+    final listed = <SwapStep>[];
     for (var index = 0; index < actions.length; index++) {
       final action = actions[index];
       final param = EvmCalldata.fromBody(params[index]);
+      SwapStep? shown;
       switch (action) {
         case _v4SwapExactInSingle || _v4SwapExactIn || _v4SwapExactOutSingle || _v4SwapExactOut:
           swap = _parseV4Swap(param, action, multiHopHeadWords);
+          shown = swap?.heldLeg;
         case _v4Settle || _v4SettleAll:
           settle = _parseV4Settle(param, isAll: action == _v4SettleAll);
+          shown = settle?.walletPayment;
         case _v4Take || _v4TakeAll || _v4TakePortion:
-          final take = _parseV4Take(plan, param, action);
-          if (take != null) {
-            takes.add(take);
+          shown = _parseV4Take(plan, param, action);
+          if (shown != null) {
+            takes.add(shown);
           }
       }
+      listed.add(shown ?? SwapUnread("$step.${index + 1}"));
     }
 
     final take = takes.singleOrNull;
@@ -736,8 +759,9 @@ class UniversalRouterDecoder {
         take.token != swap.tokenOut ||
         settle.isOpenDebtPaid == swap.spendsOpenCredit ||
         (!swap.isExactIn && take.amountMinimum < swap.toAmount)) {
-      plan.steps.addAll(takes);
-      return false;
+      plan.steps.addAll(listed);
+      plan.hasUnexpectedStep = true;
+      return true;
     }
 
     plan.steps.add(
@@ -766,7 +790,7 @@ class UniversalRouterDecoder {
       currency: currency,
       amount: amount,
       isPaidByRouter: payerWord == BigInt.zero,
-      isOpenDebtPaid: isAll || amount == BigInt.zero,
+      isAll: isAll,
     );
   }
 
@@ -879,6 +903,18 @@ class _V4Swap {
   final bool isExactIn;
 
   bool get spendsOpenCredit => isExactIn && fromAmount == BigInt.zero;
+
+  SwapLeg? get heldLeg => (isExactIn ? fromAmount : toAmount) == BigInt.zero
+      ? null
+      : SwapLeg(
+          tokenIn: tokenIn,
+          tokenOut: tokenOut,
+          fromAmount: fromAmount,
+          toAmount: toAmount,
+          isExactIn: isExactIn,
+          recipient: SwapPlan.router,
+          isPaidByRouter: true,
+        );
 }
 
 class _V4Settle {
@@ -886,12 +922,24 @@ class _V4Settle {
     required this.currency,
     required this.amount,
     required this.isPaidByRouter,
-    required this.isOpenDebtPaid,
+    required this.isAll,
   });
 
   final String currency;
   final BigInt amount;
   final bool isPaidByRouter;
+  final bool isAll;
 
-  final bool isOpenDebtPaid;
+  bool get isOpenDebtPaid => isAll || amount == BigInt.zero;
+
+  SwapTransfer? get walletPayment =>
+      isPaidByRouter || amount == BigInt.zero || amount == SwapPlan.contractBalance
+      ? null
+      : SwapTransfer(
+          token: currency,
+          recipient: SwapPlan.router,
+          amount: amount,
+          isFromWallet: true,
+          isMaximum: isAll,
+        );
 }
