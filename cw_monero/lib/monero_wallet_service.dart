@@ -16,6 +16,7 @@ import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_monero/api/account_list.dart';
+import 'package:cw_monero/api/wallet_group_seed.dart';
 import 'package:cw_monero/api/wallet_manager.dart' as monero_wallet_manager;
 import 'package:cw_monero/api/wallet_manager.dart';
 import 'package:cw_monero/bip39_seed.dart';
@@ -24,6 +25,7 @@ import 'package:cw_monero/monero_wallet.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:hive/hive.dart';
 import 'package:monero/monero.dart' as monero;
+import 'package:monero/src/monero.dart' as native;
 import 'package:polyseed/polyseed.dart';
 
 enum MoneroSeedType { polyseed, legacy, bip39 }
@@ -172,6 +174,25 @@ class MoneroWalletService extends WalletService<
       printV('MoneroWalletsManager Error: $e');
       rethrow;
     }
+  }
+
+  @override
+  Future<String> getWalletGroupSeed(String name, String password) async {
+    final path = await pathForWallet(name: name, type: getType());
+    final cachedWallet = monero_wallet_manager.openedWalletsByPath[path];
+    if (cachedWallet != null && cachedWallet.getPassword() != password) {
+      throw WalletOpenException(sourceWalletOpenError);
+    }
+    if (cachedWallet != null) return readWalletGroupSeed(cachedWallet);
+
+    // Preserve the legacy Android directory migration before opening a source.
+    if (walletFilesExist(path)) await repairOldAndroidWallet(name);
+
+    // Do not use openWallet: it replaces the active native wallet and starts
+    // listeners and timers. Keep blocking open/read/close work off the UI isolate.
+    final managerAddress = monero_wallet_manager.wmPtr.ffiAddress();
+    return Isolate.run(() => readTemporaryWalletGroupSeed(
+          native.MoneroWalletManager(Pointer.fromAddress(managerAddress)), path, password));
   }
 
   @override

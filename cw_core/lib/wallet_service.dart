@@ -29,6 +29,10 @@ abstract class WalletService<N extends WalletCredentials, RFS extends WalletCred
 
   Future<WalletBase> openWallet(String name, String password);
 
+  /// Read the mnemonic used for a wallet group without changing the active wallet.
+  Future<String?> getWalletGroupSeed(String name, String password) async =>
+      (await openWallet(name, password)).seed;
+
   Future<bool> isWalletExit(String name);
 
   Future<void> remove(String wallet);
