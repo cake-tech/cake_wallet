@@ -1683,6 +1683,7 @@
   "wc_warning_origin_mismatch": "L'adresse vérifiée de cette application ne correspond pas à l'adresse affichée. Il se peut qu'il usurpe l'identité d'une autre application.",
   "wc_warning_permit2_approval": "Des applications comme Uniswap le demandent une fois pour que Permit2 puisse déplacer ce jeton. Chaque swap a toujours besoin de sa propre signature, et cette signature fixe le montant.",
   "wc_warning_permit_review": "Les signatures de permis peuvent permettre à une application de dépenser vos jetons. Examinez attentivement.",
+  "wc_warning_permit_unlisted_tokens": "Ce permis couvre aussi ${count} autres jetons qui ne sont pas listés. Vérifiez-les dans les données brutes avant d’approuver.",
   "wc_warning_raw_token_amount": "Les décimales des jetons n'ont pas pu être déterminées ; le montant indiqué est la valeur brute en chaîne.",
   "wc_warning_recipient_not_you": "Les fonds issus de cette demande sont envoyés à une adresse qui n'est pas ce portefeuille. Vérifiez le destinataire avant d’approuver.",
   "wc_warning_new_account_funded": "Cette demande transfère des SOL de ce portefeuille vers un nouveau compte que ce portefeuille ne contrôle peut-être pas. Vérifiez le nouveau compte et son propriétaire avant d’approuver.",

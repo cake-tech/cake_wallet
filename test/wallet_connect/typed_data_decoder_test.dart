@@ -1438,8 +1438,31 @@ void main() {
       ]);
       expect(decoded.warnings, [
         S.current.wc_warning_permit_review,
+        S.current.wc_warning_permit_unlisted_tokens("34"),
         S.current.wc_warning_unlimited_approval,
         S.current.wc_warning_unknown_token,
+      ]);
+    });
+
+    test("PermitBatch warns about a known token it does not list, whatever its amount", () async {
+      final decoded = await decode(
+        permitBatch(
+          details: [
+            for (int nonce = 0; nonce < 16; nonce++)
+              {"token": usdc, "amount": "1", "expiration": "1700000000", "nonce": nonce},
+            {
+              "token": weth,
+              "amount": "${BigInt.one << 159}",
+              "expiration": "281474976710655",
+              "nonce": 16,
+            },
+          ],
+        ),
+      );
+      expect(rowLines(decoded.rows), isNot(contains("${S.current.wc_contract}: $weth")));
+      expect(decoded.warnings, [
+        S.current.wc_warning_permit_review,
+        S.current.wc_warning_permit_unlisted_tokens("1"),
       ]);
     });
 

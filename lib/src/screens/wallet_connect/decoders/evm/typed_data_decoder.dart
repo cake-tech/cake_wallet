@@ -382,6 +382,8 @@ class TypedDataDecoder {
       ],
       warnings: [
         S.current.wc_warning_permit_review,
+        if (unlistedTokens > 0)
+          S.current.wc_warning_permit_unlisted_tokens(unlistedTokens.toString()),
         if (tokens.any((token) => tokenResolver.isUnlimitedAmount(_integer(token["amount"]))))
           S.current.wc_warning_unlimited_approval,
         if (tokens.any(

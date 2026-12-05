@@ -1684,6 +1684,7 @@
   "wc_warning_origin_mismatch": "Địa chỉ đã xác minh của ứng dụng này không khớp với địa chỉ mà nó hiển thị. Nó có thể đang mạo danh một ứng dụng khác.",
   "wc_warning_permit2_approval": "Các ứng dụng như Uniswap yêu cầu điều này một lần để Permit2 có thể di chuyển mã thông báo này. Mỗi lần hoán đổi vẫn cần có chữ ký riêng và chữ ký đó sẽ xác định số tiền.",
   "wc_warning_permit_review": "Chữ ký cấp phép có thể cho phép ứng dụng chi tiêu mã thông báo của bạn. Xem xét cẩn thận.",
+  "wc_warning_permit_unlisted_tokens": "Giấy phép này còn áp dụng cho ${count} mã thông báo khác không được liệt kê. Hãy kiểm tra chúng trong dữ liệu thô trước khi phê duyệt.",
   "wc_warning_raw_token_amount": "Không thể xác định được số thập phân của mã thông báo; số tiền được hiển thị là giá trị thô trên chuỗi.",
   "wc_warning_recipient_not_you": "Tiền từ yêu cầu này sẽ được chuyển đến một địa chỉ không phải là ví này. Kiểm tra người nhận trước khi phê duyệt.",
   "wc_warning_new_account_funded": "Yêu cầu này chuyển SOL từ ví này sang một tài khoản mới mà ví này có thể không kiểm soát được. Kiểm tra tài khoản mới và người sở hữu của nó trước khi phê duyệt.",

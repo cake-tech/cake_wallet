@@ -1761,6 +1761,7 @@
   "wc_warning_origin_mismatch": "This app's verified address does not match the address it shows. It may be impersonating another app.",
   "wc_warning_permit2_approval": "Apps like Uniswap ask for this once so Permit2 can move this token. Each swap still needs its own signature, and that signature sets the amount.",
   "wc_warning_permit_review": "Permit signatures can let an app spend your tokens. Review carefully.",
+  "wc_warning_permit_unlisted_tokens": "This permit also covers ${count} more tokens that are not listed. Check them in the raw data before approving.",
   "wc_warning_raw_token_amount": "Token decimals could not be determined; the amount shown is the raw on-chain value.",
   "wc_warning_recipient_not_you": "Funds from this request go to an address that is not this wallet. Check the recipient before approving.",
   "wc_warning_new_account_funded": "This request moves SOL from this wallet into a new account that this wallet may not control. Check the new account and its owner before approving.",

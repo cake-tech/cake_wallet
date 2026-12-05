@@ -1683,6 +1683,7 @@
   "wc_warning_origin_mismatch": "Ang na-verify na address ng app na ito ay hindi tumutugma sa address na ipinapakita nito. Maaaring ito ay nagpapanggap bilang isa pang app.",
   "wc_warning_permit2_approval": "Hinihiling ito ng mga app tulad ng Uniswap nang isang beses upang mailipat ng Permit2 ang token na ito. Ang bawat swap ay nangangailangan pa rin ng sarili nitong lagda, at ang pirmang iyon ang nagtatakda ng halaga.",
   "wc_warning_permit_review": "Maaaring hayaan ng mga pirma ng permit na gastusin ng app ang iyong mga token. Suriing mabuti.",
+  "wc_warning_permit_unlisted_tokens": "Saklaw din ng permit na ito ang ${count} pang token na hindi nakalista. Suriin ang mga ito sa hilaw na data bago aprubahan.",
   "wc_warning_raw_token_amount": "Ang mga token decimal ay hindi matukoy; ang halagang ipinapakita ay ang raw on-chain value.",
   "wc_warning_recipient_not_you": "Ang mga pondo mula sa kahilingang ito ay mapupunta sa isang address na hindi ito wallet. Suriin ang tatanggap bago aprubahan.",
   "wc_warning_new_account_funded": "Inililipat ng kahilingang ito ang SOL mula sa wallet na ito papunta sa isang bagong account na maaaring hindi kontrolado ng wallet na ito. Suriin ang bagong account at ang may-ari nito bago aprubahan.",

@@ -1683,6 +1683,7 @@
   "wc_warning_origin_mismatch": "此应用程序的验证地址与其显示的地址不匹配。它可能正在冒充另一个应用程序。",
   "wc_warning_permit2_approval": "Uniswap 等应用程序会请求一次，以便 Permit2 可以移动该代币。每个交换仍然需要自己的签名，并且该签名决定金额。",
   "wc_warning_permit_review": "许可签名可以让应用程序花费您的代币。仔细审查。",
+  "wc_warning_permit_unlisted_tokens": "此许可还涵盖另外 ${count} 个未列出的代币。批准前请在原始数据中检查它们。",
   "wc_warning_raw_token_amount": "无法确定代币小数点；显示的金额是原始链上价值。",
   "wc_warning_recipient_not_you": "此请求中的资金将转到非此钱包的地址。批准前请检查收件人。",
   "wc_warning_new_account_funded": "此请求会将此钱包中的 SOL 转入一个此钱包可能无法控制的新账户。批准前请检查新账户及其所有者。",

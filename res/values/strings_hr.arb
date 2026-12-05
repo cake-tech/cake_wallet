@@ -1683,6 +1683,7 @@
   "wc_warning_origin_mismatch": "Potvrđena adresa ove aplikacije ne odgovara adresi koju prikazuje. Možda se lažno predstavlja kao druga aplikacija.",
   "wc_warning_permit2_approval": "Aplikacije poput Uniswapa to traže jednom kako bi Permit2 mogao premjestiti ovaj token. Svaki swap i dalje treba svoj potpis, a taj potpis određuje iznos.",
   "wc_warning_permit_review": "Potpisi dopuštenja mogu dopustiti aplikaciji da troši vaše tokene. Pregledajte pažljivo.",
+  "wc_warning_permit_unlisted_tokens": "Ovo dopuštenje obuhvaća i još ${count} tokena koji nisu navedeni. Prije odobrenja provjerite ih u neobrađenim podacima.",
   "wc_warning_raw_token_amount": "Decimale tokena nisu se mogle odrediti; prikazani iznos je sirova vrijednost u lancu.",
   "wc_warning_recipient_not_you": "Sredstva iz ovog zahtjeva idu na adresu koja nije ovaj novčanik. Prije odobrenja provjerite primatelja.",
   "wc_warning_new_account_funded": "Ovaj zahtjev prebacuje SOL iz ovog novčanika na novi račun koji ovaj novčanik možda ne kontrolira. Prije odobrenja provjerite novi račun i njegova vlasnika.",
