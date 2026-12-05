@@ -372,6 +372,24 @@ void main() {
         expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
       });
 
+      test("the wallet's own wrapped SOL account when it cannot be looked up", () async {
+        final walletAccount = ataFor(wallet, SolanaProgramIds.wrappedSolMint);
+        final decoded = await syncNative(noWalletFetcher, walletAccount);
+        expect(rowValue(decoded!.rows, S.current.wc_owner), wallet);
+        expect(decoded.warnings, isEmpty);
+      });
+
+      test(
+        "an account that the lookup says someone else owns, even at the wallet's address",
+        () async {
+          final walletAccount = ataFor(wallet, SolanaProgramIds.wrappedSolMint);
+          final fetcher = StubAccountFetcher({walletAccount: wrappedSolAccountOf(attacker)});
+          final decoded = await syncNative(fetcher, walletAccount);
+          expect(rowValue(decoded!.rows, S.current.wc_owner), attacker);
+          expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+        },
+      );
+
       test("the wallet's own wrapped SOL account before it is created", () async {
         final walletAccount = ataFor(wallet, SolanaProgramIds.wrappedSolMint);
         final decoded = await syncNative(StubAccountFetcher(const {}), walletAccount);

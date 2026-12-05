@@ -299,19 +299,16 @@ class SplTokenDecoder {
 
     try {
       final fetched = await accountFetcher.fetchAccountsData([tokenAccount]);
-      if (fetched == null || fetched.length != 1) {
-        return null;
+      final data = fetched?.length == 1 ? fetched!.first : null;
+      if (data != null) {
+        return data.length < 64 ? null : SolAddress.uncheckBytes(data.sublist(32, 64)).address;
       }
 
-      final data = fetched.first;
-      if (data == null) {
-        final walletWrappedSol = AssociatedTokenAccountProgramUtils.associatedTokenAccount(
-          mint: SolAddress(SolanaProgramIds.wrappedSolMint),
-          owner: SolAddress(wallet),
-        ).address.address;
-        return tokenAccount == walletWrappedSol ? wallet : null;
-      }
-      return data.length < 64 ? null : SolAddress.uncheckBytes(data.sublist(32, 64)).address;
+      final walletWrappedSol = AssociatedTokenAccountProgramUtils.associatedTokenAccount(
+        mint: SolAddress(SolanaProgramIds.wrappedSolMint),
+        owner: SolAddress(wallet),
+      ).address.address;
+      return tokenAccount == walletWrappedSol ? wallet : null;
     } catch (e) {
       printV("SplTokenDecoder: owner lookup failed for $tokenAccount: $e");
       return null;
