@@ -53,12 +53,10 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
 
     hierarchicalLoggingEnabled = true;
     _trezorLogger.level = Level.FINE;
-    logFile.then(
-      (file) => _trezorLogger.onRecord.listen((r) {
-        try {
-          printV("[${r.loggerName}][${r.level}]${r.message}", file: file);
-        } catch (_) {}
-      }),
+    _logFileOrNull.then(
+      (file) => _trezorLogger.onRecord.listen(
+        (r) => printV("[${r.loggerName}][${r.level}]${r.message}", file: file),
+      ),
     );
   }
 
@@ -233,17 +231,12 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
     _reconnectWalletId = null;
     final reusedSettings = reconnectWalletId != null ? _sessionSettings[reconnectWalletId] : null;
 
-    final _logFile = await logFile;
+    final _logFile = await _logFileOrNull;
     try {
       final trezorInterface =
           device.connectionType == HardwareWalletConnectionType.ble ? trezorBLE : trezorUSB;
 
-      try {
-        printV(
-          "Establishing connection to ${device.name}(${device.connectionType})",
-          file: _logFile,
-        );
-      } catch (_) {}
+      printV("Establishing connection to ${device.name}(${device.connectionType})", file: _logFile);
       final connection = await trezorInterface.connect(device.device);
 
       _connectionChangeSubscription ??=
@@ -415,6 +408,15 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
   static const String _secureStorageKey = "com.cakewallet.trezor/thp_state";
 
   static Future<String> get logFile async => "${(await getAppDir()).path}/trezor.log";
+
+  static Future<String?> get _logFileOrNull async {
+    try {
+      return await logFile;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String> get _thpJsonFile async => "${(await getAppDir()).path}/thp_state.json.enc";
 
   Future<sdk.ThpState> _getState() async {
@@ -449,14 +451,12 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       _state = state;
       return state;
     } catch (e) {
-      printV(e, file: await logFile);
+      printV(e, file: await _logFileOrNull);
       rethrow;
     }
   }
 
   Future<void> _connectionChangeListener(sdk.BleConnectionState event) async {
-    final _logFile = await logFile;
-    printV("Trezor Device State Changed: $event", file: _logFile);
     if (event != sdk.BleConnectionState.disconnected || isConnecting) {
       return;
     }
@@ -465,6 +465,9 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
     if (client == null) {
       return;
     }
+
+    final _logFile = await _logFileOrNull;
+    printV("Trezor Device State Changed: $event", file: _logFile);
 
     // The events aren't device specific, so check if it's actually our Trezor that is gone
     if (client.connection.connectionType == sdk.ConnectionType.ble) {
@@ -489,7 +492,7 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       try {
         await monero!.syncTrezor(wallet);
       } catch (e) {
-        printV(e, file: await logFile);
+        printV(e, file: await _logFileOrNull);
         return false;
       }
     }
