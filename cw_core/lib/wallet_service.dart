@@ -29,6 +29,9 @@ abstract class WalletService<N extends WalletCredentials, RFS extends WalletCred
 
   Future<WalletBase> openWallet(String name, String password);
 
+  /// Open a source wallet without recovery that could modify its files.
+  Future<WalletBase> openWalletForSeed(String name, String password) => openWallet(name, password);
+
   Future<bool> isWalletExit(String name);
 
   Future<void> remove(String wallet);

@@ -175,6 +175,17 @@ class MoneroWalletService extends WalletService<
   }
 
   @override
+  Future<MoneroWallet> openWalletForSeed(String name, String password) async {
+    final path = await pathForWallet(name: name, type: getType());
+    final cachedWallet = monero_wallet_manager.openedWalletsByPath[path];
+    if (cachedWallet != null && cachedWallet.getPassword() != password) {
+      throw MoneroWalletLoadingException();
+    }
+    // Skip the cache-restore/removal retries for password entry in the group wizard.
+    return openWallet(name, password, openWalletTry: OpenWalletTry.cacheRemoved);
+  }
+
+  @override
   Future<MoneroWallet> openWallet(String name, String password,
       {OpenWalletTry openWalletTry = OpenWalletTry.initial}) async {
     try {

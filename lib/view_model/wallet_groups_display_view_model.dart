@@ -64,14 +64,11 @@ abstract class WalletGroupsDisplayViewModelBase with Store {
 
     try {
       isFetchingMnemonic = true;
-      final wallet = await _walletLoadingService.load(
+      return await _walletLoadingService.getWalletSeed(
         walletToUse.type,
         walletToUse.name,
         password: password,
       );
-      return wallet.seed;
-    } catch (e) {
-      return null;
     } finally {
       isFetchingMnemonic = false;
     }
