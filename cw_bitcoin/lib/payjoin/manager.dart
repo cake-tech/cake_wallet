@@ -1339,6 +1339,9 @@ class PayjoinManager {
       }
     } catch (e) {
       writePayjoinLog("[ERROR] Fallback($endpoint) $e");
+      if (isSender) {
+        await _payjoinStorage.markSenderSessionFallbackFailed(endpoint, e.toString());
+      }
       rethrow;
     }
   }
