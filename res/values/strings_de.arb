@@ -1721,6 +1721,7 @@
   "wc_transaction_prepare_failed": "Die Transaktion konnte nicht vorbereitet werden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   "wc_transactions_count": "${count} Transaktionen",
   "wc_typed_data_wrong_chain": "Diese Signaturanforderung gilt für ein anderes Netzwerk (Ketten-ID ${chainId}) und wurde abgelehnt.",
+  "wc_typed_data_self_authorization": "Diese Signaturanforderung könnte der App die Kontrolle über diese Wallet geben und wurde daher abgelehnt.",
   "wc_unlimited": "Unbegrenzt",
   "wc_unresolved_account": "Ungelöstes Konto",
   "wc_value": "Wert",

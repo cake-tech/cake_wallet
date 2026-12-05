@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "Hindi maihanda ang transaksyon. Suriin ang iyong koneksyon at subukang muli.",
   "wc_transactions_count": "${count} na mga transaksyon",
   "wc_typed_data_wrong_chain": "Ang kahilingan sa lagda na ito ay para sa isa pang network (chain ID ${chainId}) at tinanggihan.",
+  "wc_typed_data_self_authorization": "Maaaring bigyan ng kahilingan sa lagda na ito ang app ng kontrol sa wallet na ito, kaya tinanggihan ito.",
   "wc_unlimited": "Walang limitasyon",
   "wc_unresolved_account": "Hindi nalutas na account",
   "wc_value": "Halaga",

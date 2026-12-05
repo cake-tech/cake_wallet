@@ -1667,6 +1667,7 @@
   "wc_transaction_prepare_failed": "لین دین تیار نہیں ہو سکا۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
   "wc_transactions_count": "${count} ٹرانزیکشنز",
   "wc_typed_data_wrong_chain": "دستخط کی یہ درخواست دوسرے نیٹ ورک (چین ID ${chainId}) کے لیے ہے اور اسے مسترد کر دیا گیا تھا۔",
+  "wc_typed_data_self_authorization": "دستخط کی یہ درخواست ایپ کو اس والیٹ کا کنٹرول دے سکتی ہے، اس لیے اسے مسترد کر دیا گیا۔",
   "wc_unlimited": "لا محدود",
   "wc_unresolved_account": "غیر حل شدہ اکاؤنٹ",
   "wc_value": "قدر",

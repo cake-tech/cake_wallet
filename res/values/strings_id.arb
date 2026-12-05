@@ -1668,6 +1668,7 @@
   "wc_transaction_prepare_failed": "Transaksi tidak dapat disiapkan. Periksa koneksi Anda dan coba lagi.",
   "wc_transactions_count": "${count} transaksi",
   "wc_typed_data_wrong_chain": "Permintaan tanda tangan ini ditujukan untuk jaringan lain (ID rantai ${chainId}) dan ditolak.",
+  "wc_typed_data_self_authorization": "Permintaan tanda tangan ini dapat memberi aplikasi kendali atas dompet ini, sehingga ditolak.",
   "wc_unlimited": "Tak terbatas",
   "wc_unresolved_account": "Akun yang belum terselesaikan",
   "wc_value": "Nilai",

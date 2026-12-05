@@ -1668,6 +1668,7 @@
   "wc_transaction_prepare_failed": "Ndikatúi oñembosako'i transacción. Ehecháke ne joaju ha eñeha’ã jey.",
   "wc_transactions_count": "${count} rembiaporã",
   "wc_typed_data_wrong_chain": "Ko firma jerure ha’e ambue red-pe g̃uarã (ID cadena ${chainId}) ha oñembotove.",
+  "wc_typed_data_self_authorization": "Ko firma jerure ikatu omeꞌe app-pe control ko billetera rehegua, upévare oñembotove.",
   "wc_unlimited": "Ilímite’ỹva",
   "wc_unresolved_account": "Cuenta noñesolucionáiva",
   "wc_value": "Hepykue",

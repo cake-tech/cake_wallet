@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "ไม่สามารถจัดเตรียมธุรกรรมได้ ตรวจสอบการเชื่อมต่อของคุณแล้วลองอีกครั้ง",
   "wc_transactions_count": "ธุรกรรม ${count}",
   "wc_typed_data_wrong_chain": "คำขอลายเซ็นนี้ใช้สำหรับเครือข่ายอื่น (รหัสเชน ${chainId}) และถูกปฏิเสธ",
+  "wc_typed_data_self_authorization": "คำขอลายเซ็นนี้อาจทำให้แอพควบคุมกระเป๋าเงินนี้ได้ จึงถูกปฏิเสธ",
   "wc_unlimited": "ไม่จำกัด",
   "wc_unresolved_account": "บัญชีที่ยังไม่ได้รับการแก้ไข",
   "wc_value": "ค่า",

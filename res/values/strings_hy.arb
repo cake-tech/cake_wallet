@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "Գործարքը չի կարող պատրաստվել: Ստուգեք ձեր կապը և նորից փորձեք:",
   "wc_transactions_count": "${count} գործարք",
   "wc_typed_data_wrong_chain": "Ստորագրության այս հարցումն այլ ցանցի համար է (շղթայի ID ${chainId}) և մերժվել է:",
+  "wc_typed_data_self_authorization": "Ստորագրության այս հարցումը կարող է հավելվածին տալ այս դրամապանակի կառավարումը, ուստի այն մերժվել է:",
   "wc_unlimited": "Անսահմանափակ",
   "wc_unresolved_account": "Չլուծված հաշիվ",
   "wc_value": "Արժեք",

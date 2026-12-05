@@ -209,6 +209,32 @@ void main() {
     "message": {"contents": contents},
   });
 
+  String typedDataAuthorizing({String verifyingContract = _recipient, String? delegator}) =>
+      jsonEncode({
+        "types": {
+          "EIP712Domain": [
+            {"name": "name", "type": "string"},
+            {"name": "chainId", "type": "uint256"},
+            {"name": "verifyingContract", "type": "address"},
+          ],
+          if (delegator == null)
+            "PackedUserOperation": [
+              {"name": "sender", "type": "address"},
+              {"name": "callData", "type": "bytes"},
+            ]
+          else
+            "Delegation": [
+              {"name": "delegate", "type": "address"},
+              {"name": "delegator", "type": "address"},
+            ],
+        },
+        "primaryType": delegator == null ? "PackedUserOperation" : "Delegation",
+        "domain": {"name": "Rig", "chainId": 1, "verifyingContract": verifyingContract},
+        "message": delegator == null
+            ? {"sender": verifyingContract, "callData": "0x"}
+            : {"delegate": _recipient, "delegator": delegator},
+      });
+
   Future<Completer<WCBottomSheetResult?>> openSheet(
     String method,
     Object? params, {
@@ -271,6 +297,17 @@ void main() {
         message: TypedDataUtil.hashMessage(jsonData: payload, version: TypedDataVersion.V4),
       );
       expect(signer, _addressA);
+    });
+
+    test("typed data for another contract or delegator still reaches the sheet", () async {
+      for (final payload in [typedDataAuthorizing(), typedDataAuthorizing(delegator: _addressB)]) {
+        sheets.answers.add(WCBottomSheetResult.reject);
+        await rig.deliver(_topic, "eip155:1", "eth_signTypedData_v4", [_addressA, payload]);
+        await rig.settle();
+      }
+
+      expect(sheets.signingSheets, hasLength(2));
+      expect(sheets.messages, isEmpty);
     });
   });
 
@@ -920,6 +957,29 @@ void main() {
         shown: S.current.wc_typed_data_wrong_chain("137"),
       );
     });
+
+    for (final authorization in {
+      "typed data whose verifying contract is this wallet": typedDataAuthorizing(
+        verifyingContract: _addressA.toUpperCase().replaceFirst("0X", "0x"),
+      ),
+      "a delegation from this wallet": typedDataAuthorizing(delegator: _addressA),
+    }.entries) {
+      test(authorization.key, () async {
+        await rig.deliver(_topic, "eip155:1", "eth_signTypedData_v4", [
+          _addressA,
+          authorization.value,
+        ]);
+        await rig.settle();
+
+        expectRefusal(
+          await onlyReply(),
+          code: 11002,
+          told: "Signature requests cannot use this wallet as the verifying contract or delegator.",
+          shown: S.current.wc_typed_data_self_authorization,
+        );
+        expect(sheets.signingSheets, isEmpty);
+      });
+    }
 
     test("a network change under the sheet", () async {
       final answer = await openSheet("eth_sendTransaction", [transfer()]);

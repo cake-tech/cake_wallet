@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "Transakci nebylo možné připravit. Zkontrolujte připojení a zkuste to znovu.",
   "wc_transactions_count": "${count} transakcí",
   "wc_typed_data_wrong_chain": "Tento požadavek na podpis je pro jinou síť (ID řetězce ${chainId}) a byl zamítnut.",
+  "wc_typed_data_self_authorization": "Tento požadavek na podpis by mohl aplikaci dát kontrolu nad touto peněženkou, proto byl zamítnut.",
   "wc_unlimited": "Neomezený",
   "wc_unresolved_account": "Nevyřešený účet",
   "wc_value": "Hodnota",

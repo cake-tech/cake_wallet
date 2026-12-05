@@ -1743,6 +1743,7 @@
   "wc_transaction_prepare_failed": "The transaction could not be prepared. Check your connection and try again.",
   "wc_transactions_count": "${count} transactions",
   "wc_typed_data_wrong_chain": "This signature request is for another network (chain ID ${chainId}) and was rejected.",
+  "wc_typed_data_self_authorization": "This signature request could give the app control of this wallet, so it was rejected.",
   "wc_unlimited": "Unlimited",
   "wc_unresolved_account": "Unresolved account",
   "wc_value": "Value",

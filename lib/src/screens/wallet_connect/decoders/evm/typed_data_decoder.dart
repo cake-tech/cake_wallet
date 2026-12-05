@@ -203,6 +203,19 @@ class TypedDataDecoder {
     return _signedChainId(_parseTypedData(payload).domain);
   }
 
+  static bool authorizesSigner(String data, String signer) {
+    final payload = jsonDecode(data);
+    if (payload is List) {
+      return false;
+    }
+
+    final typedData = _parseTypedData(payload);
+    bool isSigner(dynamic address) =>
+        address is String && address.toLowerCase() == signer.toLowerCase();
+    return isSigner(typedData.domain["verifyingContract"]) ||
+        (typedData.primaryType == "Delegation" && isSigner(typedData.message["delegator"]));
+  }
+
   static int? _signedChainId(Map<String, dynamic> domain) {
     final chainId = domain["chainId"];
     if (chainId != null) {

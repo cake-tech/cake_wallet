@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "معامله نمی تواند آماده شود. اتصال خود را بررسی کنید و دوباره امتحان کنید.",
   "wc_transactions_count": "${count} تراکنش",
   "wc_typed_data_wrong_chain": "این درخواست امضا برای شبکه دیگری است (شناسه زنجیره ${chainId}) و رد شد.",
+  "wc_typed_data_self_authorization": "این درخواست امضا می‌تواند کنترل این کیف پول را به برنامه بدهد، بنابراین رد شد.",
   "wc_unlimited": "نامحدود",
   "wc_unresolved_account": "حساب حل نشده",
   "wc_value": "ارزش",

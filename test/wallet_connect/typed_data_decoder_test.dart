@@ -1034,6 +1034,95 @@ void main() {
     });
   });
 
+  group("authorizesSigner", () {
+    final domainFields = [
+      {"name": "name", "type": "string"},
+      {"name": "version", "type": "string"},
+      {"name": "chainId", "type": "uint256"},
+      {"name": "verifyingContract", "type": "address"},
+    ];
+
+    Map<String, dynamic> userOperation({required String account}) => {
+      "types": {
+        "EIP712Domain": domainFields,
+        "PackedUserOperation": [
+          {"name": "sender", "type": "address"},
+          {"name": "nonce", "type": "uint256"},
+          {"name": "callData", "type": "bytes"},
+        ],
+      },
+      "primaryType": "PackedUserOperation",
+      "domain": {
+        "name": "EIP7702StatelessDeleGator",
+        "version": "1",
+        "chainId": sessionChainId,
+        "verifyingContract": account,
+      },
+      "message": {"sender": account, "nonce": 0, "callData": "0x"},
+    };
+
+    Map<String, dynamic> delegation({
+      required String delegator,
+      String primaryType = "Delegation",
+      bool declaresDelegator = true,
+    }) => {
+      "types": {
+        "EIP712Domain": domainFields,
+        primaryType: [
+          {"name": "delegate", "type": "address"},
+          if (declaresDelegator) {"name": "delegator", "type": "address"},
+          {"name": "authority", "type": "bytes32"},
+          {"name": "caveats", "type": "Caveat[]"},
+          {"name": "salt", "type": "uint256"},
+        ],
+        "Caveat": [
+          {"name": "enforcer", "type": "address"},
+          {"name": "terms", "type": "bytes"},
+        ],
+      },
+      "primaryType": primaryType,
+      "domain": {
+        "name": "DelegationManager",
+        "version": "1",
+        "chainId": sessionChainId,
+        "verifyingContract": spender,
+      },
+      "message": {
+        "delegate": stranger,
+        "delegator": delegator,
+        "authority": "0x${"ff" * 32}",
+        "caveats": <Object>[],
+        "salt": 1,
+      },
+    };
+
+    bool authorizes(Object payload) =>
+        TypedDataDecoder.authorizesSigner(jsonEncode(payload), wallet);
+
+    test("the requests it looks at are valid typed data", () {
+      for (final payload in [userOperation(account: wallet), delegation(delegator: wallet)]) {
+        TypedDataDecoder.validate(jsonEncode(payload), TypedDataVersion.V4);
+      }
+    });
+
+    test("a verifying contract that is the signing wallet, in any letter case", () {
+      expect(authorizes(userOperation(account: wallet)), isTrue);
+      expect(authorizes(userOperation(account: wallet.toLowerCase())), isTrue);
+      expect(authorizes(userOperation(account: stranger)), isFalse);
+    });
+
+    test("a Delegation whose delegator is the signing wallet", () {
+      expect(authorizes(delegation(delegator: wallet.toLowerCase())), isTrue);
+      expect(authorizes(delegation(delegator: stranger)), isFalse);
+    });
+
+    test("a delegator outside a Delegation, or one that is not signed, does not count", () {
+      expect(authorizes(delegation(delegator: wallet, primaryType: "Grant")), isFalse);
+      expect(authorizes(delegation(delegator: wallet, declaresDelegator: false)), isFalse);
+      expect(authorizes(legacyMessage), isFalse);
+    });
+  });
+
   group("token permits", () {
     test("the fixtures declare the Permit types the tokens verify on chain", () {
       String typeHash(Map<String, String> permitFields) => hex.encode(

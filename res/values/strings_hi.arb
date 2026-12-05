@@ -1723,6 +1723,7 @@
   "wc_transaction_prepare_failed": "लेन-देन तैयार नहीं किया जा सका. अपना कनेक्शन जांचें और पुनः प्रयास करें।",
   "wc_transactions_count": "${count} लेनदेन",
   "wc_typed_data_wrong_chain": "यह हस्ताक्षर अनुरोध किसी अन्य नेटवर्क (चेन आईडी ${chainId}) के लिए है और इसे अस्वीकार कर दिया गया था।",
+  "wc_typed_data_self_authorization": "यह हस्ताक्षर अनुरोध ऐप को इस वॉलेट का नियंत्रण दे सकता है, इसलिए इसे अस्वीकार कर दिया गया।",
   "wc_unlimited": "असीमित",
   "wc_unresolved_account": "अनसुलझा खाता",
   "wc_value": "कीमत",

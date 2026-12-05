@@ -1667,6 +1667,7 @@
   "wc_transaction_prepare_failed": "Ba a iya shirya cinikin ba. Duba haɗin ku kuma sake gwadawa.",
   "wc_transactions_count": "${count} ma'amaloli",
   "wc_typed_data_wrong_chain": "Wannan buƙatar sa hannu don wata hanyar sadarwa ce (chain ID ${chainId}) kuma an ƙi.",
+  "wc_typed_data_self_authorization": "Wannan buƙatar sa hannu na iya ba app ɗin ikon sarrafa wannan walat ɗin, don haka an ƙi ta.",
   "wc_unlimited": "Mara iyaka",
   "wc_unresolved_account": "Asusun da ba a warware ba",
   "wc_value": "Daraja",

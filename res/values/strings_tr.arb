@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "İşlem hazırlanamadı. Bağlantınızı kontrol edip tekrar deneyin.",
   "wc_transactions_count": "${count} işlem",
   "wc_typed_data_wrong_chain": "Bu imza isteği başka bir ağ içindir (zincir kimliği ${chainId}) ve reddedildi.",
+  "wc_typed_data_self_authorization": "Bu imza isteği uygulamaya bu cüzdanın kontrolünü verebilir, bu yüzden reddedildi.",
   "wc_unlimited": "Sınırsız",
   "wc_unresolved_account": "Çözümlenmemiş hesap",
   "wc_value": "Değer",

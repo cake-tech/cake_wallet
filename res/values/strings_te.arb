@@ -1713,6 +1713,7 @@
   "wc_transaction_prepare_failed": "లావాదేవీని సిద్ధం చేయడం సాధ్యపడలేదు. మీ కనెక్షన్‌ని తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.",
   "wc_transactions_count": "${count} లావాదేవీలు",
   "wc_typed_data_wrong_chain": "ఈ సంతకం అభ్యర్థన మరొక నెట్‌వర్క్ (చైన్ ID ${chainId}) కోసం మరియు తిరస్కరించబడింది.",
+  "wc_typed_data_self_authorization": "ఈ సంతకం అభ్యర్థన యాప్‌కు ఈ వాలెట్‌పై నియంత్రణను ఇవ్వగలదు, కాబట్టి ఇది తిరస్కరించబడింది.",
   "wc_unlimited": "అపరిమితం",
   "wc_unresolved_account": "పరిష్కరించని ఖాతా",
   "wc_value": "విలువ",

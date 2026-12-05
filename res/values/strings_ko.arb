@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "거래를 준비할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
   "wc_transactions_count": "${count} 거래",
   "wc_typed_data_wrong_chain": "이 서명 요청은 다른 네트워크(체인 ID ${chainId})에 대한 것이므로 거부되었습니다.",
+  "wc_typed_data_self_authorization": "이 서명 요청은 앱에 이 지갑에 대한 제어권을 줄 수 있으므로 거부되었습니다.",
   "wc_unlimited": "제한 없는",
   "wc_unresolved_account": "미해결 계정",
   "wc_value": "값",

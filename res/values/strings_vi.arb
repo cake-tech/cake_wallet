@@ -1666,6 +1666,7 @@
   "wc_transaction_prepare_failed": "Giao dịch không thể được chuẩn bị. Hãy kiểm tra kết nối của bạn và thử lại.",
   "wc_transactions_count": "giao dịch ${count}",
   "wc_typed_data_wrong_chain": "Yêu cầu chữ ký này dành cho một mạng khác (ID chuỗi ${chainId}) và đã bị từ chối.",
+  "wc_typed_data_self_authorization": "Yêu cầu chữ ký này có thể trao cho ứng dụng quyền kiểm soát ví này, vì vậy nó đã bị từ chối.",
   "wc_unlimited": "Không giới hạn",
   "wc_unresolved_account": "Tài khoản chưa được giải quyết",
   "wc_value": "Giá trị",

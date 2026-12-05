@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "Nie można było przygotować transakcji. Sprawdź połączenie i spróbuj ponownie.",
   "wc_transactions_count": "Transakcje ${count}",
   "wc_typed_data_wrong_chain": "Ta prośba o podpis dotyczy innej sieci (identyfikator łańcucha ${chainId}) i została odrzucona.",
+  "wc_typed_data_self_authorization": "Ta prośba o podpis mogłaby dać aplikacji kontrolę nad tym portfelem, dlatego została odrzucona.",
   "wc_unlimited": "Nieograniczony",
   "wc_unresolved_account": "Nierozwiązane konto",
   "wc_value": "Wartość",

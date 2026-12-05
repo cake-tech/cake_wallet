@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "لا يمكن إعداد المعاملة. تحقق من اتصالك وحاول مرة أخرى.",
   "wc_transactions_count": "معاملات بقيمة ${count}.",
   "wc_typed_data_wrong_chain": "طلب التوقيع هذا مخصص لشبكة أخرى (معرف السلسلة ${chainId}) وتم رفضه.",
+  "wc_typed_data_self_authorization": "قد يمنح طلب التوقيع هذا التطبيق التحكم في هذه المحفظة، لذلك تم رفضه.",
   "wc_unlimited": "غير محدود",
   "wc_unresolved_account": "حساب لم يتم حله",
   "wc_value": "قيمة",

@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "Transakcija se nije mogla pripremiti. Provjerite vezu i pokušajte ponovno.",
   "wc_transactions_count": "${count} transakcija",
   "wc_typed_data_wrong_chain": "Ovaj zahtjev za potpis je za drugu mrežu (ID lanca ${chainId}) i odbijen je.",
+  "wc_typed_data_self_authorization": "Ovaj zahtjev za potpis mogao bi aplikaciji dati kontrolu nad ovim novčanikom, pa je odbijen.",
   "wc_unlimited": "Neograničen",
   "wc_unresolved_account": "Neriješen račun",
   "wc_value": "Vrijednost",

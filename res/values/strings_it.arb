@@ -1667,6 +1667,7 @@
   "wc_transaction_prepare_failed": "Non è stato possibile preparare la transazione. Controlla la connessione e riprova.",
   "wc_transactions_count": "${count} transazioni",
   "wc_typed_data_wrong_chain": "Questa richiesta di firma è per un'altra rete (ID catena ${chainId}) ed è stata rifiutata.",
+  "wc_typed_data_self_authorization": "Questa richiesta di firma potrebbe dare all'app il controllo di questo portafoglio, quindi è stata rifiutata.",
   "wc_unlimited": "Illimitato",
   "wc_unresolved_account": "Conto non risolto",
   "wc_value": "Valore",

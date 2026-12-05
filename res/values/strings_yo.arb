@@ -1666,6 +1666,7 @@
   "wc_transaction_prepare_failed": "Iṣowo naa ko le ṣetan. Ṣayẹwo asopọ rẹ ki o tun gbiyanju lẹẹkansi.",
   "wc_transactions_count": "Awọn iṣowo ${count}",
   "wc_typed_data_wrong_chain": "Ibere ​​Ibuwọlu yii wa fun netiwọki miiran (Chain ID ${chainId}) ati pe wọn kọ.",
+  "wc_typed_data_self_authorization": "Ibere ibuwọlu yii le fun app naa ni iṣakoso apamọwọ yii, nitorinaa a kọ ọ.",
   "wc_unlimited": "Kolopin",
   "wc_unresolved_account": "Iroyin ti a ko yanju",
   "wc_value": "Iye",

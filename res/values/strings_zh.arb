@@ -1665,6 +1665,7 @@
   "wc_transaction_prepare_failed": "无法准备交易。检查您的连接并重试。",
   "wc_transactions_count": "${count} 笔交易",
   "wc_typed_data_wrong_chain": "此签名请求针对另一个网络（链 ID ${chainId}），被拒绝。",
+  "wc_typed_data_self_authorization": "此签名请求可能会让该应用程序控制此钱包，因此已被拒绝。",
   "wc_unlimited": "无限",
   "wc_unresolved_account": "未解决的帐户",
   "wc_value": "价值",

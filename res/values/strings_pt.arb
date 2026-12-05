@@ -1668,6 +1668,7 @@
   "wc_transaction_prepare_failed": "A transação não pôde ser preparada. Verifique sua conexão e tente novamente.",
   "wc_transactions_count": "${count} transações",
   "wc_typed_data_wrong_chain": "Esta solicitação de assinatura é para outra rede (ID da cadeia ${chainId}) e foi rejeitada.",
+  "wc_typed_data_self_authorization": "Esta solicitação de assinatura poderia dar ao aplicativo o controle desta carteira, por isso foi rejeitada.",
   "wc_unlimited": "Ilimitado",
   "wc_unresolved_account": "Conta não resolvida",
   "wc_value": "Valor",

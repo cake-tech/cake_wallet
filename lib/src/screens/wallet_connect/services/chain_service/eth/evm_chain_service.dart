@@ -210,9 +210,11 @@ class EvmChainServiceImpl {
     }
 
     final int? domainChainId;
+    final bool authorizesWallet;
     try {
       TypedDataDecoder.validate(data, version);
       domainChainId = TypedDataDecoder.domainChainId(data);
+      authorizesWallet = TypedDataDecoder.authorizesSigner(data, _walletAddress());
     } catch (e) {
       printV("${method.name} refused, typed data does not match its declared types: $e");
       await _refuse(
@@ -232,6 +234,17 @@ class EvmChainServiceImpl {
         code: _malformed.code,
         message: S.current.wc_typed_data_wrong_chain(domainChainId.toString()),
         reply: "The typed data is for chain $domainChainId, not for the chain of this request.",
+      );
+      return;
+    }
+
+    if (authorizesWallet) {
+      await _refuse(
+        topic,
+        response,
+        code: _malformed.code,
+        message: S.current.wc_typed_data_self_authorization,
+        reply: "Signature requests cannot use this wallet as the verifying contract or delegator.",
       );
       return;
     }

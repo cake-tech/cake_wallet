@@ -1713,6 +1713,7 @@
   "wc_transaction_prepare_failed": "व्यवहार तयार होऊ शकला नाही. तुमचे कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
   "wc_transactions_count": "${count} व्यवहार",
   "wc_typed_data_wrong_chain": "ही स्वाक्षरी विनंती दुसऱ्या नेटवर्कसाठी आहे (चेन आयडी ${chainId}) आणि ती नाकारली गेली.",
+  "wc_typed_data_self_authorization": "ही स्वाक्षरी विनंती ॲपला या वॉलेटचे नियंत्रण देऊ शकते, म्हणून ती नाकारली गेली.",
   "wc_unlimited": "अमर्यादित",
   "wc_unresolved_account": "निराकरण न झालेले खाते",
   "wc_value": "मूल्य",
