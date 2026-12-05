@@ -1,6 +1,7 @@
 import "dart:io";
 import "dart:math";
 
+import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:payjoin/http.dart" as pj_http;
 import "package:payjoin/payjoin.dart" as pj;
 
@@ -69,7 +70,8 @@ class MailroomManager {
     return available[Random.secure().nextInt(available.length)];
   }
 
-  /// Fetches OHTTP keys from [directory] by tunneling through relays.
+  /// Fetches OHTTP keys from [directory] by tunneling through relays, or
+  /// through Tor when it is on.
   ///
   /// Failover is relay-first and scoped to this call: every relay gets one
   /// chance (tracked in a local set, so the next pick avoids it for the
@@ -78,6 +80,9 @@ class MailroomManager {
   /// [directory] does the thrown [StateError] blame the pair — the caller
   /// moves on to the next directory with a completely fresh relay pool.
   Future<pj.OhttpKeys> fetchOhttpKeysFromDirectory(String directory) async {
+    if (CakeTor.instance?.started ?? false) {
+      return _fetchOhttpKeysOverTor(directory);
+    }
     final attemptedRelays = <String>{};
     final excludeHost = Uri.parse(directory).host;
     while (true) {
@@ -98,5 +103,20 @@ class MailroomManager {
         // burned by pool exhaustion in chooseRelay above.
       }
     }
+  }
+
+  /// The package's relay fetch opens its own connection outside Tor. Through
+  /// Tor the directory only sees an exit address, so the keys are fetched
+  /// from it directly.
+  Future<pj.OhttpKeys> _fetchOhttpKeysOverTor(String directory) async {
+    final keysUri = Uri.parse(directory).resolve("/.well-known/ohttp-gateway");
+    final response = await ProxyWrapper().get(
+      clearnetUri: keysUri,
+      headers: {HttpHeaders.acceptHeader: "application/ohttp-keys"},
+    ).timeout(const Duration(seconds: 30));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw HttpException("OHTTP keys: HTTP ${response.statusCode}", uri: keysUri);
+    }
+    return pj.OhttpKeys.decode(bytes: response.bodyBytes);
   }
 }
