@@ -37,7 +37,7 @@ class WalletLoadingService {
     final walletPassword = password ?? await keyService.getWalletPassword(walletName: name);
     final seed = await walletServiceFactory(type).getWalletGroupSeed(name, walletPassword);
     if (seed == null || seed.trim().isEmpty) {
-      throw StateError('Unable to retrieve wallet seed');
+      throw WalletOpenException('Unable to retrieve wallet seed');
     }
     return seed;
   }

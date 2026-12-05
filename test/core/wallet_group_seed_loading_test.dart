@@ -1,6 +1,7 @@
 import 'package:cake_wallet/core/key_service.dart';
 import 'package:cake_wallet/core/wallet_loading_service.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
+import 'package:cw_core/exceptions/cake_exception.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,7 +62,8 @@ void main() {
     test('rejects missing seed: $seed', () async {
       when(() => wallets.getWalletGroupSeed('source', 'password')).thenAnswer((_) async => seed);
       await expectLater(loader.getWalletSeed(WalletType.monero, 'source', password: 'password'),
-          throwsStateError);
+          throwsA(isA<WalletOpenException>().having(
+              (error) => error.toString(), 'message', 'Unable to retrieve wallet seed')));
     });
   }
 }

@@ -181,7 +181,7 @@ class MoneroWalletService extends WalletService<
     final path = await pathForWallet(name: name, type: getType());
     final cachedWallet = monero_wallet_manager.openedWalletsByPath[path];
     if (cachedWallet != null && cachedWallet.getPassword() != password) {
-      throw MoneroWalletLoadingException();
+      throw WalletOpenException(sourceWalletOpenError);
     }
     if (cachedWallet != null) return readWalletGroupSeed(cachedWallet);
 

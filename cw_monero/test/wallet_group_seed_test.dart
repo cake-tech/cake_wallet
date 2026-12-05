@@ -1,4 +1,5 @@
 import 'package:cw_core/pathForWallet.dart';
+import 'package:cw_core/exceptions/cake_exception.dart';
 import 'package:cw_core/root_dir.dart';
 import 'package:cw_core/unspent_coins_info.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -104,7 +105,8 @@ void main() {
   test('cached source rejects a wrong password without opening or closing anything', () async {
     manager.openedWalletsByPath[path] = _Wallet();
     await expectLater(service.getWalletGroupSeed('source', 'wrong'),
-        throwsA(isA<MoneroWalletLoadingException>()));
+        throwsA(isA<WalletOpenException>().having(
+            (error) => error.toString(), 'message', sourceWalletOpenError)));
     expect(native.opens, 0);
     expect(native.closed, isEmpty);
   });
@@ -120,7 +122,9 @@ void main() {
   for (final failed in [_Wallet(mnemonic: ''), _Wallet(statusCode: 1)]) {
     test('temporary handle is closed on a seed read failure', () async {
       native.result = failed;
-      expect(() => readTemporaryWalletGroupSeed(native, path, 'password'), throwsStateError);
+      expect(() => readTemporaryWalletGroupSeed(native, path, 'password'),
+          throwsA(isA<WalletOpenException>().having((error) => error.toString(), 'message',
+              failed.statusCode != 0 ? sourceWalletOpenError : 'Unable to retrieve wallet seed')));
       expect(native.closed, [failed]);
       expect(native.errorsRead, 1);
       expect(manager.openedWalletsByPath, isEmpty);
