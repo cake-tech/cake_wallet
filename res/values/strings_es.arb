@@ -1691,7 +1691,7 @@
   "wc_warning_swap_amounts_estimated": "Los importes del swap se decodifican a partir de los datos de la llamada y pueden diferir de la liquidación final.",
   "wc_warning_swap_extra_transfers": "Esta transacción hace más que el intercambio. Verifique las transferencias y aprobaciones que se enumeran a continuación antes de aprobar.",
   "wc_warning_typed_data_invalid": "La carga útil de datos escritos tiene un formato incorrecto y no se pudo analizar.",
-  "wc_warning_typed_data_unrecognized": "Cake Wallet no reconoce esta solicitud de firma. Aprovéchala solo si confías en la aplicación.",
+  "wc_warning_typed_data_unrecognized": "Cake Wallet no reconoce esta solicitud de firma. Apruébala solo si confías en la aplicación.",
   "wc_warning_unknown_contract": "Este contrato no es reconocido. Verifique la dirección del contrato antes de aprobarlo.",
   "wc_warning_unknown_instruction": "Una o más instrucciones en esta transacción no se reconocen.",
   "wc_warning_unknown_token": "Este token no está en tu billetera. El símbolo y el monto pueden ser inexactos.",
