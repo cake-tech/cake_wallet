@@ -932,14 +932,18 @@ class _V4Settle {
 
   bool get isOpenDebtPaid => isAll || amount == BigInt.zero;
 
-  SwapTransfer? get walletPayment =>
-      isPaidByRouter || amount == BigInt.zero || amount == SwapPlan.contractBalance
-      ? null
-      : SwapTransfer(
-          token: currency,
-          recipient: SwapPlan.router,
-          amount: amount,
-          isFromWallet: true,
-          isMaximum: isAll,
-        );
+  SwapTransfer? get walletPayment {
+    if (isPaidByRouter) {
+      return null;
+    }
+
+    final isUnbounded = !isAll && (amount == BigInt.zero || amount == SwapPlan.contractBalance);
+    return SwapTransfer(
+      token: currency,
+      recipient: SwapPlan.router,
+      amount: isUnbounded ? EvmCalldata.uint256Max : amount,
+      isFromWallet: true,
+      isMaximum: isAll || isUnbounded,
+    );
+  }
 }

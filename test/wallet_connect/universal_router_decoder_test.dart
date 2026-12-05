@@ -3033,7 +3033,8 @@ void main() {
             receiveMin("0 WETH"),
             token(weth),
             recipientRouter,
-            notRead("1.2"),
+            payMax("${S.current.wc_unlimited} USDC"),
+            sentToRouter,
             receiveMin("0 WETH"),
             recipientYou,
             transfer("0% WETH"),
@@ -3139,6 +3140,11 @@ void main() {
         );
         final takeAll = addressAmount(nativeEth, threeHundredthsEth);
         final takeRows = [receiveMin("0.03 ETH"), recipientYou];
+        final unboundedUsdcSettle = [
+          payMax("${S.current.wc_unlimited} USDC"),
+          token(usdc),
+          sentToRouter,
+        ];
 
         expectStepList(await decodeV4("060f", [swapOfOpenCredit, takeAll]), [
           notRead("1.1"),
@@ -3155,7 +3161,8 @@ void main() {
             v4Settle(usdc, BigInt.zero, payerIsUser: true),
             takeAll,
           ]),
-          [notRead("1.1"), notRead("1.2"), ...takeRows],
+          [notRead("1.1"), ...unboundedUsdcSettle, ...takeRows],
+          warnings: [notYou],
         );
       });
 
@@ -3264,6 +3271,27 @@ void main() {
         expectStepList(
           besideSwap,
           [...wethForUsdc, recipientYou, ...takeRows, ...settleRows],
+          warnings: [notYou],
+        );
+      });
+
+      test("a SETTLE the wallet pays without a bound reads as an unlimited payment", () async {
+        final decoded = await decodeV4("0b0b0e", [
+          v4Settle(usdc, contractBalance, payerIsUser: true),
+          v4Settle(dai, contractBalance, payerIsUser: false),
+          tokenRecipientAmount(weth, attacker, BigInt.zero),
+        ]);
+        expectStepList(
+          decoded,
+          [
+            payMax("${S.current.wc_unlimited} USDC"),
+            token(usdc),
+            sentToRouter,
+            notRead("1.2"),
+            receiveMin("0 WETH"),
+            token(weth),
+            recipient(attacker),
+          ],
           warnings: [notYou],
         );
       });
@@ -3393,26 +3421,27 @@ void main() {
           v4Settle(usdc, BigInt.zero, payerIsUser: true),
           tokenRecipientAmount(weth, msgSender, oneEth),
         ]);
-        expectStepList(exactOut, [
-          notRead("1.1"),
-          notRead("1.2"),
-          receiveMin("1 WETH"),
-          token(weth),
-          recipientYou,
-        ]);
+        final unboundedUsdcSettle = [
+          payMax("${S.current.wc_unlimited} USDC"),
+          token(usdc),
+          sentToRouter,
+        ];
+        expectStepList(
+          exactOut,
+          [notRead("1.1"), ...unboundedUsdcSettle, receiveMin("1 WETH"), token(weth), recipientYou],
+          warnings: [notYou],
+        );
 
         final exactIn = await decodeV4("070b0e", [
           v4MultiHopFourWordHead(usdc, usd(3000), oneEth, [weth, usdc, weth]),
           v4Settle(usdc, BigInt.zero, payerIsUser: true),
           tokenRecipientAmount(weth, msgSender, BigInt.zero),
         ]);
-        expectStepList(exactIn, [
-          notRead("1.1"),
-          notRead("1.2"),
-          receiveMin("0 WETH"),
-          token(weth),
-          recipientYou,
-        ]);
+        expectStepList(
+          exactIn,
+          [notRead("1.1"), ...unboundedUsdcSettle, receiveMin("0 WETH"), token(weth), recipientYou],
+          warnings: [notYou],
+        );
       });
 
       test("a path whose only hop is the given currency is not one swap", () async {
