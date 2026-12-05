@@ -21,17 +21,19 @@ class CurrencyPickerSheet extends StatelessWidget {
     required CurrencyPickerArgs args,
   }) => showModalBottomSheet<CryptoCurrency>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      enableDrag: false,
       isDismissible: false,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => args.otherAssets != null && args.useSingleNetworkLayout
-          ? ModalNavigator(
-              parentContext: sheetContext,
-              rootPage: CurrencyPickerSheet(args: args),
-            )
-          : CurrencyPickerSheet(args: args),
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => ModalNavigator(
+        parentContext: sheetContext,
+        rootPage: CurrencyPickerSheet(args: args),
+      ),
     );
 
   Future<void> _showOtherAssets(BuildContext context, CurrencyPickerArgs otherAssets) async {

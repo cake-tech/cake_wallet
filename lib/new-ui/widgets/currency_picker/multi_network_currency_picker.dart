@@ -17,6 +17,7 @@ import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/currency_groups.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
+import "package:flutter/cupertino.dart";
 import 'package:flutter/material.dart';
 
 class MultiNetworkCurrencyPicker extends StatefulWidget {
@@ -96,7 +97,7 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 
   void _selectCurrency(CryptoCurrency currency) {
     widget.args.onSelected(currency);
-    Navigator.of(context).pop(currency);
+    Navigator.of(context).maybePop(currency);
   }
 
   Future<CryptoCurrency?> _pickStablecoinNetwork(CryptoCurrency tapped) async {
@@ -116,8 +117,8 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
     }
 
     return Navigator.of(context).push(
-      _slideUpRoute(
-        SelectNetworkPage(
+      CupertinoPageRoute<CryptoCurrency>(
+        builder: (_) => SelectNetworkPage(
           assetTitle: tapped.title,
           assetName: stablecoinNameForCurrency(tapped),
           assetIconPath: tapped.iconPath,
@@ -137,8 +138,8 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 
   Future<void> _onSeeAllStablecoins(List<CryptoCurrency> stablecoins) async {
     final picked = await Navigator.of(context).push(
-      _slideUpRoute(
-        StablecoinsPage(
+      CupertinoPageRoute<CryptoCurrency>(
+        builder: (_) => StablecoinsPage(
           stablecoins: stablecoins,
           selected: widget.args.selected,
           symbolResolver: widget.args.symbolResolver,
@@ -150,20 +151,6 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
       _selectCurrency(picked);
     }
   }
-
-  Route<CryptoCurrency> _slideUpRoute(Widget page) => PageRouteBuilder<CryptoCurrency>(
-        opaque: true,
-        transitionDuration: const Duration(milliseconds: 250),
-        reverseTransitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (_, __, ___) => page,
-        transitionsBuilder: (_, animation, __, child) => SlideTransition(
-          position: animation.drive(
-            Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-                .chain(CurveTween(curve: Curves.easeInOut)),
-          ),
-          child: child,
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
