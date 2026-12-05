@@ -1747,7 +1747,7 @@
   "wc_warning_swap_amounts_estimated": "Swap-Beträge werden aus den Anrufdaten entschlüsselt und können von der endgültigen Abrechnung abweichen.",
   "wc_warning_swap_extra_transfers": "Diese Transaktion bewirkt mehr als der Tausch. Überprüfen Sie vor der Genehmigung die unten aufgeführten Übertragungen und Genehmigungen.",
   "wc_warning_typed_data_invalid": "Die Nutzlast der typisierten Daten ist fehlerhaft und konnte nicht analysiert werden.",
-  "wc_warning_typed_data_unrecognized": "Cake Wallet erkennt diese Signaturanforderung nicht. Genehmigen Sie es nur, wenn Sie der App vertrauen.",
+  "wc_warning_typed_data_unrecognized": "Cake Wallet erkennt diese Signaturanforderung nicht. Genehmigen Sie sie nur, wenn Sie der App vertrauen.",
   "wc_warning_unknown_contract": "Dieser Vertrag wird nicht anerkannt. Überprüfen Sie vor der Genehmigung die Vertragsadresse.",
   "wc_warning_unknown_instruction": "Eine oder mehrere Anweisungen in dieser Transaktion werden nicht erkannt.",
   "wc_warning_unknown_token": "Dieser Token befindet sich nicht in Ihrem Wallet. Symbol und Betrag sind möglicherweise ungenau.",
