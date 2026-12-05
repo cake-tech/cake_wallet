@@ -224,7 +224,7 @@ void main() {
       row(S.current.wc_new_account, attacker),
       row(S.current.wc_owner, systemProgram),
     ]);
-    expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+    expect(decoded.warnings, [S.current.wc_warning_new_account_funded]);
   });
 
   test("ComputeBudget instructions add the priority fee", () async {

@@ -1685,6 +1685,7 @@
   "wc_warning_permit_review": "İzin imzaları, bir uygulamanın jetonlarınızı harcamasına izin verebilir. Dikkatlice inceleyin.",
   "wc_warning_raw_token_amount": "Belirteç ondalıkları belirlenemedi; gösterilen miktar ham zincir üstü değerdir.",
   "wc_warning_recipient_not_you": "Bu istekten elde edilen fonlar bu cüzdanın dışındaki bir adrese gidiyor. Onaylamadan önce alıcıyı kontrol edin.",
+  "wc_warning_new_account_funded": "Bu istek, bu cüzdandan SOL'u bu cüzdanın kontrol edemeyebileceği yeni bir hesaba taşır. Onaylamadan önce yeni hesabı ve sahibini kontrol edin.",
   "wc_warning_set_approval_for_all": "Bu, operatöre bu koleksiyondaki her NFT üzerinde tam transfer hakkı verir.",
   "wc_warning_swap_amounts_estimated": "Swap tutarları çağrı verilerinden çözülür ve nihai ödemeden farklı olabilir.",
   "wc_warning_swap_extra_transfers": "Bu işlem takastan daha fazlasını yapar. Onaylamadan önce aşağıda listelenen aktarımları ve onayları kontrol edin.",

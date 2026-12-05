@@ -1741,6 +1741,7 @@
   "wc_warning_permit_review": "Mit Genehmigungssignaturen kann eine App Ihre Token ausgeben. Überprüfen Sie sorgfältig.",
   "wc_warning_raw_token_amount": "Token-Dezimalstellen konnten nicht ermittelt werden; Der angezeigte Betrag ist der Rohwert in der Kette.",
   "wc_warning_recipient_not_you": "Gelder aus dieser Anfrage gehen an eine Adresse, die nicht diese Wallet ist. Überprüfen Sie vor der Genehmigung den Empfänger.",
+  "wc_warning_new_account_funded": "Diese Anfrage überweist SOL aus dieser Wallet auf ein neues Konto, das diese Wallet möglicherweise nicht kontrolliert. Überprüfen Sie vor der Genehmigung das neue Konto und seinen Eigentümer.",
   "wc_warning_set_approval_for_all": "Dies gewährt dem Betreiber die vollen Übertragungsrechte für jeden NFT in dieser Sammlung.",
   "wc_warning_swap_amounts_estimated": "Swap-Beträge werden aus den Anrufdaten entschlüsselt und können von der endgültigen Abrechnung abweichen.",
   "wc_warning_swap_extra_transfers": "Diese Transaktion bewirkt mehr als der Tausch. Überprüfen Sie vor der Genehmigung die unten aufgeführten Übertragungen und Genehmigungen.",

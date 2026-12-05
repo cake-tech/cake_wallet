@@ -1685,6 +1685,7 @@
   "wc_warning_permit_review": "허가 서명을 통해 앱이 토큰을 사용할 수 있습니다. 신중하게 검토하세요.",
   "wc_warning_raw_token_amount": "토큰 소수점을 결정할 수 없습니다. 표시된 금액은 실제 온체인 가치입니다.",
   "wc_warning_recipient_not_you": "이 요청으로 발생한 자금은 이 지갑이 아닌 주소로 이동됩니다. 승인하기 전에 수신자를 확인하세요.",
+  "wc_warning_new_account_funded": "이 요청은 이 지갑의 SOL을 이 지갑이 제어하지 못할 수 있는 새 계정으로 옮깁니다. 승인하기 전에 새 계정과 그 소유자를 확인하세요.",
   "wc_warning_set_approval_for_all": "이는 운영자에게 이 컬렉션의 모든 NFT에 대한 전체 전송 권한을 부여합니다.",
   "wc_warning_swap_amounts_estimated": "스왑 금액은 통화 데이터에서 디코딩되므로 최종 정산 금액과 다를 수 있습니다.",
   "wc_warning_swap_extra_transfers": "이 거래는 스왑 이상의 역할을 합니다. 승인하기 전에 아래 나열된 이체 및 승인 사항을 확인하세요.",

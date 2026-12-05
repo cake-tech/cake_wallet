@@ -1688,6 +1688,7 @@
   "wc_warning_permit_review": "Umi firma permiso rehegua ikatu oheja peteĩ app ogasta nde fichas. Ehecha jey porã.",
   "wc_warning_raw_token_amount": "Ndaikatúi ojekuaa umi decimal token rehegua; pe monto ojehechaukáva ha’e pe valor crudo en cadena rehegua.",
   "wc_warning_recipient_not_you": "Umi fondo oúva ko pedido-gui oho peteî dirección ndaha'éiva ko billetera. Ejesareko pe ohupytysévare omoneĩ mboyve.",
+  "wc_warning_new_account_funded": "Ko pedido omongu'e SOL ko billetera guive peteĩ cuenta pyahúpe ikatúva ndaha'éi ko billetera mba'e. Ejesareko pe cuenta pyahu ha ijára omoneĩ mboyve.",
   "wc_warning_set_approval_for_all": "Péicha ome'ê operador-pe derecho de transferencia completo opavave NFT ko colección-pe.",
   "wc_warning_swap_amounts_estimated": "Umi monto intercambio ojedescodifica calldata-gui ha ikatu iñambue liquidación pahagui.",
   "wc_warning_swap_extra_transfers": "Ko transacción ojapo hetave mba’e pe intercambio-gui. Ehecháke umi transferencia ha aprobación oje’éva ko’ápe remoneĩ mboyve.",

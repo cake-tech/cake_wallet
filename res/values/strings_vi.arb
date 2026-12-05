@@ -1686,6 +1686,7 @@
   "wc_warning_permit_review": "Chữ ký cấp phép có thể cho phép ứng dụng chi tiêu mã thông báo của bạn. Xem xét cẩn thận.",
   "wc_warning_raw_token_amount": "Không thể xác định được số thập phân của mã thông báo; số tiền được hiển thị là giá trị thô trên chuỗi.",
   "wc_warning_recipient_not_you": "Tiền từ yêu cầu này sẽ được chuyển đến một địa chỉ không phải là ví này. Kiểm tra người nhận trước khi phê duyệt.",
+  "wc_warning_new_account_funded": "Yêu cầu này chuyển SOL từ ví này sang một tài khoản mới mà ví này có thể không kiểm soát được. Kiểm tra tài khoản mới và người sở hữu của nó trước khi phê duyệt.",
   "wc_warning_set_approval_for_all": "Điều này cấp cho nhà điều hành toàn quyền chuyển nhượng đối với mọi NFT trong bộ sưu tập này.",
   "wc_warning_swap_amounts_estimated": "Số tiền hoán đổi được giải mã từ dữ liệu cuộc gọi và có thể khác với quyết toán cuối cùng.",
   "wc_warning_swap_extra_transfers": "Giao dịch này thực hiện nhiều hơn là trao đổi. Kiểm tra các giao dịch chuyển khoản và phê duyệt được liệt kê bên dưới trước khi phê duyệt.",

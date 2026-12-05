@@ -1685,6 +1685,7 @@
   "wc_warning_permit_review": "Les signatures de permis peuvent permettre à une application de dépenser vos jetons. Examinez attentivement.",
   "wc_warning_raw_token_amount": "Les décimales des jetons n'ont pas pu être déterminées ; le montant indiqué est la valeur brute en chaîne.",
   "wc_warning_recipient_not_you": "Les fonds issus de cette demande sont envoyés à une adresse qui n'est pas ce portefeuille. Vérifiez le destinataire avant d’approuver.",
+  "wc_warning_new_account_funded": "Cette demande transfère des SOL de ce portefeuille vers un nouveau compte que ce portefeuille ne contrôle peut-être pas. Vérifiez le nouveau compte et son propriétaire avant d’approuver.",
   "wc_warning_set_approval_for_all": "Cela accorde à l'opérateur tous les droits de transfert sur chaque NFT de cette collection.",
   "wc_warning_swap_amounts_estimated": "Les montants des swaps sont décodés à partir des données d'appel et peuvent différer du règlement final.",
   "wc_warning_swap_extra_transfers": "Cette transaction fait plus que le swap. Vérifiez les transferts et les approbations répertoriés ci-dessous avant d’approuver.",

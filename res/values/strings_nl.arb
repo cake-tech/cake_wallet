@@ -1686,6 +1686,7 @@
   "wc_warning_permit_review": "Met vergunningshandtekeningen kan een app uw tokens uitgeven. Zorgvuldig beoordelen.",
   "wc_warning_raw_token_amount": "Token-decimalen konden niet worden bepaald; het getoonde bedrag is de ruwe waarde in de keten.",
   "wc_warning_recipient_not_you": "Het geld uit dit verzoek gaat naar een adres dat niet deze portemonnee is. Controleer de ontvanger voordat u deze goedkeurt.",
+  "wc_warning_new_account_funded": "Dit verzoek verplaatst SOL van deze portemonnee naar een nieuw account dat deze portemonnee mogelijk niet beheert. Controleer het nieuwe account en de eigenaar ervan voordat u het goedkeurt.",
   "wc_warning_set_approval_for_all": "Hierdoor krijgt de operator volledige overdrachtsrechten voor elke NFT in deze collectie.",
   "wc_warning_swap_amounts_estimated": "Swapbedragen worden gedecodeerd uit calldata en kunnen afwijken van de uiteindelijke afrekening.",
   "wc_warning_swap_extra_transfers": "Deze transactie doet meer dan de swap. Controleer de onderstaande overdrachten en goedkeuringen voordat u deze goedkeurt.",

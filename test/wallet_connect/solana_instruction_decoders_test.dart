@@ -89,13 +89,13 @@ void main() {
       test("an account for a program, paid for by the wallet", () {
         final decoded = created(createAccount(2039280, 165, newOwnerProgram));
         expect(rowValue(decoded!.rows, S.current.from), wallet);
-        expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+        expect(decoded.warnings, [S.current.wc_warning_new_account_funded]);
       });
 
       test("a system account given more than its rent", () {
         final decoded = created(createAccount(50000000000, 0, SolanaProgramIds.systemProgram));
         expect(rowValue(decoded!.rows, S.current.wc_amount), "50 SOL");
-        expect(decoded.warnings, [S.current.wc_warning_recipient_not_you]);
+        expect(decoded.warnings, [S.current.wc_warning_new_account_funded]);
       });
 
       test("an empty system account given exactly its rent", () {
@@ -109,7 +109,7 @@ void main() {
         expect(rentForSpace, 49999999680);
 
         final plain = created(createAccount(rentForSpace, space, SolanaProgramIds.systemProgram));
-        expect(plain!.warnings, [S.current.wc_warning_recipient_not_you]);
+        expect(plain!.warnings, [S.current.wc_warning_new_account_funded]);
 
         const seed = "vault";
         final withSeed = created([
@@ -122,7 +122,7 @@ void main() {
           ...SolAddress(SolanaProgramIds.systemProgram).toBytes(),
         ]);
         expect(rowValue(withSeed!.rows, S.current.wc_amount), "49.99999968 SOL");
-        expect(withSeed.warnings, [S.current.wc_warning_recipient_not_you]);
+        expect(withSeed.warnings, [S.current.wc_warning_new_account_funded]);
       });
 
       test("an account someone else pays for", () {

@@ -1685,6 +1685,7 @@
   "wc_warning_permit_review": "许可签名可以让应用程序花费您的代币。仔细审查。",
   "wc_warning_raw_token_amount": "无法确定代币小数点；显示的金额是原始链上价值。",
   "wc_warning_recipient_not_you": "此请求中的资金将转到非此钱包的地址。批准前请检查收件人。",
+  "wc_warning_new_account_funded": "此请求会将此钱包中的 SOL 转入一个此钱包可能无法控制的新账户。批准前请检查新账户及其所有者。",
   "wc_warning_set_approval_for_all": "这授予运营商对此集合中每个 NFT 的完全转让权。",
   "wc_warning_swap_amounts_estimated": "掉期金额是从通话数据中解码的，可能与最终结算有所不同。",
   "wc_warning_swap_extra_transfers": "这笔交易的作用不仅仅是互换。在批准之前检查下面列出的转让和批准。",

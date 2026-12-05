@@ -1685,6 +1685,7 @@
   "wc_warning_permit_review": "Potpisi dopuštenja mogu dopustiti aplikaciji da troši vaše tokene. Pregledajte pažljivo.",
   "wc_warning_raw_token_amount": "Decimale tokena nisu se mogle odrediti; prikazani iznos je sirova vrijednost u lancu.",
   "wc_warning_recipient_not_you": "Sredstva iz ovog zahtjeva idu na adresu koja nije ovaj novčanik. Prije odobrenja provjerite primatelja.",
+  "wc_warning_new_account_funded": "Ovaj zahtjev prebacuje SOL iz ovog novčanika na novi račun koji ovaj novčanik možda ne kontrolira. Prije odobrenja provjerite novi račun i njegova vlasnika.",
   "wc_warning_set_approval_for_all": "To operateru daje puna prava prijenosa nad svakim NFT-om u ovoj kolekciji.",
   "wc_warning_swap_amounts_estimated": "Iznosi zamjene dekodiraju se iz podataka o pozivu i mogu se razlikovati od konačne namire.",
   "wc_warning_swap_extra_transfers": "Ova transakcija čini više od zamjene. Provjerite dolje navedene prijenose i odobrenja prije odobravanja.",

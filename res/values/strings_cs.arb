@@ -1685,6 +1685,7 @@
   "wc_warning_permit_review": "Podpisy povolení mohou aplikaci umožnit utratit vaše tokeny. Pečlivě zkontrolujte.",
   "wc_warning_raw_token_amount": "Nelze určit desetinná místa tokenu; uvedená částka je nezpracovaná hodnota na řetězci.",
   "wc_warning_recipient_not_you": "Prostředky z této žádosti jdou na adresu, která není touto peněženkou. Před schválením zkontrolujte příjemce.",
+  "wc_warning_new_account_funded": "Tento požadavek přesouvá SOL z této peněženky na nový účet, který tato peněženka nemusí ovládat. Před schválením zkontrolujte nový účet a jeho majitele.",
   "wc_warning_set_approval_for_all": "To uděluje provozovateli plná práva na převod každého NFT v této kolekci.",
   "wc_warning_swap_amounts_estimated": "Částky swapů jsou dekódovány z dat volání a mohou se lišit od konečného zúčtování.",
   "wc_warning_swap_extra_transfers": "Tato transakce dělá více než jen swap. Před schválením zkontrolujte níže uvedené převody a schválení.",

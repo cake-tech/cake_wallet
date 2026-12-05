@@ -1763,6 +1763,7 @@
   "wc_warning_permit_review": "Permit signatures can let an app spend your tokens. Review carefully.",
   "wc_warning_raw_token_amount": "Token decimals could not be determined; the amount shown is the raw on-chain value.",
   "wc_warning_recipient_not_you": "Funds from this request go to an address that is not this wallet. Check the recipient before approving.",
+  "wc_warning_new_account_funded": "This request moves SOL from this wallet into a new account that this wallet may not control. Check the new account and its owner before approving.",
   "wc_warning_set_approval_for_all": "This grants the operator full transfer rights over every NFT in this collection.",
   "wc_warning_swap_amounts_estimated": "Swap amounts are decoded from calldata and may differ from the final settlement.",
   "wc_warning_swap_extra_transfers": "This transaction does more than the swap. Check the transfers and approvals listed below before approving.",

@@ -1687,6 +1687,7 @@
   "wc_warning_permit_review": "Le firme di autorizzazione possono consentire a un'app di spendere i tuoi token. Rivedi attentamente.",
   "wc_warning_raw_token_amount": "Non è stato possibile determinare i decimali del token; l'importo mostrato è il valore grezzo sulla catena.",
   "wc_warning_recipient_not_you": "I fondi di questa richiesta vanno a un indirizzo che non è questo portafoglio. Controlla il destinatario prima di approvare.",
+  "wc_warning_new_account_funded": "Questa richiesta sposta SOL da questo portafoglio a un nuovo conto che questo portafoglio potrebbe non controllare. Controlla il nuovo conto e il suo proprietario prima di approvare.",
   "wc_warning_set_approval_for_all": "Ciò garantisce all'operatore pieni diritti di trasferimento su ogni NFT in questa raccolta.",
   "wc_warning_swap_amounts_estimated": "Gli importi dello swap vengono decodificati dai dati delle chiamate e possono differire dalla liquidazione finale.",
   "wc_warning_swap_extra_transfers": "Questa transazione fa più dello scambio. Controlla i trasferimenti e le approvazioni elencati di seguito prima di approvare.",

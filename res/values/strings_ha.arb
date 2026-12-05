@@ -1687,6 +1687,7 @@
   "wc_warning_permit_review": "Sa hannu na izini na iya barin app ya kashe alamun ku. Yi nazari a hankali.",
   "wc_warning_raw_token_amount": "Ba a iya tantance adadin ƙima ba; Adadin da aka nuna shine ɗanyen ƙimar kan sarkar.",
   "wc_warning_recipient_not_you": "Kudade daga wannan buƙatar suna zuwa adireshin da ba wannan wallet ɗin ba. Bincika mai karɓa kafin amincewa.",
+  "wc_warning_new_account_funded": "Wannan buƙatar tana tura SOL daga wannan wallet ɗin zuwa sabon lissafi wanda wannan wallet ɗin ba lallai ne ya sarrafa shi ba. Bincika sabon lissafin da mai shi kafin amincewa.",
   "wc_warning_set_approval_for_all": "Wannan yana baiwa ma'aikaci cikakken haƙƙin canja wuri akan kowane NFT a cikin wannan tarin.",
   "wc_warning_swap_amounts_estimated": "Ana yanke adadin adadin musanyawa daga bayanan kira kuma yana iya bambanta da sulhu na ƙarshe.",
   "wc_warning_swap_extra_transfers": "Wannan ma'amala yana yin fiye da musanyawa. Bincika canja wurin da yarda da aka jera a ƙasa kafin amincewa.",

@@ -105,7 +105,7 @@ class SystemProgramDecoder {
         ],
         warnings: [
           if (isFundedByWallet && !isOnlyAnEmptyAccountsRent)
-            S.current.wc_warning_recipient_not_you,
+            S.current.wc_warning_new_account_funded,
         ],
       );
     }
