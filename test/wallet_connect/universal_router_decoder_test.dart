@@ -3201,6 +3201,31 @@ void main() {
         ]);
         expectSwap(decoded, [payMax("10000 USDC"), token(usdc), receive("0.03 ETH"), recipientYou]);
       });
+
+      test("a path that comes back to a currency it already crossed is not one swap", () async {
+        final exactOut = await decodeV4("090b0e", [
+          v4MultiHopFourWordHead(weth, oneEth, usd(3000), [usdc, weth, usdc]),
+          v4Settle(usdc, BigInt.zero, payerIsUser: true),
+          tokenRecipientAmount(weth, msgSender, oneEth),
+        ]);
+        expectStepList(exactOut, [receiveMin("1 WETH"), token(weth), recipientYou]);
+
+        final exactIn = await decodeV4("070b0e", [
+          v4MultiHopFourWordHead(usdc, usd(3000), oneEth, [weth, usdc, weth]),
+          v4Settle(usdc, BigInt.zero, payerIsUser: true),
+          tokenRecipientAmount(weth, msgSender, BigInt.zero),
+        ]);
+        expectStepList(exactIn, [receiveMin("0 WETH"), token(weth), recipientYou]);
+      });
+
+      test("a path whose only hop is the given currency is not one swap", () async {
+        final decoded = await decodeV4("090c0f", [
+          v4MultiHopFourWordHead(usdc, usd(3000), usd(3100), [usdc]),
+          addressAmount(usdc, usd(3100)),
+          addressAmount(usdc, usd(3000)),
+        ]);
+        expectStepList(decoded, [receiveMin("3000 USDC"), token(usdc), recipientYou]);
+      });
     });
 
     test("a leading offset that points past a decoy struct is refused", () async {

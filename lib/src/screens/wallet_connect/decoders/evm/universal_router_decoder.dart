@@ -835,15 +835,24 @@ class UniversalRouterDecoder {
       return null;
     }
     final firstHopWord = headWords + 1;
-    final hopOffset = struct.boundedUintAt(firstHopWord + (isExactIn ? hopCount - 1 : 0));
-    if (hopOffset == null || hopOffset % 32 != 0) {
-      return null;
+    final hopCurrencies = <String>[];
+    for (var hop = 0; hop < hopCount; hop++) {
+      final hopOffset = struct.boundedUintAt(firstHopWord + hop);
+      if (hopOffset == null || hopOffset % 32 != 0) {
+        return null;
+      }
+      final currency = struct.addressAt(firstHopWord + hopOffset ~/ 32);
+      if (currency == null) {
+        return null;
+      }
+      hopCurrencies.add(currency);
     }
-    final otherEnd = struct.addressAt(firstHopWord + hopOffset ~/ 32);
-    if (otherEnd == null) {
+
+    if ({givenCurrency, ...hopCurrencies}.length != hopCount + 1) {
       return null;
     }
 
+    final otherEnd = isExactIn ? hopCurrencies.last : hopCurrencies.first;
     return _V4Swap(
       tokenIn: isExactIn ? givenCurrency : otherEnd,
       tokenOut: isExactIn ? otherEnd : givenCurrency,
