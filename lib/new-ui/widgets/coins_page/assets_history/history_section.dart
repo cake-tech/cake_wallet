@@ -187,7 +187,7 @@ class HistorySection extends StatelessWidget {
                                 roundedBottom: roundedBottom,
                                 roundedTop: roundedTop,
                                 bottomSeparator: !roundedBottom,
-                                swapState: trade.state,
+                                swapState: trade.state.displayStatus,
                               ),
                             );
                           } else if (item is SpecificDateSectionItem) {
