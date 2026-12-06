@@ -4720,7 +4720,7 @@ abstract class ElectrumWalletBase
       (record.isHidden ? sideHd : mainHd);
 
   /// The path the wallet derives [record]'s key on. A watch-only wallet doesn't know its xpub's
-  /// path, so it shows the record's standard one.
+  /// path, so it shows the record's own.
   String derivationPathFor(BaseBitcoinAddressRecord record) {
     final isWatchOnly = _masterHD == null && !isHardwareWallet;
     if (record is! BitcoinAddressRecord || record.type == SegwitAddresType.mweb || isWatchOnly) {
