@@ -196,8 +196,9 @@ class PayjoinStorage {
       });
 
   /// Undoes [markSenderSessionFallback] when the fallback broadcast failed,
-  /// so the session shows again with its fallback button. Leaves the session
-  /// alone if the payjoin itself completed in the meantime.
+  /// so the session shows again with its fallback button and keeps its
+  /// status. Leaves the session alone if the payjoin itself completed in the
+  /// meantime.
   Future<void> markSenderSessionFallbackFailed(String pjUrl, String reason) =>
       _mutate("$_senderPrefix$pjUrl", (session) {
         if (session.status == PayjoinSessionStatus.success.name) {
@@ -205,7 +206,6 @@ class PayjoinStorage {
         }
         session
           ..usedFallback = false
-          ..status = PayjoinSessionStatus.unrecoverable.name
           ..error = reason;
       });
 
