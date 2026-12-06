@@ -34,11 +34,13 @@ class _Wallet implements BitcoinWalletBase {
 
 final _receiver = ECPrivate.fromBytes(List<int>.generate(32, (i) => i + 1)).getPublic();
 final _address = _receiver.toP2wpkhAddress().toAddress(BitcoinNetwork.mainnet);
-final _originalInput = "${"aa" * 32}:0";
+final _originalTxId = "0123456789abcdef" * 4;
+final _originalInput = "$_originalTxId:0";
+final _contributedInput = "${"fedcba9876543210" * 4}:1";
 
 String _original() {
   final tx = BtcTransaction(
-    inputs: [TxInput(txId: "aa" * 32, txIndex: 0)],
+    inputs: [TxInput(txId: _originalTxId, txIndex: 0)],
     outputs: [
       TxOutput(
         amount: BigInt.from(100000),
@@ -71,6 +73,7 @@ void main() {
         ..originalPsbt = _original()
         ..rawAmount = "100000";
     });
+    await storage.reserveReceiverInputs(endpoint, {_contributedInput}, DateTime.now());
     return PayjoinManager(storage, _Wallet(walletId));
   }
 
@@ -86,7 +89,7 @@ void main() {
   }
 
   group("matching a transaction to a receiver session by its address", () {
-    test("ignores a payment that spends none of the session's original inputs", () async {
+    test("ignores a payment that spends none of the session's inputs", () async {
       const endpoint = "https://payjo.in/UNRELATED";
       final manager = await managerWithStalledReceiver("wallet-unrelated", endpoint);
 
@@ -112,7 +115,23 @@ void main() {
       expect((await storage.getReceiverSession(endpoint))!.txId ?? "", isEmpty);
     });
 
-    test("links the payjoin, which spends the original's inputs", () async {
+    test("ignores the payer's later payment that reuses an input of the original", () async {
+      const endpoint = "https://payjo.in/RETRY";
+      final manager = await managerWithStalledReceiver("wallet-retry", endpoint);
+
+      final matched = await manager.sessionForTxIdWithBackfill(
+        "cc" * 32,
+        [_address],
+        spentOutpoints: {_originalInput, "${"dd" * 32}:1"},
+      );
+
+      expect(matched, isNull);
+      final session = (await storage.getReceiverSession(endpoint))!;
+      expect(session.status, PayjoinSessionStatus.unrecoverable.name);
+      expect(session.txId ?? "", isEmpty);
+    });
+
+    test("links the payjoin, which spends the original's inputs and the session's coin", () async {
       const endpoint = "https://payjo.in/PAYJOIN";
       final manager = await managerWithStalledReceiver("wallet-payjoin", endpoint);
       final payjoinTxId = "ee" * 32;
@@ -120,7 +139,7 @@ void main() {
       final matched = await manager.sessionForTxIdWithBackfill(
         payjoinTxId,
         [_address],
-        spentOutpoints: {_originalInput, "${"ff" * 32}:2"},
+        spentOutpoints: {_originalInput, _contributedInput},
       );
 
       expect(matched?.receiver, endpoint);

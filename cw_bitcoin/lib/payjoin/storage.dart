@@ -349,9 +349,9 @@ class PayjoinStorage {
   /// txId) and the most recent one wins — older stale sessions must never
   /// absorb the outcome of a newer request.
   ///
-  /// The transaction must also spend one of the session's original inputs,
-  /// given as `txid:vout` in [spentOutpoints]. A payjoin keeps all of them,
-  /// and another payment to the same address spends none.
+  /// Among the transaction's [spentOutpoints] (`txid:vout`), there must also be
+  /// an input of the session's original and the coin the session added to its
+  /// proposal. Only the payjoin spends both.
   Future<PayjoinSession?> findReceiverSessionByRecipientAddress(
     String walletId,
     Set<String> addresses,
@@ -361,12 +361,13 @@ class PayjoinStorage {
       return null;
     }
     PayjoinSession? best;
-    for (final session in await _pendingReceiverSessions(walletId)) {
+    for (final (session, contributedInputs) in await _pendingReceiverSessions(walletId)) {
       final recipient = session.recipientAddress;
       if (recipient == null || recipient.isEmpty || !addresses.contains(recipient)) {
         continue;
       }
-      if (!_spendsOriginalInput(session.originalPsbt, spentOutpoints)) {
+      if (!contributedInputs.any(spentOutpoints.contains) ||
+          !_spendsOriginalInput(session.originalPsbt, spentOutpoints)) {
         continue;
       }
       final bestSince = best?.inProgressSince;
@@ -391,7 +392,7 @@ class PayjoinStorage {
     }
   }
 
-  Future<List<PayjoinSession>> _pendingReceiverSessions(String walletId) async {
+  Future<List<(PayjoinSession, List<String>)>> _pendingReceiverSessions(String walletId) async {
     final rows = await _db.query(
       _tableName,
       where: "walletId = ? AND sender IS NULL "
@@ -404,7 +405,10 @@ class PayjoinStorage {
       ],
       orderBy: "rowid ASC",
     );
-    return rows.map(_fromRow).toList();
+    return [
+      for (final row in rows)
+        (_fromRow(row), (row["contributedInputs"] as String?)?.split(",") ?? const <String>[]),
+    ];
   }
 
   Future<bool> hasActiveReceiverSession(String walletId) async {

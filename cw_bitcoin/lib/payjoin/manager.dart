@@ -1389,10 +1389,10 @@ class PayjoinManager {
   /// killed before reaching `markReceiverSessionComplete` — e.g. mid
   /// wallet-switch), fall back to matching the tx's [outputAddresses] against
   /// receiver sessions' [PayjoinSession.recipientAddress], for a tx that
-  /// spends one of the session's original inputs ([spentOutpoints], as
-  /// `txid:vout`). A match retroactively associates the broadcast tx with the
-  /// receiver session so the dashboard can render the correct (incoming)
-  /// direction.
+  /// spends both an input of the session's original and the coin the session
+  /// added ([spentOutpoints], as `txid:vout`). A match retroactively
+  /// associates the broadcast tx with the receiver session so the dashboard
+  /// can render the correct (incoming) direction.
   Future<PayjoinSession?> sessionForTxIdWithBackfill(
     String txId,
     List<String> outputAddresses, {
