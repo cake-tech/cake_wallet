@@ -95,18 +95,34 @@ void main() {
     });
   });
 
-  test("a receiver session keeps its start time when it is resumed", () async {
+  test("a waiting receiver session keeps its start time when it is resumed", () async {
     const endpoint = "https://payjo.in/RECEIVER";
     await storage.insertReceiverSession(endpoint, "wallet-receiver");
 
     final started = (await storage.markReceiverSessionWaiting(endpoint))!;
     await Future<void>.delayed(const Duration(milliseconds: 10));
     final resumed = await storage.markReceiverSessionWaiting(endpoint);
-    await storage.markReceiverSessionInProgress(endpoint);
 
     final session = (await storage.getReceiverSession(endpoint))!;
     expect(resumed?.millisecondsSinceEpoch, started.millisecondsSinceEpoch);
     expect(session.inProgressSince?.millisecondsSinceEpoch, started.millisecondsSinceEpoch);
+    expect(session.status, PayjoinSessionStatus.waiting.name);
+  });
+
+  test("a receiver session is dated from when the sender's original arrived", () async {
+    const endpoint = "https://payjo.in/RECEIVER_PAID";
+    await storage.insertReceiverSession(endpoint, "wallet-receiver");
+    final started = (await storage.markReceiverSessionWaiting(endpoint))!;
+
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await storage.markReceiverSessionInProgress(endpoint);
+    final arrived = (await storage.getReceiverSession(endpoint))!.inProgressSince!;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await storage.markReceiverSessionInProgress(endpoint);
+
+    final session = (await storage.getReceiverSession(endpoint))!;
+    expect(arrived.isAfter(started), isTrue);
+    expect(session.inProgressSince?.millisecondsSinceEpoch, arrived.millisecondsSinceEpoch);
     expect(session.status, PayjoinSessionStatus.inProgress.name);
   });
 }

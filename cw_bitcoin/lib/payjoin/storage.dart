@@ -156,8 +156,13 @@ class PayjoinStorage {
         session.error = null;
       });
 
+  /// Marks the session in progress. Leaving [PayjoinSessionStatus.waiting]
+  /// dates it to now, when the sender's original arrived.
   Future<void> markReceiverSessionInProgress(String sessionId) =>
       _mutate("$_receiverPrefix$sessionId", (session) {
+        if (session.status == PayjoinSessionStatus.waiting.name) {
+          session.inProgressSince = DateTime.now();
+        }
         session.status = PayjoinSessionStatus.inProgress.name;
         session.inProgressSince ??= DateTime.now();
       });
