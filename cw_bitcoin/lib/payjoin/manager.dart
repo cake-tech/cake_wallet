@@ -164,6 +164,9 @@ class PayjoinManager {
       final replayResult = pj.replayReceiverEventLog(persister: persister);
       final state = replayResult.state();
       final address = _sessionAddress(sessionId, replayResult);
+      final fallbackTx = state is pj.HasReplyableExceptionReceiveSession
+          ? _sessionFallbackTx(sessionId, replayResult)
+          : null;
       replayResult.dispose();
 
       if (state is pj.ClosedReceiveSession) {
@@ -180,7 +183,12 @@ class PayjoinManager {
 
       // The worker tells the sender its proposal was rejected.
       if (state is pj.HasReplyableExceptionReceiveSession) {
-        await _tryProcessOriginalPayloadFromEvents(sessionId);
+        if (fallbackTx != null && fallbackTx.isNotEmpty) {
+          await _payjoinStorage.storeReceiverPsbt(
+            sessionId,
+            "RAW:${BytesUtils.toHexString(fallbackTx)}",
+          );
+        }
         await _maybeResumeReceiverWorker(sessionId, address);
         return;
       }
@@ -254,6 +262,18 @@ class PayjoinManager {
       return address;
     } catch (e) {
       writePayjoinLog("[WARNING] Receiver($sessionId) session address: $e");
+      return null;
+    }
+  }
+
+  Uint8List? _sessionFallbackTx(String sessionId, pj.ReplayResult replayResult) {
+    try {
+      final history = replayResult.sessionHistory();
+      final fallbackTx = history.fallbackTx();
+      history.dispose();
+      return fallbackTx;
+    } catch (e) {
+      writePayjoinLog("[WARNING] Receiver($sessionId) session fallback: $e");
       return null;
     }
   }
