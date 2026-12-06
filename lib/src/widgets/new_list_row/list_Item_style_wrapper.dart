@@ -3,15 +3,14 @@ import 'package:flutter/material.dart';
 
 class ListItemStyleWrapper extends StatelessWidget {
   const ListItemStyleWrapper({
-    super.key,
-    required this.isFirstInSection,
-    required this.isLastInSection,
-    required this.builder,
+    required this.isFirstInSection, required this.isLastInSection, required this.builder, super.key,
     this.backgroundColor,
     this.onTap,
     this.iconPath,
     this.contentPadding,
     this.height,
+    this.cornerRadius = 18,
+    this.showTapEffect = true,
     this.testId,
     this.mergeTestId = true,
   });
@@ -26,6 +25,8 @@ class ListItemStyleWrapper extends StatelessWidget {
   final EdgeInsets? contentPadding;
   final String? testId;
   final bool mergeTestId;
+  final double cornerRadius;
+  final bool showTapEffect;
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +47,8 @@ class ListItemStyleWrapper extends StatelessWidget {
     );
 
     final radius = BorderRadius.vertical(
-      top: Radius.circular(isFirstInSection ? 18 : 0),
-      bottom: Radius.circular(isLastInSection ? 18 : 0),
+      top: Radius.circular(isFirstInSection ? cornerRadius : 0),
+      bottom: Radius.circular(isLastInSection ? cornerRadius : 0),
     );
 
     return ClipRSuperellipse(
@@ -66,6 +67,8 @@ class ListItemStyleWrapper extends StatelessWidget {
                   color: Colors.transparent,
                   child: InkWell(
                       onTap: onTap,
+                      splashFactory: showTapEffect ? null : NoSplash.splashFactory,
+                      highlightColor: showTapEffect ? null : Colors.transparent,
                       child: Padding(
                           padding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: height == null ? 11 : 0),

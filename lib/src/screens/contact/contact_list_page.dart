@@ -7,6 +7,9 @@ import 'package:cake_wallet/entities/wallet_contact.dart';
 import 'package:cake_wallet/entities/wallet_list_order_types.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/page_open_listener.dart";
+import "package:cake_wallet/new-ui/pages/address_book/all_contacts_tab.dart";
+import "package:cake_wallet/new-ui/pages/address_book/contact_flow.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/all_contacts/all_contacts_cubit.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/widgets/filter_list_widget.dart';
@@ -44,11 +47,11 @@ class ContactListPage extends BasePage implements PageOpenListener {
 
   @override
   Widget? trailing(BuildContext context) {
-    if (!showAddButton) return SizedBox.shrink();
+    if (!showAddButton) return const SizedBox.shrink();
     return MergeSemantics(
       child: Container(
-        width: 36.0,
-        height: 36.0,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: Theme.of(context).colorScheme.surfaceContainer,
@@ -60,33 +63,30 @@ class ContactListPage extends BasePage implements PageOpenListener {
           child: Stack(
             alignment: Alignment.center,
             children: <Widget>[
-              Icon(
-                Icons.add,
-                color: Theme.of(context).colorScheme.primary,
-                size: 22.0,
-              ),
+              Icon(Icons.add, color: Theme.of(context).colorScheme.primary, size: 22),
               ButtonTheme(
-                minWidth: 32.0,
-                height: 32.0,
+                minWidth: 32,
+                height: 32,
                 child: TextButton(
-                  key: ValueKey("contact_list_page_add_contact_button_key"),
-                  // FIX-ME: Style
-                  //shape: CircleBorder(),
+                  key: const ValueKey("contact_list_page_add_contact_button_key"),
                   onPressed: () async {
                     if (contactListViewModel.shouldRequireTOTP2FAForAddingContacts) {
-                      authService.authenticateAction(
+                      await authService.authenticateAction(
                         context,
-                        route: Routes.addressBookAddContact,
-                        conditionToDetermineIfToUse2FA:
-                            contactListViewModel.shouldRequireTOTP2FAForAddingContacts,
+                        conditionToDetermineIfToUse2FA: true,
+                        onAuthSuccess: (isAuthenticated) {
+                          if (isAuthenticated && context.mounted) {
+                            NewContactFlow.open(context);
+                          }
+                        },
                       );
                     } else {
-                      await Navigator.of(context).pushNamed(Routes.addressBookAddContact);
+                      await NewContactFlow.open(context);
                     }
                   },
-                  child: Offstage(),
+                  child: const Offstage(),
                 ),
-              )
+              ),
             ],
           ),
         ),
@@ -126,15 +126,17 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
   @override
   void dispose() {
     _tabController.dispose();
-    contactListViewModel.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final isPicker = !widget.contactListViewModel.isEditable;
+    final walletsTab = Observer(builder: _buildWalletContacts);
+
     return GradientBackground(
       scaffold: Padding(
-        padding: const EdgeInsets.only(),
+        padding: EdgeInsets.zero,
         child: Column(
           children: [
             Padding(
@@ -147,40 +149,56 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
                   indicatorSize: TabBarIndicatorSize.label,
                   isScrollable: true,
                   labelStyle: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   unselectedLabelStyle: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   indicatorColor: Theme.of(context).colorScheme.primary,
                   indicatorPadding: EdgeInsets.zero,
-                  labelPadding: EdgeInsets.only(right: 24),
+                  labelPadding: const EdgeInsets.only(right: 24),
                   tabAlignment: TabAlignment.start,
                   dividerColor: Colors.transparent,
                   padding: EdgeInsets.zero,
-                  tabs: [
-                    Tab(text: S.of(context).wallets),
-                    Tab(text: S.of(context).contact_list_contacts),
-                  ],
+                  tabs: isPicker
+                      ? [
+                          Tab(text: S.of(context).wallets),
+                          Tab(text: S.of(context).contact_list_contacts),
+                        ]
+                      : [const Tab(text: "All"), Tab(text: S.of(context).wallets)],
                 ),
               ),
             ),
             Expanded(
               child: TabBarView(
                 controller: _tabController,
-                children: [
-                  Observer(
-                    builder: (final BuildContext context) => _buildWalletContacts(context),
-                  ),
-                  ContactListBody(
-                    contactListViewModel: widget.contactListViewModel,
-                    tabController: _tabController,
-                  ),
-                ],
+                children: isPicker
+                    ? [
+                        walletsTab,
+                        ContactListBody(
+                          contactListViewModel: widget.contactListViewModel,
+                          tabController: _tabController,
+                        ),
+                      ]
+                    : [
+                        AllContactsTab(
+                          onEntryTap: (entry) {
+                            switch (entry) {
+                              case ProfileEntry(:final profile):
+                                ContactDetailsFlow.open(context, profile);
+                              case LegacyContactEntry():
+                                // TODO: legacy single-address contacts have no details page yet.
+                                break;
+                            }
+                          },
+                          onMyContactTap: null,
+                        ),
+                        walletsTab,
+                      ],
               ),
             ),
           ],
@@ -193,17 +211,17 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
     final walletContacts = widget.contactListViewModel.walletContactsToShow;
 
     final groupedContacts = <String, List<ContactBase>>{};
-    for (var contact in walletContacts) {
+    for (final contact in walletContacts) {
       final baseName = _extractBaseName(contact.name);
       groupedContacts.putIfAbsent(baseName, () => []).add(contact);
     }
 
     return ListView.builder(
-      padding: EdgeInsets.only(bottom: 128),
+      padding: const EdgeInsets.only(bottom: 128),
       itemCount: groupedContacts.length * 2,
       itemBuilder: (context, index) {
         if (index.isOdd) {
-          return StandardListSeparator(height: 0);
+          return const StandardListSeparator(height: 0);
         } else {
           final groupIndex = index ~/ 2;
           final groupName = groupedContacts.keys.elementAt(groupIndex);
@@ -221,10 +239,7 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
             return Padding(
               padding: const EdgeInsets.only(left: 16, right: 16, top: 4, bottom: 4),
               child: ExpansionTile(
-                title: Text(
-                  groupName,
-                  style: Theme.of(context).textTheme.bodyMedium!,
-                ),
+                title: Text(groupName, style: Theme.of(context).textTheme.bodyMedium),
                 leading: _buildCurrencyIcon(activeContact),
                 tilePadding: const EdgeInsets.only(left: 16, right: 16),
                 childrenPadding: const EdgeInsets.only(left: 16),
@@ -268,7 +283,7 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
       behavior: HitTestBehavior.opaque,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.all(Radius.circular(18)),
+          borderRadius: const BorderRadius.all(Radius.circular(18)),
           color: Theme.of(context).colorScheme.surfaceContainer,
         ),
         margin: const EdgeInsets.only(top: 4, bottom: 4, left: 16, right: 16),
@@ -280,11 +295,8 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
             currencyIcon,
             Expanded(
               child: Padding(
-                padding: EdgeInsets.only(left: 12),
-                child: Text(
-                  contact.name,
-                  style: Theme.of(context).textTheme.bodyMedium!,
-                ),
+                padding: const EdgeInsets.only(left: 12),
+                child: Text(contact.name, style: Theme.of(context).textTheme.bodyMedium!),
               ),
             ),
           ],
@@ -304,7 +316,7 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
 }
 
 class ContactListBody extends StatefulWidget {
-  ContactListBody({required this.contactListViewModel, required this.tabController});
+  const ContactListBody({required this.contactListViewModel, required this.tabController});
 
   final ContactListViewModel contactListViewModel;
   final TabController tabController;
@@ -344,43 +356,40 @@ class _ContactListBodyState extends State<ContactListBody> {
         : widget.contactListViewModel.contactsToShow;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Container(
-        child: FilteredList(
-          list: contacts,
-          updateFunction: widget.contactListViewModel.reorderAccordingToContactList,
-          canReorder: widget.contactListViewModel.isEditable,
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 250),
-          itemBuilder: (context, index) {
-            final contact = contacts[index];
-            final contactContent =
-                generateContactRaw(context, contact, contacts.length == index + 1);
-            return GestureDetector(
-              key: Key('${contact.name}'),
-              onTap: () async {
-                if (!widget.contactListViewModel.isEditable) {
-                  Navigator.of(context).pop(contact);
-                  return;
-                }
+      body: FilteredList(
+        list: contacts,
+        updateFunction: widget.contactListViewModel.reorderAccordingToContactList,
+        canReorder: widget.contactListViewModel.isEditable,
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 250),
+        itemBuilder: (context, index) {
+          final contact = contacts[index];
+          final contactContent = generateContactRaw(context, contact, contacts.length == index + 1);
+          return GestureDetector(
+            key: Key(contact.name),
+            onTap: () async {
+              if (!widget.contactListViewModel.isEditable) {
+                Navigator.of(context).pop(contact);
+                return;
+              }
 
-                final isCopied = await DialogService.showNameAndAddressDialog(context, contact);
+              final isCopied = await DialogService.showNameAndAddressDialog(context, contact);
 
-                if (isCopied) {
-                  await Clipboard.setData(ClipboardData(text: contact.address));
-                  await showBar<void>(context, S.of(context).copied_to_clipboard);
-                }
-              },
-              behavior: HitTestBehavior.opaque,
-              child: widget.contactListViewModel.isEditable
-                  ? Slidable(
-                      key: Key('${contact.key}'),
-                      endActionPane: _actionPane(context, contact),
-                      child: contactContent,
-                    )
-                  : contactContent,
-            );
-          },
-        ),
+              if (isCopied) {
+                await Clipboard.setData(ClipboardData(text: contact.address));
+                await showBar<void>(context, S.of(context).copied_to_clipboard);
+              }
+            },
+            behavior: HitTestBehavior.opaque,
+            child: widget.contactListViewModel.isEditable
+                ? Slidable(
+                    key: Key('${contact.id}'),
+                    endActionPane: _actionPane(context, contact),
+                    child: contactContent,
+                  )
+                : contactContent,
+          );
+        },
       ),
       floatingActionButton: _isContactsTabActive && widget.contactListViewModel.isEditable
           ? filterButtonWidget(context, widget.contactListViewModel)
@@ -401,9 +410,9 @@ class _ContactListBodyState extends State<ContactListBody> {
     return Column(
       children: [
         Container(
-          key: Key('${contact.name}'),
+          key: Key("${contact.name}"),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.all(Radius.circular(18)),
+            borderRadius: const BorderRadius.all(Radius.circular(18)),
             color: Theme.of(context).colorScheme.surfaceContainer,
           ),
           margin: const EdgeInsets.only(top: 4, bottom: 4, left: 16, right: 16),
@@ -414,13 +423,11 @@ class _ContactListBodyState extends State<ContactListBody> {
             children: <Widget>[
               currencyIcon,
               Expanded(
-                  child: Padding(
-                padding: EdgeInsets.only(left: 12),
-                child: Text(
-                  contact.name,
-                  style: Theme.of(context).textTheme.bodyMedium!,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Text(contact.name, style: Theme.of(context).textTheme.bodyMedium!),
                 ),
-              ))
+              ),
             ],
           ),
         ),
@@ -428,39 +435,37 @@ class _ContactListBodyState extends State<ContactListBody> {
     );
   }
 
-  ActionPane _actionPane(BuildContext context, ContactRecord contact) {
-    return ActionPane(
-      motion: const ScrollMotion(),
-      extentRatio: 0.4,
-      children: [
-        SlidableAction(
-          onPressed: (_) async => await Navigator.of(context)
-              .pushNamed(Routes.addressBookAddContact, arguments: contact),
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          foregroundColor: Theme.of(context).colorScheme.onSurface,
-          icon: Icons.edit,
-          label: S.of(context).edit,
-        ),
-        SlidableAction(
-          onPressed: (_) async {
-            final isDelete = await DialogService.showAlertDialog(context);
+  ActionPane _actionPane(BuildContext context, ContactRecord contact) => ActionPane(
+    motion: const ScrollMotion(),
+    extentRatio: 0.4,
+    children: [
+      SlidableAction(
+        onPressed: (_) async =>
+            await Navigator.of(context).pushNamed(Routes.addressBookAddContact, arguments: contact),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        icon: Icons.edit,
+        label: S.of(context).edit,
+      ),
+      SlidableAction(
+        onPressed: (_) async {
+          final isDelete = await DialogService.showAlertDialog(context);
 
-            if (isDelete) {
-              await widget.contactListViewModel.delete(contact);
-            }
-          },
-          backgroundColor: Theme.of(context).colorScheme.error,
-          foregroundColor: Theme.of(context).colorScheme.onSurface,
-          icon: CupertinoIcons.delete,
-          label: S.of(context).delete,
-        ),
-      ],
-    );
-  }
+          if (isDelete) {
+            await widget.contactListViewModel.delete(contact);
+          }
+        },
+        backgroundColor: Theme.of(context).colorScheme.error,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        icon: CupertinoIcons.delete,
+        label: S.of(context).delete,
+      ),
+    ],
+  );
 
   Widget filterButtonWidget(BuildContext context, ContactListViewModel contactListViewModel) {
     final filterIcon = Image.asset(
-      'assets/images/filter_icon.png',
+      "assets/images/filter_icon.png",
       color: Theme.of(context).colorScheme.onSurface,
     );
     return Padding(
@@ -480,7 +485,7 @@ class _ContactListBodyState extends State<ContactListBody> {
                     builder: (context) => FilterListWidget(
                       initalType: contactListViewModel.orderType,
                       initalAscending: contactListViewModel.ascending,
-                      onClose: (bool ascending, FilterListOrderType type) async {
+                      onClose: (ascending, FilterListOrderType type) async {
                         contactListViewModel.setAscending(ascending);
                         await contactListViewModel.setOrderType(type);
                       },
@@ -511,42 +516,39 @@ class _ContactListBodyState extends State<ContactListBody> {
 }
 
 class DialogService {
-  static Future<bool> showAlertDialog(BuildContext context) async {
-    return await showPopUp<bool>(
-            context: context,
-            builder: (BuildContext context) {
-              return AlertWithTwoActions(
-                  alertTitle: S.of(context).address_remove_contact,
-                  alertContent: S.of(context).address_remove_content,
-                  rightButtonText: S.of(context).remove,
-                  leftButtonText: S.of(context).cancel,
-                  actionRightButton: () => Navigator.of(context).pop(true),
-                  actionLeftButton: () => Navigator.of(context).pop(false));
-            }) ??
-        false;
-  }
+  static Future<bool> showAlertDialog(BuildContext context) async =>
+      await showPopUp<bool>(
+        context: context,
+        builder: (context) => AlertWithTwoActions(
+          alertTitle: S.of(context).address_remove_contact,
+          alertContent: S.of(context).address_remove_content,
+          rightButtonText: S.of(context).remove,
+          leftButtonText: S.of(context).cancel,
+          actionRightButton: () => Navigator.of(context).pop(true),
+          actionLeftButton: () => Navigator.of(context).pop(false),
+        ),
+      ) ??
+      false;
 
-  static Future<bool> showNameAndAddressDialog(BuildContext context, ContactBase contact) async {
-    return await showPopUp<bool>(
-            context: context,
-            builder: (BuildContext context) {
-              return AlertWithTwoActions(
-                  alertTitle: contact.name,
-                  alertContent: contact.address,
-                  alertContentTextWidget: AddressFormatter.buildSegmentedAddress(
-                    address: contact.address,
-                    textAlign: TextAlign.center,
-                    walletType: cryptoCurrencyOrTokenToWalletType(contact.type),
-                    evenTextStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                          fontSize: 16,
-                          decoration: TextDecoration.none,
-                        ),
-                  ),
-                  rightButtonText: S.of(context).copy,
-                  leftButtonText: S.of(context).cancel,
-                  actionRightButton: () => Navigator.of(context).pop(true),
-                  actionLeftButton: () => Navigator.of(context).pop(false));
-            }) ??
-        false;
-  }
+  static Future<bool> showNameAndAddressDialog(BuildContext context, ContactBase contact) async =>
+      await showPopUp<bool>(
+        context: context,
+        builder: (context) => AlertWithTwoActions(
+          alertTitle: contact.name,
+          alertContent: contact.address,
+          alertContentTextWidget: AddressFormatter.buildSegmentedAddress(
+            address: contact.address,
+            textAlign: TextAlign.center,
+            walletType: cryptoCurrencyOrTokenToWalletType(contact.type),
+            evenTextStyle: Theme.of(
+              context,
+            ).textTheme.bodyMedium!.copyWith(fontSize: 16, decoration: TextDecoration.none),
+          ),
+          rightButtonText: S.of(context).copy,
+          leftButtonText: S.of(context).cancel,
+          actionRightButton: () => Navigator.of(context).pop(true),
+          actionLeftButton: () => Navigator.of(context).pop(false),
+        ),
+      ) ??
+      false;
 }

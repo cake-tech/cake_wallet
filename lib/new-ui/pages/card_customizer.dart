@@ -461,29 +461,29 @@ class _CardCustomizerState extends State<CardCustomizer> {
                               ),
                             ],
                           ),
-                        ),
-                      ),
+                        ),     ),
                       if (bloc.canHide)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                          child: ListItemStyleWrapper(
-                            isFirstInSection: true,
-                            isLastInSection: true,
-                            onTap: _requestArchive,
-                            builder: (context, textStyle, labelStyle) => ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 40),
-                              child: Row(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(2.5),
-                                    child: CakeImageWidget(
-                                      imageUrl: "assets/new-ui/archived.svg",
-                                      width: 19,
-                                      height: 19,
-                                      color: Theme.of(context).colorScheme.primary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                            child: ListItemStyleWrapper(
+                              isFirstInSection: true,
+                              isLastInSection: true,
+                              onTap: _requestArchive,
+                              builder: (context, textStyle, labelStyle) => ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 40),
+                                child: Row(
+                                    children: [
+                                Padding(
+                                padding: const EdgeInsets.all(2.5),
+                                child: CakeImageWidget(
+                                  imageUrl: "assets/new-ui/archived.svg",
+                                  width: 19,
+                                  height: 19,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
