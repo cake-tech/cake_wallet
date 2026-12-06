@@ -1,4 +1,5 @@
 import "package:bitbox_flutter/bitbox_flutter.dart" as bitbox;
+import "package:cw_core/wallet_info.dart";
 import "package:ledger_flutter_plus/ledger_flutter_plus.dart" as ledger;
 import "package:trezor_flutter/trezor_flutter.dart" as trezor;
 
@@ -138,6 +139,25 @@ extension TrezorToGenericHardwareWalletConnectionType on trezor.ConnectionType {
         return HardwareWalletConnectionType.usb;
       case trezor.ConnectionType.ble:
         return HardwareWalletConnectionType.ble;
+    }
+  }
+}
+
+extension HardwareWalletIcon on HardwareWalletType {
+  String get hardwareWalletIcon {
+    switch (this) {
+      case HardwareWalletType.bitbox:
+        return "assets/new-ui/hardware_wallets/device_bitbox.svg";
+      case HardwareWalletType.ledger:
+        return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
+      case HardwareWalletType.trezor:
+        return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
+      case HardwareWalletType.cupcake:
+        return "assets/images/cupcake.svg";
+      case HardwareWalletType.coldcard:
+      case HardwareWalletType.seedsigner:
+      case HardwareWalletType.keystone:
+        return "assets/images/hardware_wallet/device_qr.svg";
     }
   }
 }

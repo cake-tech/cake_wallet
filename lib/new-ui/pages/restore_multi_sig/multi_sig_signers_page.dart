@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/hardware_wallet/hardware_wallet_device.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/restore_multi_sig/restore_multi_sig_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
@@ -156,20 +157,6 @@ class _SignerRow extends StatelessWidget {
   final HardwareWalletType? hardwareWalletType;
   final VoidCallback onPressed;
 
-  String get deviceTileLeading {
-    switch (hardwareWalletType) {
-      case HardwareWalletType.ledger:
-        return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
-      case HardwareWalletType.bitbox:
-        return "assets/new-ui/hardware_wallets/device_bitbox.svg";
-      case HardwareWalletType.trezor:
-        return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
-
-      default:
-        return "assets/new-ui/hardware_wallet.svg";
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Material(
         color: Theme.of(context).colorScheme.surfaceContainer,
@@ -191,7 +178,7 @@ class _SignerRow extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: CakeImageWidget(
-                    imageUrl: deviceTileLeading,
+                    imageUrl: hardwareWalletType?.hardwareWalletIcon,
                     colorFilter: ColorFilter.mode(
                       Theme.of(context).colorScheme.onSurfaceVariant,
                       BlendMode.srcIn,

@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/hardware_wallet/hardware_wallet_device.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cw_core/wallet_info.dart";
@@ -71,7 +72,7 @@ class _WalletTypeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (hardwareWalletIcon == null && !isMultiSigWallet) {
+    if (hardwareWalletType == null && !isMultiSigWallet) {
       return const SizedBox.shrink(key: ValueKey("empty"));
     }
 
@@ -86,7 +87,7 @@ class _WalletTypeIcon extends StatelessWidget {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               )
             : CakeImageWidget(
-                imageUrl: hardwareWalletIcon,
+                imageUrl: hardwareWalletType?.hardwareWalletIcon,
                 key: const ValueKey("hardware_wallet_icon"),
                 width: 24,
                 height: 24,
@@ -97,24 +98,5 @@ class _WalletTypeIcon extends StatelessWidget {
               ),
       ),
     );
-  }
-
-  String? get hardwareWalletIcon {
-    switch (hardwareWalletType) {
-      case null:
-        return null;
-      case HardwareWalletType.bitbox:
-        return "assets/new-ui/hardware_wallets/device_bitbox.svg";
-      case HardwareWalletType.ledger:
-        return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
-      case HardwareWalletType.trezor:
-        return "assets/new-ui/hardware_wallets/device_trezor_safe_5.svg";
-      case HardwareWalletType.cupcake:
-        return "assets/images/cupcake.svg";
-      case HardwareWalletType.coldcard:
-      case HardwareWalletType.seedsigner:
-      case HardwareWalletType.keystone:
-        return "assets/images/hardware_wallet/device_qr.svg";
-    }
   }
 }

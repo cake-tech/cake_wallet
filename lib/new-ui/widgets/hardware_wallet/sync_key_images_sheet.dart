@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/hardware_wallet/hardware_wallet_device.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/directional_switcher.dart";
@@ -9,8 +10,6 @@ import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/hardware_wallet/trezor_connect_view_model.dart";
 import "package:cw_core/wallet_base.dart";
-import "package:cw_core/wallet_info.dart";
-import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
 
 class SyncKeyImagesSheet extends StatefulWidget {
@@ -77,7 +76,7 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<SyncKeyImagesSheet>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           CakeImageWidget(
-                            imageUrl: hardwareWalletIcon,
+                            imageUrl: widget.wallet.hardwareWalletType?.hardwareWalletIcon,
                             width: 100,
                             colorFilter: ColorFilter.mode(
                               Theme.of(context).colorScheme.onSurfaceVariant,
@@ -119,24 +118,6 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<SyncKeyImagesSheet>
     }
 
     return _initial();
-  }
-
-  String? get hardwareWalletIcon {
-    switch (widget.wallet.hardwareWalletType) {
-      case HardwareWalletType.bitbox:
-        return "assets/new-ui/hardware_wallets/device_bitbox.svg";
-      case HardwareWalletType.ledger:
-        return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
-      case HardwareWalletType.trezor:
-        return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
-      case HardwareWalletType.cupcake:
-        return "assets/images/cupcake.svg";
-      case HardwareWalletType.coldcard:
-      case HardwareWalletType.seedsigner:
-      case HardwareWalletType.keystone:
-      case null:
-        return "assets/images/hardware_wallet/device_qr.svg";
-    }
   }
 
   Widget _initial() => Column(

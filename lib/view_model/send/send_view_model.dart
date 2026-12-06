@@ -27,6 +27,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/nano/nano.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
+import 'package:cake_wallet/new-ui/widgets/hardware_wallet/proceed_on_device_bottom_sheet.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/solana/solana.dart';
 import 'package:cake_wallet/src/screens/connect_device/connect_device_page.dart';
@@ -947,29 +948,42 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     }
   }
 
-@action
-Future<void> signMultiSigTransaction(BuildContext context, MultisigSigner signer) async {
-  if (pendingTransaction case final PendingMultisigTransaction transaction) {
-    HardwareWalletService? hwwS;
+  @action
+  Future<void> signMultiSigTransaction(BuildContext context, MultisigSigner signer) async {
+    if (pendingTransaction case final PendingMultisigTransaction transaction) {
+      HardwareWalletService? hwwS;
 
-    await Navigator.of(context).pushNamed(
-      Routes.connectDevices,
-      arguments: ConnectDevicePageParams(
-        walletType: wallet.walletInfo.type,
+      await Navigator.of(context).pushNamed(
+        Routes.connectDevices,
+        arguments: ConnectDevicePageParams(
+          walletType: wallet.walletInfo.type,
+          hardwareWalletType: signer.hardwareWalletType,
+          onConnectDevice: (context, hwwVM) {
+            hwwS = hwwVM.getHardwareWalletService(wallet.walletInfo.type);
+            Navigator.of(context).pop();
+          },
+          isReconnect: false,
+        ),
+      );
+
+      if (hwwS == null || !context.mounted) return;
+
+      final navigator = Navigator.of(context);
+      final proceedOnDeviceRoute = ProceedOnDeviceSheet.route(
+        context,
         hardwareWalletType: signer.hardwareWalletType,
-        onConnectDevice: (context, hwwVM) {
-          hwwS = hwwVM.getHardwareWalletService(wallet.walletInfo.type);
-          Navigator.of(context).pop();
-        },
-        isReconnect: false,
-      ),
-    );
+      );
+      unawaited(navigator.push(proceedOnDeviceRoute));
 
-    if (hwwS != null) {
-      await transaction.signWithSigner(signer, hwwS!);
+      try {
+        await transaction.signWithSigner(signer, hwwS!);
+      } finally {
+        if (proceedOnDeviceRoute.isActive) {
+          navigator.removeRoute(proceedOnDeviceRoute);
+        }
+      }
     }
   }
-}
 
 
   @action

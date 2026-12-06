@@ -195,18 +195,20 @@ class SendConfirmBottomWidget extends StatelessWidget {
   }
 
   void _showConfirmMultisigSheet(BuildContext context, PendingMultisigTransaction transaction) {
-    showModalBottomSheet<void>(
-      isScrollControlled: true,
+    showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      useSafeArea: true,
       builder: (_) => StatefulBuilder(
         builder: (sheetContext, setSheetState) => ConfirmMultisigSheet(
           threshold: transaction.multisigConfig.threshold,
           signers: transaction.multisigConfig.signers,
           signedSigners: transaction.signedSigners.toSet(),
           onSign: (signer) async {
-
-           setSheetState(() {});
+            await sendViewModel.signMultiSigTransaction(context, signer);
+            setSheetState(() {});
           },
           onConfirm: () {
             Navigator.of(sheetContext).pop();

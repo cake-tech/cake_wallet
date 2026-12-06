@@ -1,10 +1,10 @@
+import "package:cake_wallet/entities/hardware_wallet/hardware_wallet_device.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cw_core/multisig/multisig_config.dart";
-import "package:cw_core/wallet_info.dart";
 import "package:flutter/material.dart";
 
 class ConfirmMultisigSheet extends StatelessWidget {
@@ -26,50 +26,57 @@ class ConfirmMultisigSheet extends StatelessWidget {
   int get _remainingSignatures => (threshold - signedSigners.length).clamp(0, threshold);
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Container(
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-        color: Theme.of(context).colorScheme.surface,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ModalTopBar(
-            title: "Multi-sig",
-            onLeadingPressed: Navigator.of(context).pop,
-            leadingIcon: const Icon(Icons.arrow_back_ios_new),
-            leadingSemanticLabel: S.of(context).seed_alert_back,
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    child: SafeArea(
+      bottom: false,
+      child: Container(
+        width: MediaQuery.of(context).size.width,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ModalTopBar(
+                title: "Multi-sig",
+                onLeadingPressed: Navigator.of(context).pop,
+                leadingIcon: const Icon(Icons.arrow_back_ios_new),
+                leadingSemanticLabel: S.of(context).seed_alert_back,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                child: _Header(threshold: threshold, signerCount: signers.length),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: NewListSections(
+                  sections: {
+                    "": [
+                      for (final signer in signers)
+                        _signerRow(context, signer, isSigned: signedSigners.contains(signer)),
+                    ],
+                  },
+                ),
+              ),
+              const Spacer(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+                child: _remainingSignatures > 0
+                    ? _RemainingSignaturesBanner(remaining: _remainingSignatures)
+                    : NewPrimaryButton(
+                        key: const ValueKey("confirm_multisig_sheet_confirm_button_key"),
+                        onPressed: onConfirm,
+                        text: S.of(context).confirm_transaction,
+                        color: Theme.of(context).colorScheme.primary,
+                        textColor: Theme.of(context).colorScheme.onPrimary,
+                      ),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-            child: _Header(threshold: threshold, signerCount: signers.length),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: NewListSections(
-              sections: {
-                "": [
-                  for (final signer in signers)
-                    _signerRow(context, signer, isSigned: signedSigners.contains(signer)),
-                ],
-              },
-            ),
-          ),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-            child: _remainingSignatures > 0
-                ? _RemainingSignaturesBanner(remaining: _remainingSignatures)
-                : NewPrimaryButton(
-                    key: const ValueKey("confirm_multisig_sheet_confirm_button_key"),
-                    onPressed: onConfirm,
-                    text: S.of(context).confirm_transaction,
-                    color: Theme.of(context).colorScheme.primary,
-                    textColor: Theme.of(context).colorScheme.onPrimary,
-                  ),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -81,7 +88,7 @@ class ConfirmMultisigSheet extends StatelessWidget {
   }) => ListItemRegularRow(
     keyValue: "confirm_multisig_sheet_${signer.name}_${signer.hardwareWalletType}_row_key",
     label: signer.name,
-    iconPath: _deviceIconPath(signer.hardwareWalletType),
+    iconPath: signer.hardwareWalletType.hardwareWalletIcon,
     iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
     trailingText: isSigned ? null : "Sign",
     showArrow: !isSigned,
@@ -90,13 +97,6 @@ class ConfirmMultisigSheet extends StatelessWidget {
         : null,
     onTap: isSigned ? null : () => onSign(signer),
   );
-
-  static String _deviceIconPath(HardwareWalletType type) => switch (type) {
-    HardwareWalletType.ledger => "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg",
-    HardwareWalletType.bitbox => "assets/new-ui/hardware_wallets/device_bitbox.svg",
-    HardwareWalletType.trezor => "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg",
-    _ => "assets/new-ui/hardware_wallet.svg",
-  };
 }
 
 class _Header extends StatelessWidget {
