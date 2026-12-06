@@ -17,11 +17,13 @@ void printV(
   print(logLine);
 
   if (file != null) {
-    final logFile = File(file);
-    if (!logFile.existsSync()) {
-      logFile.createSync(recursive: true);
-    }
-    logFile.writeAsStringSync("$logLine\n", mode: FileMode.append, flush: true);
+    try {
+      final logFile = File(file);
+      if (!logFile.existsSync()) {
+        logFile.createSync(recursive: true);
+      }
+      logFile.writeAsStringSync("$logLine\n", mode: FileMode.append, flush: true);
+    } catch (_) {}
   }
 }
 
