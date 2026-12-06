@@ -1276,7 +1276,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
             final utxo = unspentCoins
                 .firstWhere((utxo) => utxo.hash == e.value.txId && utxo.vout == e.value.txIndex);
             final key = generateECPrivate(
-                hd: utxo.bitcoinAddressRecord.isHidden ? sideHd : mainHd,
+                hd: hdForAddressRecord(record: utxo.bitcoinAddressRecord),
                 index: utxo.bitcoinAddressRecord.index,
                 network: network);
             final digest = tx2.getTransactionSegwitDigit(
