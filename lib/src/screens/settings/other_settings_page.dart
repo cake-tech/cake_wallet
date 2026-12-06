@@ -171,12 +171,6 @@ class OtherSettingsPage extends BasePage {
                         label: S.of(context).export_lightning_logs,
                         onTap: () => onExportLNLog(context),
                       ),
-                    if (_otherSettingsViewModel.hasPayjoin)
-                      ListItemRegularRow(
-                        keyValue: "export_payjoin_logs",
-                        label: S.of(context).export_payjoin_logs,
-                        onTap: () => onExportPJLog(context),
-                      ),
                   ],
                 ],
                 "image_cache": [
@@ -311,14 +305,6 @@ class OtherSettingsPage extends BasePage {
 
     if (file != null && context.mounted) {
       await ShareUtil.shareFile(filePath: file.path, fileName: "Lightning.log", context: context);
-    }
-  }
-
-  Future<void> onExportPJLog(BuildContext context) async {
-    final file = await _otherSettingsViewModel.getPayjoinLog();
-
-    if (file != null && context.mounted) {
-      await ShareUtil.shareFile(filePath: file.path, fileName: "Payjoin.log", context: context);
     }
   }
 
