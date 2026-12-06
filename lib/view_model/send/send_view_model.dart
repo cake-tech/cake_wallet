@@ -1445,8 +1445,8 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   @computed
   bool get hasPayjoinOption =>
       wallet.type == WalletType.bitcoin &&
-      wallet.hasPayjoinSupport &&
       usePayjoin &&
+      wallet.hasPayjoinSupport &&
       _formMatchesPayjoinUri;
 
   /// Whether the form still pays the request [payjoinUri] came from: one
