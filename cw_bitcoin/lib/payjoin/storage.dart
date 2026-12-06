@@ -343,25 +343,25 @@ class PayjoinStorage {
   /// eligible (never a success/cancelled one, never one already tied to a
   /// txId) and the most recent one wins — older stale sessions must never
   /// absorb the outcome of a newer request.
+  ///
+  /// The transaction must also spend one of the session's original inputs,
+  /// given as `txid:vout` in [spentOutpoints]. A payjoin keeps all of them,
+  /// and another payment to the same address spends none.
   Future<PayjoinSession?> findReceiverSessionByRecipientAddress(
     String walletId,
     Set<String> addresses,
+    Set<String> spentOutpoints,
   ) async {
-    if (addresses.isEmpty) {
+    if (addresses.isEmpty || spentOutpoints.isEmpty) {
       return null;
     }
     PayjoinSession? best;
     for (final session in await _pendingReceiverSessions(walletId)) {
-      // Only sessions with evidence of a submitted original payload are
-      // eligible: a plain (non-payjoin) payment to the recipient address
-      // must not be claimed as the session's outcome.
-      final hasProposalEvidence = (session.originalPsbt?.isNotEmpty ?? false) ||
-          (BigInt.tryParse(session.rawAmount ?? "") ?? BigInt.zero) > BigInt.zero;
-      if (!hasProposalEvidence) {
-        continue;
-      }
       final recipient = session.recipientAddress;
       if (recipient == null || recipient.isEmpty || !addresses.contains(recipient)) {
+        continue;
+      }
+      if (!_spendsOriginalInput(session.originalPsbt, spentOutpoints)) {
         continue;
       }
       final bestSince = best?.inProgressSince;
@@ -371,6 +371,19 @@ class PayjoinStorage {
       }
     }
     return best;
+  }
+
+  static bool _spendsOriginalInput(String? originalPsbt, Set<String> spentOutpoints) {
+    if (originalPsbt == null || originalPsbt.isEmpty) {
+      return false;
+    }
+    try {
+      return storedOriginalTransaction(originalPsbt)
+          .inputs
+          .any((input) => spentOutpoints.contains("${input.txId}:${input.txIndex}"));
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<PayjoinSession>> _pendingReceiverSessions(String walletId) async {

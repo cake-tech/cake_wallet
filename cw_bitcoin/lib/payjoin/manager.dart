@@ -1384,13 +1384,16 @@ class PayjoinManager {
   /// session has [txId] recorded yet (common when the receiver worker was
   /// killed before reaching `markReceiverSessionComplete` — e.g. mid
   /// wallet-switch), fall back to matching the tx's [outputAddresses] against
-  /// receiver sessions' [PayjoinSession.recipientAddress]. A match
-  /// retroactively associates the broadcast tx with the receiver session so
-  /// the dashboard can render the correct (incoming) direction.
+  /// receiver sessions' [PayjoinSession.recipientAddress], for a tx that
+  /// spends one of the session's original inputs ([spentOutpoints], as
+  /// `txid:vout`). A match retroactively associates the broadcast tx with the
+  /// receiver session so the dashboard can render the correct (incoming)
+  /// direction.
   Future<PayjoinSession?> sessionForTxIdWithBackfill(
     String txId,
-    List<String> outputAddresses,
-  ) async {
+    List<String> outputAddresses, {
+    Set<String> spentOutpoints = const {},
+  }) async {
     final direct = await _payjoinStorage.getSessionByTxId(txId, walletId: _wallet.id);
     if (direct != null) {
       return direct;
@@ -1400,13 +1403,11 @@ class PayjoinManager {
     if (fallback != null) {
       return fallback;
     }
-    if (outputAddresses.isEmpty) {
-      return null;
-    }
 
     final matched = await _payjoinStorage.findReceiverSessionByRecipientAddress(
       _wallet.id,
       outputAddresses.toSet(),
+      spentOutpoints,
     );
     if (matched == null || matched.receiver == null) {
       return null;
