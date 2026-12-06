@@ -59,6 +59,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
   );
 
   bool _firstFrame = true;
+  bool _selectionChanged = false;
 
   @override
   void initState() {
@@ -68,6 +69,12 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
       if (!mounted) return;
       setState(() => _firstFrame = false);
     });
+  }
+
+  @override
+  void didUpdateWidget(NewMainNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _selectionChanged |= oldWidget.selectedIndex != widget.selectedIndex;
   }
 
   void _onItemTap(int index) {
@@ -125,6 +132,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
     final pillColor = theme.colorScheme.onSurface.withAlpha(25);
     final activeColor = theme.colorScheme.onSurface;
     final inactiveColor = theme.colorScheme.primary;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Observer(
       builder: (_) {
@@ -231,7 +239,10 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                                             return Container(
                                               height: NewMainNavBar.barHeight,
                                               child: CakeImageWidget(
-                                                imageUrl: visibleActions[i].image,
+                                                imageUrl: reduceMotion || !(i == realSelectedIndex) || !_selectionChanged
+                                                    ? visibleActions[i].image
+                                                    : visibleActions[i].animatedImage ??
+                                                        visibleActions[i].image,
                                                 width: iconWidth,
                                                 height: iconHeight,
                                                 //fit: BoxFit.scaleDown,
