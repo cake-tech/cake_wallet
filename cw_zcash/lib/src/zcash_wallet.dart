@@ -186,6 +186,7 @@ abstract class ZcashWalletBase
       }
       printV("Setting LWD URL to: $lwdUrl");
       c = c.setLwd(url: lwdUrl, serverType: 0);
+      _hasLwdUrl = true;
       syncStatus = ConnectedSyncStatus();
       unawaited(ZcashMempoolService.instance.ensureRunning(c, url: lwdUrl));
       unawaited(_updateIronwoodActive());
@@ -851,6 +852,7 @@ abstract class ZcashWalletBase
     final (txs, currentHeight, ownedAddresses) = await runWithCoin(
       accountId: accountId,
       func: (coin) async {
+        final canFetchHeight = hasLwdUrl;
         final owned = await _ownedAddressSet(coin, accountId);
         final txsI = await zkool_account.listTxHistory(account: accountId, c: coin);
         final txsA = await Future.wait(
@@ -862,10 +864,12 @@ abstract class ZcashWalletBase
         }
         txs.sort((final a, final b) => a.height.compareTo(b.height));
         var currentHeight = 1;
-        try {
-          currentHeight = await zkool_network.getCurrentHeight(c: coin);
-        } catch (e) {
-          printV("failed to get height: $e");
+        if (canFetchHeight) {
+          try {
+            currentHeight = await zkool_network.getCurrentHeight(c: coin);
+          } catch (e) {
+            printV("failed to get height: $e");
+          }
         }
         return (txs, currentHeight, owned);
       },
@@ -1432,6 +1436,10 @@ abstract class ZcashWalletBase
   }
 
   Future<void> _updateIronwoodActive() async {
+    if (!hasLwdUrl) {
+      return;
+    }
+
     bool? active;
     try {
       active = await runWithCoin(
@@ -1831,6 +1839,8 @@ abstract class ZcashWalletBase
   }
 
   static var c = zkool_coin.Coin();
+  static var _hasLwdUrl = false;
+  static bool get hasLwdUrl => _hasLwdUrl;
 
   static String? _password;
   static Future<void> ensureRustLib() async {
