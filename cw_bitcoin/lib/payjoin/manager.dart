@@ -52,10 +52,14 @@ class PayjoinManager {
   final Map<String, PayjoinReceiverWorker> _runningReceivers = {};
   final Map<String, PayjoinSenderWorker> _runningSenders = {};
 
-  /// Receive address of each receiver session that is still waiting for a
-  /// proposal, keyed by endpoint.
-  final Map<String, String> _waitingReceiverAddresses = {};
+  /// Receive address and start time of each receiver session that is still
+  /// waiting for a proposal, keyed by endpoint.
+  final Map<String, ({String address, DateTime since})> _waitingReceivers = {};
   final Set<String> _creatingReceiverAddresses = {};
+
+  /// Half of a receiver session's 24-hour lifetime, so a request Receive
+  /// shows again still has about 12 hours or more left.
+  static const _receiverReuseWindow = Duration(hours: 12);
 
   /// Inputs each receiver session put into its proposal, keyed by endpoint.
   /// Other sessions don't offer them until the session ends without its
@@ -208,8 +212,9 @@ class PayjoinManager {
 
       // Non-terminal states — update status and spawn worker to continue
       // polling from the replayed event log.
+      DateTime? waitingSince;
       if (state is pj.InitializedReceiveSession) {
-        await _payjoinStorage.markReceiverSessionWaiting(sessionId);
+        waitingSince = await _payjoinStorage.markReceiverSessionWaiting(sessionId);
       } else {
         await _payjoinStorage.markReceiverSessionInProgress(sessionId);
         writePayjoinLog("Receiver($sessionId) resume: ${state.runtimeType}");
@@ -218,10 +223,8 @@ class PayjoinManager {
       // worker respawn replays past the payload-retrieval callback.
       await _tryProcessOriginalPayloadFromEvents(sessionId);
       await _maybeResumeReceiverWorker(sessionId, address);
-      if (state is pj.InitializedReceiveSession && _runningReceivers.containsKey(sessionId)) {
-        final pjUri = state.inner.pjUri();
-        _waitingReceiverAddresses[sessionId] = pjUri.address();
-        pjUri.dispose();
+      if (address != null && waitingSince != null && _runningReceivers.containsKey(sessionId)) {
+        _waitingReceivers[sessionId] = (address: address, since: waitingSince);
       }
     } on pj.ReceiverReplayException catch (e) {
       if (e.isExpired()) {
@@ -592,7 +595,7 @@ class PayjoinManager {
         retryCount: retryCount,
         shouldSaveRecipientAddress: shouldSaveRecipientAddress,
       );
-      _waitingReceiverAddresses[endpoint] = address;
+      _waitingReceivers[endpoint] = (address: address, since: DateTime.now());
       return endpoint;
     } finally {
       _creatingReceiverAddresses.remove(address);
@@ -691,17 +694,18 @@ class PayjoinManager {
       );
       await _driveReceiverToCompletion(worker, pjEndpoint);
     } catch (e) {
-      _waitingReceiverAddresses.remove(pjEndpoint);
+      _waitingReceivers.remove(pjEndpoint);
       writePayjoinLog("[ERROR] Receiver($pjEndpoint) $e");
     }
   }
 
   /// The endpoint of [address]'s receiver session that hasn't received a
-  /// proposal yet, so its payment request can be shown again.
+  /// proposal yet and started less than [_receiverReuseWindow] ago, so its
+  /// payment request can be shown again.
   String? waitingReceiverEndpoint(String address) {
-    for (final MapEntry(key: endpoint, value: sessionAddress)
-        in _waitingReceiverAddresses.entries) {
-      if (sessionAddress == address) {
+    final reusableSince = DateTime.now().subtract(_receiverReuseWindow);
+    for (final MapEntry(key: endpoint, value: waiting) in _waitingReceivers.entries) {
+      if (waiting.address == address && waiting.since.isAfter(reusableSince)) {
         return endpoint;
       }
     }
@@ -709,7 +713,7 @@ class PayjoinManager {
   }
 
   Future<void> cancelReceiver(String pjEndpoint) async {
-    _waitingReceiverAddresses.remove(pjEndpoint);
+    _waitingReceivers.remove(pjEndpoint);
     final worker = _runningReceivers.remove(pjEndpoint);
     worker?.cancel();
     worker?.dispose();
@@ -775,7 +779,7 @@ class PayjoinManager {
       directory: endpoint,
       persister: persister,
       onProposalReceived: () {
-        _waitingReceiverAddresses.remove(endpoint);
+        _waitingReceivers.remove(endpoint);
         unawaited(_payjoinStorage.markReceiverSessionInProgress(endpoint));
         // Sender's original PSBT is now in the event log.  Extract the
         // receiver's output amount so the dashboard displays a real value
@@ -910,7 +914,7 @@ class PayjoinManager {
   void _removeReceiverWorker(String endpoint, PayjoinReceiverWorker worker) {
     if (identical(_runningReceivers[endpoint], worker)) {
       _runningReceivers.remove(endpoint);
-      _waitingReceiverAddresses.remove(endpoint);
+      _waitingReceivers.remove(endpoint);
     }
     worker.dispose();
   }
@@ -1244,7 +1248,7 @@ class PayjoinManager {
       worker.dispose();
     }
     _runningReceivers.clear();
-    _waitingReceiverAddresses.clear();
+    _waitingReceivers.clear();
   }
 
   void cancelSender(String pjUri) {

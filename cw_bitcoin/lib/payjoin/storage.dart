@@ -162,11 +162,16 @@ class PayjoinStorage {
         session.inProgressSince ??= DateTime.now();
       });
 
-  Future<void> markReceiverSessionWaiting(String sessionId) =>
-      _mutate("$_receiverPrefix$sessionId", (session) {
-        session.status = PayjoinSessionStatus.waiting.name;
-        session.inProgressSince = DateTime.now();
-      });
+  /// Marks the session waiting for the sender's original and returns when the
+  /// session started.
+  Future<DateTime?> markReceiverSessionWaiting(String sessionId) async {
+    DateTime? since;
+    await _mutate("$_receiverPrefix$sessionId", (session) {
+      session.status = PayjoinSessionStatus.waiting.name;
+      since = session.inProgressSince ??= DateTime.now();
+    });
+    return since;
+  }
 
   Future<void> insertSenderSession(
     String pjUrl,

@@ -94,4 +94,19 @@ void main() {
       expect(session.error, isNull);
     });
   });
+
+  test("a receiver session keeps its start time when it is resumed", () async {
+    const endpoint = "https://payjo.in/RECEIVER";
+    await storage.insertReceiverSession(endpoint, "wallet-receiver");
+
+    final started = (await storage.markReceiverSessionWaiting(endpoint))!;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    final resumed = await storage.markReceiverSessionWaiting(endpoint);
+    await storage.markReceiverSessionInProgress(endpoint);
+
+    final session = (await storage.getReceiverSession(endpoint))!;
+    expect(resumed?.millisecondsSinceEpoch, started.millisecondsSinceEpoch);
+    expect(session.inProgressSince?.millisecondsSinceEpoch, started.millisecondsSinceEpoch);
+    expect(session.status, PayjoinSessionStatus.inProgress.name);
+  });
 }
