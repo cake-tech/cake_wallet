@@ -675,8 +675,15 @@ abstract class BitcoinWalletBase extends ElectrumWallet
     return tx;
   }
 
-  List<UtxoWithPrivateKey> getUtxoWithPrivateKeys({bool confirmedOnly = false}) =>
-      unspentCoinsForCurrentAccount
+  /// Spendable coins with their keys, from [accountIndex] or, when it's null,
+  /// the current account.
+  List<UtxoWithPrivateKey> getUtxoWithPrivateKeys({
+    bool confirmedOnly = false,
+    int? accountIndex,
+  }) =>
+      (accountIndex == null
+              ? unspentCoinsForCurrentAccount
+              : unspentCoins.where((e) => e.bitcoinAddressRecord.accountIndex == accountIndex))
           .where(
               (e) => e.isSending && !e.isFrozen && (!confirmedOnly || (e.confirmations ?? 0) > 0))
           .map((unspent) => UtxoWithPrivateKey.fromUnspent(unspent, this))

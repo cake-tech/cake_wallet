@@ -159,6 +159,7 @@ class PayjoinManager {
       final persister = PayjoinReceiverPersister(_eventStore, sessionId);
       final replayResult = pj.replayReceiverEventLog(persister: persister);
       final state = replayResult.state();
+      final address = _sessionAddress(sessionId, replayResult);
       replayResult.dispose();
 
       if (state is pj.ClosedReceiveSession) {
@@ -216,7 +217,7 @@ class PayjoinManager {
       // Backfill amount / fallback PSBT from the event log in case the
       // worker respawn replays past the payload-retrieval callback.
       await _tryProcessOriginalPayloadFromEvents(sessionId);
-      await _maybeResumeReceiverWorker(sessionId);
+      await _maybeResumeReceiverWorker(sessionId, address);
       if (state is pj.InitializedReceiveSession && _runningReceivers.containsKey(sessionId)) {
         final pjUri = state.inner.pjUri();
         _waitingReceiverAddresses[sessionId] = pjUri.address();
@@ -233,6 +234,20 @@ class PayjoinManager {
       }
     } catch (e) {
       writePayjoinLog("[ERROR] Resume receiver($sessionId) $e");
+    }
+  }
+
+  String? _sessionAddress(String sessionId, pj.ReplayResult replayResult) {
+    try {
+      final history = replayResult.sessionHistory();
+      final pjUri = history.pjUri();
+      final address = pjUri.address();
+      pjUri.dispose();
+      history.dispose();
+      return address;
+    } catch (e) {
+      writePayjoinLog("[WARNING] Receiver($sessionId) session address: $e");
+      return null;
     }
   }
 
@@ -672,6 +687,7 @@ class PayjoinManager {
       final worker = _startReceiverWorker(
         pjEndpoint,
         PayjoinReceiverPersister(_eventStore, pjEndpoint),
+        address,
       );
       await _driveReceiverToCompletion(worker, pjEndpoint);
     } catch (e) {
@@ -710,10 +726,8 @@ class PayjoinManager {
   /// proposal processing continue after a wallet switch / app restart.
   ///
   /// Idempotent: skips when a worker is already running for [endpoint], or
-  /// when there are no events to replay. The replay path inside the worker
-  /// ignores the `address`/`directory`/`ohttpKeys` args (those are bound to
-  /// the replayed FFI state), so callers can pass placeholders.
-  Future<void> _maybeResumeReceiverWorker(String endpoint) async {
+  /// when there are no events to replay.
+  Future<void> _maybeResumeReceiverWorker(String endpoint, String? address) async {
     if (_runningReceivers.containsKey(endpoint)) {
       return;
     }
@@ -729,7 +743,7 @@ class PayjoinManager {
       return;
     }
 
-    final worker = _startReceiverWorker(endpoint, persister);
+    final worker = _startReceiverWorker(endpoint, persister, address);
     writePayjoinLog("Receiver($endpoint) resuming worker from event log");
 
     unawaited(_driveReceiverToCompletion(worker, endpoint));
@@ -737,14 +751,19 @@ class PayjoinManager {
 
   /// Builds a receiver worker that continues [endpoint]'s session from its
   /// persisted event log and registers it as the endpoint's running worker.
+  /// It adds and signs coins only from the account of the session's
+  /// [address], whichever account is selected later.
   PayjoinReceiverWorker _startReceiverWorker(
     String endpoint,
     PayjoinReceiverPersister persister,
+    String? address,
   ) {
+    final accountIndex = _accountOf(address);
     final worker = PayjoinReceiverWorker(
       mailroomManager: _mailroomManager,
-      getCandidateUtxos: () => _receiverCandidateUtxos(endpoint),
-      getSigningUtxos: () => _wallet.getUtxoWithPrivateKeys(confirmedOnly: true),
+      getCandidateUtxos: () => _receiverCandidateUtxos(endpoint, accountIndex),
+      getSigningUtxos: () =>
+          _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex),
       onInputsContributed: (outpoints) => _reserveReceiverInputs(endpoint, outpoints),
       isMineChecker: (scriptBytes) {
         final script = Script.fromRaw(byteData: scriptBytes);
@@ -769,14 +788,26 @@ class PayjoinManager {
     return worker;
   }
 
-  /// Confirmed spendable coins, minus those another receiver session put into
-  /// a proposal that can still be broadcast.
-  Future<List<UtxoWithPrivateKey>> _receiverCandidateUtxos(String endpoint) async {
+  int? _accountOf(String? address) {
+    for (final record in _wallet.walletAddresses.allAddresses) {
+      if (record.address == address) {
+        return record.accountIndex;
+      }
+    }
+    return null;
+  }
+
+  /// Confirmed spendable coins of [accountIndex], minus those another receiver
+  /// session put into a proposal that can still be broadcast.
+  Future<List<UtxoWithPrivateKey>> _receiverCandidateUtxos(
+    String endpoint,
+    int? accountIndex,
+  ) async {
     final released = await _payjoinStorage.readReleasedReceivers(_receiverReservations.keys);
-    var utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true);
+    var utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
     if (utxos.isEmpty) {
       await _wallet.updateAllUnspents();
-      utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true);
+      utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
     }
 
     final reservedSince = DateTime.now().subtract(_reservationLifetime);
