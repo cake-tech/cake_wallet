@@ -97,10 +97,10 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 
   void _selectCurrency(CryptoCurrency currency) {
     widget.args.onSelected(currency);
-    Navigator.of(context).maybePop(currency);
+    Navigator.of(context, rootNavigator: true).pop();
   }
 
-  Future<CryptoCurrency?> _pickStablecoinNetwork(CryptoCurrency tapped) async {
+  void _onStablecoinTapped(CryptoCurrency tapped) {
     var variants = widget.args.items
         .where((c) => isTrustedStablecoin(c) && c.title.toUpperCase() == tapped.title.toUpperCase())
         .toList();
@@ -113,43 +113,35 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
     }
 
     if (variants.length <= 1) {
-      return variants.isNotEmpty ? variants.first : tapped;
+      _selectCurrency(variants.isNotEmpty ? variants.first : tapped);
+      return;
     }
 
-    return Navigator.of(context).push(
-      CupertinoPageRoute<CryptoCurrency>(
+    Navigator.of(context).push(
+      CupertinoPageRoute(
         builder: (_) => SelectNetworkPage(
           assetTitle: tapped.title,
           assetName: stablecoinNameForCurrency(tapped),
           assetIconPath: tapped.iconPath,
           variants: variants,
           currentNetwork: widget.args.currentNetwork,
+          onSelected: _selectCurrency,
         ),
       ),
     );
   }
 
-  Future<void> _onStablecoinPillTapped(CryptoCurrency tapped) async {
-    final picked = await _pickStablecoinNetwork(tapped);
-    if (picked != null && mounted) {
-      _selectCurrency(picked);
-    }
-  }
-
-  Future<void> _onSeeAllStablecoins(List<CryptoCurrency> stablecoins) async {
-    final picked = await Navigator.of(context).push(
-      CupertinoPageRoute<CryptoCurrency>(
+  void _onSeeAllStablecoins(List<CryptoCurrency> stablecoins) {
+    Navigator.of(context).push(
+      CupertinoPageRoute(
         builder: (_) => StablecoinsPage(
           stablecoins: stablecoins,
           selected: widget.args.selected,
           symbolResolver: widget.args.symbolResolver,
-          pickNetwork: _pickStablecoinNetwork,
+          onStablecoinTap: _onStablecoinTapped,
         ),
       ),
     );
-    if (picked != null && mounted) {
-      _selectCurrency(picked);
-    }
   }
 
   @override
@@ -177,7 +169,7 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
                 symbolResolver: widget.args.symbolResolver,
                 showStablesHeader: widget.args.showStablesHeader,
                 onSelect: _selectCurrency,
-                onStablecoinTap: _onStablecoinPillTapped,
+                onStablecoinTap: _onStablecoinTapped,
                 onSeeAllStablecoins: _onSeeAllStablecoins,
                 footerHeight: footerHeight,
               ),
