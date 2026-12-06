@@ -178,8 +178,14 @@ class PayjoinManager {
         return;
       }
 
-      if (state is pj.ReceiverPendingFallbackReceiveSession ||
-          state is pj.HasReplyableExceptionReceiveSession) {
+      // The worker tells the sender its proposal was rejected.
+      if (state is pj.HasReplyableExceptionReceiveSession) {
+        await _tryProcessOriginalPayloadFromEvents(sessionId);
+        await _maybeResumeReceiverWorker(sessionId, address);
+        return;
+      }
+
+      if (state is pj.ReceiverPendingFallbackReceiveSession) {
         try {
           await _storeReceiverFallback(sessionId, state, persister);
         } catch (e) {
@@ -187,9 +193,7 @@ class PayjoinManager {
         }
         await _payjoinStorage.markReceiverSessionUnrecoverable(
           sessionId,
-          state is pj.ReceiverPendingFallbackReceiveSession
-              ? "Fallback transaction ready to broadcast"
-              : "Unrecoverable error",
+          "Fallback transaction ready to broadcast",
         );
         return;
       }
