@@ -105,6 +105,13 @@ final _destination = _strangerAddress(0);
 /// A P2WPKH address from another seed, which none of the wallet's paths derive.
 final _foreignAddress = _strangerAddress(5);
 
+const _airGappedSigners = [
+  HardwareWalletType.cupcake,
+  HardwareWalletType.coldcard,
+  HardwareWalletType.keystone,
+  HardwareWalletType.seedsigner,
+];
+
 bool _isLegacyDefault(BitcoinAddressType type) =>
     type != SegwitAddresType.p2wpkh && type != SegwitAddresType.p2wsh;
 
@@ -228,10 +235,12 @@ WalletInfo _walletInfo(
       hardwareWalletType: hardwareWalletType,
     )..addressPageType = addressPageType?.toString();
 
-/// Opens a wallet on [path] the way the app does once the wallet file is read.
+/// Opens a wallet on [path] the way the app does once the wallet file is read. A wallet without a
+/// seed watches the xpub of [xpubPath], or of [path].
 Future<_Wallet> _open(
   List<BitcoinAddressRecord> addresses, {
   String path = _bip86,
+  String? xpubPath,
   DerivationType derivationType = DerivationType.bip39,
   int currentAccountIndex = 0,
   HardwareWalletType? hardwareWalletType,
@@ -239,6 +248,7 @@ Future<_Wallet> _open(
   BitcoinAddressType? addressPageType,
 }) async {
   final hasSeed = !watchOnly && hardwareWalletType == null;
+  final account = hasSeed ? null : _master.derivePath(xpubPath ?? path) as Bip32Slip10Secp256k1;
   final wallet = _Wallet(
     walletInfo: _walletInfo(
       WalletType.bitcoin,
@@ -249,7 +259,7 @@ Future<_Wallet> _open(
     derivationInfo: DerivationInfo(derivationType: derivationType, derivationPath: path),
     addresses: addresses,
     seedBytes: hasSeed ? _seed : null,
-    xpub: hasSeed ? null : (_master.derivePath(path) as Bip32Slip10Secp256k1).publicKey.toExtended,
+    xpub: account?.publicKey.toExtended,
   )..currentChainTip = 900000;
   await wallet.walletAddresses.init();
   return wallet;
@@ -921,12 +931,7 @@ void main() {
       expect(_indexOn("$_electrum/1", _changeOf(pending)), isNotNull);
     });
 
-    for (final signer in [
-      HardwareWalletType.cupcake,
-      HardwareWalletType.coldcard,
-      HardwareWalletType.keystone,
-      HardwareWalletType.seedsigner,
-    ]) {
+    for (final signer in _airGappedSigners) {
       Set<String> spentBy(PendingBitcoinTransaction pending) =>
           {for (final utxo in pending.utxos) utxo.utxo.txHash};
 
@@ -1112,6 +1117,33 @@ void main() {
           expect(_addressAtPath(path, record.type), record.address, reason: path);
         }
       });
+    }
+  });
+
+  group("a watch-only wallet of a BIP84 xpub shows each P2WPKH address on that xpub's path", () {
+    final savedPaths = {DerivationType.bip39: _bip84, DerivationType.electrum: _electrum};
+
+    for (final saved in savedPaths.entries) {
+      for (final signer in <HardwareWalletType?>[null, ..._airGappedSigners]) {
+        test("${signer?.label ?? "xpub"}, saved with the ${saved.key.name} default", () async {
+          final wallet = await _open(
+            [],
+            path: saved.value,
+            xpubPath: _bip84,
+            derivationType: saved.key,
+            hardwareWalletType: signer,
+            watchOnly: true,
+          );
+          final records = wallet.walletAddresses.allAddresses
+              .where((record) => record.type == SegwitAddresType.p2wpkh);
+
+          expect(records, isNotEmpty);
+          for (final record in records) {
+            final path = wallet.derivationPathFor(record);
+            expect(_addressAtPath(path, record.type), record.address, reason: path);
+          }
+        });
+      }
     }
   });
 
