@@ -1,10 +1,13 @@
 import "package:cake_wallet/core/execution_state.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
 import "package:cake_wallet/new-ui/widgets/confirm_swiper.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/new-ui/widgets/send_page/fiat_amount_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
+import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 
@@ -25,6 +28,65 @@ class NewSendPageRobot extends BaseRobot {
 
   Future<void> enterAmount(String amount) async {
     await _enterTextInInput("send_page_amount_input_key", amount);
+  }
+
+  Future<void> tapAllButton() async {
+    final bar = find.descendant(of: find.byType(NewSendPage), matching: find.byType(FiatAmountBar));
+    final maxChip = find.descendant(
+      of: find.descendant(of: bar, matching: find.byType(InkWell)),
+      matching: find.byType(MoneyText),
+    );
+    await tapWhenVisible(maxChip);
+
+    final selected = await pumpUntil(
+      () => _model()?.outputs.any((output) => output.sendAll) ?? false,
+    );
+
+    expect(
+      selected,
+      true,
+      reason: "Tapping the max chip did not switch the send output to sendAll",
+    );
+
+    await settle(max: const Duration(seconds: 2));
+  }
+
+  void confirmSendAllAmountValid() {
+    final model = _model();
+    final tx = model?.pendingTransaction;
+
+    expect(tx, isNotNull, reason: "Send-all confirm sheet opened without a pendingTransaction");
+    expect(tx!.amount.sign > 0, true, reason: "Send-all built a non-positive amount: ${tx.amount}");
+    expect(tx.fee.sign >= 0, true, reason: "Send-all built a negative fee: ${tx.fee}");
+
+    final balance = model!.wallet.balance[model.selectedCryptoCurrency];
+    if (balance != null && tx.amount.currency == balance.available.currency) {
+      var ceiling = balance.total;
+      if (balance.secondAvailable != null &&
+          balance.secondAvailable!.currency == ceiling.currency) {
+        ceiling = ceiling + balance.secondAvailable!;
+      }
+      if (balance.secondUnavailable != null &&
+          balance.secondUnavailable!.currency == ceiling.currency) {
+        ceiling = ceiling + balance.secondUnavailable!;
+      }
+      if (ceiling.sign > 0) {
+        expect(
+          tx.amount <= ceiling,
+          true,
+          reason: "Send-all amount exceeds wallet balance: ${tx.amount} > $ceiling",
+        );
+        if (tx.fee.currency == ceiling.currency &&
+            model.wallet.type != WalletType.solana &&
+            model.wallet.type != WalletType.tron) {
+          expect(
+            tx.amount + tx.fee <= ceiling,
+            true,
+            reason: "Send-all exceeds wallet balance: ${tx.amount} + ${tx.fee} > $ceiling",
+          );
+        }
+      }
+    }
   }
 
   String enteredAddress() => _textInInput("send_page_address_input_key");
