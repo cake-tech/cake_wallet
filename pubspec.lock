@@ -2711,8 +2711,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: rust_builder
-      ref: cb3e96f10e58a8fc8632b40636a0c64aa21fb653
-      resolved-ref: cb3e96f10e58a8fc8632b40636a0c64aa21fb653
+      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
     version: "0.0.1"
@@ -3190,8 +3190,8 @@ packages:
     dependency: "direct main"
     description:
       path: trezor-flutter
-      ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
-      resolved-ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
+      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.1.0"
@@ -3199,8 +3199,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: trezor_usb_transport
-      ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
-      resolved-ref: "591d4b8c821b9c10561f848b866324a9a8dcb489"
+      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.0.1"
@@ -3577,8 +3577,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: cb3e96f10e58a8fc8632b40636a0c64aa21fb653
-      resolved-ref: cb3e96f10e58a8fc8632b40636a0c64aa21fb653
+      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
     version: "6.35.0"

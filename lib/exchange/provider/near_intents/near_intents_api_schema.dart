@@ -490,7 +490,7 @@ class NearIntentsStatusRequest extends ApiRequest<NearIntentsStatusResponse> {
   final String depositAddress;
 
   /// Sent only for a shared deposit address. A blank memo is not a tag.
-  @JsonKey(name: "depositMemo")
+  @JsonKey(name: "depositMemo", includeIfNull: false)
   final String? depositMemo;
 
   @override

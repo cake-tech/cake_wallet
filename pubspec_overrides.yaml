@@ -1244,7 +1244,7 @@ dependency_overrides:
   rlz:
     git:
       url: https://github.com/cake-tech/zkool2.git
-      ref: cb3e96f10e58a8fc8632b40636a0c64aa21fb653
+      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
       path: ./rust_builder
   rxdart:
     git:
@@ -1485,12 +1485,12 @@ dependency_overrides:
   trezor_flutter:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: 591d4b8c821b9c10561f848b866324a9a8dcb489
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       path: ./trezor-flutter
   trezor_usb_transport:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: 591d4b8c821b9c10561f848b866324a9a8dcb489
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       path: ./trezor_usb_transport
   tuple:
     git:
@@ -1685,4 +1685,4 @@ dependency_overrides:
   zkool:
     git:
       url: https://github.com/cake-tech/zkool2.git
-      ref: cb3e96f10e58a8fc8632b40636a0c64aa21fb653
+      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
