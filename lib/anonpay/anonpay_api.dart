@@ -186,7 +186,7 @@ class AnonPayApi {
 
   String _networkFor(CryptoCurrency currency) {
     switch (currency) {
-      case CryptoCurrency.usdt:
+      case CryptoCurrency.usdtOmni:
         return CryptoCurrency.btc.title.toLowerCase();
       case CryptoCurrency.eth:
         return 'ERC20';

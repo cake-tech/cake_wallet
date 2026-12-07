@@ -8,9 +8,17 @@ import "package:cw_core/phone_call_native.dart";
 import "package:flutter/material.dart";
 
 class CallScamBanner extends StatefulWidget {
-  const CallScamBanner({required this.navigatorKey, required this.child, super.key});
+  const CallScamBanner({
+    required this.navigatorKey,
+    required this.enabled,
+    required this.onDontShowAgain,
+    required this.child,
+    super.key,
+  });
 
   final GlobalKey<NavigatorState> navigatorKey;
+  final bool enabled;
+  final VoidCallback onDontShowAgain;
   final Widget child;
 
   @override
@@ -19,28 +27,50 @@ class CallScamBanner extends StatefulWidget {
 
 class _CallScamBannerState extends State<CallScamBanner> {
   late final AppLifecycleListener _lifecycleListener;
-  late final StreamSubscription<bool> _phoneCallSubscription;
+  StreamSubscription<bool>? _phoneCallSubscription;
   bool _isOnPhoneCall = false;
 
   @override
   void initState() {
     super.initState();
     _lifecycleListener = AppLifecycleListener(onResume: _checkPhoneCall);
-    _phoneCallSubscription = phoneCallStatusNative.listen(_setOnPhoneCall);
-    _checkPhoneCall();
+    _updatePhoneCallDetection();
+  }
+
+  @override
+  void didUpdateWidget(CallScamBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.enabled != oldWidget.enabled) {
+      _updatePhoneCallDetection();
+    }
   }
 
   @override
   void dispose() {
-    _phoneCallSubscription.cancel();
+    _phoneCallSubscription?.cancel();
     _lifecycleListener.dispose();
     super.dispose();
   }
 
-  Future<void> _checkPhoneCall() async => _setOnPhoneCall(await isOnPhoneCallNative());
+  void _updatePhoneCallDetection() {
+    if (widget.enabled) {
+      _phoneCallSubscription = phoneCallStatusNative.listen(_setOnPhoneCall);
+      _checkPhoneCall();
+    } else {
+      _phoneCallSubscription?.cancel();
+      _phoneCallSubscription = null;
+      _isOnPhoneCall = false;
+    }
+  }
+
+  Future<void> _checkPhoneCall() async {
+    if (widget.enabled) {
+      _setOnPhoneCall(await isOnPhoneCallNative());
+    }
+  }
 
   void _setOnPhoneCall(bool isOnPhoneCall) {
-    if (mounted && isOnPhoneCall != _isOnPhoneCall) {
+    if (mounted && widget.enabled && isOnPhoneCall != _isOnPhoneCall) {
       setState(() => _isOnPhoneCall = isOnPhoneCall);
     }
   }
@@ -54,7 +84,10 @@ class _CallScamBannerState extends State<CallScamBanner> {
         if (_isOnPhoneCall)
           _CallScamBannerContent(
             topInset: mediaQuery.padding.top,
-            onTap: () => CallScamWarningSheet.show(widget.navigatorKey.currentContext!),
+            onTap: () => CallScamWarningSheet.show(
+              widget.navigatorKey.currentContext!,
+              onDontShowAgain: widget.onDontShowAgain,
+            ),
           )
         else
           const SizedBox.shrink(),
@@ -91,11 +124,16 @@ class _CallScamBannerContent extends StatelessWidget {
               child: Ink(
                 padding: EdgeInsets.fromLTRB(18, topInset + 10, 18, 12),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x1CB71919), Color(0x54B71919)],
-                  ),
+                  color: Theme.of(context).brightness == Brightness.light
+                      ? Theme.of(context).colorScheme.errorContainer
+                      : null,
+                  gradient: Theme.of(context).brightness == Brightness.light
+                      ? null
+                      : const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x1CB71919), Color(0x54B71919)],
+                        ),
                   border: Border(
                     bottom: BorderSide(color: Theme.of(context).colorScheme.error, width: 0.4),
                   ),

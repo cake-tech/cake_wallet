@@ -113,16 +113,18 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
             CustomScrollView(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
-                    sliver: CupertinoSliverRefreshControl(
-                      refreshTriggerPullDistance: 160,
-                      refreshIndicatorExtent: 90,
-                      onRefresh: () {
-                        unawaited(widget.nftViewModel.getNFTAssetByWallet());
+                  Builder(
+                    builder: (context) => SliverPadding(
+                      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+                      sliver: CupertinoSliverRefreshControl(
+                        refreshTriggerPullDistance: 160,
+                        refreshIndicatorExtent: 90,
+                        onRefresh: () {
+                          unawaited(widget.nftViewModel.getNFTAssetByWallet());
 
-                        return widget.dashboardViewModel.refreshDashboard();
-                      },
+                          return widget.dashboardViewModel.refreshDashboard();
+                        },
+                      ),
                     ),
                   ),
                   SliverToBoxAdapter(
@@ -153,7 +155,6 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
                                     ),
                                   ),
                                 ).then((_) async {
-                                  widget.dashboardViewModel.accountListViewModel?.reload();
                                   await Future<void>.delayed(Duration.zero);
                                   await widget.dashboardViewModel.loadCardDesigns();
                                   if (mounted) setState(() {});
@@ -253,21 +254,23 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
                     child: SizedBox(height: 80.0),
                   )
                 ]),
-            Container(
-              height: (MediaQuery.viewPaddingOf(context).top),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: <Color>[
-                    Theme.of(context).colorScheme.surface.withAlpha(5),
-                    Theme.of(context).colorScheme.surface.withAlpha(25),
-                    Theme.of(context).colorScheme.surface.withAlpha(50),
-                    Theme.of(context).colorScheme.surface.withAlpha(100),
-                    Theme.of(context).colorScheme.surface.withAlpha(150),
-                    Theme.of(context).colorScheme.surface.withAlpha(175),
-                    Theme.of(context).colorScheme.surface.withAlpha(200),
-                  ],
+            Builder(
+              builder: (context) => Container(
+                height: MediaQuery.paddingOf(context).top,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: <Color>[
+                      Theme.of(context).colorScheme.surface.withAlpha(5),
+                      Theme.of(context).colorScheme.surface.withAlpha(25),
+                      Theme.of(context).colorScheme.surface.withAlpha(50),
+                      Theme.of(context).colorScheme.surface.withAlpha(100),
+                      Theme.of(context).colorScheme.surface.withAlpha(150),
+                      Theme.of(context).colorScheme.surface.withAlpha(175),
+                      Theme.of(context).colorScheme.surface.withAlpha(200),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -286,7 +289,6 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
           : null,
       lightningMode: widget.dashboardViewModel.lightningMode,
     );
-    await widget.dashboardViewModel.accountListViewModel?.reload();
     await widget.dashboardViewModel.loadCardDesigns();
   }
 
