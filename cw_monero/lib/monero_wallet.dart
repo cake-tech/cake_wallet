@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:isolate';
 import "dart:math" show max;
 
 import "package:collection/collection.dart";
@@ -300,10 +299,7 @@ abstract class MoneroWalletBase
         openedWalletsByPath.remove("$currentWalletDirPath/$name");
         monero_wallet.forgetWallet(waddr);
         releaseWalletListener(waddr);
-        closeWalletAwaitIfShould(wmaddr, waddr);
-        if (currentWallet?.ffiAddress() == waddr) {
-          currentWallet = null;
-        }
+        await monero_wallet.closeWalletSync(wmaddr, waddr);
         printV("wallet closed");
       }
       return;
@@ -321,23 +317,7 @@ abstract class MoneroWalletBase
     openedWalletsByPath.remove("$currentWalletDirPath/$name");
     monero_wallet.forgetWallet(waddr);
     releaseWalletListener(waddr);
-    if (currentWallet?.ffiAddress() == waddr) {
-      currentWallet = null;
-    }
-    try {
-      opened.pauseRefresh();
-    } catch (e) {
-      printV(e);
-    }
-
-    await Isolate.run(() {
-      try {
-        monero.Wallet_store(Pointer.fromAddress(waddr));
-      } catch (_) {}
-      monero.WalletManager_closeWallet(
-          Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
-      monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-    });
+    await monero_wallet.closeWalletSync(wmaddr, waddr);
     printV("wallet closed");
   }
 
@@ -670,19 +650,7 @@ abstract class MoneroWalletBase
       final wmaddr = wmPtr.ffiAddress();
       final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
       openedWalletsByPath.remove("$currentWalletDirPath/$name");
-      if (Platform.isWindows) {
-        await Isolate.run(() {
-          monero.WalletManager_closeWallet(
-              Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
-          monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-        });
-      } else {
-        unawaited(Isolate.run(() {
-          monero.WalletManager_closeWallet(
-              Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
-          monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-        }));
-      }
+      await monero_wallet.closeWalletSync(wmaddr, waddr);
       printV("wallet closed");
     }
     try {

@@ -295,24 +295,46 @@ void refresh() {
 
 int lastStorePointer = 0;
 int lastStoreHeight = 0;
-void storeSync({bool force = false}) async {
-  final addr = currentWallet!.ffiAddress();
-  final synchronized = await Isolate.run(() {
-    return monero.Wallet_synchronized(Pointer.fromAddress(addr));
-  });
-  if (lastStorePointer == addr &&
-      lastStoreHeight + 75000 > currentWallet!.blockChainHeight() &&
-      !synchronized &&
-      !force) {
-    return;
-  }
-  lastStorePointer = currentWallet!.ffiAddress();
-  lastStoreHeight = currentWallet!.blockChainHeight();
+Future<void> storeSync({bool force = false}) async {
+  final addr = currentWallet?.ffiAddress();
+  if (addr == null) return;
   await storeMutex.acquire();
-  await Isolate.run(() {
-    monero.Wallet_store(Pointer.fromAddress(addr));
-  });
-  storeMutex.release();
+  try {
+    final wallet = currentWallet;
+    if (wallet == null || wallet.ffiAddress() != addr) return;
+    final synchronized = await Isolate.run(() {
+      return monero.Wallet_synchronized(Pointer.fromAddress(addr));
+    });
+    if (lastStorePointer == addr &&
+        lastStoreHeight + 75000 > wallet.blockChainHeight() &&
+        !synchronized &&
+        !force) {
+      return;
+    }
+    lastStorePointer = addr;
+    lastStoreHeight = wallet.blockChainHeight();
+    await Isolate.run(() {
+      monero.Wallet_store(Pointer.fromAddress(addr));
+    });
+  } finally {
+    storeMutex.release();
+  }
+}
+
+Future<void> closeWalletSync(int wmaddr, int waddr) async {
+  await storeMutex.acquire();
+  try {
+    if (currentWallet?.ffiAddress() == waddr) currentWallet = null;
+    await Isolate.run(() {
+      monero.Wallet_pauseRefresh(Pointer.fromAddress(waddr));
+      monero.Wallet_store(Pointer.fromAddress(waddr));
+      monero.WalletManager_closeWallet(
+          Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
+      monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
+    });
+  } finally {
+    storeMutex.release();
+  }
 }
 
 void setPasswordSync(String password) {
