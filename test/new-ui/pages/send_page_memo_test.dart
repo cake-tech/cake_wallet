@@ -19,9 +19,7 @@ import "package:cake_wallet/entities/transaction_description.dart";
 import "package:cake_wallet/entities/wallet_contact.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
-import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
-import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart";
@@ -65,7 +63,6 @@ import "package:flutter_test/flutter_test.dart";
 import "package:hive/hive.dart";
 import "package:mobx/mobx.dart" hide when;
 import "package:mocktail/mocktail.dart";
-import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 typedef _Wallet = WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>;
 
@@ -288,17 +285,6 @@ class _SendPage {
     );
   }
 
-  _SendPage.zano() {
-    _setUp(
-      type: WalletType.zano,
-      funds: const [CryptoCurrency.zano],
-      syncStatus: SyncedSyncStatus(),
-      isSoftwareWallet: true,
-      coinType: UnspentCoinType.nonMweb,
-    );
-    when(() => balanceViewModel.formattedBalances).thenReturn([]);
-  }
-
   final appStore = _MockAppStore();
   final settings = _MockSettingsStore();
   final wallet = _MockWallet();
@@ -415,43 +401,34 @@ class _SendPage {
     );
   }
 
-  Future<void> pump(WidgetTester tester, {PaymentRequest? scanned, bool inSheet = false}) async {
+  Future<void> pump(WidgetTester tester, {PaymentRequest? scanned}) async {
     tester.view.devicePixelRatio = 2;
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     addTearDown(tester.view.reset);
 
-    final sendPage = NewSendPage(
-      sendViewModel: viewModel,
-      anyPayService: anyPay,
-      linkViewModel: link,
-      walletSwitcherViewModel: _MockWalletSwitcherViewModel(),
-      contactListViewModel: contacts,
-      authService: auth,
-      settingsStore: settings,
-      params: SendPageParams(
-        initialPaymentRequest: scanned,
-        unspentCoinType: viewModel.coinTypeToSpendFrom,
-      ),
-    );
     await tester.pumpWidget(
       MaterialApp(
         theme: DarkTheme().themeData,
         localizationsDelegates: localizationDelegates,
         supportedLocales: S.delegate.supportedLocales,
         builder: (_, child) => MoneySettingsProvider(settingsStore: settings, child: child!),
-        home: inSheet ? const CupertinoScaffold(body: Scaffold()) : Scaffold(body: sendPage),
-      ),
-    );
-    if (inSheet) {
-      unawaited(
-        CupertinoScaffold.showCupertinoModalBottomSheet<void>(
-          context: tester.element(find.byType(Scaffold)),
-          builder: (context) => Material(
-            child: ModalNavigator(parentContext: context, rootPage: sendPage),
+        home: Scaffold(
+          body: NewSendPage(
+            sendViewModel: viewModel,
+            anyPayService: anyPay,
+            linkViewModel: link,
+            walletSwitcherViewModel: _MockWalletSwitcherViewModel(),
+            contactListViewModel: contacts,
+            authService: auth,
+            settingsStore: settings,
+            params: SendPageParams(
+              initialPaymentRequest: scanned,
+              unspentCoinType: viewModel.coinTypeToSpendFrom,
+            ),
           ),
         ),
-      );
-    }
+      ),
+    );
     await _settle(tester);
   }
 
@@ -568,39 +545,6 @@ void main() {
       zcash = appZcash;
     });
   });
-
-  for (final alreadyOpen in [true, false]) {
-    final timing = alreadyOpen ? "open" : "opening";
-    testWidgets("a payment link closes an $timing asset picker and fills Send", (tester) async {
-      final page = _SendPage.zano();
-      final links = StreamController<Uri>.broadcast();
-      addTearDown(links.close);
-      when(() => page.link.incomingPaymentLinks).thenAnswer((_) => links.stream);
-      const recipient =
-          "ZxDREZKHjUAUkRpWrHV9AjJHe12RhtoY9TjUUx2EznNNdwJK9yiHEhuQkqGYnyDXRnFC3Uehu6kLGZmiQab8fWoQ1JrLsuJ1i";
-      const link = "zano:$recipient?amount=0.05";
-      when(() => page.anyPay.evaluateRawInput(link)).thenAnswer(
-        (_) async => AnyPayEvaluation(
-          request: AnyPayParser.fromRaw(link),
-          decision: const AnyPayApplyToCurrentWallet(),
-        ),
-      );
-
-      await page.pump(tester, inSheet: true);
-      await tester.tap(find.bySemanticsLabel(S.current.select_asset));
-      if (alreadyOpen) {
-        await _settle(tester);
-        expect(find.byType(CurrencyPickerSheet), findsOneWidget);
-      }
-
-      links.add(Uri.parse(link));
-      await tester.idle();
-      await _settle(tester);
-      expect(find.byType(CurrencyPickerSheet), findsNothing);
-      expect(tester.widget<TextField>(_addressField.hitTestable()).controller!.text, recipient);
-      expect(tester.widget<TextField>(_amountField.hitTestable()).controller!.text, "0.05");
-    });
-  }
 
   group("Lightning recipient that takes a comment", () {
     testWidgets("shows the memo field with the recipient's limit once it has answered",

@@ -215,7 +215,6 @@ class _NewSendPageState extends State<NewSendPage> {
   final _addressFocusNode = FocusNode();
   final _disposers = <ReactionDisposer>[];
   StreamSubscription<Uri>? _deepLinkSubscription;
-  GlobalKey? _assetPickerKey;
   late final AnyPayFlow _anyPayFlow;
   ContactRecord? newContactAddress;
 
@@ -288,10 +287,6 @@ class _NewSendPageState extends State<NewSendPage> {
 
     if (widget.mode == SendPageModes.normal) {
       _deepLinkSubscription = widget.linkViewModel.incomingPaymentLinks.listen((link) async {
-        final pickerKey = _assetPickerKey;
-        if (pickerKey != null && pickerKey.currentContext == null) {
-          await WidgetsBinding.instance.endOfFrame;
-        }
         if (!mounted) {
           return;
         }
@@ -302,16 +297,6 @@ class _NewSendPageState extends State<NewSendPage> {
             state is TransactionCommitting) {
           printV("dropping incoming payment link while the send flow is busy");
           return;
-        }
-
-        final sheetContext = pickerKey?.currentContext;
-        if (sheetContext != null && sheetContext.mounted) {
-          final picker = ModalRoute.of(sheetContext)!;
-          if (picker.isCurrent) {
-            picker.navigator!.pop();
-          } else if (picker.isActive) {
-            picker.navigator!.removeRoute(picker);
-          }
         }
 
         final route = ModalRoute.of(context);
@@ -976,6 +961,10 @@ class _NewSendPageState extends State<NewSendPage> {
   void _presentCurrencyPicker(BuildContext context) {
     final output = widget.sendViewModel.outputs[_selectedOutput];
 
+    if (!output.isFiatEntry && !widget.sendViewModel.hasMultipleTokens) {
+      return;
+    }
+
     if (output.isFiatEntry) {
       FiatCurrencyPickerSheet.show(
         context: context,
@@ -985,10 +974,6 @@ class _NewSendPageState extends State<NewSendPage> {
           await output.calculateEstimatedFee();
         },
       );
-      return;
-    }
-
-    if (!widget.sendViewModel.hasMultipleTokens || _assetPickerKey != null) {
       return;
     }
 
@@ -1004,7 +989,6 @@ class _NewSendPageState extends State<NewSendPage> {
 
     CurrencyPickerSheet.show(
       context: context,
-      sheetKey: _assetPickerKey = GlobalKey(),
       args: CurrencyPickerArgs(
         items: widget.sendViewModel.currencies,
         selected: widget.sendViewModel.selectedCryptoCurrency,
@@ -1017,7 +1001,7 @@ class _NewSendPageState extends State<NewSendPage> {
           output.calculateEstimatedFee();
         },
       ),
-    ).whenComplete(() => _assetPickerKey = null);
+    );
   }
 
   void _handleLightningInvoicePaste() {
