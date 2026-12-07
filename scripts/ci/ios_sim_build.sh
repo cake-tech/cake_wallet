@@ -1,6 +1,6 @@
 #!/bin/bash
 # Simulator build of the app for the iOS e2e lane (.github/workflows/e2e_ios.yml).
-# It needs no secrets: API keys are placeholders, so providers that need one are unavailable.
+# Embeds optional per-coin client-side API keys (same 13 keys as PR test builds); no MAIN_SECRETS_FILE.
 #
 # Usage: scripts/ci/ios_sim_build.sh <path-to-cake_wallet>
 # Produces: build/ios/iphonesimulator/Runner.app (flutter --simulator --debug)
@@ -72,8 +72,8 @@ rm -f scripts/ios/.build_decred_sim.sh
   dart run ffigen --config ffigen_config.yaml
   mv ffigen_config.yaml.ci.bak ffigen_config.yaml )
 
-# 5. Configure the app the way the app's CI does: reown sources, placeholder API
-#    secrets (the lane has none; providers that need a key are simply unavailable),
+# 5. Configure the app the way the app's CI does: reown sources, per-coin API
+#    keys (13 client-side keys when set in env; no MAIN_SECRETS_FILE),
 #    pubspec + per-coin configuration, generated code, localization, graphics.
 ./scripts/prepare_reown.sh
 for p in cw_bitcoin cw_evm cw_solana cw_core cw_nano cw_tron; do touch "$p/lib/.secrets.g.dart"; done

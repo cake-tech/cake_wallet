@@ -112,7 +112,7 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       - name: Hand the APK to the suite job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-funded-apk
           path: apk/app-release.apk
@@ -161,7 +161,7 @@ jobs:
           }
 
       - name: Checkout the QA project
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: cake-tech/cake-qa
           ref: ${{ inputs.qa_ref || 'main' }}
@@ -171,7 +171,7 @@ jobs:
 
       - name: Node
         id: node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "26"
           cache: npm
@@ -182,12 +182,12 @@ jobs:
         run: npm ci
 
       - name: Download the build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: e2e-funded-apk
           path: apk
 
-      - name: Start Redroid and run the funded tests
+      - name: Run funded tests (Redroid)
         if: (inputs.runs_on || 'cake-ultra-android-qa') != 'ubuntu-latest'
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
@@ -228,9 +228,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot the emulator and run the funded tests
+      - name: Run funded tests (hosted emulator)
         if: inputs.runs_on == 'ubuntu-latest'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
           GLM_API_KEY: ${{ secrets.LLM_API_KEY }}
@@ -263,13 +263,7 @@ jobs:
             nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
             sleep 2
             adb kill-server; adb start-server; i=0; until adb shell true >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 30 ]; then break; fi; sleep 2; done
-            CW_PACKAGE=$(adb shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
-            [ -n "$CW_PACKAGE" ] || exit 1
-            BUILD_VERSION=$(adb shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
-            echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"
-            echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
-            echo "DEVICE_DESC=Android Emulator x86_64 (API 34)" >> "$GITHUB_ENV"
-            cd cake-qa && CW_PACKAGE="$CW_PACKAGE" node node_modules/.bin/e2e run --target pixel tests/shadow/funds.e2e.ts --reporter list,junit,markdown --grep "$GREP"
+            CW_PACKAGE=$(adb shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_'); [ -n "$CW_PACKAGE" ] || exit 1; BUILD_VERSION=$(adb shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true); { echo "CW_PACKAGE=$CW_PACKAGE"; echo "BUILD_VERSION=$BUILD_VERSION"; echo "DEVICE_DESC=Android Emulator x86_64 (API 34)"; } >> "$GITHUB_ENV"; cd cake-qa && CW_PACKAGE="$CW_PACKAGE" node node_modules/.bin/e2e run --target pixel tests/shadow/funds.e2e.ts --reporter list,junit,markdown --grep "$GREP"
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -302,7 +296,7 @@ jobs:
 
       - name: Upload results
         if: always() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-funded-results
           path: |
@@ -336,7 +330,7 @@ jobs:
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-funded-trace
           path: ${{ runner.temp }}/e2e-funded-trace.tgz.gpg
@@ -344,7 +338,7 @@ jobs:
 
       - name: Fetch run jobs and PR changed files
         if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const fs = require('fs');
@@ -410,7 +404,7 @@ jobs:
 
       - name: Post or update PR comment
         if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' && steps.render_comment.outcome == 'success' }}
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const fs = require('fs');
@@ -419,8 +413,10 @@ jobs:
             const { owner, repo } = context.repo;
             const issue_number = Number(process.env.PR);
             if (!Number.isInteger(issue_number) || issue_number <= 0) return;
+            const markerMatch = body.match(/^<!--\s*[A-Za-z0-9._-]+\s*-->/);
+            const marker = markerMatch ? markerMatch[0] : process.env.MARKER;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find((c) => c.body && c.body.includes(process.env.MARKER));
+            const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
             if (prev) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
             } else {
