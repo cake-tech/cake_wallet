@@ -3,9 +3,12 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/new_wallet/widgets/grouped_wallet_expansion_tile.dart';
+import 'package:cake_wallet/src/screens/wallet_unlock/wallet_unlock_arguments.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
+import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cake_wallet/view_model/wallet_groups_display_view_model.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -149,8 +152,38 @@ class WalletGroupsDisplayBody extends StatelessWidget {
   }
 
   Future<void> onTypeSelected(BuildContext context) async {
-    final mnemonic = await walletGroupsDisplayViewModel.getSelectedWalletMnemonic();
-    if (context.mounted) {
+    String? mnemonic;
+    if (SettingsStoreBase.walletPasswordDirectInput) {
+      final wallet = walletGroupsDisplayViewModel.selectedWallet;
+      if (wallet == null) return;
+
+      await Navigator.of(context).pushNamed(
+        Routes.walletUnlockLoadable,
+        arguments: WalletUnlockArguments(
+          walletName: wallet.name,
+          walletType: wallet.type,
+          authPasswordHandler: (password) async {
+            mnemonic = await walletGroupsDisplayViewModel.getSelectedWalletMnemonic(
+              password: password,
+            );
+          },
+          callback: (isAuthenticatedSuccessfully, auth) async {
+            if (isAuthenticatedSuccessfully) auth.close();
+          },
+        ),
+      );
+    } else {
+      try {
+        mnemonic = await walletGroupsDisplayViewModel.getSelectedWalletMnemonic();
+      } catch (e) {
+        if (context.mounted) showBar<void>(context, e.toString());
+        return;
+      }
+    }
+
+    // Cancelling authentication or failing to read a seed must not create a
+    // child wallet with a newly generated, unrelated seed.
+    if (context.mounted && mnemonic != null && mnemonic!.trim().isNotEmpty) {
       Navigator.of(context).pushNamed(
         Routes.newWallet,
         arguments: NewWalletArguments(
