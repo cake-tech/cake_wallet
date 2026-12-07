@@ -18,6 +18,7 @@ class CurrencyPickerSheet extends StatelessWidget {
   static Future<void> show({
     required BuildContext context,
     required CurrencyPickerArgs args,
+    Key? sheetKey,
   }) => showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -30,6 +31,7 @@ class CurrencyPickerSheet extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) => ModalNavigator(
+        key: sheetKey,
         parentContext: sheetContext,
         rootPage: CurrencyPickerSheet(args: args),
       ),
