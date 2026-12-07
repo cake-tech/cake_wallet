@@ -41,6 +41,7 @@ import 'package:cw_bitcoin/utils.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
+import 'package:cw_core/cake_mempool_space.dart';
 import 'package:cw_core/get_height_by_date.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/output_info.dart';
@@ -1046,9 +1047,8 @@ abstract class ElectrumWalletBase
       try {
         final response = await ProxyWrapper()
             .get(
-              clearnetUri: Uri.parse("https://mempool.cakewallet.com/api/v1/fees/recommended"),
-              onionUri: Uri.parse(
-                  "http://cakememcninjdqbaub3tp2iswuigxqtdoevnpgzkolmy4gvhrrsub3yd.onion/api/v1/fees/recommended"),
+              clearnetUri: Uri.parse("$cakeMempoolSpaceUrl/api/v1/fees/recommended"),
+              onionUri: Uri.parse("$mempoolSpaceOnionUrl/api/v1/fees/recommended"),
             )
             .timeout(Duration(seconds: 15));
 
@@ -2811,18 +2811,23 @@ abstract class ElectrumWalletBase
           final blockHash = await ProxyWrapper()
               .get(
                 clearnetUri: Uri.parse(
-                  "https://mempool.cakewallet.com/api/v1/block-height/$height",
+                  "$cakeMempoolSpaceUrl/api/block-height/$height",
+                ),
+                onionUri: Uri.parse(
+                  "$mempoolSpaceOnionUrl/api/block-height/$height",
                 ),
               )
               .timeout(Duration(seconds: 15));
 
-          if (blockHash.statusCode == 200 &&
-              blockHash.body.isNotEmpty &&
-              jsonDecode(blockHash.body) != null) {
+          final blockHashStr = blockHash.body.trim();
+          if (blockHash.statusCode == 200 && blockHashStr.isNotEmpty) {
             final blockResponse = await ProxyWrapper()
                 .get(
                   clearnetUri: Uri.parse(
-                    "https://mempool.cakewallet.com/api/v1/block/${blockHash.body}",
+                    "$cakeMempoolSpaceUrl/api/v1/block/$blockHashStr",
+                  ),
+                  onionUri: Uri.parse(
+                    "$mempoolSpaceOnionUrl/api/v1/block/$blockHashStr",
                   ),
                 )
                 .timeout(Duration(seconds: 15));
@@ -3851,7 +3856,10 @@ abstract class ElectrumWalletBase
         final blockHashResp = await ProxyWrapper()
             .get(
               clearnetUri: Uri.parse(
-                'https://mempool.cakewallet.com/api/v1/block-height/$h',
+                '$cakeMempoolSpaceUrl/api/block-height/$h',
+              ),
+              onionUri: Uri.parse(
+                '$mempoolSpaceOnionUrl/api/block-height/$h',
               ),
             )
             .timeout(const Duration(seconds: 15));
@@ -3864,7 +3872,10 @@ abstract class ElectrumWalletBase
         final blockResp = await ProxyWrapper()
             .get(
               clearnetUri: Uri.parse(
-                'https://mempool.cakewallet.com/api/v1/block/$blockHash',
+                '$cakeMempoolSpaceUrl/api/v1/block/$blockHash',
+              ),
+              onionUri: Uri.parse(
+                '$mempoolSpaceOnionUrl/api/v1/block/$blockHash',
               ),
             )
             .timeout(const Duration(seconds: 15));
@@ -4980,12 +4991,25 @@ Future<void> _handleScanSilentPayments(ScanData scanData) async {
               // So, if blockDate exists, reuse
               if (isDateNow) {
                 try {
-                  final rootURL = "https://cake.mempool.space";
                   final tweakBlockHash = await ProxyWrapper()
-                      .get(clearnetUri: Uri.parse("$rootURL/api/block-height/$tweakHeight"))
+                      .get(
+                        clearnetUri: Uri.parse(
+                          "$cakeMempoolSpaceUrl/api/block-height/$tweakHeight",
+                        ),
+                        onionUri: Uri.parse(
+                          "$mempoolSpaceOnionUrl/api/block-height/$tweakHeight",
+                        ),
+                      )
                       .timeout(Duration(seconds: 15));
                   final blockResponse = await ProxyWrapper()
-                      .get(clearnetUri: Uri.parse("$rootURL/api/block/${tweakBlockHash.body}"))
+                      .get(
+                        clearnetUri: Uri.parse(
+                          "$cakeMempoolSpaceUrl/api/v1/block/${tweakBlockHash.body}",
+                        ),
+                        onionUri: Uri.parse(
+                          "$mempoolSpaceOnionUrl/api/v1/block/${tweakBlockHash.body}",
+                        ),
+                      )
                       .timeout(Duration(seconds: 15));
 
                   if (blockResponse.statusCode == 200 &&

@@ -29,6 +29,7 @@ import 'package:cw_core/wallet_type.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cw_core/cake_mempool_space.dart';
 import 'package:cw_core/erc20_token.dart';
 
 const newCakeWalletMoneroUri = 'xmr-node.cakewallet.com:18081';
@@ -47,7 +48,8 @@ const nanoDefaultNodeUri = 'rpc.nano.to';
 const nanoDefaultPowNodeUri = 'rpc.nano.to';
 const solanaDefaultNodeUri = 'solana-mainnet.core.chainstack.com';
 const tronDefaultNodeUri = 'trx.nownodes.io';
-const newCakeWalletBitcoinUri = 'btc-electrum.cakewallet.com:50002';
+const newCakeWalletBitcoinUri = 'cake.mempool.space:50002';
+const cakeMempoolSpaceBitcoinUri = "$cakeMempoolSpaceHost:50002";
 const wowneroDefaultNodeUri = 'node3.monerodevs.org:34568';
 const zanoDefaultNodeUri = '37.27.100.59:10500';
 const moneroWorldNodeUri = '.moneroworld.com';
@@ -660,6 +662,17 @@ Future<void> defaultSettingsMigration(
             currentNodePreferenceKey: PreferencesKey.currentRobinhoodNodeIdKey,
           );
           break;
+        case 73:
+          await _changeDefaultNode(
+            sharedPreferences: sharedPreferences,
+            type: WalletType.bitcoin,
+            newDefaultUri: cakeMempoolSpaceBitcoinUri,
+            currentNodePreferenceKey: PreferencesKey.currentBitcoinElectrumSererIdKey,
+            useSSL: true,
+            trusted: true,
+            oldUri: ['btc-electrum.cakewallet.com', 'electrum.cakewallet.com'],
+          );
+          break;
         default:
           break;
       }
@@ -760,6 +773,7 @@ Future<void> _fixNodesUseSSLFlag() async {
     switch (node.uriRaw) {
       case cakeWalletLitecoinElectrumUri:
       case cakeWalletBitcoinElectrumUri:
+      case cakeMempoolSpaceBitcoinUri:
       case newCakeWalletBitcoinUri:
       case newCakeWalletMoneroUri:
         node.useSSL = true;
@@ -1147,13 +1161,14 @@ Future<void> resetBitcoinElectrumServer(SharedPreferences sharedPreferences) asy
   final oldElectrumServer = nodeSource
       .firstWhereOrNull((node) => node.uri.toString().contains('electrumx.cakewallet.com'));
   var cakeWalletNode =
-      nodeSource.firstWhereOrNull((node) => node.uriRaw.toString() == cakeWalletBitcoinElectrumUri);
+      nodeSource.firstWhereOrNull((node) => node.uriRaw.toString() == cakeMempoolSpaceBitcoinUri);
 
   if (cakeWalletNode == null) {
     cakeWalletNode = Node(
-        uri: cakeWalletBitcoinElectrumUri,
+        uri: cakeMempoolSpaceBitcoinUri,
         type: WalletType.bitcoin,
-        useSSL: false,
+        useSSL: true,
+        trusted: true,
         isEnabledForAutoSwitching: true);
     // final cakeWalletElectrumTestnet =
     //     Node(uri: publicBitcoinTestnetElectrumUri, type: WalletType.bitcoin, useSSL: false);
@@ -1266,6 +1281,7 @@ Future<void> migrateExistingNodesToUseAutoSwitching() async {
     '37.27.100.59:10500',
     'zano.cakewallet.com:11211',
     'electrum.cakewallet.com:50002',
+    cakeMempoolSpaceBitcoinUri,
   ];
   final nodes = await Node.getAll();
   for (var node in nodes) {
