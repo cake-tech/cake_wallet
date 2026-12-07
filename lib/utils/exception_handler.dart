@@ -90,7 +90,7 @@ class ExceptionHandler {
 
     final files = [
       await _prepareReport(),
-      ...printVLogFiles..sort((a, b) => a.path.compareTo(b.path)),
+      ...printV.logFiles..sort((a, b) => a.path.compareTo(b.path)),
     ];
 
     await showCupertinoModalBottomSheet<void>(
@@ -108,7 +108,6 @@ class ExceptionHandler {
     );
   }
 
-  /// A copy of error.txt with the device info appended, so error.txt stays untouched if the report isn't sent.
   static Future<File> _prepareReport() async {
     final source = await _errorFile();
     final report = File('${(await getTemporaryDirectory()).path}/error.txt');
@@ -155,7 +154,7 @@ class ExceptionHandler {
       return;
     }
 
-    final zip = await zipLogFiles(files);
+    final zip = await CakeLogger.zip(files);
     final result = await ShareUtil.shareFile(
       filePath: zip.path,
       fileName: "logs.zip",

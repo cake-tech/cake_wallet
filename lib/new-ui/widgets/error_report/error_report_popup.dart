@@ -3,7 +3,6 @@ import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:flutter/material.dart";
 
-/// Pops with true when the user wants to send a report.
 class ErrorReportPopup extends StatelessWidget {
   const ErrorReportPopup({required this.message, super.key});
 

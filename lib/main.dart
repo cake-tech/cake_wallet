@@ -232,8 +232,8 @@ Future<void> initializeAppAtRoot({bool reInitializing = false}) async {
 Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   setRootDirFromEnv();
   final appDir = await getAppDir();
-  startPrintVSession("${appDir.path}/logs");
-  unawaited(deleteOldLogSessions());
+  printV.startSession("${appDir.path}/logs");
+  unawaited(printV.deleteOldSessions());
   CakeHive.init(appDir.path);
 
   if (!CakeHive.isAdapterRegistered(Contact.typeId)) {
@@ -327,7 +327,7 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     payjoinSessionSource: payjoinSessionSource,
     anonpayInvoiceInfo: anonpayInvoiceInfo,
     havenSeedStore: havenSeedStore,
-    initialMigrationVersion: 72,
+    initialMigrationVersion: 73,
   );
 }
 

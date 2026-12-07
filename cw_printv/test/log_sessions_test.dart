@@ -5,7 +5,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:path/path.dart" as p;
 
 void main() {
-  test("deleteOldLogSessions removes only folders older than maxAge", () async {
+  test("deleteOldSessions removes only folders older than maxAge", () async {
     final root = Directory.systemTemp.createTempSync("logs");
     addTearDown(() => root.deleteSync(recursive: true));
     final now = DateTime.now();
@@ -13,13 +13,13 @@ void main() {
         Directory(p.join(root.path, "${time.millisecondsSinceEpoch}"))..createSync();
     final old = session(now.subtract(const Duration(days: 31)));
     final recent = session(now.subtract(const Duration(days: 29)));
-    startPrintVSession(root.path);
-    printV("hello");
+    final logger = CakeLogger()..startSession(root.path);
+    logger("hello");
 
-    await deleteOldLogSessions();
+    await logger.deleteOldSessions();
 
     expect(old.existsSync(), isFalse);
     expect(recent.existsSync(), isTrue);
-    expect(Directory(printVLogDirectory!).existsSync(), isTrue);
+    expect(Directory(logger.logDirectory!).existsSync(), isTrue);
   });
 }

@@ -267,6 +267,12 @@ class OtherSettingsPage extends BasePage {
                               final dbDebugMarker = await sqliteDebugMarkerFile();
                               dbDebugMarker.create();
                             }),
+                  ListItemRegularRow(
+                      keyValue: "[dev] oopsie..",
+                      label: "[dev] oopsie...",
+                      onTap: ()  {
+                        throw Exception("oopsie!");
+                      }),
                       ]
               })),
     );
