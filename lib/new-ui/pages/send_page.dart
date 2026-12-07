@@ -424,6 +424,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                   icon: const Icon(Icons.add),
                                   semanticLabel: S.of(context).add_receiver,
                                   onPressed: () {
+                                    _clearZcashSendAll();
                                     _addInputControllers();
                                     widget.sendViewModel.addOutput();
                                     _setOutput(widget.sendViewModel.outputs.length - 1);
@@ -581,13 +582,17 @@ class _NewSendPageState extends State<NewSendPage> {
                                             onSwitchButtonPressed: _onFiatSwitchPressed,
                                             fiatAmount: output.fiatAmountMoney,
                                             cryptoAmount: output.cryptoAmountMoney,
-                                            allAmount: widget.sendViewModel.availableBalance,
-                                            onAllButtonPressed: () async {
-                                              output.setSendAll(
-                                                await widget.sendViewModel.sendingBalance,
-                                              );
-                                              await output.calculateEstimatedFee();
-                                            },
+                                            allAmount: _zcashSendAllAllowed
+                                                ? widget.sendViewModel.availableBalance
+                                                : null,
+                                            onAllButtonPressed: _zcashSendAllAllowed
+                                                ? () async {
+                                                    output.setSendAll(
+                                                      await widget.sendViewModel.sendingBalance,
+                                                    );
+                                                    await output.calculateEstimatedFee();
+                                                  }
+                                                : null,
                                           ),
                                         ],
                                       ),
@@ -755,6 +760,27 @@ class _NewSendPageState extends State<NewSendPage> {
           );
         },
       );
+
+  bool get _zcashSendAllAllowed =>
+      widget.sendViewModel.wallet.type != WalletType.zcash ||
+      widget.sendViewModel.outputs.length <= 1;
+
+  void _clearZcashSendAll() {
+    if (widget.sendViewModel.wallet.type != WalletType.zcash) {
+      return;
+    }
+    for (var i = 0; i < widget.sendViewModel.outputs.length; i++) {
+      final existing = widget.sendViewModel.outputs[i];
+      if (!existing.sendAll) {
+        continue;
+      }
+      existing.sendAll = false;
+      existing.setCryptoAmount("");
+      if (i < _amountControllers.length) {
+        _amountControllers[i].text = "";
+      }
+    }
+  }
 
   void _onFiatSwitchPressed() {
     final output = widget.sendViewModel.outputs[_selectedOutput];
