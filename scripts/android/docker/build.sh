@@ -247,10 +247,10 @@ base_ver="latest"
 torch_ver="$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.torch $REPO_ROOT/scripts/prepare_torch.sh $REPO_ROOT/scripts/android/build_torch.sh)"
 reown_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.reown $REPO_ROOT/scripts/functions.sh $REPO_ROOT/scripts/prepare_reown.sh $REPO_ROOT/scripts/android/build_reown_deps.sh)
 monero_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.monero $REPO_ROOT/scripts/prepare_moneroc.sh $REPO_ROOT/scripts/android/build_monero_all.sh)
-mwebd_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.mwebd $REPO_ROOT/pubspec_overrides.yaml $(find $REPO_ROOT/cw_mweb/go -type f | sort))
+mwebd_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.mwebd $REPO_ROOT/pubspec_base.yaml $REPO_ROOT/pubspec_overrides.yaml $REPO_ROOT/cw_mweb/pubspec.yaml $REPO_ROOT/cw_printv/pubspec.yaml $REPO_ROOT/cw_mweb/ffigen_config.yaml $REPO_ROOT/scripts/android/build_mwebd.sh $(find $REPO_ROOT/cw_mweb/go -type f | sort))
 zcash_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.zcash $REPO_ROOT/scripts/prepare_zcash.sh $REPO_ROOT/scripts/android/build_zcash.sh)
 torch_assembled_extra > /tmp/cw_torch_assembled_extra
-decred_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.torch $SCRIPT_DIR/Dockerfile.decred $REPO_ROOT/scripts/android/build_decred.sh $REPO_ROOT/cw_decred/pubspec.yaml $REPO_ROOT/pubspec_overrides.yaml /tmp/cw_torch_assembled_extra)
+decred_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.torch $SCRIPT_DIR/Dockerfile.decred $REPO_ROOT/scripts/android/build_decred.sh $REPO_ROOT/cw_core/pubspec.yaml $REPO_ROOT/cw_printv/pubspec.yaml $REPO_ROOT/cw_decred/pubspec.yaml $REPO_ROOT/pubspec_overrides.yaml /tmp/cw_torch_assembled_extra)
 echo $base_ver $torch_ver $reown_ver $monero_ver $mwebd_ver $zcash_ver $decred_ver "$(torch_assembled_extra)" "$(monero_assembled_extra)" > /tmp/docker_build_versions
 final_ver=$(tinysha /tmp/docker_build_versions)
 
@@ -265,7 +265,9 @@ extract_final() {
   if docker create --name temp_extract "$tag"; then
     cd "$REPO_ROOT"
     docker cp temp_extract:/w.top w.top
-    rsync -av w.top/ .
+    # the image carries copies of tracked files (pubspecs) that its cache key may not cover, never let them replace the checkout
+    git ls-files | sed 's|^|/|' > /tmp/cw_tracked_files
+    rsync -av --exclude-from=/tmp/cw_tracked_files w.top/ .
     rm -rf w.top
     docker rm temp_extract
     echo "cache ok"
