@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:cake_wallet/anonpay/anonpay_invoice_info.dart';
 import 'package:cake_wallet/app_scroll_behavior.dart';
 import "package:cake_wallet/ci_build_overlay.dart";
+import "package:cake_wallet/error_flash_overlay.dart";
 import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/background_sync.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
@@ -203,10 +204,12 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
       runApp(
         CiBuildOverlay(
           settingsStore: getIt.get<SettingsStore>(),
-          child: App(
-              key: topLevelKey,
-              initialQuickAction: initialQuickAction,
-              quickActionsStream: quickActionsStream.stream),
+          child: ErrorFlashOverlay(
+            child: App(
+                key: topLevelKey,
+                initialQuickAction: initialQuickAction,
+                quickActionsStream: quickActionsStream.stream),
+          ),
         ),
       );
     }
