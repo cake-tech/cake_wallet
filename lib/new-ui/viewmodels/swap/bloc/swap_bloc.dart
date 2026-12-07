@@ -128,13 +128,14 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Money get spendingBalance {
     if (state case final SwapStateWithInputs s) {
-      return _appStore
-              .wallet!
-              .balance[_appStore.wallet!.balance.keys.firstWhereOrNull(
-                (item) => item.symbol == s.depositAmount.currency.symbol,
-              )]
-              ?.available ??
-          Money.zero(s.depositAmount.currency);
+      final currency = s.depositAmount.currency;
+      final balances = _appStore.wallet!.balance;
+      final key =
+          balances.keys.firstWhereOrNull(
+            (item) => item.symbol == currency.symbol && item.tag == currency.tag,
+          ) ??
+          balances.keys.firstWhereOrNull((item) => item.symbol == currency.symbol);
+      return balances[key]?.available ?? Money.zero(currency);
     }
     return _appStore.wallet!.balance[_appStore.wallet!.currency]?.available ??
         Money.zero(_appStore.wallet!.currency);
@@ -769,7 +770,11 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         return;
       }
 
-      if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider) {
+      if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider ||
+          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
+              .saveBeforeRegister ||
+          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
+              .supportsExternalSend && s.source is ExternalSwapSource) {
         await _creator.persistTrade(trade);
       }
 
@@ -919,17 +924,21 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
   Future<Trade> _registerTransaction(Trade trade, String txHash) async {
     if (_registry.getProvider(trade.provider) case final TransactionRegistrationExchangeProvider p) {
       var registered = trade;
-      try {
-        registered = await p.registerTransaction(trade, txHash);
-      } catch (e, st) {
+      if (p.saveBeforeRegister) {
+        registered = trade.copyWith(txId: txHash);
+        await _creator.persistTrade(registered);
+      }
+
+      registered = await p.registerTransaction(trade, txHash).catchError((Object e, StackTrace st) {
         ExchangeProviderLogger.logError(
           provider: trade.provider,
           error: e,
           stackTrace: st,
           function: "registerTransaction",
-          requestData: {"txHash": txHash},
+          requestData: {"tradeId": trade.id, "txHash": txHash},
         );
-      }
+        return trade;
+      });
 
       await _creator.persistTrade(registered);
       return registered;

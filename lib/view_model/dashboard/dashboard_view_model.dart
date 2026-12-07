@@ -42,6 +42,7 @@ import 'package:cake_wallet/store/dashboard/payjoin_transactions_store.dart';
 import 'package:cake_wallet/store/dashboard/trade_filter_store.dart';
 import 'package:cake_wallet/store/dashboard/trades_store.dart';
 import 'package:cake_wallet/store/dashboard/transaction_filter_store.dart';
+import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/view_model/dashboard/action_list_item.dart';
 import 'package:cake_wallet/view_model/dashboard/anonpay_transaction_list_item.dart';
@@ -96,6 +97,7 @@ abstract class DashboardViewModelBase with Store {
       required this.ordersStore,
       required this.anonpayTransactionsStore,
       required this.payjoinTransactionsStore,
+      required this.transactionNotesStore,
       required this.sharedPreferences,
       required this.keyService})
       : hasTradeAction = true,
@@ -262,6 +264,40 @@ abstract class DashboardViewModelBase with Store {
           value: () => tradeFilterStore.displayJupiter,
           onChanged: () =>
               tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.jupiter)),
+      SwapProviderFilterItem(
+          providerDescription: ExchangeProviderDescription.flashnet,
+          value: () => tradeFilterStore.displayFlashnet,
+          onChanged: () =>
+              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.flashnet)),
+    ];
+    filterItems = [
+      // FilterItem(
+      //     value: () => transactionFilterStore.displayAll,
+      //     caption: S.current.all_transactions,
+      //     onChanged: transactionFilterStore.toggleAll),
+      FilterItem(
+          value: () => transactionFilterStore.displayOutgoing,
+          caption: S.current.send,
+          onChanged: transactionFilterStore.toggleOutgoing),
+      FilterItem(
+          value: () => transactionFilterStore.displayIncoming,
+          caption: S.current.receive,
+          onChanged: transactionFilterStore.toggleIncoming),
+      if (appStore.wallet!.type == WalletType.bitcoin)
+        FilterItem(
+          value: () => transactionFilterStore.displaySilentPayments,
+          caption: S.current.silent_payments,
+          onChanged: transactionFilterStore.toggleSilentPayments,
+        ),
+      SwapFilterItem(
+          enabledProviders: () => tradeFilterStore.enabledProvidersCount,
+          allEnabled: () => tradeFilterStore.displayAllTrades,
+          value: () => tradeFilterStore.enabledProvidersCount > 0,
+          onChanged: () => tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.all)),
+      FilterItem(
+          value: () => orderFilterStore.displayCakePay,
+          caption: 'Cake Pay',
+          onChanged: () => orderFilterStore.toggleDisplayOrder(OrderProviderDescription.cakePay)),
     ];
     filterItems = [
       // FilterItem(
@@ -329,6 +365,13 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get isMigratingToIronwood =>
       wallet.type == WalletType.zcash && (zcash?.hasOrchardMigratableBalance(wallet) ?? false);
+
+  @computed
+  bool get requiresKeyImageSync =>
+      wallet.type == WalletType.monero &&
+      wallet.isHardwareWallet &&
+      status is SyncedSyncStatus &&
+      (monero?.hasUnknownKeyImages(wallet) ?? false);
 
   @computed
   bool get requiresManualShield =>
@@ -562,6 +605,9 @@ abstract class DashboardViewModelBase with Store {
 
   @computed
   String get address => wallet.walletAddresses.address;
+
+  @computed
+  String get primaryAddress => wallet.walletAddresses.primaryAddress;
 
   @computed
   bool get isTorEnabled => settingsStore.currentBuiltinTor;
@@ -1188,6 +1234,8 @@ abstract class DashboardViewModelBase with Store {
 
   PayjoinTransactionsStore payjoinTransactionsStore;
 
+  TransactionNotesStore transactionNotesStore;
+
   // Map<String, List<FilterItem>> filterItems;
 
   List<FilterItem> filterItems;
@@ -1547,6 +1595,15 @@ abstract class DashboardViewModelBase with Store {
       return ' (${tx.evmSignatureName})';
 
     return '';
+  }
+
+  String historyNote(TransactionInfo transaction) {
+    if (!settingsStore.showTransactionNotesInHistory ||
+        getTransactionType(transaction).isNotEmpty) {
+      return "";
+    }
+
+    return transactionNotesStore.noteOf(transaction.txHash, primaryAddress);
   }
 
   Future<void> refreshDashboard() async {

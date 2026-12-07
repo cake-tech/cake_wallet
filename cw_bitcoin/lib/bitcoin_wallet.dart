@@ -184,6 +184,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet
   @override
   bool get hasRescan => true;
 
+  @override
+  bool get hasBlockSync => hasSilentPaymentsScanning;
+
   static Future<BitcoinWallet> create({
     required String mnemonic,
     required String password,
@@ -579,6 +582,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         amount.amount > BigInt.zero ? amount.amount : null,
         credentials.priority,
         credentials.outputs.first.sendAll,
+        comment: credentials.outputs.first.memo,
       );
     }
 
