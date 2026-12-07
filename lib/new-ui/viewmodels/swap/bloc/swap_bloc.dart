@@ -143,7 +143,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Future<void> _reloadRates() async {
     if (state case final SwapStateWithInputs s when s is! SwapStateWithTrade) {
-      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend);
+      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend, isSwapAll: s.isSwapAll);
     }
   }
 
