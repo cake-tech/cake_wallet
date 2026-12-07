@@ -42,11 +42,11 @@ dependencies:
   dotted_border: ^2.0.0+2
   smooth_page_indicator: ^1.0.0+2
   flutter_inappwebview: ^6.1.5
-  uni_links:
+  app_links:
     git:
-      url: https://github.com/cake-tech/uni_links
-      ref: 1989db3f5d625e2fffbad7b85a3b1b8c78c6dfa1
-      path: uni_links
+      url: https://github.com/malik1004x/app_links
+      ref: cd6a9c0dd6cde93df6088a68e9bafd4b5748e9b5
+      path: app_links
   cupertino_icons: ^1.0.5
   encrypt: 5.0.2
   crypto: ^3.0.2
@@ -125,7 +125,7 @@ dependencies:
   trezor_flutter:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: 591d4b8c821b9c10561f848b866324a9a8dcb489
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       path: trezor-flutter
   bitbox_flutter:
     git:
