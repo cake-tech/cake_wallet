@@ -15,10 +15,11 @@ class Setup2FAPage extends StatelessWidget {
 
   final Setup2FAViewModel setup2FAViewModel;
 
+  Uri get cake2FAGuideUri => Uri.parse("https://docs.cakewallet.com/features/advanced/authentication/");
+
+
   @override
-  Widget build(BuildContext context) {
-    final cake2FAGuideUri = Uri.parse('https://docs.cakewallet.com/features/advanced/authentication/');
-    return ModalPageWrapper(
+  Widget build(BuildContext context) => ModalPageWrapper(
       topBar: ModalTopBar(
           title: "",
           leadingIcon: Icon(Icons.arrow_back_ios_new),
@@ -30,7 +31,7 @@ class Setup2FAPage extends StatelessWidget {
           title: "Cake 2FA"),
       content: Column(
         spacing: 16,
-        mainAxisSize: MainAxisSize.min, 
+        mainAxisSize: MainAxisSize.min,
         children: [
           Observer(
             builder: (_) => NewListSections(sections: {
@@ -53,7 +54,6 @@ class Setup2FAPage extends StatelessWidget {
         ]
       )
     );
-  }
 
   static void _launchUrl(Uri url) async {
     try {
