@@ -188,6 +188,7 @@ jobs:
         env:
           PR_NUMBER: ${{ inputs.pr }}
           MARKER: ${{ needs.build.outputs.marker }}
+          LANE: ${{ needs.build.outputs.lane || 'no-funds' }}
           HEAD_SHA: ${{ github.sha }}
         with:
           script: |
@@ -195,9 +196,10 @@ jobs:
             const issue_number = Number(process.env.PR_NUMBER);
             if (!Number.isInteger(issue_number) || issue_number <= 0) return;
             const marker = process.env.MARKER;
+            const laneTitle = process.env.LANE === 'shadow' ? 'Shadow' : 'No-Funds';
             const sha = (process.env.HEAD_SHA || '').slice(0, 9);
             const runUrl = `${process.env.GITHUB_SERVER_URL}/${owner}/${repo}/actions/runs/${context.runId}`;
-            const body = `${marker}\n### 🔴 QA E2E (iOS · No-Funds) — simulator build failed · \`${sha}\`\n\nThe iOS simulator build failed before E2E tests could start ([workflow run](${runUrl})).`;
+            const body = `${marker}\n### 🔴 QA E2E (iOS · ${laneTitle}) — simulator build failed · \`${sha}\`\n\nThe iOS simulator build failed before E2E tests could start ([workflow run](${runUrl})).`;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
             const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
             if (prev) {
