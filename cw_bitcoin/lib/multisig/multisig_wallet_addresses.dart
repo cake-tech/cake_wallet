@@ -23,6 +23,9 @@ class BitcoinMultisigWalletAddresses extends BitcoinWalletAddresses {
   final MultisigAddressDerivation multisigDerivation;
 
   @override
+  Future<void> initPayjoin() async {}
+
+  @override
   String getAddress({
     required int index,
     required Bip32Slip10Secp256k1 hd,
