@@ -146,6 +146,7 @@ flutter pub get
 ./model_generator.sh -j 4
 dart run tool/generate_localization.dart
 ./compile_graphics.sh
+dart run vector_graphics_compiler --input-dir assets >/dev/null
 
 # 6. CocoaPods: homebrew's pod is broken (brew ruby 4.0 vs cellar gems) —
 #    install into the user gem dir like P0-e did.
