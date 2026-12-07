@@ -3,6 +3,10 @@
 #define MyAppPublisher "Cake Labs LLC"
 #define MyAppURL "https://cakewallet.com/"
 #define MyAppExeName "CakeWallet.exe"
+; MinGW runtime needed by natively built libs (e.g. mwebd); override with /DMingwBinDir=...
+#ifndef MingwBinDir
+  #define MingwBinDir "C:\msys64\ucrt64\bin"
+#endif
 
 [Setup]
 AppId=com.cakewallet.cakewallet
@@ -24,6 +28,7 @@ SetupIconFile=..\..\windows\runner\resources\app_icon.ico
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+; SignTool=CakeSign
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -33,6 +38,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MingwBinDir}\libwinpthread-1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
