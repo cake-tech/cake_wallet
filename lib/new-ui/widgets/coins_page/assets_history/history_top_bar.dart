@@ -3,10 +3,9 @@ import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:flutter/material.dart';
 
 class HistoryTopBar extends StatelessWidget {
-  const HistoryTopBar({super.key, required this.onTap, required this.roundedBottom});
+  const HistoryTopBar({super.key, required this.onTap});
 
   final VoidCallback onTap;
-  final bool roundedBottom;
 
   @override
   Widget build(BuildContext context) {
@@ -59,14 +58,11 @@ class HistoryTopBar extends StatelessWidget {
                           )
                         ],
                       ),
-                      if (!roundedBottom)
-                        Container(
-                          height: 1,
-                          width: double.infinity,
-                          color: Theme.of(context).colorScheme.outlineVariant.withAlpha(175),
-                        )
-                      else
-                        Container(height: 2)
+                      Container(
+                        height: 1,
+                        width: double.infinity,
+                        color: Theme.of(context).colorScheme.outlineVariant.withAlpha(175),
+                      ),
                     ],
                   ),
                 ),
