@@ -195,6 +195,9 @@ class ZcashTaddressRotation {
     }
     await _ensureLookahead(rotationAccountId);
     if (!await _scanTransparentChain(rotationAccountId)) {
+      if (firstSession) {
+        _resyncedRotationAccounts.remove(rotationAccountId);
+      }
       return false;
     }
     slots = await _transparentSlots(rotationAccountId);
