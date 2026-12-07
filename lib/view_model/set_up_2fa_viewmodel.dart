@@ -302,13 +302,14 @@ abstract class Setup2FAViewModelBase with Store {
       VerboseControlSettings.accessWallet,
       VerboseControlSettings.securityAndBackupSettings,
     ],
-    Cake2FAPresetsOptions.custom: [],
   };
 
   @action
   void selectCakePreset(Cake2FAPresetsOptions preset) {
-    setAllControlsToFalse();
-    presetsMap[preset]?.forEach(toggleControl);
+    if (preset != Cake2FAPresetsOptions.custom) {
+      setAllControlsToFalse();
+      presetsMap[preset]?.forEach(toggleControl);
+    }
     _settingsStore.selectedCake2FAPreset = preset;
   }
 
