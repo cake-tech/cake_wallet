@@ -24,19 +24,15 @@ class HistoryTopBar extends StatelessWidget {
               padding: const EdgeInsets.only(left: 16, right: 16, top: 20),
               child: Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(18),
-                      bottom: roundedBottom ? Radius.circular(18) : Radius.zero),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                   color: Theme.of(context).colorScheme.surfaceContainer,
                   // Covers the faint antialiased line where the first row meets this bar.
-                  boxShadow: roundedBottom
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: Theme.of(context).colorScheme.surfaceContainer,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Theme.of(context).colorScheme.surfaceContainer,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
