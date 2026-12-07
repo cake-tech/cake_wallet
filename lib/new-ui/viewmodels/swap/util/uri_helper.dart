@@ -1,11 +1,21 @@
 import "package:cake_wallet/utils/token_utilities.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/lnurl.dart";
 import "package:cw_core/payment_uris.dart";
 import "package:cw_core/wallet_type.dart";
 
 class SwapUriHelper {
   static PaymentURI? getUri(String address, String amount, CryptoCurrency currency) {
+    if (currency == CryptoCurrency.btcln && isBolt11Invoice(address)) {
+      return LightningPaymentRequest(
+        address: address,
+        amount: amount,
+        lnURL: address,
+        bolt11Invoice: address,
+      );
+    }
+
     final uriWalletType = cryptoCurrencyOrTokenToWalletType(currency);
 
     if (uriWalletType == null) {

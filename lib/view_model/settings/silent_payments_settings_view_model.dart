@@ -35,7 +35,7 @@ abstract class SilentPaymentsSettingsViewModelBase with Store {
   }
 
   Future<String> getAbbreviatedLogs() async {
-    final logsFile = File("$printVLogDirectory/sp.log");
+    final logsFile = File("${printV.logDirectory}/sp.log");
     if (!logsFile.existsSync()) {
       return "";
     }

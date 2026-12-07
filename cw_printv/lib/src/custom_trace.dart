@@ -1,54 +1,6 @@
-import 'dart:io';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
-
-enum LogLevel { info, debug, warn, error }
-
-String? _logDirectory;
-String _defaultLogFile = "app.log";
-
-void setPrintVLogDirectory(String dir, {String defaultFile = "app.log"}) {
-  try {
-    Directory(dir).createSync(recursive: true);
-  } catch (e) {
-    // saving logs will be broken... there's not much we can do here.
-  }
-  _logDirectory = dir;
-  _defaultLogFile = defaultFile;
-}
-
-String? get printVLogDirectory => _logDirectory;
-
-List<File> get printVLogFiles {
-  if (_logDirectory == null || !Directory(_logDirectory!).existsSync()) return [];
-  return Directory(_logDirectory!).listSync().whereType<File>().toList();
-}
-
-void printV(
-  dynamic content, {
-  String? file,
-  LogLevel level = LogLevel.info,
-}) {
-  final programInfo = CustomTrace(StackTrace.current);
-  final logLine =
-      "[${level.name.toUpperCase()}] ${programInfo.fileName}#${programInfo.lineNumber}:${programInfo.columnNumber} ${programInfo.callerFunctionName}: $content";
-
-  print(logLine);
-
-  if (_logDirectory == null) return;
-  final path = "$_logDirectory/${file ?? _defaultLogFile}";
-
-  try {
-    File(path).writeAsStringSync(
-      "${DateTime.now().toUtc().toIso8601String()} $logLine\n",
-      mode: FileMode.append,
-    );
-  } catch (e) {
-    if (kDebugMode) {
-      print("Unable to write log file $path (printV): $e");
-    }
-  }
-}
 
 // https://stackoverflow.com/a/59386101
 

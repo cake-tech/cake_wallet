@@ -29,7 +29,6 @@ class CwMweb {
 
   static void readFileWithTimer(String filePath) {
     final file = File(filePath);
-    // debug.log spans every launch; copy only what mwebd writes from now on into this launch's mweb.log.
     int lastLength = file.existsSync() ? file.lengthSync() : 0;
 
     logTimer?.cancel();

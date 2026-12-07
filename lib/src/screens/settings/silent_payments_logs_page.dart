@@ -100,7 +100,7 @@ class SilentPaymentsLogPage extends BasePage {
   }
 
   Future<void> share(BuildContext context) async {
-    final inAppPath = "$printVLogDirectory/sp.log";
+    final inAppPath = "${printV.logDirectory}/sp.log";
     await ShareUtil.shareFile(filePath: inAppPath, fileName: "sp.log", context: context);
   }
 
@@ -113,7 +113,7 @@ class SilentPaymentsLogPage extends BasePage {
     if (outputFile == null) return;
 
     try {
-      final filePath = "$printVLogDirectory/sp.log";
+      final filePath = "${printV.logDirectory}/sp.log";
       File debugLogFile = File(filePath);
       await debugLogFile.copy(outputFile);
     } catch (exception, stackTrace) {

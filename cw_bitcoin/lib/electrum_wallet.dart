@@ -786,7 +786,7 @@ abstract class ElectrumWalletBase
             .map((addr) => addr.index)
             .toList(),
         isSingleScan: doSingleScan ?? false,
-        logDirectory: printVLogDirectory,
+        logDirectory: printV.logDirectory,
         rescanHeights: rescanHeights,
       ),
     );
@@ -4781,7 +4781,7 @@ Future<void> _handleScanSilentPayments(ScanData scanData) async {
   final hasForcedRescanHeights = !shouldUpdateSyncStatus;
   if (scanData.logDirectory != null) {
     // this is set per-isolate, so the default log file becomes sp.log for the sp isolate only
-    setPrintVLogDirectory(scanData.logDirectory!, defaultFile: "sp.log");
+    printV.setLogDirectory(scanData.logDirectory!, defaultFile: "sp.log");
   }
   CakeTor.instance = await CakeTorInstance.getInstance();
 

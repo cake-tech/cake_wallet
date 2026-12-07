@@ -210,19 +210,19 @@ abstract class OtherSettingsViewModelBase with Store {
   bool get hasLightning => _wallet.hasLightningSupport;
 
   Future<File?> getLightningLog() async {
-    final logFile = File("$printVLogDirectory/lightning.log");
+    final logFile = File("${printV.logDirectory}/lightning.log");
 
     return logFile.existsSync() ? logFile : null;
   }
 
   Future<File?> getPayjoinLog() async {
-    final logFile = File("$printVLogDirectory/payjoin.log");
+    final logFile = File("${printV.logDirectory}/payjoin.log");
 
     return logFile.existsSync() ? logFile : null;
   }
 
   Future<File?> getTrezorLog() async {
-    final logFile = File("$printVLogDirectory/${await TrezorConnectViewModelBase.logFile}");
+    final logFile = File("${printV.logDirectory}/${await TrezorConnectViewModelBase.logFile}");
     return logFile.existsSync() ? logFile : null;
   }
 
