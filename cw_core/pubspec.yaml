@@ -38,7 +38,7 @@ dependencies:
   blockchain_utils:
     git:
       url: https://github.com/cake-tech/blockchain_utils
-      ref: 59fdf29d72068e0522a96a8953ed7272833a9f57
+      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
   sqflite: ^2.4.1
   sqflite_common_ffi: ^2.3.4+4
   bech32:
