@@ -28,7 +28,7 @@ dependencies:
   trezor_flutter:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: 7fb7ff761a318cac7b53755885544558798eb68b
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       path: trezor-flutter
 
 dev_dependencies:
