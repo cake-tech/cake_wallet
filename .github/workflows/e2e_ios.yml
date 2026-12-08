@@ -12,6 +12,10 @@ name: E2E (iOS)
 on:
   workflow_dispatch:
     inputs:
+      build_run:
+        description: "E2E (iOS) or Nightly run id whose simulator app artifact to reuse (empty = build from this ref)"
+        type: string
+        default: ""
       shard:
         description: "e.g. 2/3 (empty = 3-way parallel shards 1/3..3/3, or 1/1 when grep or custom test_file is set)"
         type: string
@@ -45,25 +49,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: [self-hosted, macOS, ARM64, cake-m5-ultra]
+  resolve:
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       pull-requests: read
-    # REPORT-ONLY, permanently until Seth says otherwise.
     continue-on-error: true
-    timeout-minutes: 90
+    timeout-minutes: 10
     outputs:
-      built: ${{ steps.pack.outputs.built }}
-      suite: ${{ steps.validate.outputs.suite }}
-      lane: ${{ steps.validate.outputs.lane }}
-      shards: ${{ steps.validate.outputs.shards }}
-      marker: ${{ steps.validate.outputs.marker }}
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      has_app: ${{ steps.resolve.outputs.has_app == 'true' && steps.upload.outcome == 'success' }}
+      suite: ${{ steps.resolve.outputs.suite }}
+      lane: ${{ steps.resolve.outputs.lane }}
+      shards: ${{ steps.resolve.outputs.shards }}
+      marker: ${{ steps.resolve.outputs.marker }}
     steps:
-      - name: Validate dispatch inputs
-        id: validate
+      - name: Validate inputs and resolve simulator app
+        id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_BUILD_RUN: ${{ inputs.build_run }}
           INPUT_TEST_FILE: ${{ inputs.test_file }}
           INPUT_SUITE: ${{ inputs.suite }}
           INPUT_SHARD: ${{ inputs.shard }}
@@ -80,31 +87,51 @@ jobs:
               exit 1
               ;;
           esac
+          PR_HEAD_SHA=""
           if [ -n "$INPUT_PR" ]; then
             [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "::error::invalid pr input"; exit 1; }
-            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$INPUT_PR" | python3 -c '
-          import json, os, sys
-          pr = json.load(sys.stdin)
-          head = pr.get("head") or {}
-          repo = (head.get("repo") or {}).get("full_name") or ""
-          if repo != os.environ["GITHUB_REPOSITORY"]:
-            print("::error::refusing fork PR #" + os.environ["INPUT_PR"])
-            sys.exit(1)
-          sha = head.get("sha") or ""
-          ref = head.get("ref") or ""
-          if sha != os.environ["GITHUB_SHA"] and ref != os.environ["GITHUB_REF_NAME"]:
-            print("::error::PR #" + os.environ["INPUT_PR"] + " head (" + ref + " @ " + sha + ") does not match dispatched ref (" + os.environ["GITHUB_REF_NAME"] + " @ " + os.environ["GITHUB_SHA"] + ")")
-            sys.exit(1)
-          '
+            PR_JSON=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$INPUT_PR")
+            HEAD_REPO=$(jq -r '.head.repo.full_name // empty' <<< "$PR_JSON")
+            PR_HEAD_SHA=$(jq -r '.head.sha // empty' <<< "$PR_JSON")
+            PR_HEAD_REF=$(jq -r '.head.ref // empty' <<< "$PR_JSON")
+            [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing fork PR #$INPUT_PR"; exit 1; }
+            if [ "$PR_HEAD_SHA" != "$GITHUB_SHA" ] && [ "$PR_HEAD_REF" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::PR #$INPUT_PR head ($PR_HEAD_REF @ $PR_HEAD_SHA) does not match dispatched ref ($GITHUB_REF_NAME @ $GITHUB_SHA)"
+              exit 1
+            fi
+          fi
+          TARGET_SHA="${PR_HEAD_SHA:-$GITHUB_SHA}"
+          RESOLVED_SHA="$GITHUB_SHA"
+          BUILD_SHA=""
+          RUN_ID="$GITHUB_RUN_ID"
+          HAS_APP=false
+          if [ -n "$INPUT_BUILD_RUN" ]; then
+            [[ "$INPUT_BUILD_RUN" =~ ^[0-9]+$ ]] || { echo "::error::invalid build_run input"; exit 1; }
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN" --jq '.head_repository.full_name // empty')" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing build run $INPUT_BUILD_RUN: not built from a branch of $GITHUB_REPOSITORY"; exit 1; }
+            ART=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN/artifacts" --jq '[.artifacts[] | select(.expired == false) | .name | select(. == "e2e-ios-app" or . == "e2e-nightly-ios-app" or . == "e2e-funded-ios-app")][0] // empty')
+            [ -n "$ART" ] || { echo "::error::build run $INPUT_BUILD_RUN has no unexpired iOS simulator app artifact"; exit 1; }
+            rm -rf app-dl app-pkg
+            gh run download "$INPUT_BUILD_RUN" -n "$ART" -D app-dl -R "$GITHUB_REPOSITORY"
+            TGZ=$(find app-dl -maxdepth 2 \( -name '*.tgz' -o -name '*.tar.gz' \) | head -n 1 || true)
+            [ -n "$TGZ" ] && [ -f "$TGZ" ] || { echo "::error::artifact $ART from run $INPUT_BUILD_RUN contains no simulator tarball"; exit 1; }
+            mkdir -p app-pkg
+            mv "$TGZ" app-pkg/Runner.app.tgz
+            BUILD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN" --jq '.head_sha // empty' || true)
+            if [ -n "$BUILD_SHA" ]; then RESOLVED_SHA="$BUILD_SHA"; fi
+            RUN_ID="$INPUT_BUILD_RUN"
+            HAS_APP=true
           fi
           LANE="no-funds"
           case "$SUITE_LOWER" in
             tests/shadow/*) LANE="shadow" ;;
           esac
           MARKER="<!-- qa-e2e-ios -->"
-          if [ -n "$INPUT_SHARD" ] || [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ]; then
+          if [ -n "$INPUT_SHARD" ] || [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ] || { [ -n "$INPUT_BUILD_RUN" ] && [ "$BUILD_SHA" != "$TARGET_SHA" ]; }; then
             MARKER="<!-- qa-e2e-ios-partial -->"
           fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$RESOLVED_SHA" >> "$GITHUB_OUTPUT"
+          echo "has_app=$HAS_APP" >> "$GITHUB_OUTPUT"
           echo "suite=$SUITE" >> "$GITHUB_OUTPUT"
           echo "lane=$LANE" >> "$GITHUB_OUTPUT"
           echo "marker=$MARKER" >> "$GITHUB_OUTPUT"
@@ -116,6 +143,27 @@ jobs:
             echo 'shards=["1/3","2/3","3/3"]' >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Hand the prebuilt simulator app to the suite job
+        id: upload
+        if: steps.resolve.outputs.has_app == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-ios-app
+          path: app-pkg/Runner.app.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.marker != '' && needs.resolve.outputs.has_app != 'true'
+    runs-on: [self-hosted, macOS, ARM64, cake-m5-ultra]
+    permissions:
+      contents: read
+    continue-on-error: true
+    timeout-minutes: 90
+    outputs:
+      built: ${{ steps.pack.outputs.built == 'true' && steps.upload.outcome == 'success' }}
+    steps:
       - name: Checkout the app
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -162,6 +210,7 @@ jobs:
           echo "built=true" >> "$GITHUB_OUTPUT"
 
       - name: Hand the app to the suite job
+        id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-ios-app
@@ -170,12 +219,14 @@ jobs:
           retention-days: 3
 
   report_build_failure:
-    needs: build
+    needs: [resolve, build]
     if: >-
       always() && !cancelled() &&
+      needs.resolve.result != 'cancelled' &&
       needs.build.result != 'cancelled' &&
       inputs.pr != '' &&
-      needs.build.outputs.marker != '' &&
+      needs.resolve.outputs.marker != '' &&
+      needs.resolve.outputs.has_app != 'true' &&
       needs.build.outputs.built != 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -187,9 +238,9 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           PR_NUMBER: ${{ inputs.pr }}
-          MARKER: ${{ needs.build.outputs.marker }}
-          LANE: ${{ needs.build.outputs.lane || 'no-funds' }}
-          HEAD_SHA: ${{ github.sha }}
+          MARKER: ${{ needs.resolve.outputs.marker }}
+          LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha || github.sha }}
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -209,8 +260,13 @@ jobs:
             }
 
   e2e:
-    needs: build
-    if: needs.build.outputs.built == 'true'
+    needs: [resolve, build]
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve.result != 'cancelled' &&
+      needs.build.result != 'cancelled' &&
+      needs.resolve.outputs.marker != '' &&
+      (needs.resolve.outputs.has_app == 'true' || needs.build.outputs.built == 'true')
     runs-on: [self-hosted, macOS, ARM64, cake-ios-qa]
     environment: qa
     continue-on-error: true
@@ -288,7 +344,7 @@ jobs:
 
       - name: Boot simulators and install
         env:
-          SHARDS_JSON: ${{ needs.build.outputs.shards || '["1/3","2/3","3/3"]' }}
+          SHARDS_JSON: ${{ needs.resolve.outputs.shards || '["1/3","2/3","3/3"]' }}
         run: |
           set -euo pipefail
           read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
@@ -338,7 +394,7 @@ jobs:
           E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
           E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
           CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
-          SUITE: ${{ needs.build.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          SUITE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
         run: |
           set -euo pipefail
@@ -468,19 +524,19 @@ jobs:
         if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
         env:
           PLATFORM: ios
-          LANE: ${{ needs.build.outputs.lane || 'no-funds' }}
+          LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
           RUNNER_LABEL: cake-ios-qa
-          BUILD_RUN_ID: ${{ github.run_id }}
+          BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id || github.run_id }}
           HEAD_BRANCH: ${{ github.ref_name }}
-          HEAD_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha || github.sha }}
           PR_NUMBER: ${{ inputs.pr }}
           RUN_ID: ${{ github.run_id }}
           TRACE_ARTIFACT: e2e-trace-ios
           WORKFLOW_FILE: e2e_ios.yml
-          TEST_FILE: ${{ needs.build.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          TEST_FILE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
           REPO: ${{ github.repository }}
-          MARKER: ${{ needs.build.outputs.marker || '<!-- qa-e2e-ios -->' }}
+          MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-ios -->' }}
         run: |
           set -euo pipefail
           [ -d cake-qa ] || exit 0
@@ -548,11 +604,14 @@ jobs:
           if-no-files-found: ignore
 
   report:
-    needs: [build, e2e]
+    needs: [resolve, build, e2e]
     if: >-
       always() && !cancelled() &&
       inputs.pr != '' &&
-      needs.build.outputs.built == 'true' &&
+      needs.resolve.result != 'cancelled' &&
+      needs.build.result != 'cancelled' &&
+      needs.resolve.outputs.marker != '' &&
+      (needs.resolve.outputs.has_app == 'true' || needs.build.outputs.built == 'true') &&
       needs.e2e.result != 'cancelled'
     runs-on: ubuntu-latest
     environment: qa
@@ -658,17 +717,17 @@ jobs:
       - name: Render expressive PR comment
         env:
           PLATFORM: ios
-          LANE: ${{ needs.build.outputs.lane || 'no-funds' }}
-          EXPECTED_SHARDS: ${{ needs.build.outputs.shards || '["1/3","2/3","3/3"]' }}
+          LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
+          EXPECTED_SHARDS: ${{ needs.resolve.outputs.shards || '["1/3","2/3","3/3"]' }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          BUILD_RUN_ID: ${{ github.run_id }}
-          HEAD_SHA: ${{ github.sha }}
+          BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id || github.run_id }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha || github.sha }}
           RUNNER_LABEL: cake-ios-qa
           TRACE_ARTIFACT: e2e-trace-ios
-          TEST_FILE: ${{ needs.build.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          TEST_FILE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
-          MARKER: ${{ needs.build.outputs.marker || '<!-- qa-e2e-ios -->' }}
+          MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-ios -->' }}
         run: |
           set -euo pipefail
           mkdir -p shard-results
@@ -683,7 +742,7 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           PR_NUMBER: ${{ inputs.pr }}
-          MARKER: ${{ needs.build.outputs.marker || '<!-- qa-e2e-ios -->' }}
+          MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-ios -->' }}
         with:
           script: |
             const fs = require('fs');

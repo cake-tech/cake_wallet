@@ -1,0 +1,1185 @@
+name: E2E Nightly
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "platforms to run: both, android, or ios"
+        type: choice
+        options:
+          - both
+          - android
+          - ios
+        default: both
+      android_build_run:
+        description: "pr_test_build_android run id whose arm64 APK to test (empty = auto-resolve newest internal PR APK merged to dev)"
+        type: string
+        default: ""
+      ios_build_run:
+        description: "E2E (iOS) or Nightly run id whose simulator app artifact to reuse (empty = build once from this ref)"
+        type: string
+        default: ""
+      android_suites:
+        description: "comma-separated Android deep test files (empty = all 5 zero-secret deep suites)"
+        type: string
+        default: ""
+      ios_suites:
+        description: "comma-separated iOS deep test files (empty = 4 proven deep suites; 'none' = skip deep suites)"
+        type: string
+        default: ""
+      ios_no_funds:
+        description: "run the 3-shard iOS no-funds suite"
+        type: boolean
+        default: true
+      qa_ref:
+        description: "cake-qa git ref to test (empty = that repo's default branch)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-android:
+    if: (inputs.platforms || 'both') != 'ios'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    continue-on-error: true
+    timeout-minutes: 15
+    outputs:
+      ready: ${{ steps.resolve.outputs.run_id != '' && steps.upload.outcome == 'success' }}
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      suites: ${{ steps.resolve.outputs.suites }}
+      expected_shards: ${{ steps.resolve.outputs.expected_shards }}
+    steps:
+      - name: Resolve latest dev Android arm64 APK and suite matrix
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BUILD_RUN: ${{ inputs.android_build_run }}
+          INPUT_SUITES: ${{ inputs.android_suites }}
+        run: |
+          set -euo pipefail
+          JQ_FILTER='[.artifacts[] | select(.expired == false) | .name | select(endswith(".apk") and (endswith("_x86.apk") | not) and (endswith("_v7a.apk") | not))][0] // empty'
+          SUITES_JSON=$(python3 - <<'PY'
+          import json, os, re, sys
+          default_suites = [
+              "tests/shadow/payment-uri-fuzz.e2e.ts",
+              "tests/shadow/smoke-crawl-and-lifecycle.e2e.ts",
+              "tests/shadow/wallet-crud-and-coin-control.e2e.ts",
+              "tests/shadow/backup-and-recovery.e2e.ts",
+              "tests/shadow/hostile-resilience.e2e.ts",
+          ]
+          raw = os.environ.get("INPUT_SUITES", "").strip()
+          items = [s.strip() for s in raw.split(",") if s.strip()] if raw else default_suites
+          seen = set()
+          out = []
+          for s in items:
+              if not re.fullmatch(r"tests/[a-zA-Z0-9._/-]+\.e2e\.ts", s):
+                  print(f"::error::invalid android suite: {s}", file=sys.stderr)
+                  sys.exit(1)
+              low = s.lower()
+              if ".." in low or "//" in low or "/./" in low or low == "tests/shadow/funds.e2e.ts" or low.endswith("/funds.e2e.ts"):
+                  print(f"::error::disallowed android suite for nightly qa lane: {s}", file=sys.stderr)
+                  sys.exit(1)
+              sid = re.sub(r"\.e2e\.ts$", "", os.path.basename(s))
+              sid = re.sub(r"[^A-Za-z0-9_-]+", "-", sid).strip("-") or "suite"
+              if sid in seen:
+                  continue
+              seen.add(sid)
+              out.append({"id": sid, "file": s})
+          if not out:
+              print("::error::no android suites selected", file=sys.stderr)
+              sys.exit(1)
+          print(json.dumps(out))
+          PY
+          )
+          EXPECTED_JSON=$(SUITES_JSON="$SUITES_JSON" python3 -c 'import json,os; print(json.dumps([x["id"] for x in json.loads(os.environ["SUITES_JSON"])]))')
+          RUN_ID=""
+          BUILD_SHA=""
+          ART=""
+          if [ -n "$INPUT_BUILD_RUN" ]; then
+            [[ "$INPUT_BUILD_RUN" =~ ^[0-9]+$ ]] || { echo "::error::invalid android_build_run input"; exit 1; }
+            RUN_META=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN")
+            [ "$(jq -r '.head_repository.full_name // empty' <<< "$RUN_META")" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing build run $INPUT_BUILD_RUN: not built from $GITHUB_REPOSITORY"; exit 1; }
+            ART=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN/artifacts" --jq "$JQ_FILTER")
+            [ -n "$ART" ] || { echo "::error::run $INPUT_BUILD_RUN has no unexpired arm64 APK artifact"; exit 1; }
+            RUN_ID="$INPUT_BUILD_RUN"
+            BUILD_SHA=$(jq -r '.head_sha // empty' <<< "$RUN_META")
+          else
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pr_test_build_android.yml/runs?head_sha=${GITHUB_SHA}&per_page=5" --jq '.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY) | .id'); do
+              cand_art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${id}/artifacts" --jq "$JQ_FILTER")
+              if [ -n "$cand_art" ]; then
+                RUN_ID="$id"
+                BUILD_SHA="$GITHUB_SHA"
+                ART="$cand_art"
+                break
+              fi
+            done
+            if [ -z "$RUN_ID" ]; then
+              BEST_TS=""
+              while IFS= read -r sha; do
+                [ -n "$sha" ] || continue
+                while IFS=' ' read -r id ts; do
+                  [ -n "$id" ] || continue
+                  if [ -n "$BEST_TS" ] && [[ "$ts" < "$BEST_TS" || "$ts" == "$BEST_TS" ]]; then
+                    continue
+                  fi
+                  cand_art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${id}/artifacts" --jq "$JQ_FILTER")
+                  if [ -n "$cand_art" ]; then
+                    BEST_TS="$ts"
+                    RUN_ID="$id"
+                    BUILD_SHA="$sha"
+                    ART="$cand_art"
+                  fi
+                done < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pr_test_build_android.yml/runs?head_sha=${sha}&per_page=3" --jq '.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY) | "\(.id) \(.created_at)"')
+              done < <(gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=dev&sort=updated&direction=desc&per_page=25" --jq '[.[] | select(.merged_at != null and .head.repo.full_name == env.GITHUB_REPOSITORY)] | sort_by(.merged_at) | reverse | .[:15][].head.sha')
+            fi
+          fi
+          [ -n "$RUN_ID" ] && [ -n "$ART" ] || { echo "::error::no unexpired arm64 APK artifact found for dev; pass android_build_run"; exit 1; }
+          rm -rf apk-dl apk
+          gh run download "$RUN_ID" -n "$ART" -D apk-dl -R "$GITHUB_REPOSITORY"
+          mkdir -p apk
+          APK_SRC=$([ -f apk-dl/app-arm64-v8a-release.apk ] && echo apk-dl/app-arm64-v8a-release.apk || (find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' ! -name 'app-x86_64-*.apk' ! -name 'app-armeabi-v7a-*.apk' | head -n 1 || true))
+          [ -n "$APK_SRC" ] && [ -f "$APK_SRC" ] || { echo "::error::arm64 APK missing from artifact ${ART}"; exit 1; }
+          mv "$APK_SRC" apk/app-release.apk
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "sha=${BUILD_SHA:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "suites=$SUITES_JSON" >> "$GITHUB_OUTPUT"
+          echo "expected_shards=$EXPECTED_JSON" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the Android APK to deep suite jobs
+        id: upload
+        if: steps.resolve.outputs.run_id != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-apk
+          path: apk/app-release.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  android-deep:
+    name: e2e android (${{ matrix.suite.id }})
+    needs: resolve-android
+    if: needs.resolve-android.outputs.ready == 'true'
+    runs-on: [self-hosted, Linux, ARM64, cake-ultra-android-qa]
+    environment: qa
+    continue-on-error: true
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        suite: ${{ fromJSON(needs.resolve-android.outputs.suites) }}
+    steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
+      - name: Checkout the QA project (cake-qa, via deploy key)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: cake-tech/cake-qa
+          ref: ${{ inputs.qa_ref || 'main' }}
+          path: cake-qa
+          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Node
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: cake-qa/package-lock.json
+
+      - name: Install the QA project
+        working-directory: cake-qa
+        run: npm ci
+
+      - name: Download the build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2e-nightly-apk
+          path: apk
+
+      - name: Run e2e ${{ matrix.suite.id }} (Redroid)
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
+          E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
+          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
+          E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
+          SHADOW_BUILD: run-${{ github.run_id }}
+          SUITE: ${{ matrix.suite.file }}
+        run: |
+          set -euo pipefail
+          SERIAL=$(/usr/local/bin/start-redroid.sh 1)
+          while IFS= read -r pkg; do
+            if [ -n "$pkg" ]; then adb -s "$SERIAL" uninstall "$pkg" </dev/null; fi
+          done < <(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep '^com\.cakewallet\.test_' || true)
+          adb -s "$SERIAL" install -r apk/app-release.apk
+          nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          sleep 2
+          CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
+          [ -n "$CW_PACKAGE" ] || exit 1
+          BUILD_VERSION=$(adb -s "$SERIAL" shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
+          ANDROID_REL=$(adb -s "$SERIAL" shell getprop ro.build.version.release </dev/null | tr -d '\r' || true)
+          echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"
+          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+          echo "DEVICE_DESC=Redroid arm64${ANDROID_REL:+ (Android $ANDROID_REL)}" >> "$GITHUB_ENV"
+          cd cake-qa
+          CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-android" node node_modules/.bin/e2e run --target pixel "$SUITE" --reporter list,junit,markdown --shard 1/1
+
+      - name: Redact seed-like word runs from the results
+        id: redact
+        if: always()
+        run: |
+          if [ -d cake-qa/.e2e ]; then
+            node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+          fi
+
+      - name: Extract summary
+        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        env:
+          PLATFORM: android
+          LANE: shadow
+          SHARD: ${{ matrix.suite.id }}
+          RUNNER_LABEL: cake-ultra-android-qa
+          BUILD_RUN_ID: ${{ needs.resolve-android.outputs.run_id }}
+          HEAD_BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ needs.resolve-android.outputs.sha || github.sha }}
+          PR_NUMBER: ""
+          RUN_ID: ${{ github.run_id }}
+          TRACE_ARTIFACT: e2e-nightly-trace-android-${{ matrix.suite.id }}
+          WORKFLOW_FILE: e2e_android.yml
+          TEST_FILE: ${{ matrix.suite.file }}
+          GREP: ""
+          REPO: ${{ github.repository }}
+          MARKER: "<!-- qa-e2e-nightly-android -->"
+        run: |
+          set -euo pipefail
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e
+          git -C cake-qa rev-parse HEAD > cake-qa/.e2e/qa-sha.txt || true
+          node cake-qa/tools/qa/format-pr-comment.mjs extract \
+            --e2e-dir cake-qa/.e2e \
+            --out cake-qa/.e2e/pr-summary.json
+
+      - name: Upload results
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-results-android-${{ matrix.suite.id }}
+          path: |
+            cake-qa/.e2e/summary.md
+            cake-qa/.e2e/pr-summary.json
+            cake-qa/.e2e/qa-sha.txt
+          include-hidden-files: true
+          if-no-files-found: warn
+
+      - name: Encrypt the agent trace and screenshots
+        if: always() && steps.redact.outcome == 'success'
+        env:
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
+        run: |
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d cake-qa/.e2e ] || exit 0
+          cd cake-qa/.e2e
+          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
+          [ -n "$FILES" ] || exit 0
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-trace.tgz.gpg"
+
+      - name: Upload the encrypted trace
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-trace-android-${{ matrix.suite.id }}
+          path: ${{ runner.temp }}/e2e-trace.tgz.gpg
+          if-no-files-found: ignore
+
+  resolve-ios:
+    if: (inputs.platforms || 'both') != 'android'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    continue-on-error: true
+    timeout-minutes: 10
+    outputs:
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      has_app: ${{ steps.resolve.outputs.has_app == 'true' && steps.upload.outcome == 'success' }}
+      run_no_funds: ${{ steps.resolve.outputs.run_no_funds }}
+      has_deep: ${{ steps.resolve.outputs.has_deep }}
+      suites: ${{ steps.resolve.outputs.suites }}
+      expected_shards: ${{ steps.resolve.outputs.expected_shards }}
+    steps:
+      - name: Resolve iOS simulator app and suite plan
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BUILD_RUN: ${{ inputs.ios_build_run }}
+          INPUT_SUITES: ${{ inputs.ios_suites }}
+          INPUT_NO_FUNDS: ${{ inputs.ios_no_funds }}
+        run: |
+          set -euo pipefail
+          RUN_NO_FUNDS="true"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_NO_FUNDS" = "false" ]; then
+            RUN_NO_FUNDS="false"
+          fi
+          SUITES_JSON=$(python3 - <<'PY'
+          import json, os, re, sys
+          default_suites = [
+              "tests/shadow/payment-uri-fuzz.e2e.ts",
+              "tests/shadow/smoke-crawl-and-lifecycle.e2e.ts",
+              "tests/shadow/wallet-crud-and-coin-control.e2e.ts",
+              "tests/shadow/hostile-resilience.e2e.ts",
+          ]
+          raw = os.environ.get("INPUT_SUITES", "").strip()
+          if raw.lower() == "none":
+              print("[]")
+              sys.exit(0)
+          items = [s.strip() for s in raw.split(",") if s.strip()] if raw else default_suites
+          seen = set()
+          out = []
+          for s in items:
+              if not re.fullmatch(r"tests/[a-zA-Z0-9._/-]+\.e2e\.ts", s):
+                  print(f"::error::invalid ios suite: {s}", file=sys.stderr)
+                  sys.exit(1)
+              low = s.lower()
+              if ".." in low or "//" in low or "/./" in low or low == "tests/shadow/funds.e2e.ts" or low.endswith("/funds.e2e.ts"):
+                  print(f"::error::disallowed ios suite for nightly qa lane: {s}", file=sys.stderr)
+                  sys.exit(1)
+              sid = re.sub(r"\.e2e\.ts$", "", os.path.basename(s))
+              sid = re.sub(r"[^A-Za-z0-9_-]+", "-", sid).strip("-") or "suite"
+              if sid in seen:
+                  continue
+              seen.add(sid)
+              out.append({"id": sid, "file": s})
+          print(json.dumps(out))
+          PY
+          )
+          HAS_DEEP=$(SUITES_JSON="$SUITES_JSON" python3 -c 'import json,os; print("true" if len(json.loads(os.environ["SUITES_JSON"])) > 0 else "false")')
+          if [ "$RUN_NO_FUNDS" != "true" ] && [ "$HAS_DEEP" != "true" ]; then
+            echo "::error::no iOS suites enabled"
+            exit 1
+          fi
+          EXPECTED_JSON=$(RUN_NO_FUNDS="$RUN_NO_FUNDS" SUITES_JSON="$SUITES_JSON" python3 -c 'import json,os; a=(["1/3","2/3","3/3"] if os.environ["RUN_NO_FUNDS"]=="true" else []) + [x["id"] for x in json.loads(os.environ["SUITES_JSON"])]; print(json.dumps(a))')
+          RUN_ID="$GITHUB_RUN_ID"
+          RESOLVED_SHA="$GITHUB_SHA"
+          HAS_APP="false"
+          if [ -n "$INPUT_BUILD_RUN" ]; then
+            [[ "$INPUT_BUILD_RUN" =~ ^[0-9]+$ ]] || { echo "::error::invalid ios_build_run input"; exit 1; }
+            RUN_META=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN")
+            [ "$(jq -r '.head_repository.full_name // empty' <<< "$RUN_META")" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing build run $INPUT_BUILD_RUN: not built from $GITHUB_REPOSITORY"; exit 1; }
+            ART=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN/artifacts" --jq '[.artifacts[] | select(.expired == false) | .name | select(. == "e2e-nightly-ios-app" or . == "e2e-ios-app" or . == "e2e-funded-ios-app")][0] // empty')
+            [ -n "$ART" ] || { echo "::error::run $INPUT_BUILD_RUN has no unexpired iOS simulator app artifact"; exit 1; }
+            rm -rf app-dl app-pkg
+            gh run download "$INPUT_BUILD_RUN" -n "$ART" -D app-dl -R "$GITHUB_REPOSITORY"
+            TGZ=$(find app-dl -maxdepth 2 \( -name '*.tgz' -o -name '*.tar.gz' \) | head -n 1 || true)
+            [ -n "$TGZ" ] && [ -f "$TGZ" ] || { echo "::error::artifact $ART from run $INPUT_BUILD_RUN contains no simulator tarball"; exit 1; }
+            mkdir -p app-pkg
+            mv "$TGZ" app-pkg/Runner.app.tgz
+            BUILD_SHA=$(jq -r '.head_sha // empty' <<< "$RUN_META")
+            if [ -n "$BUILD_SHA" ]; then RESOLVED_SHA="$BUILD_SHA"; fi
+            RUN_ID="$INPUT_BUILD_RUN"
+            HAS_APP="true"
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$RESOLVED_SHA" >> "$GITHUB_OUTPUT"
+          echo "has_app=$HAS_APP" >> "$GITHUB_OUTPUT"
+          echo "run_no_funds=$RUN_NO_FUNDS" >> "$GITHUB_OUTPUT"
+          echo "has_deep=$HAS_DEEP" >> "$GITHUB_OUTPUT"
+          echo "suites=$SUITES_JSON" >> "$GITHUB_OUTPUT"
+          echo "expected_shards=$EXPECTED_JSON" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the prebuilt simulator app to suite jobs
+        id: upload
+        if: steps.resolve.outputs.has_app == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-ios-app
+          path: app-pkg/Runner.app.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+  build-ios:
+    needs: resolve-ios
+    if: needs.resolve-ios.outputs.run_id != '' && needs.resolve-ios.outputs.has_app != 'true'
+    runs-on: [self-hosted, macOS, ARM64, cake-m5-ultra]
+    permissions:
+      contents: read
+    continue-on-error: true
+    timeout-minutes: 90
+    outputs:
+      built: ${{ steps.pack.outputs.built == 'true' && steps.upload.outcome == 'success' }}
+    steps:
+      - name: Checkout the app
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install protoc
+        env:
+          PROTOC_VERSION: "35.1"
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/protoc.zip" \
+            "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-osx-universal_binary.zip"
+          unzip -q -o "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/protoc/bin/protoc" --version
+
+      - name: Build the simulator app
+        env:
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: user.email
+          GIT_CONFIG_VALUE_0: ci@example.invalid
+          GIT_CONFIG_KEY_1: user.name
+          GIT_CONFIG_VALUE_1: CI
+          POLYGON_SCAN_API_KEY: ${{ secrets.POLYGON_SCAN_API_KEY }}
+          ETHER_SCAN_API_KEY: ${{ secrets.ETHER_SCAN_API_KEY }}
+          MORALIS_API_KEY: ${{ secrets.MORALIS_API_KEY }}
+          EVM_NOWNODES_API_KEY: ${{ secrets.EVM_NOWNODES_API_KEY }}
+          BLINK_API_KEY: ${{ secrets.BLINK_API_KEY }}
+          ALCHEMY_API_KEY: ${{ secrets.ALCHEMY_API_KEY }}
+          ANKR_API_KEY: ${{ secrets.ANKR_API_KEY }}
+          CHAIN_STACK_API_KEY: ${{ secrets.CHAIN_STACK_API_KEY }}
+          NANO2_API_KEY: ${{ secrets.NANO2_API_KEY }}
+          NANO_NOW_NODES_API_KEY: ${{ secrets.NANO_NOW_NODES_API_KEY }}
+          TRON_GRID_API_KEY: ${{ secrets.TRON_GRID_API_KEY }}
+          TRON_NOW_NODES_API_KEY: ${{ secrets.TRON_NOW_NODES_API_KEY }}
+          BREEZ_API_KEY: ${{ secrets.BREEZ_API_KEY }}
+        run: bash scripts/ci/ios_sim_build.sh "$GITHUB_WORKSPACE"
+
+      - name: Pack the app
+        id: pack
+        run: |
+          tar -C build/ios/iphonesimulator -czf "$RUNNER_TEMP/Runner.app.tgz" Runner.app
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the app to suite jobs
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-ios-app
+          path: ${{ runner.temp }}/Runner.app.tgz
+          if-no-files-found: error
+          retention-days: 3
+
+  ios-no-funds:
+    name: e2e ios (no-funds)
+    needs: [resolve-ios, build-ios]
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-ios.result != 'cancelled' &&
+      needs.build-ios.result != 'cancelled' &&
+      needs.resolve-ios.outputs.run_no_funds == 'true' &&
+      (needs.resolve-ios.outputs.has_app == 'true' || needs.build-ios.outputs.built == 'true')
+    runs-on: [self-hosted, macOS, ARM64, cake-ios-qa]
+    environment: qa
+    continue-on-error: true
+    timeout-minutes: 150
+    steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
+      - name: Checkout the QA project (cake-qa, via deploy key)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: cake-tech/cake-qa
+          ref: ${{ inputs.qa_ref || 'main' }}
+          path: cake-qa
+          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Node
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+
+      - name: Install the QA project
+        working-directory: cake-qa
+        run: npm ci
+
+      - name: Download the app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2e-nightly-ios-app
+          path: ${{ runner.temp }}
+
+      - name: Unpack the app
+        run: |
+          mkdir -p app
+          tar -C app -xzf "$RUNNER_TEMP/Runner.app.tgz"
+          test -d app/Runner.app
+          SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' app/Runner.app/Info.plist 2>/dev/null || true)
+          BLD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' app/Runner.app/Info.plist 2>/dev/null || true)
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' app/Runner.app/Info.plist 2>/dev/null || true)
+          BUILD_VERSION=""
+          if [ -n "$SHORT" ]; then BUILD_VERSION="v${SHORT}${BLD:+ (build ${BLD})}"; fi
+          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+          echo "CW_PACKAGE=$BUNDLE_ID" >> "$GITHUB_ENV"
+
+      - name: Simulator runtime
+        run: |
+          set -euo pipefail
+          available() {
+            xcrun simctl list runtimes -j | python3 -c "
+          import json,sys
+          sys.exit(0 if any(r.get('platform')=='iOS' and r.get('isAvailable') for r in json.load(sys.stdin)['runtimes']) else 1)"
+          }
+          available || xcodebuild -downloadPlatform iOS
+          available
+
+      - name: Boot simulators and install
+        run: |
+          set -euo pipefail
+          read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
+          import json,re,sys
+          rts=[r for r in json.load(sys.stdin)['runtimes'] if r.get('platform')=='iOS' and r.get('isAvailable',True)]
+          rts.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
+          rt=rts[-1]
+          ds=[d for d in rt['supportedDeviceTypes'] if d.get('productFamily')=='iPhone']
+          pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
+          print(rt['identifier'], pick['identifier'])")
+          echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
+          SHARDS=("1/3" "2/3" "3/3")
+          : > "$RUNNER_TEMP/sim-udids.txt"
+          : > "$RUNNER_TEMP/sim-shards.txt"
+          UDIDS=()
+          for idx in "${!SHARDS[@]}"; do
+            i=$((idx + 1))
+            u=$(xcrun simctl create "qa-nightly-nf-$i" "$DEVICE_TYPE" "$RUNTIME")
+            echo "$u" >> "$RUNNER_TEMP/sim-udids.txt"
+            echo "${SHARDS[$idx]}" >> "$RUNNER_TEMP/sim-shards.txt"
+            UDIDS+=("$u")
+          done
+          BOOT_PIDS=()
+          for u in "${UDIDS[@]}"; do
+            xcrun simctl boot "$u" >/dev/null 2>&1 || true
+            xcrun simctl bootstatus "$u" -b &
+            BOOT_PIDS+=($!)
+          done
+          for pid in "${BOOT_PIDS[@]}"; do wait "$pid"; done
+          for u in "${UDIDS[@]}"; do
+            xcrun simctl install "$u" app/Runner.app
+          done
+
+      - name: Run e2e no-funds slice
+        working-directory: cake-qa
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
+          E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
+          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
+          E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
+          CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
+        run: |
+          set -euo pipefail
+          nohup node tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          sleep 2
+          UDIDS=()
+          while IFS= read -r u; do [ -n "$u" ] && UDIDS+=("$u"); done < "$RUNNER_TEMP/sim-udids.txt"
+          SHARDS=()
+          while IFS= read -r s; do [ -n "$s" ] && SHARDS+=("$s"); done < "$RUNNER_TEMP/sim-shards.txt"
+          PIDS=()
+          for idx in "${!SHARDS[@]}"; do
+            i=$((idx + 1))
+            [ "$i" -gt 1 ] && sleep 5
+            S="${SHARDS[$idx]}"
+            U="${UDIDS[$idx]}"
+            (
+              CW_IOS_DEVICE="$U" \
+              UDID="$U" \
+              CW_IOS_SESSION="qa-nightly-nf-$i" \
+              SHADOW_OUT_ROOT=".e2e-shard-$i" \
+              node node_modules/.bin/e2e run tests/generated/no-funds.e2e.ts --target sim --reporter "list,junit,markdown" --output ".e2e-shard-$i" --shard "$S" > "$RUNNER_TEMP/shard-$i.log" 2>&1
+            ) &
+            PIDS+=($!)
+          done
+          RC=0
+          for idx in "${!PIDS[@]}"; do
+            i=$((idx + 1))
+            set +e
+            wait "${PIDS[$idx]}"
+            st=$?
+            set -e
+            echo "::group::Shard $i (${SHARDS[$idx]}) exit=$st"
+            cat "$RUNNER_TEMP/shard-$i.log" 2>/dev/null || true
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then RC=1; fi
+          done
+          exit "$RC"
+
+      - name: Clean up simulators
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/sim-udids.txt" ] || exit 0
+          while IFS= read -r u; do
+            [ -n "$u" ] || continue
+            xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
+            xcrun simctl delete "$u" >/dev/null 2>&1 || true
+          done < "$RUNNER_TEMP/sim-udids.txt"
+
+      - name: Collect shard outputs
+        if: always()
+        run: |
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e/shards
+          for i in 1 2 3; do
+            SRC="cake-qa/.e2e-shard-$i"
+            DST="cake-qa/.e2e/shards/shard-$i"
+            for entry in report.json junit.xml results artifacts; do
+              if [ -e "$SRC/$entry" ]; then
+                mkdir -p "$DST"
+                cp -R "$SRC/$entry" "$DST/$entry"
+              fi
+            done
+          done
+
+      - name: Redact seed-like word runs from the results
+        id: redact
+        if: always()
+        run: |
+          if [ -d cake-qa/.e2e ]; then
+            node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+          fi
+
+      - name: Extract summaries
+        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        env:
+          PLATFORM: ios
+          LANE: no-funds
+          RUNNER_LABEL: cake-ios-qa
+          BUILD_RUN_ID: ${{ needs.resolve-ios.outputs.run_id || github.run_id }}
+          HEAD_BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ needs.resolve-ios.outputs.sha || github.sha }}
+          PR_NUMBER: ""
+          RUN_ID: ${{ github.run_id }}
+          TRACE_ARTIFACT: e2e-nightly-trace-ios-no-funds
+          WORKFLOW_FILE: e2e_ios.yml
+          TEST_FILE: tests/generated/no-funds.e2e.ts
+          GREP: ""
+          REPO: ${{ github.repository }}
+          MARKER: "<!-- qa-e2e-nightly-ios -->"
+        run: |
+          set -euo pipefail
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e
+          git -C cake-qa rev-parse HEAD > cake-qa/.e2e/qa-sha.txt || true
+          SHARDS=("1/3" "2/3" "3/3")
+          for idx in "${!SHARDS[@]}"; do
+            i=$((idx + 1))
+            SHARD="${SHARDS[$idx]}" \
+              node cake-qa/tools/qa/format-pr-comment.mjs extract \
+              --e2e-dir "cake-qa/.e2e/shards/shard-$i" \
+              --out "cake-qa/.e2e/pr-summary-shard-$i.json" \
+              || echo "::warning::extract failed for shard $i"
+          done
+
+      - name: Upload results
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-results-ios-no-funds
+          path: |
+            cake-qa/.e2e/pr-summary-*.json
+            cake-qa/.e2e/qa-sha.txt
+          include-hidden-files: true
+          if-no-files-found: warn
+
+      - name: Encrypt the agent trace and screenshots
+        if: always() && steps.redact.outcome == 'success'
+        env:
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
+        run: |
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d cake-qa/.e2e/shards ] || exit 0
+          cd cake-qa/.e2e
+          command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - shards | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-trace-ios.tgz.gpg"
+
+      - name: Upload the encrypted trace
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-trace-ios-no-funds
+          path: ${{ runner.temp }}/e2e-trace-ios.tgz.gpg
+          if-no-files-found: ignore
+
+  ios-deep:
+    name: e2e ios (deep)
+    needs: [resolve-ios, build-ios]
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-ios.result != 'cancelled' &&
+      needs.build-ios.result != 'cancelled' &&
+      needs.resolve-ios.outputs.has_deep == 'true' &&
+      (needs.resolve-ios.outputs.has_app == 'true' || needs.build-ios.outputs.built == 'true')
+    runs-on: [self-hosted, macOS, ARM64, cake-ios-qa]
+    environment: qa
+    continue-on-error: true
+    timeout-minutes: 180
+    steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
+      - name: Checkout the QA project (cake-qa, via deploy key)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: cake-tech/cake-qa
+          ref: ${{ inputs.qa_ref || 'main' }}
+          path: cake-qa
+          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Node
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+
+      - name: Install the QA project
+        working-directory: cake-qa
+        run: npm ci
+
+      - name: Download the app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2e-nightly-ios-app
+          path: ${{ runner.temp }}
+
+      - name: Unpack the app
+        run: |
+          mkdir -p app
+          tar -C app -xzf "$RUNNER_TEMP/Runner.app.tgz"
+          test -d app/Runner.app
+          SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' app/Runner.app/Info.plist 2>/dev/null || true)
+          BLD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' app/Runner.app/Info.plist 2>/dev/null || true)
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' app/Runner.app/Info.plist 2>/dev/null || true)
+          BUILD_VERSION=""
+          if [ -n "$SHORT" ]; then BUILD_VERSION="v${SHORT}${BLD:+ (build ${BLD})}"; fi
+          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+          echo "CW_PACKAGE=$BUNDLE_ID" >> "$GITHUB_ENV"
+
+      - name: Simulator runtime
+        run: |
+          set -euo pipefail
+          available() {
+            xcrun simctl list runtimes -j | python3 -c "
+          import json,sys
+          sys.exit(0 if any(r.get('platform')=='iOS' and r.get('isAvailable') for r in json.load(sys.stdin)['runtimes']) else 1)"
+          }
+          available || xcodebuild -downloadPlatform iOS
+          available
+
+      - name: Run e2e deep suites
+        working-directory: cake-qa
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
+          E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
+          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
+          E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
+          CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
+          SHADOW_BUILD: run-${{ github.run_id }}
+          SUITES_JSON: ${{ needs.resolve-ios.outputs.suites }}
+        run: |
+          set -euo pipefail
+          read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
+          import json,re,sys
+          rts=[r for r in json.load(sys.stdin)['runtimes'] if r.get('platform')=='iOS' and r.get('isAvailable',True)]
+          rts.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
+          rt=rts[-1]
+          ds=[d for d in rt['supportedDeviceTypes'] if d.get('productFamily')=='iPhone']
+          pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
+          print(rt['identifier'], pick['identifier'])")
+          echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
+          nohup node tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          sleep 2
+          IDS=()
+          FILES=()
+          while IFS=$'\t' read -r sid sfile; do
+            [ -n "$sid" ] || continue
+            IDS+=("$sid")
+            FILES+=("$sfile")
+          done < <(python3 -c 'import json,os; [print(x["id"] + "\t" + x["file"]) for x in json.loads(os.environ["SUITES_JSON"])]')
+          : > "$RUNNER_TEMP/deep-udids.txt"
+          RC=0
+          TOTAL="${#IDS[@]}"
+          for ((start=0; start<TOTAL; start+=3)); do
+            WAVE_UDIDS=()
+            WAVE_PIDS=()
+            WAVE_IDS=()
+            for ((offset=0; offset<3 && start+offset<TOTAL; offset++)); do
+              idx=$((start + offset))
+              sid="${IDS[$idx]}"
+              u=$(xcrun simctl create "qa-nightly-$sid" "$DEVICE_TYPE" "$RUNTIME")
+              echo "$u" >> "$RUNNER_TEMP/deep-udids.txt"
+              WAVE_UDIDS+=("$u")
+              WAVE_IDS+=("$sid")
+            done
+            BOOT_PIDS=()
+            for u in "${WAVE_UDIDS[@]}"; do
+              xcrun simctl boot "$u" >/dev/null 2>&1 || true
+              xcrun simctl bootstatus "$u" -b &
+              BOOT_PIDS+=($!)
+            done
+            for pid in "${BOOT_PIDS[@]}"; do wait "$pid"; done
+            for u in "${WAVE_UDIDS[@]}"; do
+              xcrun simctl install "$u" "$CW_IOS_APP"
+            done
+            for ((offset=0; offset<${#WAVE_UDIDS[@]}; offset++)); do
+              idx=$((start + offset))
+              sid="${IDS[$idx]}"
+              sfile="${FILES[$idx]}"
+              u="${WAVE_UDIDS[$offset]}"
+              [ "$offset" -gt 0 ] && sleep 5
+              (
+                CW_IOS_DEVICE="$u" \
+                UDID="$u" \
+                CW_IOS_SESSION="qa-nightly-$sid" \
+                SHADOW_OUT_ROOT=".e2e-suite-$sid" \
+                node node_modules/.bin/e2e run "$sfile" --target sim --reporter "list,junit,markdown" --output ".e2e-suite-$sid" --shard 1/1 > "$RUNNER_TEMP/suite-$sid.log" 2>&1
+              ) &
+              WAVE_PIDS+=($!)
+            done
+            for ((offset=0; offset<${#WAVE_PIDS[@]}; offset++)); do
+              sid="${WAVE_IDS[$offset]}"
+              set +e
+              wait "${WAVE_PIDS[$offset]}"
+              st=$?
+              set -e
+              echo "::group::iOS Deep Suite $sid exit=$st"
+              cat "$RUNNER_TEMP/suite-$sid.log" 2>/dev/null || true
+              echo "::endgroup::"
+              if [ "$st" -ne 0 ]; then RC=1; fi
+            done
+            for u in "${WAVE_UDIDS[@]}"; do
+              xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
+              xcrun simctl delete "$u" >/dev/null 2>&1 || true
+            done
+          done
+          exit "$RC"
+
+      - name: Clean up remaining simulators
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/deep-udids.txt" ] || exit 0
+          while IFS= read -r u; do
+            [ -n "$u" ] || continue
+            xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
+            xcrun simctl delete "$u" >/dev/null 2>&1 || true
+          done < "$RUNNER_TEMP/deep-udids.txt"
+
+      - name: Collect deep suite outputs
+        if: always()
+        env:
+          SUITES_JSON: ${{ needs.resolve-ios.outputs.suites }}
+        run: |
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e/suites
+          while IFS= read -r sid; do
+            [ -n "$sid" ] || continue
+            SRC="cake-qa/.e2e-suite-$sid"
+            DST="cake-qa/.e2e/suites/$sid"
+            for entry in report.json junit.xml results artifacts; do
+              if [ -e "$SRC/$entry" ]; then
+                mkdir -p "$DST"
+                cp -R "$SRC/$entry" "$DST/$entry"
+              fi
+            done
+          done < <(python3 -c 'import json,os; [print(x["id"]) for x in json.loads(os.environ["SUITES_JSON"])]')
+
+      - name: Redact seed-like word runs from the results
+        id: redact
+        if: always()
+        run: |
+          if [ -d cake-qa/.e2e ]; then
+            node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+          fi
+
+      - name: Extract deep summaries
+        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        env:
+          PLATFORM: ios
+          LANE: shadow
+          RUNNER_LABEL: cake-ios-qa
+          BUILD_RUN_ID: ${{ needs.resolve-ios.outputs.run_id || github.run_id }}
+          HEAD_BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ needs.resolve-ios.outputs.sha || github.sha }}
+          PR_NUMBER: ""
+          RUN_ID: ${{ github.run_id }}
+          TRACE_ARTIFACT: e2e-nightly-trace-ios-deep
+          WORKFLOW_FILE: e2e_ios.yml
+          GREP: ""
+          REPO: ${{ github.repository }}
+          MARKER: "<!-- qa-e2e-nightly-ios -->"
+          SUITES_JSON: ${{ needs.resolve-ios.outputs.suites }}
+        run: |
+          set -euo pipefail
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e
+          git -C cake-qa rev-parse HEAD > cake-qa/.e2e/qa-sha.txt || true
+          while IFS=$'\t' read -r sid sfile; do
+            [ -n "$sid" ] || continue
+            SHARD="$sid" TEST_FILE="$sfile" \
+              node cake-qa/tools/qa/format-pr-comment.mjs extract \
+              --e2e-dir "cake-qa/.e2e/suites/$sid" \
+              --out "cake-qa/.e2e/pr-summary-suite-$sid.json" \
+              || echo "::warning::extract failed for suite $sid"
+          done < <(python3 -c 'import json,os; [print(x["id"] + "\t" + x["file"]) for x in json.loads(os.environ["SUITES_JSON"])]')
+
+      - name: Upload results
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-results-ios-deep
+          path: |
+            cake-qa/.e2e/pr-summary-*.json
+            cake-qa/.e2e/qa-sha.txt
+          include-hidden-files: true
+          if-no-files-found: warn
+
+      - name: Encrypt the agent trace and screenshots
+        if: always() && steps.redact.outcome == 'success'
+        env:
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
+        run: |
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d cake-qa/.e2e/suites ] || exit 0
+          cd cake-qa/.e2e
+          command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - suites | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-trace-ios-deep.tgz.gpg"
+
+      - name: Upload the encrypted trace
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-trace-ios-deep
+          path: ${{ runner.temp }}/e2e-trace-ios-deep.tgz.gpg
+          if-no-files-found: ignore
+
+  summary:
+    needs: [resolve-android, android-deep, resolve-ios, build-ios, ios-no-funds, ios-deep]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    environment: qa
+    permissions:
+      contents: read
+      actions: read
+    continue-on-error: true
+    timeout-minutes: 10
+    steps:
+      - name: Download Android nightly results
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: e2e-nightly-results-android-*
+          path: android-results
+
+      - name: Download iOS nightly results
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: e2e-nightly-results-ios-*
+          path: ios-results
+
+      - name: Resolve QA commit
+        id: qa_ref
+        env:
+          FALLBACK_QA_REF: ${{ inputs.qa_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          QA_REF="$FALLBACK_QA_REF"
+          FOUND=$(find android-results ios-results -maxdepth 3 -name qa-sha.txt -exec cat {} + 2>/dev/null | grep -E '^[0-9a-f]{40}$' | head -n 1 || true)
+          if [ -n "$FOUND" ]; then QA_REF="$FOUND"; fi
+          echo "ref=$QA_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the QA project
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: cake-tech/cake-qa
+          ref: ${{ steps.qa_ref.outputs.ref || inputs.qa_ref || 'main' }}
+          path: cake-qa
+          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+
+      - name: Fetch workflow jobs
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const { owner, repo } = context.repo;
+            let jobs = [];
+            try {
+              const all = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                owner,
+                repo,
+                run_id: context.runId,
+                per_page: 100,
+              });
+              jobs = all.map((j) => ({
+                name: j.name,
+                html_url: j.html_url,
+                conclusion: j.conclusion,
+                started_at: j.started_at,
+                completed_at: j.completed_at,
+                steps: (j.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
+              }));
+            } catch {}
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'jobs.json'), JSON.stringify(jobs));
+
+      - name: Publish GitHub Actions step summary
+        env:
+          PLATFORMS: ${{ inputs.platforms || 'both' }}
+          ANDROID_READY: ${{ needs.resolve-android.outputs.ready }}
+          ANDROID_BUILD_RUN: ${{ needs.resolve-android.outputs.run_id }}
+          ANDROID_SHA: ${{ needs.resolve-android.outputs.sha || github.sha }}
+          ANDROID_EXPECTED: ${{ needs.resolve-android.outputs.expected_shards || '[]' }}
+          IOS_READY: ${{ needs.resolve-ios.outputs.has_app == 'true' || needs.build-ios.outputs.built == 'true' }}
+          IOS_BUILD_RUN: ${{ needs.resolve-ios.outputs.run_id || github.run_id }}
+          IOS_SHA: ${{ needs.resolve-ios.outputs.sha || github.sha }}
+          IOS_EXPECTED: ${{ needs.resolve-ios.outputs.expected_shards || '[]' }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p android-results ios-results
+          if [ "$PLATFORMS" != "ios" ]; then
+            if [ "$ANDROID_READY" = "true" ]; then
+              PLATFORM=android LANE=shadow RUNNER_LABEL=cake-ultra-android-qa \
+                BUILD_RUN_ID="$ANDROID_BUILD_RUN" HEAD_SHA="$ANDROID_SHA" \
+                node cake-qa/tools/qa/format-pr-comment.mjs render android-results \
+                  --expected-shards "$ANDROID_EXPECTED" \
+                  --jobs-json "$RUNNER_TEMP/jobs.json" \
+                  --marker "<!-- qa-e2e-nightly-android -->" \
+                  --out "$RUNNER_TEMP/android-summary.md"
+              cat "$RUNNER_TEMP/android-summary.md" >> "$GITHUB_STEP_SUMMARY"
+              printf '\n\n---\n\n' >> "$GITHUB_STEP_SUMMARY"
+            else
+              printf '### 🔴 QA E2E Nightly (Android) — APK resolution failed\n\nNo unexpired arm64 APK artifact could be resolved for `dev`.\n\n---\n\n' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          if [ "$PLATFORMS" != "android" ]; then
+            if [ "$IOS_READY" = "true" ]; then
+              PLATFORM=ios LANE=no-funds RUNNER_LABEL=cake-ios-qa \
+                BUILD_RUN_ID="$IOS_BUILD_RUN" HEAD_SHA="$IOS_SHA" \
+                node cake-qa/tools/qa/format-pr-comment.mjs render ios-results \
+                  --expected-shards "$IOS_EXPECTED" \
+                  --jobs-json "$RUNNER_TEMP/jobs.json" \
+                  --marker "<!-- qa-e2e-nightly-ios -->" \
+                  --out "$RUNNER_TEMP/ios-summary.md"
+              cat "$RUNNER_TEMP/ios-summary.md" >> "$GITHUB_STEP_SUMMARY"
+            else
+              printf '### 🔴 QA E2E Nightly (iOS) — simulator build failed\n\nThe iOS simulator build failed before nightly E2E suites could start.\n' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi

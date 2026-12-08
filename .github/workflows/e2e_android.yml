@@ -70,6 +70,8 @@ jobs:
       run_id: ${{ steps.resolve.outputs.run_id }}
       sha: ${{ steps.resolve.outputs.sha }}
       shards: ${{ steps.resolve.outputs.shards }}
+      expected_shards: ${{ steps.resolve.outputs.expected_shards }}
+      run_uri_fuzz: ${{ steps.resolve.outputs.run_uri_fuzz }}
       suite: ${{ steps.resolve.outputs.suite }}
       lane: ${{ steps.resolve.outputs.lane }}
       marker: ${{ steps.resolve.outputs.marker }}
@@ -122,6 +124,10 @@ jobs:
             JQ_FILTER='[.artifacts[] | select(.expired == false) | .name | select(endswith(".apk") and (endswith("_x86.apk") | not) and (endswith("_v7a.apk") | not))][0] // empty'
           fi
           RUN_ID="$INPUT_BUILD_RUN"
+          if [ -n "$RUN_ID" ]; then
+            [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::invalid build_run input"; exit 1; }
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${RUN_ID}" --jq '.head_repository.full_name // empty')" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing build run ${RUN_ID}: not built from a branch of $GITHUB_REPOSITORY"; exit 1; }
+          fi
           if [ -z "$RUN_ID" ]; then
             SHA="$HEAD_SHA"
             RERUN_TRIED=0
@@ -201,20 +207,32 @@ jobs:
           if [ -n "$INPUT_SHARD" ] || [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ] || { [ -n "$INPUT_BUILD_RUN" ] && [ "$BUILD_SHA" != "$TARGET_SHA" ]; }; then
             MARKER="<!-- qa-e2e-android-partial -->"
           fi
+          RUN_URI_FUZZ=false
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            RUN_URI_FUZZ=true
+          fi
+          if [ -n "$INPUT_SHARD" ]; then
+            SHARDS_JSON=$(python3 -c 'import json,os; print(json.dumps([os.environ["INPUT_SHARD"]]))')
+          elif [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ]; then
+            SHARDS_JSON='["1/1"]'
+          elif [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
+            SHARDS_JSON='["1/3","2/3","3/3"]'
+          else
+            SHARDS_JSON='["1/4","2/4","3/4","4/4"]'
+          fi
+          if [ "$RUN_URI_FUZZ" = "true" ]; then
+            EXPECTED_SHARDS_JSON=$(SHARDS_JSON="$SHARDS_JSON" python3 -c 'import json,os; a=json.loads(os.environ["SHARDS_JSON"]); a.append("uri-fuzz"); print(json.dumps(a))')
+          else
+            EXPECTED_SHARDS_JSON="$SHARDS_JSON"
+          fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "sha=$RESOLVED_SHA" >> "$GITHUB_OUTPUT"
           echo "suite=$SUITE" >> "$GITHUB_OUTPUT"
           echo "lane=$LANE" >> "$GITHUB_OUTPUT"
           echo "marker=$MARKER" >> "$GITHUB_OUTPUT"
-          if [ -n "$INPUT_SHARD" ]; then
-            python3 -c 'import json,os; print("shards=" + json.dumps([os.environ["INPUT_SHARD"]]))' >> "$GITHUB_OUTPUT"
-          elif [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ]; then
-            echo 'shards=["1/1"]' >> "$GITHUB_OUTPUT"
-          elif [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
-            echo 'shards=["1/3","2/3","3/3"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'shards=["1/4","2/4","3/4","4/4"]' >> "$GITHUB_OUTPUT"
-          fi
+          echo "run_uri_fuzz=$RUN_URI_FUZZ" >> "$GITHUB_OUTPUT"
+          echo "shards=$SHARDS_JSON" >> "$GITHUB_OUTPUT"
+          echo "expected_shards=$EXPECTED_SHARDS_JSON" >> "$GITHUB_OUTPUT"
 
       - name: Hand the APK to the suite job
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -442,12 +460,174 @@ jobs:
           path: ${{ runner.temp }}/e2e-trace.tgz.gpg
           if-no-files-found: ignore
 
+  e2e-uri-fuzz:
+    name: e2e (uri-fuzz)
+    needs: resolve
+    if: >-
+      needs.resolve.outputs.run_id != '' &&
+      needs.resolve.outputs.run_uri_fuzz == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, ARM64, cake-ultra-android-qa]
+    environment: qa
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - name: Check LLM router health
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+            exit 1
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
+            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
+            exit 1
+          }
+
+      - name: Checkout the QA project (cake-qa, via deploy key)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: cake-tech/cake-qa
+          ref: ${{ inputs.qa_ref || 'main' }}
+          path: cake-qa
+          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Node
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: cake-qa/package-lock.json
+
+      - name: Install the QA project
+        working-directory: cake-qa
+        run: npm ci
+
+      - name: Download the build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2e-apk
+          path: apk
+
+      - name: Run e2e payment-uri-fuzz (Redroid)
+        env:
+          GLM_BASE_URL: https://llm.cakewallet.com/v1
+          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          SHADOW_BUILD: run-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          SERIAL=$(/usr/local/bin/start-redroid.sh 1)
+          while IFS= read -r pkg; do
+            if [ -n "$pkg" ]; then adb -s "$SERIAL" uninstall "$pkg" </dev/null; fi
+          done < <(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep '^com\.cakewallet\.test_' || true)
+          adb -s "$SERIAL" install -r apk/app-release.apk
+          nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          sleep 2
+          CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
+          [ -n "$CW_PACKAGE" ] || exit 1
+          BUILD_VERSION=$(adb -s "$SERIAL" shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
+          ANDROID_REL=$(adb -s "$SERIAL" shell getprop ro.build.version.release </dev/null | tr -d '\r' || true)
+          echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"
+          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+          echo "DEVICE_DESC=Redroid arm64${ANDROID_REL:+ (Android $ANDROID_REL)}" >> "$GITHUB_ENV"
+          cd cake-qa
+          CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-android" node node_modules/.bin/e2e run --target pixel tests/shadow/payment-uri-fuzz.e2e.ts --reporter list,junit,markdown --shard 1/1
+
+      - name: Redact seed-like word runs from the results
+        id: redact
+        if: always()
+        run: |
+          if [ -d cake-qa/.e2e ]; then
+            node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+          fi
+
+      - name: Extract PR summary
+        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        env:
+          PLATFORM: android
+          LANE: shadow
+          SHARD: uri-fuzz
+          RUNNER_LABEL: cake-ultra-android-qa
+          BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha || github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          RUN_ID: ${{ github.run_id }}
+          TRACE_ARTIFACT: e2e-trace-uri-fuzz
+          WORKFLOW_FILE: e2e_android.yml
+          TEST_FILE: tests/shadow/payment-uri-fuzz.e2e.ts
+          GREP: ""
+          REPO: ${{ github.repository }}
+          MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-android -->' }}
+        run: |
+          set -euo pipefail
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e
+          git -C cake-qa rev-parse HEAD > cake-qa/.e2e/qa-sha.txt || true
+          node cake-qa/tools/qa/format-pr-comment.mjs extract \
+            --e2e-dir cake-qa/.e2e \
+            --out cake-qa/.e2e/pr-summary.json
+
+      - name: Upload results
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-results-uri-fuzz
+          path: |
+            cake-qa/.e2e/summary.md
+            cake-qa/.e2e/pr-summary.json
+            cake-qa/.e2e/qa-sha.txt
+          include-hidden-files: true
+          if-no-files-found: warn
+
+      - name: Encrypt the agent trace and screenshots
+        if: always() && steps.redact.outcome == 'success'
+        env:
+          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
+        run: |
+          set -euo pipefail
+          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+          [ -d cake-qa/.e2e ] || exit 0
+          cd cake-qa/.e2e
+          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
+          [ -n "$FILES" ] || exit 0
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+          RECIPIENTS=()
+          while IFS= read -r fpr; do
+            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-trace.tgz.gpg"
+
+      - name: Upload the encrypted trace
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-trace-uri-fuzz
+          path: ${{ runner.temp }}/e2e-trace.tgz.gpg
+          if-no-files-found: ignore
+
   report:
-    needs: [resolve, e2e]
+    needs: [resolve, e2e, e2e-uri-fuzz]
     if: >-
       always() && !cancelled() &&
       needs.resolve.result != 'cancelled' &&
       needs.e2e.result != 'cancelled' &&
+      needs.e2e-uri-fuzz.result != 'cancelled' &&
       needs.resolve.outputs.run_id != '' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.pr != ''))
     runs-on: ubuntu-latest
@@ -538,7 +718,7 @@ jobs:
         env:
           PLATFORM: android
           LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
-          EXPECTED_SHARDS: ${{ needs.resolve.outputs.shards || '["1/4","2/4","3/4","4/4"]' }}
+          EXPECTED_SHARDS: ${{ needs.resolve.outputs.expected_shards || needs.resolve.outputs.shards || '["1/4","2/4","3/4","4/4"]' }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id }}
