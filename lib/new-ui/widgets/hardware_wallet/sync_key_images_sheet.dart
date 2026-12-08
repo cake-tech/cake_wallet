@@ -36,77 +36,81 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<SyncKeyImagesSheet>
   @override
   Widget build(BuildContext context) => PopScope(
         canPop: false,
-        child: SafeArea(
-          bottom: false,
-          child: Container(
-            width: MediaQuery.of(context).size.width,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-                child: Column(
-                  children: [
-                    ModalTopBar(
-                      testId: "sync_key_images_sheet_top_bar",
-                      title: S.of(context).resync_device,
-                      leadingIcon: Icon(
-                        Icons.close,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      onLeadingPressed: () => showPopUp(
-                        context: context,
-                        builder: (context) => AlertWithTwoActions(
-                          alertTitle: S.of(context).are_you_sure_exit,
-                          alertContent: S.of(context).resync_device_cancel_warning_desc,
-                          leftButtonText: S.of(context).cancel,
-                          rightButtonText: S.of(context).yes_exit,
-                          rightAlertButtonStyle: AlertButtonStyle.error(context),
-                          actionLeftButton: Navigator.of(context).pop,
-                          actionRightButton: () {
-                            Navigator.of(context).pop();
-                            Navigator.of(context).pop();
-                          },
+        // The route has no Scaffold, so the text needs a Material for the theme style.
+        child: Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            bottom: false,
+            child: Container(
+              width: MediaQuery.of(context).size.width,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              ),
+              child: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+                  child: Column(
+                    children: [
+                      ModalTopBar(
+                        testId: "sync_key_images_sheet_top_bar",
+                        title: S.of(context).resync_device,
+                        leadingIcon: Icon(
+                          Icons.close,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        onLeadingPressed: () => showPopUp(
+                          context: context,
+                          builder: (context) => AlertWithTwoActions(
+                            alertTitle: S.of(context).are_you_sure_exit,
+                            alertContent: S.of(context).resync_device_cancel_warning_desc,
+                            leftButtonText: S.of(context).cancel,
+                            rightButtonText: S.of(context).yes_exit,
+                            rightAlertButtonStyle: AlertButtonStyle.error(context),
+                            actionLeftButton: Navigator.of(context).pop,
+                            actionRightButton: () {
+                              Navigator.of(context).pop();
+                              Navigator.of(context).pop();
+                            },
+                          ),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        spacing: 12,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          CakeImageWidget(
-                            imageUrl: hardwareWalletIcon,
-                            width: 100,
-                            colorFilter: ColorFilter.mode(
-                              Theme.of(context).colorScheme.onSurfaceVariant,
-                              BlendMode.srcIn,
+                      Expanded(
+                        child: Column(
+                          spacing: 12,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CakeImageWidget(
+                              imageUrl: hardwareWalletIcon,
+                              width: 100,
+                              colorFilter: ColorFilter.mode(
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                                BlendMode.srcIn,
+                              ),
                             ),
-                          ),
-                          DirectionalAnimatedSwitcher(
-                            duration: const Duration(milliseconds: 400),
-                            child: content,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: AnimatedOpacity(
-                        curve: Curves.easeOutQuad,
-                        opacity: _state == _KeyImageSyncState.initial ? 1 : 0,
-                        duration: const Duration(milliseconds: 300),
-                        child: PrimaryButton(
-                          text: S.of(context).continue_text,
-                          color: Theme.of(context).colorScheme.primary,
-                          textColor: Theme.of(context).colorScheme.onPrimary,
-                          onPressed: _onContinuePressed,
+                            DirectionalAnimatedSwitcher(
+                              duration: const Duration(milliseconds: 400),
+                              child: content,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: AnimatedOpacity(
+                          curve: Curves.easeOutQuad,
+                          opacity: _state == _KeyImageSyncState.initial ? 1 : 0,
+                          duration: const Duration(milliseconds: 300),
+                          child: PrimaryButton(
+                            text: S.of(context).continue_text,
+                            color: Theme.of(context).colorScheme.primary,
+                            textColor: Theme.of(context).colorScheme.onPrimary,
+                            onPressed: _onContinuePressed,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
