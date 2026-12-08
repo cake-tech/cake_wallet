@@ -1,7 +1,6 @@
 import 'package:cake_wallet/core/amount_parsing_proxy.dart';
 import 'package:cake_wallet/core/validator.dart';
 import 'package:cake_wallet/generated/i18n.dart';
-import "package:cw_core/amount/money.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency.dart';
 
@@ -12,8 +11,6 @@ class AmountValidator extends TextValidator {
     bool isAutovalidate = false,
     String? minValue,
     String? maxValue,
-    this.amount,
-    this.maxAmount,
   }) {
     symbolsAmountValidator = SymbolsAmountValidator(isAutovalidate: isAutovalidate);
     decimalAmountValidator =
@@ -33,10 +30,6 @@ class AmountValidator extends TextValidator {
       cryptoCurrency: currency,
     );
   }
-
-  /// The parsed amount, checked against [maxAmount] when both are given.
-  final Money Function()? amount;
-  final Money Function()? maxAmount;
 
   late final AmountMinValidator amountMinValidator;
 
@@ -58,15 +51,7 @@ class AmountValidator extends TextValidator {
     //* Validate for Comparison(Value greater than min and less than )
     final comparisonValidation = amountMinValidator(value) ?? amountMaxValidator(value);
 
-    return textValidation ?? comparisonValidation ?? _balanceValidation();
-  }
-
-  String? _balanceValidation() {
-    final value = amount?.call();
-    final max = maxAmount?.call();
-    if (value == null || max == null || value.currency != max.currency) return null;
-
-    return value > max ? S.current.error_text_input_above_maximum_limit : null;
+    return textValidation ?? comparisonValidation;
   }
 }
 
