@@ -22,13 +22,21 @@ abstract class ApiRequest<Res> {
 }
 
 class ProviderHttpException implements Exception {
-  ProviderHttpException(this.statusCode, this.message, {required this.body, this.json});
+  ProviderHttpException(
+    this.statusCode,
+    this.message, {
+    required this.body,
+    this.json,
+    this.headers = const {},
+  });
 
   final int statusCode;
   final String message;
   final String body;
 
   final Object? json;
+
+  final Map<String, String> headers;
 
   @override
   String toString() => message;
@@ -69,33 +77,34 @@ class ProviderApi {
 
   Future<Res> send<Res>(
     ApiRequest<Res> request, {
+    Map<String, String> headers = const {},
     Exception? Function(ProviderHttpException error)? mapError,
   }) async {
     final response = switch (request.method) {
       HttpMethod.get => await _proxy.get(
         clearnetUri: await _getUri(request.path(), request.toJson()),
-        headers: headers,
+        headers: {...this.headers, ...headers},
       ),
       HttpMethod.post => await _proxy.post(
         clearnetUri: await _getUri(request.path(), null),
-        headers: {...headers, "Content-Type": "application/json"},
+        headers: {...this.headers, ...headers, "Content-Type": "application/json"},
         body: json.encode(request.toJson()),
       ),
     };
 
     if (response.statusCode < 200 || response.statusCode > 299) {
-      final error = _error(response.statusCode, response.body);
+      final error = _error(response.statusCode, response.body, response.headers);
       throw mapError?.call(error) ?? error;
     }
 
     return request.decode(json.decode(response.body) as Object);
   }
 
-  ProviderHttpException _error(int statusCode, String body) {
+  ProviderHttpException _error(int statusCode, String body, Map<String, String> headers) {
     final decoded = _tryDecode(body);
     final parsed = decoded is Map<String, dynamic> ? errorMessage?.call(decoded) : null;
     final message = parsed ?? (decoded == null ? "HTTP $statusCode" : "HTTP $statusCode: $body");
-    return ProviderHttpException(statusCode, message, body: body, json: decoded);
+    return ProviderHttpException(statusCode, message, body: body, json: decoded, headers: headers);
   }
 
   static Object? _tryDecode(String body) {
