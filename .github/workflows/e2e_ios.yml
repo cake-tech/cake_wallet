@@ -155,7 +155,7 @@ jobs:
 
   build:
     needs: resolve
-    if: needs.resolve.outputs.marker != '' && needs.resolve.outputs.has_app != 'true'
+    if: needs.resolve.outputs.marker != '' && needs.resolve.outputs.has_app != 'true' && inputs.build_run == ''
     runs-on: [self-hosted, macOS, ARM64, cake-m5-ultra]
     permissions:
       contents: read
@@ -225,6 +225,7 @@ jobs:
       needs.resolve.result != 'cancelled' &&
       needs.build.result != 'cancelled' &&
       inputs.pr != '' &&
+      inputs.build_run == '' &&
       needs.resolve.outputs.marker != '' &&
       needs.resolve.outputs.has_app != 'true' &&
       needs.build.outputs.built != 'true'
