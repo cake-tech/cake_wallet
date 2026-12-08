@@ -143,7 +143,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Future<void> _reloadRates() async {
     if (state case final SwapStateWithInputs s when s is! SwapStateWithTrade) {
-      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend);
+      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend, isSwapAll: s.isSwapAll);
     }
   }
 
@@ -770,7 +770,11 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         return;
       }
 
-      if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider) {
+      if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider ||
+          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
+              .saveBeforeRegister ||
+          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
+              .supportsExternalSend && s.source is ExternalSwapSource) {
         await _creator.persistTrade(trade);
       }
 
@@ -919,20 +923,25 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Future<Trade> _registerTransaction(Trade trade, String txHash) async {
     if (_registry.getProvider(trade.provider) case final TransactionRegistrationExchangeProvider p) {
-      await _creator.persistTrade(trade.copyWith(txId: txHash));
+      var registered = trade;
+      if (p.saveBeforeRegister) {
+        registered = trade.copyWith(txId: txHash);
+        await _creator.persistTrade(registered);
+      }
 
-      unawaited(
-        p.registerTransaction(trade, txHash).catchError((Object e, StackTrace st) {
-          ExchangeProviderLogger.logError(
-            provider: trade.provider,
-            error: e,
-            stackTrace: st,
-            function: "registerTransaction",
-            requestData: {"tradeId": trade.id, "txHash": txHash},
-          );
-          return trade;
-        }),
-      );
+      registered = await p.registerTransaction(trade, txHash).catchError((Object e, StackTrace st) {
+        ExchangeProviderLogger.logError(
+          provider: trade.provider,
+          error: e,
+          stackTrace: st,
+          function: "registerTransaction",
+          requestData: {"tradeId": trade.id, "txHash": txHash},
+        );
+        return trade;
+      });
+
+      await _creator.persistTrade(registered);
+      return registered;
     }
 
     return trade;

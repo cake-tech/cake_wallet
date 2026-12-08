@@ -92,6 +92,12 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
     ),
   ];
 
+  @override
+  bool get supportsExternalSend => false;
+
+  @override
+  bool get saveBeforeRegister => false;
+
   static const _evmNatives = [
     CryptoCurrency.eth,
     CryptoCurrency.maticpoly,

@@ -55,7 +55,10 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
     _trezorLogger.level = Level.FINE;
     _logFileOrNull.then(
       (file) => _trezorLogger.onRecord.listen(
-        (r) => printV("[${r.loggerName}][${r.level}]${r.message}", file: file),
+        (r) => printV(
+          "${r.time.toIso8601String()} [${r.loggerName}][${r.level}]${r.message}",
+          file: file,
+        ),
       ),
     );
   }
@@ -487,16 +490,16 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
     }
   }
 
-  Future<bool> syncKeyImages(WalletBase wallet) async {
+  Future<String?> syncKeyImages(WalletBase wallet) async {
     if (wallet.type == WalletType.monero) {
       try {
         await monero!.syncTrezor(wallet);
       } catch (e) {
         printV(e, file: await _logFileOrNull);
-        return false;
+        return e.toString();
       }
     }
-    return true;
+    return null;
   }
 
   @override
