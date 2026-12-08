@@ -1,6 +1,6 @@
 #!/bin/bash
 # Simulator build of the app for the iOS e2e lane (.github/workflows/e2e_ios.yml).
-# It needs no secrets: API keys are placeholders, so providers that need one are unavailable.
+# Embeds optional per-coin client-side API keys (same 13 keys as PR test builds); no MAIN_SECRETS_FILE.
 #
 # Usage: scripts/ci/ios_sim_build.sh <path-to-cake_wallet>
 # Produces: build/ios/iphonesimulator/Runner.app (flutter --simulator --debug)
@@ -72,8 +72,8 @@ rm -f scripts/ios/.build_decred_sim.sh
   dart run ffigen --config ffigen_config.yaml
   mv ffigen_config.yaml.ci.bak ffigen_config.yaml )
 
-# 5. Configure the app the way the app's CI does: reown sources, placeholder API
-#    secrets (the lane has none; providers that need a key are simply unavailable),
+# 5. Configure the app the way the app's CI does: reown sources, per-coin API
+#    keys (13 client-side keys when set in env; no MAIN_SECRETS_FILE),
 #    pubspec + per-coin configuration, generated code, localization, graphics.
 ./scripts/prepare_reown.sh
 for p in cw_bitcoin cw_evm cw_solana cw_core cw_nano cw_tron; do touch "$p/lib/.secrets.g.dart"; done
@@ -81,16 +81,72 @@ for p in cw_bitcoin cw_evm cw_solana cw_core cw_nano cw_tron; do touch "$p/lib/.
   source ./app_env.sh cakewallet
   ./app_config.sh )
 dart run tool/generate_new_secrets.dart
-add_secret() { grep -q "const $2 " "$1" 2>/dev/null || printf "const %s = '';\n" "$2" >> "$1"; }
-for k in polygonScanApiKey etherScanApiKey moralisApiKey nowNodesApiKey blinkApiKey alchemyApiKey; do add_secret cw_evm/lib/.secrets.g.dart "$k"; done
-for k in ankrApiKey chainStackApiKey moralisApiKey; do add_secret cw_solana/lib/.secrets.g.dart "$k"; done
-for k in nano2ApiKey nanoNowNodesApiKey; do add_secret cw_nano/lib/.secrets.g.dart "$k"; done
-for k in tronGridApiKey tronNowNodesApiKey; do add_secret cw_tron/lib/.secrets.g.dart "$k"; done
-add_secret cw_bitcoin/lib/.secrets.g.dart breezApiKey
+python3 - <<'PY'
+import os, re
+from pathlib import Path
+
+def dart_escape(val):
+    return (
+        val.replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace("$", "\\$")
+        .replace("\r", "\\r")
+        .replace("\n", "\\n")
+    )
+
+targets = {
+    "cw_evm/lib/.secrets.g.dart": [
+        ("polygonScanApiKey", "POLYGON_SCAN_API_KEY"),
+        ("etherScanApiKey", "ETHER_SCAN_API_KEY"),
+        ("moralisApiKey", "MORALIS_API_KEY"),
+        ("nowNodesApiKey", "EVM_NOWNODES_API_KEY"),
+        ("blinkApiKey", "BLINK_API_KEY"),
+        ("alchemyApiKey", "ALCHEMY_API_KEY"),
+    ],
+    "cw_solana/lib/.secrets.g.dart": [
+        ("ankrApiKey", "ANKR_API_KEY"),
+        ("chainStackApiKey", "CHAIN_STACK_API_KEY"),
+        ("moralisApiKey", "MORALIS_API_KEY"),
+    ],
+    "cw_nano/lib/.secrets.g.dart": [
+        ("nano2ApiKey", "NANO2_API_KEY"),
+        ("nanoNowNodesApiKey", "NANO_NOW_NODES_API_KEY"),
+    ],
+    "cw_tron/lib/.secrets.g.dart": [
+        ("tronGridApiKey", "TRON_GRID_API_KEY"),
+        ("tronNowNodesApiKey", "TRON_NOW_NODES_API_KEY"),
+    ],
+    "cw_bitcoin/lib/.secrets.g.dart": [
+        ("breezApiKey", "BREEZ_API_KEY"),
+    ],
+}
+
+for rel, pairs in targets.items():
+    p = Path(rel)
+    lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+    for key, env_name in pairs:
+        val = os.environ.get(env_name, "")
+        decl = f"const {key} = '{dart_escape(val)}';"
+        pat = re.compile(rf"^\s*const\s+(?:String\s+)?{re.escape(key)}\s*=")
+        replaced = False
+        new_lines = []
+        for line in lines:
+            if pat.match(line):
+                if not replaced:
+                    new_lines.append(decl)
+                    replaced = True
+            else:
+                new_lines.append(line)
+        if not replaced:
+            new_lines.append(decl)
+        lines = new_lines
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
 flutter pub get
 ./model_generator.sh -j 4
 dart run tool/generate_localization.dart
 ./compile_graphics.sh
+dart run vector_graphics_compiler --input-dir assets >/dev/null
 
 # 6. CocoaPods: homebrew's pod is broken (brew ruby 4.0 vs cellar gems) —
 #    install into the user gem dir like P0-e did.
