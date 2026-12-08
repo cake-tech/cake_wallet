@@ -26,12 +26,20 @@ on:
         description: "cake-qa git ref to test (empty = that repo's default branch). Used by the broken-label acceptance run."
         type: string
         default: ""
+      test_file:
+        description: "test file to run (default: tests/generated/no-funds.e2e.ts; funds.e2e.ts disallowed)"
+        type: string
+        default: ""
       suite:
-        description: "test file/glob to run (empty = the no-funds slice)"
+        description: "deprecated alias for test_file (empty = the no-funds slice)"
         type: string
         default: ""
       grep:
         description: "only tests whose title matches this regular expression (empty = all)"
+        type: string
+        default: ""
+      pr:
+        description: "PR number to post the QA summary comment on (optional)"
         type: string
         default: ""
   pull_request:
@@ -41,7 +49,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-android-${{ github.event.pull_request.number || github.ref }}
+  group: e2e-android-${{ github.event.pull_request.number || github.ref }}-${{ inputs.test_file || inputs.suite || 'default' }}-${{ inputs.shard }}-${{ inputs.grep }}
   cancel-in-progress: true
 
 jobs:
@@ -49,17 +57,22 @@ jobs:
     # The artifact wait lives in its OWN job: pr_test_build runs the app build
     # AND integration tests (~90min), and keeping the wait in the suite job
     # blew GitHub's 4h job cap before the suite even started.
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.fork == false
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: write
+      pull-requests: read
     # REPORT-ONLY (a red step must not block; never a required check).
     continue-on-error: true
     timeout-minutes: 215
     outputs:
       run_id: ${{ steps.resolve.outputs.run_id }}
+      sha: ${{ steps.resolve.outputs.sha }}
       shards: ${{ steps.resolve.outputs.shards }}
+      suite: ${{ steps.resolve.outputs.suite }}
+      lane: ${{ steps.resolve.outputs.lane }}
+      marker: ${{ steps.resolve.outputs.marker }}
     steps:
       - name: Resolve and download the build artifact
         id: resolve
@@ -67,11 +80,40 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           INPUT_BUILD_RUN: ${{ inputs.build_run }}
           INPUT_SHARD: ${{ inputs.shard }}
+          INPUT_TEST_FILE: ${{ inputs.test_file }}
+          INPUT_SUITE: ${{ inputs.suite }}
           INPUT_GREP: ${{ inputs.grep }}
+          INPUT_PR: ${{ inputs.pr }}
           TARGET_RUNNER: ${{ inputs.runs_on || 'cake-ultra-android-qa' }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
+          SUITE="${INPUT_TEST_FILE:-${INPUT_SUITE:-tests/generated/no-funds.e2e.ts}}"
+          [[ "$SUITE" =~ ^tests/[a-zA-Z0-9._/-]+\.e2e\.ts$ ]] || { echo "::error::invalid test_file/suite: $SUITE"; exit 1; }
+          SUITE_LOWER=$(printf '%s' "$SUITE" | tr '[:upper:]' '[:lower:]')
+          case "$SUITE_LOWER" in
+            *..*|*//*|*/./*|tests/shadow/funds.e2e.ts|*/funds.e2e.ts)
+              echo "::error::disallowed test_file/suite for no-funds qa lane: $SUITE"
+              exit 1
+              ;;
+          esac
+          PR_HEAD_SHA=""
+          if [ -n "$INPUT_PR" ]; then
+            [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "::error::invalid pr input"; exit 1; }
+            PR_JSON=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$INPUT_PR")
+            HEAD_REPO=$(jq -r '.head.repo.full_name // empty' <<< "$PR_JSON")
+            PR_HEAD_SHA=$(jq -r '.head.sha // empty' <<< "$PR_JSON")
+            PR_HEAD_REF=$(jq -r '.head.ref // empty' <<< "$PR_JSON")
+            [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing fork PR #$INPUT_PR"; exit 1; }
+            if [ "$PR_HEAD_SHA" != "$GITHUB_SHA" ] && [ "$PR_HEAD_REF" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::PR #$INPUT_PR head ($PR_HEAD_REF @ $PR_HEAD_SHA) does not match dispatched ref ($GITHUB_REF_NAME @ $GITHUB_SHA)"
+              exit 1
+            fi
+          fi
+          LANE="no-funds"
+          case "$SUITE_LOWER" in
+            tests/shadow/*) LANE="shadow" ;;
+          esac
           if [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
             ARCH=x86_64
             JQ_FILTER='[.artifacts[] | select(.expired == false) | .name | select(. == "android apk" or endswith("_x86.apk"))][0] // empty'
@@ -142,16 +184,31 @@ jobs:
           gh run download "$RUN_ID" -n "$ART" -D apk-dl -R "$GITHUB_REPOSITORY"
           mkdir -p apk
           if [ "$ARCH" = "x86_64" ]; then
-            APK_SRC=$([ -f apk-dl/app-x86_64-release.apk ] && echo apk-dl/app-x86_64-release.apk || find apk-dl -maxdepth 2 -name '*_x86.apk' | head -n 1)
+            APK_SRC=$([ -f apk-dl/app-x86_64-release.apk ] && echo apk-dl/app-x86_64-release.apk || (find apk-dl -maxdepth 2 -name '*_x86.apk' | head -n 1 || true))
           else
-            APK_SRC=$([ -f apk-dl/app-arm64-v8a-release.apk ] && echo apk-dl/app-arm64-v8a-release.apk || find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' ! -name '*x86_64*' ! -name '*armeabi-v7a*' | head -n 1)
+            APK_SRC=$([ -f apk-dl/app-arm64-v8a-release.apk ] && echo apk-dl/app-arm64-v8a-release.apk || (find apk-dl -maxdepth 2 -name '*.apk' ! -name '*_x86.apk' ! -name '*_v7a.apk' ! -name 'app-x86_64-*.apk' ! -name 'app-armeabi-v7a-*.apk' | head -n 1 || true))
           fi
           [ -n "$APK_SRC" ] && [ -f "$APK_SRC" ] || { echo "::error::${ARCH} APK missing from artifact ${ART}"; exit 1; }
           mv "$APK_SRC" apk/app-release.apk
+          TARGET_SHA="${PR_HEAD_SHA:-$HEAD_SHA}"
+          RESOLVED_SHA="$HEAD_SHA"
+          BUILD_SHA=""
+          if [ -n "$INPUT_BUILD_RUN" ]; then
+            BUILD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${RUN_ID}" --jq '.head_sha // empty' || true)
+            if [ -n "$BUILD_SHA" ]; then RESOLVED_SHA="$BUILD_SHA"; fi
+          fi
+          MARKER="<!-- qa-e2e-android -->"
+          if [ -n "$INPUT_SHARD" ] || [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ] || { [ -n "$INPUT_BUILD_RUN" ] && [ "$BUILD_SHA" != "$TARGET_SHA" ]; }; then
+            MARKER="<!-- qa-e2e-android-partial -->"
+          fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$RESOLVED_SHA" >> "$GITHUB_OUTPUT"
+          echo "suite=$SUITE" >> "$GITHUB_OUTPUT"
+          echo "lane=$LANE" >> "$GITHUB_OUTPUT"
+          echo "marker=$MARKER" >> "$GITHUB_OUTPUT"
           if [ -n "$INPUT_SHARD" ]; then
             python3 -c 'import json,os; print("shards=" + json.dumps([os.environ["INPUT_SHARD"]]))' >> "$GITHUB_OUTPUT"
-          elif [ -n "$INPUT_GREP" ]; then
+          elif [ -n "$INPUT_GREP" ] || [ "$SUITE_LOWER" != "tests/generated/no-funds.e2e.ts" ]; then
             echo 'shards=["1/1"]' >> "$GITHUB_OUTPUT"
           elif [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
             echo 'shards=["1/3","2/3","3/3"]' >> "$GITHUB_OUTPUT"
@@ -160,7 +217,7 @@ jobs:
           fi
 
       - name: Hand the APK to the suite job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-apk
           path: apk/app-release.apk
@@ -171,7 +228,7 @@ jobs:
     needs: resolve
     if: >-
       needs.resolve.outputs.run_id != '' &&
-      (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.fork == false)
+      (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ fromJSON((inputs.runs_on || 'cake-ultra-android-qa') == 'cake-ultra-android-qa' && '["self-hosted","Linux","ARM64","cake-ultra-android-qa"]' || toJSON(inputs.runs_on)) }}
     environment: qa
     continue-on-error: true
@@ -202,7 +259,7 @@ jobs:
           }
 
       - name: Checkout the QA project (cake-qa, via deploy key)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: cake-tech/cake-qa
           ref: ${{ inputs.qa_ref || 'main' }}
@@ -211,7 +268,8 @@ jobs:
           persist-credentials: false
 
       - name: Node
-        uses: actions/setup-node@v4
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "26"
           cache: npm
@@ -222,12 +280,12 @@ jobs:
         run: npm ci
 
       - name: Download the build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: e2e-apk
           path: apk
 
-      - name: Start Redroid and run the no-funds slice
+      - name: Run e2e no-funds slice (Redroid)
         if: (inputs.runs_on || 'cake-ultra-android-qa') != 'ubuntu-latest'
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
@@ -237,7 +295,7 @@ jobs:
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
           E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
           E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
-          SUITE: ${{ inputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          SUITE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
           SHARD: ${{ matrix.shard }}
         run: |
@@ -251,6 +309,11 @@ jobs:
           sleep 2
           CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
           [ -n "$CW_PACKAGE" ] || exit 1
+          BUILD_VERSION=$(adb -s "$SERIAL" shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
+          ANDROID_REL=$(adb -s "$SERIAL" shell getprop ro.build.version.release </dev/null | tr -d '\r' || true)
+          echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"
+          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+          echo "DEVICE_DESC=Redroid arm64${ANDROID_REL:+ (Android $ANDROID_REL)}" >> "$GITHUB_ENV"
           cd cake-qa
           ARGS=(--target pixel "$SUITE" --reporter list,junit,markdown --shard "$SHARD")
           if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
@@ -264,9 +327,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -la /dev/kvm
 
-      - name: Boot the emulator and run the no-funds slice
+      - name: Run e2e no-funds slice (hosted emulator)
         if: inputs.runs_on == 'ubuntu-latest'
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
           GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
@@ -275,7 +338,7 @@ jobs:
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
           E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
           E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
-          SUITE: ${{ inputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          SUITE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
           SHARD: ${{ matrix.shard }}
         with:
@@ -296,7 +359,7 @@ jobs:
             nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
             sleep 2
             adb kill-server; adb start-server; i=0; until adb shell true >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 30 ]; then break; fi; sleep 2; done
-            CW_PACKAGE=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package://p' | grep -m1 'com\.cakewallet\.test'); [ -n "$CW_PACKAGE" ] || exit 1; cd cake-qa && CW_PACKAGE="$CW_PACKAGE" node node_modules/.bin/e2e run --target pixel "$SUITE" --reporter list,junit,markdown ${GREP:+--grep} ${GREP:+"$GREP"} --shard "$SHARD"
+            CW_PACKAGE=$(adb shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_'); [ -n "$CW_PACKAGE" ] || exit 1; BUILD_VERSION=$(adb shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true); { echo "CW_PACKAGE=$CW_PACKAGE"; echo "BUILD_VERSION=$BUILD_VERSION"; echo "DEVICE_DESC=Android Emulator x86_64 (API 34)"; } >> "$GITHUB_ENV"; cd cake-qa && CW_PACKAGE="$CW_PACKAGE" node node_modules/.bin/e2e run --target pixel "$SUITE" --reporter list,junit,markdown ${GREP:+--grep} ${GREP:+"$GREP"} --shard "$SHARD"
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -309,12 +372,42 @@ jobs:
             node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
           fi
 
+      - name: Extract PR summary
+        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        env:
+          PLATFORM: android
+          LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
+          SHARD: ${{ matrix.shard }}
+          RUNNER_LABEL: ${{ inputs.runs_on || 'cake-ultra-android-qa' }}
+          BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha || github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          RUN_ID: ${{ github.run_id }}
+          TRACE_ARTIFACT: e2e-trace-${{ steps.redact.outputs.shard_id }}
+          WORKFLOW_FILE: e2e_android.yml
+          TEST_FILE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          GREP: ${{ inputs.grep }}
+          REPO: ${{ github.repository }}
+          MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-android -->' }}
+        run: |
+          set -euo pipefail
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e
+          git -C cake-qa rev-parse HEAD > cake-qa/.e2e/qa-sha.txt || true
+          node cake-qa/tools/qa/format-pr-comment.mjs extract \
+            --e2e-dir cake-qa/.e2e \
+            --out cake-qa/.e2e/pr-summary.json
+
       - name: Upload results
         if: always() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-results-${{ steps.redact.outputs.shard_id }}
-          path: cake-qa/.e2e/summary.md
+          path: |
+            cake-qa/.e2e/summary.md
+            cake-qa/.e2e/pr-summary.json
+            cake-qa/.e2e/qa-sha.txt
           include-hidden-files: true
           if-no-files-found: warn
 
@@ -343,7 +436,7 @@ jobs:
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-trace-${{ steps.redact.outputs.shard_id }}
           path: ${{ runner.temp }}/e2e-trace.tgz.gpg
@@ -355,10 +448,10 @@ jobs:
       always() && !cancelled() &&
       needs.resolve.result != 'cancelled' &&
       needs.e2e.result != 'cancelled' &&
-      github.event_name == 'pull_request' &&
       needs.resolve.outputs.run_id != '' &&
-      github.event.pull_request.head.repo.fork == false
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.pr != ''))
     runs-on: ubuntu-latest
+    environment: qa
     permissions:
       contents: read
       actions: read
@@ -368,61 +461,119 @@ jobs:
     steps:
       - name: Download shard results
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: e2e-results-*
           path: shard-results
 
-      - name: PR comment with counts, cost and cache hit rate
-        uses: actions/github-script@v7
+      - name: Resolve QA commit
+        id: qa_ref
         env:
-          EXPECTED_SHARDS: ${{ needs.resolve.outputs.shards }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          FALLBACK_QA_REF: ${{ inputs.qa_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          QA_REF="$FALLBACK_QA_REF"
+          FOUND=$(find shard-results -maxdepth 2 -name qa-sha.txt -exec cat {} + 2>/dev/null | grep -E '^[0-9a-f]{40}$' | head -n 1 || true)
+          if [ -n "$FOUND" ]; then QA_REF="$FOUND"; fi
+          echo "ref=$QA_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the QA project
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: cake-tech/cake-qa
+          ref: ${{ steps.qa_ref.outputs.ref || inputs.qa_ref || 'main' }}
+          path: cake-qa
+          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Node
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+
+      - name: Fetch run jobs and PR changed files
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         with:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const marker = '<!-- qa-e2e-android -->';
-            const shards = JSON.parse(process.env.EXPECTED_SHARDS || '["1/4","2/4","3/4","4/4"]');
-            const sha = (process.env.HEAD_SHA || '').slice(0, 9);
-            let totalPassed = 0;
-            let totalFailed = 0;
-            let missing = 0;
-            const sections = [];
-            for (const shard of shards) {
-              const slug = shard.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'shard';
-              const mdPath = path.join('shard-results', `e2e-results-${slug}`, 'summary.md');
-              if (!fs.existsSync(mdPath)) {
-                missing += 1;
-                sections.push(`**Shard ${shard}**: _summary.md missing — see job log_`);
-                continue;
-              }
-              const md = fs.readFileSync(mdPath, 'utf8');
-              const first = md.split('\n')[0] || '';
-              const p = first.match(/(\d+)\s+passed/);
-              const f = first.match(/(\d+)\s+failed/);
-              if (p) totalPassed += Number(p[1]);
-              if (f) totalFailed += Number(f[1]);
-              const lines = md.split('<details>')[0].trim().split('\n').slice(0, 6).join('\n').replace(/^#+\s*/, '').trim();
-              sections.push(`**Shard ${shard}**: ${lines}`);
-            }
-            const icon = totalFailed > 0 || missing > 0 ? '🔴' : '🟢';
-            const counts = [];
-            if (totalFailed > 0) counts.push(`${totalFailed} failed`);
-            if (totalPassed > 0) counts.push(`${totalPassed} passed`);
-            if (missing > 0) counts.push(`${missing} shard(s) missing`);
-            const headline = counts.length ? `${icon} e2e: ${counts.join(', ')}` : `${icon} e2e: no results`;
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const body = [
-              marker,
-              `#### QA e2e (report-only lane${sha ? ` · \`${sha}\`` : ''}) — ${headline}`,
-              sections.join('\n\n'),
-              `Artifacts: \`e2e-results-*\` on [this run](${runUrl}).`,
-            ].join('\n\n');
             const { owner, repo } = context.repo;
-            const issue_number = context.payload.pull_request.number;
+            let jobs = [];
+            try {
+              const all = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                owner,
+                repo,
+                run_id: context.runId,
+                per_page: 100,
+              });
+              jobs = all.map((j) => ({
+                name: j.name,
+                html_url: j.html_url,
+                conclusion: j.conclusion,
+                started_at: j.started_at,
+                completed_at: j.completed_at,
+                steps: (j.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
+              }));
+            } catch {}
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'jobs.json'), JSON.stringify(jobs));
+            let changed = [];
+            const prNum = Number(process.env.PR_NUMBER);
+            if (Number.isInteger(prNum) && prNum > 0) {
+              try {
+                const files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner,
+                  repo,
+                  pull_number: prNum,
+                  per_page: 100,
+                });
+                changed = files.map((f) => f.filename).filter(Boolean);
+              } catch {}
+            }
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'changed-files.json'), JSON.stringify(changed));
+
+      - name: Render expressive PR comment
+        env:
+          PLATFORM: android
+          LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
+          EXPECTED_SHARDS: ${{ needs.resolve.outputs.shards || '["1/4","2/4","3/4","4/4"]' }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha || github.event.pull_request.head.sha || github.sha }}
+          RUNNER_LABEL: ${{ inputs.runs_on || 'cake-ultra-android-qa' }}
+          TEST_FILE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          GREP: ${{ inputs.grep }}
+          MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-android -->' }}
+        run: |
+          set -euo pipefail
+          mkdir -p shard-results
+          node cake-qa/tools/qa/format-pr-comment.mjs render shard-results \
+            --expected-shards "$EXPECTED_SHARDS" \
+            --jobs-json "$RUNNER_TEMP/jobs.json" \
+            --changed-files "$RUNNER_TEMP/changed-files.json" \
+            --marker "$MARKER" \
+            --out "$RUNNER_TEMP/comment.md"
+
+      - name: Post or update PR comment
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-android -->' }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const body = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'comment.md'), 'utf8').trim();
+            const { owner, repo } = context.repo;
+            const issue_number = Number(process.env.PR_NUMBER);
+            if (!Number.isInteger(issue_number) || issue_number <= 0) return;
+            const markerMatch = body.match(/^<!--\s*[A-Za-z0-9._-]+\s*-->/);
+            const marker = markerMatch ? markerMatch[0] : process.env.MARKER;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find((c) => c.body && c.body.includes(marker));
+            const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
             if (prev) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
             } else {
