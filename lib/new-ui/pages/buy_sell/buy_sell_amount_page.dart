@@ -173,7 +173,6 @@ class _NewBuySellAmountPageState extends State<NewBuySellAmountPage> {
         args: CurrencyPickerArgs(
           items: widget.buySellViewModel.activeWalletCurrencies.toList(),
           onSelected: (item) => widget.buySellViewModel.changeCryptoCurrency(currency: item),
-          symbolResolver: widget.buySellViewModel.amountParsingProxy.getCryptoSymbol,
         ),
       );
 
