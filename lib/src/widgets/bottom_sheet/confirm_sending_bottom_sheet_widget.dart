@@ -1,6 +1,6 @@
-import 'package:cake_wallet/core/amount_parsing_proxy.dart';
 import 'package:cake_wallet/core/address_validator.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/new-ui/widgets/send_page/send_syncing_indicator.dart';
 import 'package:cake_wallet/src/widgets/rounded_icon_button.dart';
 import 'package:cake_wallet/themes/core/theme_extension.dart';
@@ -8,7 +8,7 @@ import 'package:cake_wallet/utils/address_formatter.dart';
 import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
-import 'package:cw_core/amount/amount_sanitizer.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -33,13 +33,12 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
     this.expirationTime,
     required this.amount,
     required this.amountValue,
-    required this.fiatAmountValue,
     required this.fee,
     required this.feeValue,
-    required this.feeFiatAmount,
     required this.outputs,
     required this.walletType,
-    this.amountParsingProxy,
+    this.fiatAmountValue,
+    this.feeFiatAmount,
     this.change,
     this.explanation,
     this.isOpenCryptoPay = false,
@@ -64,11 +63,11 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
   final String? paymentIdValue;
   final String? expirationTime;
   final String amount;
-  final String amountValue;
-  final String fiatAmountValue;
+  final Money amountValue;
+  final Money? fiatAmountValue;
   final String fee;
-  final String feeValue;
-  final String feeFiatAmount;
+  final Money feeValue;
+  final Money? feeFiatAmount;
   final List<Output> outputs;
   final WalletType walletType;
   final PendingChange? change;
@@ -76,7 +75,6 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
   final CakePayBuyCardViewModel? cakePayBuyCardViewModel;
   final String? quantity;
   final String? explanation;
-  final AmountParsingProxy? amountParsingProxy;
 
   final bool showScrollbar;
   final ScrollController scrollController = ScrollController();
@@ -135,10 +133,9 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
                         itemTitleTextStyle: itemTitleTextStyle,
                         amountTextStyle: itemSubTitleTextStyle,
                         walletType: walletType,
-                        amount: expirationTime != null
-                            ? S.current.offer_expires_in +
-                                ' ${cakePayBuyCardViewModel!.formattedRemainingTime}'
-                            : null,
+                        expirationTime: expirationTime != null
+                          ? "${S.current.offer_expires_in} ${cakePayBuyCardViewModel!.formattedRemainingTime}"
+                          : null,
                         address: paymentIdValue!,
                         itemSubTitleTextStyle: itemSubTitleTextStyle,
                         tileBackgroundColor: tileBackgroundColor,
@@ -190,14 +187,12 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
                     final batchContactTitle =
                         '${index + 1}/${outputs.length} - ${contactName.isEmpty ? 'Address' : contactName}';
                     final _address = item.isParsedAddress ? item.extractedAddress : item.address;
-                    final _amount =
-                        '${item.cryptoAmount.sanitized()} ${amountParsingProxy?.getCryptoSymbol(currency) ?? currency.title}';
                     return isBatchSending || (contactName.isNotEmpty && !isCakePayName)
                         ? ExpansionAddressTile(
                             contactType: isOpenCryptoPay ? 'Open CryptoPay' : S.of(context).contact,
                             name: isBatchSending ? batchContactTitle : contactName,
                             address: _address,
-                            amount: _amount,
+                            amount: item.cryptoAmountMoney,
                             walletType: walletType,
                             isBatchSending: isBatchSending,
                             itemTitleTextStyle: itemTitleTextStyle,
@@ -211,7 +206,7 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
                             imagePath: isCakePayName ? item.parsedAddress.profileImageUrl : null,
                             itemTitleTextStyle: itemTitleTextStyle,
                             walletType: walletType,
-                            amount: isCakePayName ? item.fiatAmount : _amount,
+                            amount: isCakePayName ? item.fiatAmountMoney : item.cryptoAmountMoney,
                             address: _address,
                             itemSubTitle: isCakePayName ? quantity : null,
                             itemSubTitleTextStyle: itemSubTitleTextStyle,
@@ -223,11 +218,10 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: ExpansionAddressTile(
-                    contactType: 'Change',
+                    contactType: "Change",
                     name: S.of(context).send_change_to_you,
                     address: change!.address,
-                    amount:
-                        '${amountParsingProxy?.getDisplayCryptoString(change!.amount.toInt(), currency)} ${amountParsingProxy?.getCryptoSymbol(currency) ?? currency.title}',
+                    amount: Money(change!.amount, currency),
                     isBatchSending: true,
                     walletType: walletType,
                     itemTitleTextStyle: itemTitleTextStyle,
@@ -263,19 +257,19 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
 
 class StandardTile extends StatelessWidget {
   const StandardTile({
-    super.key,
     required this.itemTitle,
     required this.itemValue,
     required this.itemTitleTextStyle,
-    this.itemSubTitle,
     required this.itemSubTitleTextStyle,
     required this.tileBackgroundColor,
+    this.itemSubTitle,
+    super.key,
   });
 
   final String itemTitle;
-  final String itemValue;
+  final Money itemValue;
   final TextStyle itemTitleTextStyle;
-  final String? itemSubTitle;
+  final Money? itemSubTitle;
   final TextStyle itemSubTitleTextStyle;
   final Color tileBackgroundColor;
 
@@ -297,10 +291,8 @@ class StandardTile extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(itemValue, style: itemTitleTextStyle),
-                itemSubTitle == null
-                    ? Container()
-                    : Text(itemSubTitle!, style: itemSubTitleTextStyle),
+                MoneyText(itemValue, style: itemTitleTextStyle),
+                MoneyText.optional(itemSubTitle, style: itemSubTitleTextStyle),
               ],
             ),
           ],
@@ -351,12 +343,14 @@ class AddressTile extends StatelessWidget {
       this.applyAddressFormatting = true,
       this.imagePath,
       this.amount,
+      this.expirationTime,
       this.itemSubTitle,
       this.copyButton = false});
 
   final String itemTitle;
   final TextStyle itemTitleTextStyle;
-  final String? amount;
+  final Money? amount;
+  final String? expirationTime;
   final String address;
   final TextStyle itemSubTitleTextStyle;
   final TextStyle? amountTextStyle;
@@ -407,7 +401,9 @@ class AddressTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (amount != null) Text(amount!, style: amountTextStyle ?? itemTitleTextStyle),
+              if (expirationTime != null)
+                Text(expirationTime!, style: amountTextStyle ?? itemTitleTextStyle),
+              if (amount != null) MoneyText(amount!, style: amountTextStyle ?? itemTitleTextStyle),
             ],
           ),
           address.isEmpty
@@ -455,7 +451,6 @@ class AddressTile extends StatelessWidget {
 
 class ExpansionAddressTile extends StatelessWidget {
   const ExpansionAddressTile({
-    super.key,
     required this.contactType,
     required this.name,
     required this.address,
@@ -465,12 +460,13 @@ class ExpansionAddressTile extends StatelessWidget {
     required this.itemSubTitleTextStyle,
     required this.tileBackgroundColor,
     required this.walletType,
+    super.key,
   });
 
   final String contactType;
   final String name;
   final String address;
-  final String amount;
+  final Money amount;
   final bool isBatchSending;
   final TextStyle itemTitleTextStyle;
   final TextStyle itemSubTitleTextStyle;
@@ -507,13 +503,22 @@ class ExpansionAddressTile extends StatelessWidget {
                       softWrap: true,
                     ),
                   ),
-                  Text(
-                    isBatchSending ? amount : name,
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                          fontWeight: FontWeight.w600,
-                          decoration: TextDecoration.none,
-                        ),
-                  ),
+                  if (isBatchSending)
+                    MoneyText(
+                      amount,
+                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.none,
+                      ),
+                    )
+                  else
+                    Text(
+                      name,
+                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
                 ],
               ),
               children: [

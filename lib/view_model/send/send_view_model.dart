@@ -284,8 +284,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   CryptoCurrency get currency =>
       selectedCryptoCurrency == CryptoCurrency.btcln ? CryptoCurrency.btcln : wallet.currency;
 
-  String get currencySymbol => _appStore.amountParsingProxy.getCryptoSymbol(currency);
-
   Validator<String> amountValidator(Output output) => AmountValidator(
         currency: wallet.currency,
         amountParsingProxy: _appStore.amountParsingProxy,
