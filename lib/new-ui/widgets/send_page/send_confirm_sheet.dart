@@ -274,6 +274,8 @@ class SendTransactionDetails extends StatelessWidget {
                         Flexible(
                           child: MoneyText(
                             amount,
+                            isHiddenAmount: false,
+                            showSymbol: false,
                             style: TextStyle(
                               fontSize: 36,
                               fontWeight: FontWeight.w400,
@@ -294,6 +296,7 @@ class SendTransactionDetails extends StatelessWidget {
                     MoneyText.optional(
                       sendViewModel.isFiatDisabled ? null : fiatAmount,
                       trimZeros: false,
+                      isHiddenAmount: false,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w500,
@@ -428,6 +431,7 @@ class SendTransactionDetails extends StatelessWidget {
                               children: [
                                 MoneyText(
                                   fee,
+                                  isHiddenAmount: false,
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w400,
@@ -436,6 +440,7 @@ class SendTransactionDetails extends StatelessWidget {
                                 ),
                                 MoneyText.optional(
                                   sendViewModel.isFiatDisabled ? null : fiatFee,
+                                  isHiddenAmount: false,
                                   trimZeros: false,
                                   style: TextStyle(
                                     fontSize: 14,
@@ -749,10 +754,11 @@ class _MultiSendAddressPreviewState extends State<MultiSendAddressPreview> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              MoneyText(widget.amount),
+              MoneyText(widget.amount, isHiddenAmount: false),
               MoneyText.optional(
                 widget.fiatAmount,
                 trimZeros: false,
+                isHiddenAmount: false,
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
               )
             ],
