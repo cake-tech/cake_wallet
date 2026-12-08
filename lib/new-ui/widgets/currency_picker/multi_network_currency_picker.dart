@@ -12,6 +12,7 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_searc
 import 'package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/pill_grid.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/select_network_page.dart';
+import "package:cake_wallet/new-ui/widgets/currency_picker/stablecoins_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/wallet_types.g.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -20,6 +21,7 @@ import 'package:cw_core/currency_groups.dart';
 import "package:cw_core/evm_network.dart";
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
+import "package:flutter/cupertino.dart";
 import 'package:flutter/material.dart';
 
 class MultiNetworkCurrencyPicker extends StatefulWidget {
@@ -97,27 +99,18 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
   List<CryptoCurrency> get _visibleItems {
     final query = _searchController.text.trim();
     return widget.args.items
-        .where(_hasSupportedChain)
         .where((c) => currencyMatchesQuery(c, query) && _matchesNetwork(c))
         .toList(growable: false);
   }
 
-  bool _hasSupportedChain(CryptoCurrency c) {
-    if (c.tag == null) return true;
-    return cryptoCurrencyOrTokenToWalletType(c) != null;
-  }
-
   void _selectCurrency(CryptoCurrency currency) {
     widget.args.onSelected(currency);
-    Navigator.of(context).pop(currency);
+    Navigator.of(context, rootNavigator: true).pop();
   }
 
-  void _onStablecoinPillTapped(CryptoCurrency tapped) {
+  void _onStablecoinTapped(CryptoCurrency tapped) {
     var variants = widget.args.items
-        .where((c) =>
-            isTrustedStablecoin(c) &&
-            c.title.toUpperCase() == tapped.title.toUpperCase() &&
-            cryptoCurrencyOrTokenToWalletType(c) != null)
+        .where((c) => isTrustedStablecoin(c) && c.title.toUpperCase() == tapped.title.toUpperCase())
         .toList();
 
     if (_selectedNetwork != null) {
@@ -132,23 +125,27 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
     }
 
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        opaque: true,
-        transitionDuration: const Duration(milliseconds: 250),
-        reverseTransitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (_, __, ___) => SelectNetworkPage(
+      CupertinoPageRoute(
+        builder: (_) => SelectNetworkPage(
           assetTitle: tapped.title,
-          assetFullName: tapped.fullName,
+          assetName: stablecoinNameForCurrency(tapped),
           assetIconPath: tapped.iconPath,
           variants: variants,
-          onSelected: widget.args.onSelected,
+          currentNetwork: widget.args.currentNetwork,
+          onSelected: _selectCurrency,
         ),
-        transitionsBuilder: (_, animation, __, child) => SlideTransition(
-          position: animation.drive(
-            Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-                .chain(CurveTween(curve: Curves.easeInOut)),
-          ),
-          child: child,
+      ),
+    );
+  }
+
+  void _onSeeAllStablecoins(List<CryptoCurrency> stablecoins) {
+    Navigator.of(context).push(
+      CupertinoPageRoute(
+        builder: (_) => StablecoinsPage(
+          stablecoins: stablecoins,
+          selected: widget.args.selected,
+          symbolResolver: widget.args.symbolResolver,
+          onStablecoinTap: _onStablecoinTapped,
         ),
       ),
     );
@@ -179,7 +176,8 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
                 symbolResolver: widget.args.symbolResolver,
                 showStablesHeader: widget.args.showStablesHeader,
                 onSelect: _selectCurrency,
-                onStablecoinTap: _onStablecoinPillTapped,
+                onStablecoinTap: _onStablecoinTapped,
+                onSeeAllStablecoins: _onSeeAllStablecoins,
                 footerHeight: footerHeight,
               ),
               CurrencyPickerFooter(searchController: _searchController),
@@ -202,6 +200,7 @@ class _MultiNetworkPickerBody extends StatefulWidget {
     required this.symbolResolver,
     required this.onSelect,
     required this.onStablecoinTap,
+    required this.onSeeAllStablecoins,
     required this.showStablesHeader,
     required this.footerHeight,
   });
@@ -217,6 +216,7 @@ class _MultiNetworkPickerBody extends StatefulWidget {
   final void Function(CryptoCurrency) onSelect;
   final String Function(CryptoCurrency) symbolResolver;
   final void Function(CryptoCurrency) onStablecoinTap;
+  final void Function(List<CryptoCurrency>) onSeeAllStablecoins;
 
   @override
   State<_MultiNetworkPickerBody> createState() => _MultiNetworkPickerBodyState();
@@ -224,6 +224,7 @@ class _MultiNetworkPickerBody extends StatefulWidget {
 
 class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
   static const int _previewCount = 3;
+  static const int _stablecoinGridSize = 4;
 
   final ScrollController _scrollController = ScrollController();
   bool _moreCryptosSectionExpanded = false;
@@ -320,7 +321,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                     isSelected: selected != null && selected == item,
                     chainPillLabel: _chainPillLabelFor(item),
                     chainBadgePath: _chainBadgePathFor(item),
-                    trailing: _SymbolTrailing(
+                    trailing: SymbolTrailing(
                       currency: item,
                       symbolResolver: symbolResolver,
                     ),
@@ -343,6 +344,16 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
             (isSingleNetwork || hasBuiltInStablecoinSymbol(c)) &&
             seenStablecoinTitles.add(c.title.toUpperCase()))
         .toList(growable: false);
+    final stablecoinGroups = groupStablecoins(stablecoins);
+    final orderedStablecoins = [
+      ...stablecoinGroups.popular,
+      ...stablecoinGroups.euro,
+      ...stablecoinGroups.other,
+    ];
+    final hasMoreStablecoins = stablecoins.length > _stablecoinGridSize;
+    final stablecoinPills = hasMoreStablecoins
+        ? orderedStablecoins.take(_stablecoinGridSize - 1).toList(growable: false)
+        : orderedStablecoins;
 
     final cryptocurrencies = items.where(natives.contains).toList(growable: false);
     final moreCryptos = _computeMoreCryptosSection(items);
@@ -353,7 +364,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
 
     final section = _selectedSection(
       recents: visibleRecents,
-      stablecoins: stablecoins,
+      stablecoins: stablecoinPills,
       cryptocurrencies: cryptocurrencies,
       moreCryptos: moreCryptos,
       xstocks: xstocks,
@@ -387,9 +398,10 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
             _PickerSection(
               title: S.of(context).picker_section_stablecoins,
               child: PillGrid(
-                items: stablecoins,
+                items: stablecoinPills,
                 selected: section == _SelSection.stablecoins ? selected : null,
                 onTap: onStablecoinTap,
+                onSeeAll: hasMoreStablecoins ? () => widget.onSeeAllStablecoins(stablecoins) : null,
                 symbolResolver: symbolResolver,
               ),
             ),
@@ -404,7 +416,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                       isSelected: section == _SelSection.cryptocurrencies && selected == item,
                       chainPillLabel: _chainPillLabelFor(item),
                       chainBadgePath: _chainBadgePathFor(item),
-                      trailing: _SymbolTrailing(
+                      trailing: SymbolTrailing(
                         currency: item,
                         symbolResolver: symbolResolver,
                       ),
@@ -422,7 +434,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                     CurrencyPickerRow(
                       currency: item,
                       isSelected: section == _SelSection.moreCryptocurrencies && selected == item,
-                      trailing: _SymbolTrailing(
+                      trailing: SymbolTrailing(
                         currency: item,
                         symbolResolver: symbolResolver,
                       ),
@@ -446,7 +458,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                     CurrencyPickerRow(
                       currency: item,
                       isSelected: section == _SelSection.xstocks && selected == item,
-                      trailing: _SymbolTrailing(
+                      trailing: SymbolTrailing(
                         currency: item,
                         symbolResolver: symbolResolver,
                       ),
@@ -474,7 +486,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                       isSelected: section == _SelSection.allAssets && selected == item,
                       chainPillLabel: _chainPillLabelFor(item),
                       chainBadgePath: _chainBadgePathFor(item),
-                      trailing: _SymbolTrailing(
+                      trailing: SymbolTrailing(
                         currency: item,
                         symbolResolver: symbolResolver,
                       ),
@@ -492,7 +504,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
     if (c == CryptoCurrency.btcln) return _shortChainLabel(c);
     if (_isL2NativeEth(c)) return _shortChainLabel(c);
     if (widget.natives.contains(c)) return null;
-    if (cryptoCurrencyOrTokenToWalletType(c) == null) return null;
+    if (c.tag == null && cryptoCurrencyOrTokenToWalletType(c) == null) return null;
     return _shortChainLabel(c);
   }
 
@@ -553,25 +565,6 @@ class _PickerSection extends StatelessWidget {
       ],
     );
   }
-}
-
-class _SymbolTrailing extends StatelessWidget {
-  const _SymbolTrailing({
-    required this.currency,
-    required this.symbolResolver,
-  });
-
-  final CryptoCurrency currency;
-  final String Function(CryptoCurrency) symbolResolver;
-
-  @override
-  Widget build(BuildContext context) => Text(
-      symbolResolver(currency),
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            letterSpacing: -0.07,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-    );
 }
 
 class _SeeAllRow extends StatelessWidget {

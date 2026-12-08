@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
-import "package:cake_wallet/src/widgets/remote_image_cache.dart";
+import "package:cake_wallet/utils/network_image_cache.dart";
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:flutter/material.dart';
 
@@ -76,17 +76,12 @@ class _TokenImageWidgetState extends State<TokenImageWidget> {
     final ImageProvider provider;
     if (url.startsWith('assets/')) {
       provider = AssetImage(url);
-    } else if (RemoteImageCache.isRemote(url)) {
-      final bytes = await RemoteImageCache.load(url).bytesFuture;
-      if (bytes == null) {
+    } else if (url.startsWith('http')) {
+      final file = await NetworkImageCache.instance.getFile(url);
+      if (file == null) {
         return _IconShape.clipOnly;
       }
-
-      if (RemoteImageCache.isSvg(bytes)) {
-        return _IconShape.alreadyCircular;
-      }
-
-      provider = MemoryImage(bytes);
+      provider = FileImage(file);
     } else {
       return _IconShape.clipOnly;
     }

@@ -194,9 +194,13 @@ class ChangeNowExchangeProvider extends LimitsCacheExchangeProvider {
       return addedNetworkCode;
     }
 
-    return currency.tag != null
-        ? _normalizeTag(currency.tag!)
-        : _normalizeTitleToNetwork(currency.title);
+    return switch (currency) {
+      CryptoCurrency.usdtAvax || CryptoCurrency.usdcAvax => "avaxc",
+      _ =>
+        currency.tag != null
+            ? _normalizeTag(currency.tag!)
+            : _normalizeTitleToNetwork(currency.title),
+    };
   }
 
   String _normalizeTitleToNetwork(String title) => switch (title.toUpperCase()) {

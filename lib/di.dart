@@ -112,7 +112,6 @@ import 'package:cake_wallet/src/screens/contact/contact_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/edit_token_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/home_settings_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/pages/cake_features_page.dart';
-import 'package:cake_wallet/src/screens/dev/background_sync_logs_page.dart';
 import 'package:cake_wallet/src/screens/dev/exchange_provider_logs_page.dart';
 import 'package:cake_wallet/src/screens/dev/monero_background_sync.dart';
 import 'package:cake_wallet/src/screens/dev/moneroc_cache_debug.dart';
@@ -188,6 +187,7 @@ import 'package:cake_wallet/store/dashboard/trade_filter_store.dart';
 import 'package:cake_wallet/store/bridge_transfers_store.dart';
 import 'package:cake_wallet/store/dashboard/trades_store.dart';
 import 'package:cake_wallet/store/dashboard/transaction_filter_store.dart';
+import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
 import 'package:cake_wallet/store/seed_settings_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/store/wallet_list_store.dart';
@@ -217,7 +217,6 @@ import "package:cake_wallet/view_model/dashboard/nft_send_view_model.dart";
 import 'package:cake_wallet/view_model/dashboard/nft_view_model.dart';
 import 'package:cake_wallet/view_model/dashboard/receive_option_view_model.dart';
 import 'package:cake_wallet/view_model/dashboard/sign_view_model.dart';
-import 'package:cake_wallet/view_model/dev/background_sync_logs_view_model.dart';
 import 'package:cake_wallet/view_model/dev/exchange_provider_logs_view_model.dart';
 import 'package:cake_wallet/view_model/dev/monero_background_sync.dart';
 import 'package:cake_wallet/view_model/dev/secure_preferences.dart';
@@ -232,10 +231,6 @@ import 'package:cake_wallet/view_model/integrations/deuro_view_model.dart';
 import 'package:cake_wallet/view_model/link_view_model.dart';
 import "package:cake_wallet/view_model/wallet_account_list/account_edit_or_create_view_model.dart";
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
-import 'package:cake_wallet/view_model/wallet_account_list/bitcoin_account_list/bitcoin_account_edit_or_create_view_model.dart';
-import 'package:cake_wallet/view_model/wallet_account_list/bitcoin_account_list/bitcoin_account_list_view_model.dart';
-import 'package:cake_wallet/view_model/wallet_account_list/monero_account_list/monero_account_edit_or_create_view_model.dart';
-import 'package:cake_wallet/view_model/wallet_account_list/monero_account_list/monero_account_list_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/nano_account_list/nano_account_edit_or_create_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/nano_account_list/nano_account_list_view_model.dart';
 import 'package:cake_wallet/view_model/node_list/node_create_or_edit_view_model.dart';
@@ -286,6 +281,7 @@ import 'package:cake_wallet/view_model/wallet_unlock_verifiable_view_model.dart'
 import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
+import "package:cw_core/account_wallet.dart";
 import 'package:cw_core/crypto_currency.dart';
 import "package:cw_core/evm_network.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -383,6 +379,9 @@ Future<void> setup({
   getIt.registerSingleton<TradesStore>(TradesStore(appStore: getIt.get<AppStore>()));
   getIt.registerSingleton<OrdersStore>(
       OrdersStore(ordersSource: _ordersSource, settingsStore: getIt.get<SettingsStore>()));
+  getIt.registerSingleton<TransactionNotesStore>(
+    TransactionNotesStore(transactionDescriptionSource: _transactionDescriptionBox),
+  );
   getIt.registerSingleton<BridgeTransfersStore>(BridgeTransfersStore());
   getIt
       .registerFactory(() => PayjoinTransactionsStore(payjoinSessionSource: _payjoinSessionSource));
@@ -590,10 +589,8 @@ Future<void> setup({
       balanceViewModel: getIt.get<BalanceViewModel>(),
       accountListViewModelFactory: () {
         final wallet = getIt.get<AppStore>().wallet;
-        if (wallet == null) return null;
-        final hasAccounts = wallet.hasAccountsSupport;
-        if (!hasAccounts) return null;
-        return getIt.get<WalletAccountListViewModel>();
+        if (wallet is! AccountWallet || !wallet.hasAccountsSupport) return null;
+        return getIt.get<WalletAccountListViewModel>(param1: wallet);
       },
       appStore: getIt.get<AppStore>(),
       tradesStore: getIt.get<TradesStore>(),
@@ -604,6 +601,7 @@ Future<void> setup({
       settingsStore: settingsStore,
       anonpayTransactionsStore: getIt.get<AnonpayTransactionsStore>(),
       payjoinTransactionsStore: getIt.get<PayjoinTransactionsStore>(),
+      transactionNotesStore: getIt.get<TransactionNotesStore>(),
       sharedPreferences: getIt.get<SharedPreferences>(),
       keyService: getIt.get<KeyService>()));
 
@@ -942,71 +940,12 @@ Future<void> setup({
         'Unexpected wallet type: ${wallet.type} for generate Nano/Banano AccountListViewModel',wallet.type);
   });
 
-  getIt.registerFactory<MoneroAccountListViewModel>(() {
-    final wallet = getIt.get<AppStore>().wallet!;
-    if (wallet.type == WalletType.monero ||
-        wallet.type == WalletType.wownero ||
-        wallet.type == WalletType.haven) {
-      return MoneroAccountListViewModel(wallet);
-    }
-    throw BadWalletTypeException(
-        'Unexpected wallet type: ${wallet.type} for generate Monero AccountListViewModel',wallet.type);
-  });
+  getIt.registerFactoryParam<WalletAccountListViewModel, AccountWallet, void>(
+          (wallet, _) => WalletAccountListViewModel(wallet));
 
-  getIt.registerFactory<BitcoinAccountListViewModel>(() {
-    final wallet = getIt.get<AppStore>().wallet!;
-    if (wallet.type == WalletType.bitcoin) {
-      return BitcoinAccountListViewModel(wallet);
-    }
-    throw Exception(
-        'Unexpected wallet type: ${wallet.type} for generate Bitcoin AccountListViewModel');
-  });
-
-  getIt.registerFactory<WalletAccountListViewModel>(() {
-    final wallet = getIt.get<AppStore>().wallet!;
-
-    switch (wallet.type) {
-      case WalletType.bitcoin:
-        return getIt.get<BitcoinAccountListViewModel>();
-      case WalletType.monero:
-      case WalletType.wownero:
-      case WalletType.haven:
-        return getIt.get<MoneroAccountListViewModel>();
-      default:
-        throw Exception('Unsupported wallet type for WalletAccountListViewModel: ${wallet.type}');
-    }
-  });
-
-  getIt.registerFactoryParam<MoneroAccountEditOrCreateViewModel, AccountListItem?, void>(
-      (AccountListItem? account, _) {
-    final wallet = getIt.get<AppStore>().wallet!;
-
-    if (wallet.type == WalletType.monero) {
-      return MoneroAccountEditOrCreateViewModel(
-        monero!.getAccountList(wallet),
-        null,
-        wallet: wallet,
-        accountListItem: account,
-      );
-    }
-
-    if (wallet.type == WalletType.wownero) {
-      return MoneroAccountEditOrCreateViewModel(
-        null,
-        wownero!.getAccountList(wallet),
-        wallet: wallet,
-        accountListItem: account,
-      );
-    }
-
-    throw StateError("Account creation is unavailable for ${wallet.type}");
-  });
-
-  getIt.registerFactory<BitcoinAccountEditOrCreateViewModel>(
-        () => BitcoinAccountEditOrCreateViewModel(
-      wallet: getIt.get<AppStore>().wallet!,
-    ),
-  );
+  getIt.registerFactoryParam<WalletAccountEditOrCreateViewModel, AccountWallet, AccountListItem?>(
+          (wallet, account) =>
+          WalletAccountEditOrCreateViewModel(wallet, account: account));
 
   getIt.registerFactoryParam<NanoAccountEditOrCreateViewModel, NanoAccount?, void>(
       (NanoAccount? account, _) =>
@@ -1106,28 +1045,18 @@ Future<void> setup({
       getIt.get<AuthService>(), getIt.get<AppStore>().wallet!.isHardwareWallet));
 
 
-  getIt.registerFactory<WalletAccountEditOrCreateViewModel>(() {
-    final wallet = getIt.get<AppStore>().wallet!;
-    switch (wallet.type) {
-      case WalletType.bitcoin:
-        return getIt.get<BitcoinAccountEditOrCreateViewModel>();
-      case WalletType.monero:
-      case WalletType.wownero:
-      case WalletType.haven:
-        return getIt.get<MoneroAccountEditOrCreateViewModel>();
-      default:
-        throw Exception(
-            'Unsupported wallet type for WalletAccountEditOrCreateViewModel: ${wallet.type}');
-    }
-  });
 
   getIt.registerFactoryParam<WalletAccountsPage, DashboardViewModel, void>(
-        (dashboardViewModel, _) => WalletAccountsPage(
-      dashboardViewModel: dashboardViewModel,
-      accountListViewModel:
-      dashboardViewModel.accountListViewModel ?? getIt.get<WalletAccountListViewModel>(),
-      accountEditOrCreateViewModel: getIt.get<WalletAccountEditOrCreateViewModel>(),
-    ),
+        (dashboardViewModel, _) {
+      final wallet = dashboardViewModel.wallet as AccountWallet;
+      return WalletAccountsPage(
+        dashboardViewModel: dashboardViewModel,
+        accountListViewModel: dashboardViewModel.accountListViewModel ??
+            getIt.get<WalletAccountListViewModel>(param1: wallet),
+        accountEditOrCreateViewModel:
+        getIt.get<WalletAccountEditOrCreateViewModel>(param1: wallet),
+      );
+    },
   );
 
   getIt.registerFactory(() => PrivacyPage(getIt.get<PrivacySettingsViewModel>()));
@@ -1659,10 +1588,6 @@ Future<void> setup({
   getIt.registerFactory(() => DevSharedPreferencesPage(getIt.get<DevSharedPreferences>()));
 
   getIt.registerFactory(() => DevSecurePreferencesPage(getIt.get<DevSecurePreferences>()));
-
-  getIt.registerFactory(() => BackgroundSyncLogsViewModel());
-
-  getIt.registerFactory(() => DevBackgroundSyncLogsPage(getIt.get<BackgroundSyncLogsViewModel>()));
 
   getIt.registerFactory(() => SocketHealthLogsViewModel());
 
