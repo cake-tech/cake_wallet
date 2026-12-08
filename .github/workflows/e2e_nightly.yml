@@ -89,7 +89,7 @@ jobs:
                   print(f"::error::invalid android suite: {s}", file=sys.stderr)
                   sys.exit(1)
               low = s.lower()
-              if ".." in low or "//" in low or "/./" in low or low == "tests/shadow/funds.e2e.ts" or low.endswith("/funds.e2e.ts"):
+              if ".." in low or "//" in low or "/./" in low or low in ("tests/shadow/funds.e2e.ts", "tests/shadow/swap-quote.e2e.ts") or low.endswith("/funds.e2e.ts") or low.endswith("/swap-quote.e2e.ts"):
                   print(f"::error::disallowed android suite for nightly qa lane: {s}", file=sys.stderr)
                   sys.exit(1)
               sid = re.sub(r"\.e2e\.ts$", "", os.path.basename(s))
@@ -349,6 +349,7 @@ jobs:
       run_id: ${{ steps.resolve.outputs.run_id }}
       sha: ${{ steps.resolve.outputs.sha }}
       has_app: ${{ steps.resolve.outputs.has_app == 'true' && steps.upload.outcome == 'success' }}
+      lane: ${{ steps.resolve.outputs.lane }}
       buckets: ${{ steps.resolve.outputs.buckets }}
       expected_shards: ${{ steps.resolve.outputs.expected_shards }}
     steps:
@@ -392,7 +393,7 @@ jobs:
                       print(f"::error::invalid ios suite: {s}", file=sys.stderr)
                       sys.exit(1)
                   low = s.lower()
-                  if ".." in low or "//" in low or "/./" in low or low == "tests/shadow/funds.e2e.ts" or low.endswith("/funds.e2e.ts"):
+                  if ".." in low or "//" in low or "/./" in low or low in ("tests/shadow/funds.e2e.ts", "tests/shadow/swap-quote.e2e.ts") or low.endswith("/funds.e2e.ts") or low.endswith("/swap-quote.e2e.ts"):
                       print(f"::error::disallowed ios suite for nightly qa lane: {s}", file=sys.stderr)
                       sys.exit(1)
                   sid = re.sub(r"\.e2e\.ts$", "", os.path.basename(s))
@@ -432,9 +433,12 @@ jobs:
             RUN_ID="$INPUT_BUILD_RUN"
             HAS_APP="true"
           fi
+          IOS_LANE="shadow"
+          if [ "$RUN_NO_FUNDS" = "true" ]; then IOS_LANE="no-funds"; fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "sha=$RESOLVED_SHA" >> "$GITHUB_OUTPUT"
           echo "has_app=$HAS_APP" >> "$GITHUB_OUTPUT"
+          echo "lane=$IOS_LANE" >> "$GITHUB_OUTPUT"
           echo "buckets=$BUCKETS_JSON" >> "$GITHUB_OUTPUT"
           echo "expected_shards=$EXPECTED_JSON" >> "$GITHUB_OUTPUT"
 
@@ -644,7 +648,7 @@ jobs:
             for ((offset=0; offset<3 && start+offset<TOTAL; offset++)); do
               idx=$((start + offset))
               tid="${IDS[$idx]}"
-              u=$(xcrun simctl create "qa-nightly-$tid" "$DEVICE_TYPE" "$RUNTIME")
+              u=$(xcrun simctl create "qa-ios-nightly-$tid" "$DEVICE_TYPE" "$RUNTIME")
               echo "$u" >> "$RUNNER_TEMP/sim-udids.txt"
               WAVE_UDIDS+=("$u")
               WAVE_IDS+=("$tid")
@@ -669,7 +673,7 @@ jobs:
               (
                 CW_IOS_DEVICE="$u" \
                 UDID="$u" \
-                CW_IOS_SESSION="qa-nightly-$tid" \
+                CW_IOS_SESSION="qa-ios-nightly-$tid" \
                 SHADOW_OUT_ROOT=".e2e-task-$tid" \
                 node node_modules/.bin/e2e run "$tfile" --target sim --reporter "list,junit,markdown" --output ".e2e-task-$tid" --shard "$tshard" > "$RUNNER_TEMP/task-$tid.log" 2>&1
               ) &
@@ -854,6 +858,8 @@ jobs:
 
       - name: Fetch workflow jobs
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          IOS_BUCKETS: ${{ needs.resolve-ios.outputs.buckets || '[]' }}
         with:
           script: |
             const fs = require('fs');
@@ -877,6 +883,24 @@ jobs:
               }));
             } catch {}
             fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'jobs.json'), JSON.stringify(jobs));
+            let buckets = [];
+            try {
+              const parsed = JSON.parse(process.env.IOS_BUCKETS || '[]');
+              if (Array.isArray(parsed)) buckets = parsed;
+            } catch {}
+            const iosJobs = [...jobs];
+            for (const b of buckets) {
+              const bName = String(b?.name || '');
+              if (!bName || !Array.isArray(b?.tasks)) continue;
+              const ownerJob = jobs.find((j) => j.name === `e2e ios (${bName})`);
+              if (!ownerJob) continue;
+              for (const t of b.tasks) {
+                const label = String(t?.label || '');
+                if (!label) continue;
+                iosJobs.push({ ...ownerJob, name: `e2e ios (${label})` });
+              }
+            }
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'ios-jobs.json'), JSON.stringify(iosJobs));
 
       - name: Publish GitHub Actions step summary
         env:
@@ -886,6 +910,7 @@ jobs:
           ANDROID_SHA: ${{ needs.resolve-android.outputs.sha || github.sha }}
           ANDROID_EXPECTED: ${{ needs.resolve-android.outputs.expected_shards || '[]' }}
           IOS_READY: ${{ needs.resolve-ios.outputs.has_app == 'true' || needs.build-ios.outputs.built == 'true' }}
+          IOS_LANE: ${{ needs.resolve-ios.outputs.lane || 'no-funds' }}
           IOS_BUILD_RUN: ${{ needs.resolve-ios.outputs.run_id || github.run_id }}
           IOS_SHA: ${{ needs.resolve-ios.outputs.sha || github.sha }}
           IOS_EXPECTED: ${{ needs.resolve-ios.outputs.expected_shards || '[]' }}
@@ -911,11 +936,11 @@ jobs:
           fi
           if [ "$PLATFORMS" != "android" ]; then
             if [ "$IOS_READY" = "true" ]; then
-              PLATFORM=ios LANE=no-funds RUNNER_LABEL=cake-ios-qa \
+              PLATFORM=ios LANE="$IOS_LANE" RUNNER_LABEL=cake-ios-qa \
                 BUILD_RUN_ID="$IOS_BUILD_RUN" HEAD_SHA="$IOS_SHA" \
                 node cake-qa/tools/qa/format-pr-comment.mjs render ios-results \
                   --expected-shards "$IOS_EXPECTED" \
-                  --jobs-json "$RUNNER_TEMP/jobs.json" \
+                  --jobs-json "$RUNNER_TEMP/ios-jobs.json" \
                   --marker "<!-- qa-e2e-nightly-ios -->" \
                   --out "$RUNNER_TEMP/ios-summary.md"
               cat "$RUNNER_TEMP/ios-summary.md" >> "$GITHUB_STEP_SUMMARY"
