@@ -7,6 +7,7 @@ import 'package:cake_wallet/new-ui/widgets/addresses_page/address_info.dart';
 import 'package:cake_wallet/new-ui/widgets/addresses_page/address_label_input.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart';
 import 'package:cake_wallet/new-ui/widgets/long_press_menu/long_press_menu.dart';
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
@@ -335,7 +336,7 @@ class AccountPreviewHeader extends StatelessWidget {
                   decoration:
                       BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHigh),
                 ),
-                Text(dashboardViewModel.balanceViewModel.balances.values.first.availableBalance)
+                MoneyText(dashboardViewModel.balanceViewModel.balances.values.first.raw.available)
               ],
             )
           ],

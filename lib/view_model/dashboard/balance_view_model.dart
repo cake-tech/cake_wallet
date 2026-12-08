@@ -39,13 +39,9 @@ part 'balance_view_model.g.dart';
 class BalanceRecord {
   const BalanceRecord({
     required this.raw,
-    required this.availableBalance,
-    required this.secondAvailableBalance,
     required this.asset,
     required this.secondAsset,
     required this.fiatCurrency,
-    required this.formattedAssetTitle,
-    this.languageCode,
     this.exchangeRate,
   });
 
@@ -55,17 +51,9 @@ class BalanceRecord {
   final CryptoCurrency secondAsset;
   final FiatCurrency? fiatCurrency;
 
-  final String availableBalance;
-  final String secondAvailableBalance;
-  final String formattedAssetTitle;
-  final String? languageCode;
+  Money get secondAvailableBalance => raw.secondAvailable ?? Money.zero(raw.available.currency);
 
-  Money get combinedAvailableBalance =>
-      raw.available + (raw.secondAvailable ?? Money.zero(raw.available.currency));
-
-  String get fiatAvailableBalance => _asBalanceString(fiatAvailableBalanceRaw);
-
-  String get fiatSecondAvailableBalance => _asBalanceString(fiatSecondAvailableBalanceRaw);
+  Money get combinedAvailableBalance => raw.available + secondAvailableBalance;
 
   Money? get fiatAvailableBalanceRaw => exchangeRate?.convert(raw.available);
 
@@ -73,8 +61,7 @@ class BalanceRecord {
 
   Money? get fiatFrozenBalanceRaw => raw.frozen != null ? exchangeRate?.convert(raw.frozen!) : null;
 
-  Money? get fiatSecondAvailableBalanceRaw =>
-      raw.secondAvailable != null ? exchangeRate?.convert(raw.secondAvailable!) : null;
+  Money? get fiatSecondAvailableBalanceRaw => exchangeRate?.convert(secondAvailableBalance);
 
   Money? get fiatSecondAdditionalBalanceRaw =>
       raw.secondUnavailable != null ? exchangeRate?.convert(raw.secondUnavailable!) : null;
@@ -83,14 +70,6 @@ class BalanceRecord {
       ? (fiatAvailableBalanceRaw ?? Money.zero(fiatCurrency!)) +
             (fiatSecondAvailableBalanceRaw ?? Money.zero(fiatCurrency!))
       : null;
-
-  String _asBalanceString(Money? amount) {
-    final doubleAmount = double.tryParse(amount?.toString() ?? "0") ?? 0;
-    if (doubleAmount > 0 && doubleAmount < 0.01) {
-      return "< 0.01".withLocalSeperator(languageCode);
-    }
-    return amount?.toLocalStringWithSymbol(locale: languageCode, withSymbolPrefix: true) ?? "";
-  }
 }
 
 class BalanceViewModel = BalanceViewModelBase with _$BalanceViewModel;
@@ -270,13 +249,9 @@ abstract class BalanceViewModelBase with Store {
       BalanceRecord(
         raw: value,
         exchangeRate: exchangeRate,
-        availableBalance: _getFormattedCryptoAmount(value.available),
-        secondAvailableBalance: _getFormattedCryptoAmount(value.secondAvailable),
         asset: key,
         secondAsset: secondAsset,
         fiatCurrency: isFiatDisabled ? null : settingsStore.fiatCurrency,
-        formattedAssetTitle: _formatterAsset(key),
-        languageCode: settingsStore.languageCode,
       ),
     );
   });
@@ -320,14 +295,6 @@ abstract class BalanceViewModelBase with Store {
         WalletType.decred,
         WalletType.zcash
       ].contains(type);
-
-  String _getFormattedCryptoAmount(Money? amount) {
-    if (amount == null) return "";
-
-    return appStore.amountParsingProxy
-        .asDisplayString(amount)
-        .withLocalSeperator(settingsStore.languageCode);
-  }
 
   @computed
   List<BalanceRecord> get formattedBalances {
@@ -503,15 +470,4 @@ abstract class BalanceViewModelBase with Store {
 
   ExchangeRate _fiatExchangeRate(Currency base, double price) =>
       fiatExchangeRate(base, price, settingsStore.fiatCurrency);
-
-  String _formatterAsset(CryptoCurrency asset) {
-    final assetString = asset.toString();
-    if (wallet.type == WalletType.haven &&
-        asset != CryptoCurrency.xhv &&
-        assetString[0].toUpperCase() == 'X') {
-      return assetString.replaceFirst('X', 'x');
-    }
-
-    return appStore.amountParsingProxy.getCryptoSymbol(asset);
-  }
 }
