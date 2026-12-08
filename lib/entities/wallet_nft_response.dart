@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/nft_asset.dart";
 import "package:cw_core/utils/ipfs_url.dart";
 import "package:cw_core/utils/nft_text.dart";
 
@@ -22,7 +23,7 @@ class WalletNFTsResponseModel {
   }
 }
 
-class NFTAssetModel {
+class NFTAssetModel implements NFTAsset {
   final String? tokenAddress;
   final String? tokenId;
   final String? contractType;
@@ -50,16 +51,44 @@ class NFTAssetModel {
           : null,
     );
   }
+
+  @override
+  String? get identifier {
+    final address = tokenAddress;
+
+    if (address == null || address.isEmpty) {
+      return null;
+    }
+
+    return "$address:${tokenId ?? ""}";
+  }
+
+  @override
+  String? get displayName => normalizedMetadata?.name ?? name;
+
+  @override
+  String? get imageUrl => normalizedMetadata?.imageUrl;
+
+  @override
+  String? get description => normalizedMetadata?.description;
+
+  @override
+  String? get collectionName => name;
+
+  @override
+  List<NFTTrait> get traits => normalizedMetadata?.traits ?? const [];
 }
 
 class NormalizedMetadata {
   final String? name;
   final String? description;
   final String? image;
+  final List<NFTTrait> traits;
   NormalizedMetadata({
     this.name,
     this.description,
     this.image,
+    this.traits = const [],
   });
 
   factory NormalizedMetadata.fromJson(Map<String, dynamic> json) {
@@ -67,6 +96,7 @@ class NormalizedMetadata {
       name: sanitizeNFTText(json["name"] as String?),
       description: sanitizeNFTText(json["description"] as String?),
       image: json["image"] as String?,
+      traits: NFTTrait.listFromJson(json["attributes"] as List<dynamic>?, typeKey: "trait_type"),
     );
   }
 
