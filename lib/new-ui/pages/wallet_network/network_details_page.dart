@@ -225,7 +225,7 @@ class _NetworkDetailsForm extends StatelessWidget {
             ),
           ),
         _NetworkDetailsField(
-          field: NetworkField.name,
+          type: NetworkField.name,
           label: S.of(context).network_name,
           state: state,
           controller: controllers[NetworkField.name]!,
@@ -235,7 +235,7 @@ class _NetworkDetailsForm extends StatelessWidget {
           spacing: 12,
           children: [
             _NetworkDetailsField(
-              field: NetworkField.rpcUrl,
+              type: NetworkField.rpcUrl,
               label: S.of(context).rpc_url,
               state: state,
               controller: controllers[NetworkField.rpcUrl]!,
@@ -248,7 +248,7 @@ class _NetworkDetailsForm extends StatelessWidget {
             ),
             if (state.isFailoverRevealed)
               _NetworkDetailsField(
-                field: NetworkField.failoverUrl,
+                type: NetworkField.failoverUrl,
                 label: S.of(context).failover_url,
                 state: state,
                 controller: controllers[NetworkField.failoverUrl]!,
@@ -265,26 +265,26 @@ class _NetworkDetailsForm extends StatelessWidget {
           ],
         ),
         _NetworkDetailsField(
-          field: NetworkField.chainId,
+          type: NetworkField.chainId,
           label: S.of(context).chain_id,
           state: state,
           controller: controllers[NetworkField.chainId]!,
         ),
         _NetworkDetailsField(
-          field: NetworkField.symbol,
+          type: NetworkField.symbol,
           label: S.of(context).symbol,
           state: state,
           controller: controllers[NetworkField.symbol]!,
         ),
         _NetworkDetailsField(
-          field: NetworkField.explorerUrl,
+          type: NetworkField.explorerUrl,
           label: S.of(context).block_explorer_url,
           state: state,
           controller: controllers[NetworkField.explorerUrl]!,
         ),
         if (isManual)
           _NetworkDetailsField(
-            field: NetworkField.iconUrl,
+            type: NetworkField.iconUrl,
             label: S.of(context).icon_url,
             state: state,
             controller: controllers[NetworkField.iconUrl]!,
@@ -356,7 +356,7 @@ class _IconUrlPreviewState extends State<_IconUrlPreview> {
 
 class _NetworkDetailsField extends StatelessWidget {
   const _NetworkDetailsField({
-    required this.field,
+    required this.type,
     required this.label,
     required this.state,
     required this.controller,
@@ -364,7 +364,7 @@ class _NetworkDetailsField extends StatelessWidget {
     this.leading,
   });
 
-  final NetworkField field;
+  final NetworkField type;
   final String label;
   final NetworkDetailsState state;
   final TextEditingController controller;
@@ -375,15 +375,15 @@ class _NetworkDetailsField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final error = state.errors[field];
-    final isReadOnly = state.isReadOnly(field);
+    final error = state.errors[type];
+    final isReadOnly = state.isReadOnly(type);
     final valueStyle = textTheme.bodyMedium?.copyWith(
       color: isReadOnly ? colors.onSurfaceVariant : colors.onSurface,
       letterSpacing: -0.07,
     );
 
     final input = Container(
-      key: ValueKey("network_details_${field.name}_field_key"),
+      key: ValueKey("network_details_${type.name}_field_key"),
       constraints: const BoxConstraints(minHeight: 48),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
@@ -394,7 +394,7 @@ class _NetworkDetailsField extends StatelessWidget {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
-                state.value(field),
+                state.value(type),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: valueStyle,
@@ -454,7 +454,7 @@ class _NetworkDetailsField extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
               error,
-              key: ValueKey("network_details_${field.name}_error_key"),
+              key: ValueKey("network_details_${type.name}_error_key"),
               style: textTheme.bodySmall?.copyWith(color: colors.error),
             ),
           ),
@@ -463,11 +463,11 @@ class _NetworkDetailsField extends StatelessWidget {
   }
 
   void _onChanged(BuildContext context, String value) {
-    if (field == NetworkField.symbol && value != value.toUpperCase()) {
+    if (type == NetworkField.symbol && value != value.toUpperCase()) {
       controller.value = controller.value.copyWith(text: value.toUpperCase());
     }
 
-    context.read<NetworkDetailsBloc>().add(NetworkFieldChanged(field, controller.text));
+    context.read<NetworkDetailsBloc>().add(NetworkFieldChanged(type, controller.text));
   }
 }
 

@@ -318,7 +318,7 @@ class WalletListBodyState extends State<WalletListBody> {
                                 ),
                                 title: wallet.name,
                                 titleSemanticsLabel:
-                                    '${wallet.name}, ${addedNetwork?.networkName ?? walletTypeToDisplayName(wallet.type)}',
+                                    "${wallet.name}, ${addedNetwork?.networkName ?? walletTypeToDisplayName(wallet.type)}",
                                 isSelected: false,
                                 borderRadius: BorderRadius.all(Radius.circular(18)),
                                 margin: EdgeInsets.only(left: 20, right: 20, bottom: 12),

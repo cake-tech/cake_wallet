@@ -202,6 +202,7 @@ class TransactionService {
           confirmations: 0,
           chainId: _appStore.wallet!.chainId ?? 0,
           contractAddress: selectedToken?.contractAddress,
+          nonce: transaction.evmNonce,
         ));
       }
 

@@ -19,7 +19,7 @@ class ManageEvmNetworksPageRobot extends BaseRobot {
   Finder _networkRow(int chainId) => find.byKey(ValueKey("manage_evm_networks_${chainId}_row_key"));
 
   Finder _networkToggle(int chainId) =>
-      find.byKey(ValueKey("manage_evm_networks_${chainId}_toggle_key"));
+      find.byKey(ValueKey(("manage_evm_networks_toggle", chainId)));
 
   Future<void> search(String query) async {
     final field = find.descendant(
@@ -113,7 +113,7 @@ class ManageEvmNetworksPageRobot extends BaseRobot {
   }
 
   Future<void> openEdit(int chainId) async {
-    final edit = find.byKey(ValueKey("manage_evm_networks_${chainId}_edit_button_key"));
+    final edit = find.byKey(ValueKey(("manage_evm_networks_edit_button", chainId)));
 
     await pumpUntilFound(edit);
 

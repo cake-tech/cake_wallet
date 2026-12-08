@@ -97,7 +97,7 @@ class WalletGroupsDisplayBody extends StatelessWidget {
                                 borderRadius: BorderRadius.all(Radius.circular(16)),
                                 title: wallet.name,
                                 titleSemanticsLabel:
-                                    '${wallet.name}, ${addedNetwork?.networkName ?? walletTypeToDisplayName(wallet.type)}',
+                                    "${wallet.name}, ${addedNetwork?.networkName ?? walletTypeToDisplayName(wallet.type)}",
                                 isSelected:
                                     walletGroupsDisplayViewModel.selectedSingleWallet == wallet,
                                 leadingWidget: CakeImageWidget(

@@ -335,12 +335,12 @@ class _NetworkList extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _MoreButton(
-            key: ValueKey("manage_evm_networks_${network.chainId}_edit_button_key"),
+            key: ValueKey(("manage_evm_networks_edit_button", network.chainId)),
             networkName: network.name,
             onPressed: isToggling ? null : () => onEdit(network),
           ),
           _EnableToggle(
-            key: ValueKey("manage_evm_networks_${network.chainId}_toggle_key"),
+            key: ValueKey(("manage_evm_networks_toggle", network.chainId)),
             network: network,
             isToggling: isToggling,
             onToggle: onToggle,

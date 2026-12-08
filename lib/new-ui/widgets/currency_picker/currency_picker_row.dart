@@ -168,7 +168,7 @@ class _IconWithBadge extends StatelessWidget {
             fallbackName: addedNetwork.networkName,
           )
         : TokenImageWidget(
-            imageUrl: currency.iconPath ?? '',
+            imageUrl: currency.iconPath ?? "",
             size: 28,
             errorWidget: SizedBox(
               width: 28,
