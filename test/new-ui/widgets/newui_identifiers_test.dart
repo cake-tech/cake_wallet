@@ -1,7 +1,10 @@
 import "package:cake_wallet/core/auth_service.dart";
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/pages/settings_page.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/confirm_swiper.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_bottom_buttons.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_amount_input.dart";
@@ -14,6 +17,7 @@ import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mocktail/mocktail.dart";
 
@@ -26,13 +30,24 @@ class _MockAuthService extends Mock implements AuthService {}
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
 
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+      : super(const MoneySettingsState(
+          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+          displayMode: BalanceDisplayMode.displayableBalance,
+        ));
+}
+
 void main() {
   setUpAll(() => S.delegate.load(const Locale("en")));
 
   Widget wrap(Widget child) => MaterialApp(
         localizationsDelegates: localizationDelegates,
         supportedLocales: S.delegate.supportedLocales,
-        home: Scaffold(body: child),
+        home: BlocProvider<MoneySettingsCubit>(
+          create: (_) => _FakeMoneySettingsCubit(),
+          child: Scaffold(body: child),
+        ),
       );
 
   testWidgets("settings rows and top bar carry settings_page ids", (tester) async {
