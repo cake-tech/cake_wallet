@@ -57,8 +57,6 @@ abstract class OutputBase with Store {
 
   Key key;
 
-  bool get useSatoshi => _appStore.amountParsingProxy.useSatoshi(cryptoCurrencyHandler());
-
   @observable
   bool isFiatEntry = false;
 

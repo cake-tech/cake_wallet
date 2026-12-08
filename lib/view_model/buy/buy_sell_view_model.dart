@@ -320,9 +320,6 @@ abstract class BuySellViewModelBase extends WalletChangeListenerViewModel with S
       ? (buySellQuotState as BuySellQuotFailed).errorMessage
       : null;
 
-  @computed
-  bool get useSatoshi => _appStore.amountParsingProxy.useSatoshi(cryptoCurrency);
-
   @action
   void reset() {
     cryptoCurrency = wallet.currency;
