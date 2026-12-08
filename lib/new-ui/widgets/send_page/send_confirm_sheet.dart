@@ -203,7 +203,8 @@ class SendTransactionDetails extends StatelessWidget {
       final amount = (transaction == null)
           ? sumByMoney(
               sendViewModel.outputs,
-              (o) => o.sendAll ? sendViewModel.balance : o.cryptoAmountMoney,
+              // Carries the "All" balance for outputs set to send all.
+              (o) => o.cryptoAmountMoney,
               sendViewModel.selectedCryptoCurrency,
             )
           : transaction.amount;

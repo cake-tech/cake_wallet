@@ -1,5 +1,7 @@
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/screens/receive/widgets/qr_image.dart';
@@ -106,15 +108,16 @@ class _L2SendExternalModalState extends State<L2SendExternalModal> {
                                 child: Row(
                                   spacing: 8,
                                   children: [
-                                    Text(
-                                      output.cryptoAmount,
+                                    MoneyText(
+                                      output.cryptoAmountMoney,
+                                      showSymbol: false,
                                       style: TextStyle(
                                           fontWeight: FontWeight.w500,
                                           fontSize: 16,
                                           color: Theme.of(context).colorScheme.primary),
                                     ),
-                                    Text(
-                                      widget.sendViewModel.currency.title,
+                                    CurrencySymbolText(
+                                      widget.sendViewModel.currency,
                                       style: TextStyle(
                                           fontWeight: FontWeight.w400,
                                           fontSize: 16,

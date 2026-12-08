@@ -39,7 +39,6 @@ abstract class OutputBase with Store {
       : key = UniqueKey(),
         sendAll = false,
         cryptoAmount = '',
-        cryptoFullBalance = '',
         fiatAmount = '',
         address = '',
         note = '',
@@ -76,7 +75,7 @@ abstract class OutputBase with Store {
   String get displayCryptoAmount => _appStore.amountParsingProxy.asDisplayString(cryptoAmountMoney);
 
   @observable
-  String cryptoFullBalance;
+  Money? cryptoFullBalance;
 
   @observable
   String address;
@@ -107,6 +106,8 @@ abstract class OutputBase with Store {
 
   @computed
   Money get cryptoAmountMoney {
+    if (sendAll && cryptoFullBalance != null) return cryptoFullBalance!;
+
     if (cryptoAmount.isEmpty) return Money.zero(cryptoCurrencyHandler());
 
     try {
@@ -254,7 +255,7 @@ abstract class OutputBase with Store {
 
   @action
   void setSendAll(Money fullBalance) {
-    cryptoFullBalance = fullBalance.toString();
+    cryptoFullBalance = fullBalance;
     sendAll = true;
     _updateFiatAmount();
   }
@@ -269,6 +270,7 @@ abstract class OutputBase with Store {
   @action
   void reset() {
     sendAll = false;
+    cryptoFullBalance = null;
     cryptoAmount = '';
     fiatAmount = '';
     address = '';
@@ -314,8 +316,9 @@ abstract class OutputBase with Store {
   @action
   void _updateFiatAmount() {
     try {
-      var cryptoAmount_ =
-          sendAll ? cryptoFullBalance.replaceAll(",", ".") : cryptoAmount.replaceAll(',', '.');
+      final cryptoAmount_ = sendAll && cryptoFullBalance != null
+          ? cryptoFullBalance!.toString()
+          : cryptoAmount.replaceAll(",", ".");
 
       var cryptoCurrency = cryptoCurrencyHandler() == CryptoCurrency.btcln
           ? CryptoCurrency.btc

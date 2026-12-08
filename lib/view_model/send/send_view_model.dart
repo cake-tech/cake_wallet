@@ -295,6 +295,8 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
             // bitcoin!.silentPaymentsMinAmount
             '0.00001'
             : null,
+        amount: () => output.cryptoAmountMoney,
+        maxAmount: () => balance,
       );
 
   Validator<String> get allAmountValidator => AllAmountValidator();
