@@ -559,8 +559,8 @@ class _NewSendPageState extends State<NewSendPage> {
                                                 : widget.sendViewModel.amountValidator(output),
                                             amountController: _amountControllers[_selectedOutput],
                                             currency: output.isFiatEntry
-                                                ? widget.sendViewModel.fiatCurrency.title
-                                                : widget.sendViewModel.selectedCryptoCurrencySymbol,
+                                                ? widget.sendViewModel.fiatCurrency
+                                                : widget.sendViewModel.selectedCryptoCurrency,
                                             currencyIconPath: output.isFiatEntry
                                                 ? ""
                                                 : widget.sendViewModel.selectedCryptoCurrency
@@ -981,9 +981,8 @@ class _NewSendPageState extends State<NewSendPage> {
     final balanceByAsset = <CryptoCurrency, CurrencyPickerBalance>{
       for (final r in widget.sendViewModel.balanceViewModel.formattedBalances)
         r.asset: CurrencyPickerBalance(
-          amount: "${r.availableBalance} ${r.formattedAssetTitle}",
-          fiat: isFiatDisabled ? null : "${r.fiatAvailableBalanceRaw} ${r.fiatCurrency?.symbol}",
-          fiatValue: isFiatDisabled ? null : double.tryParse(r.fiatAvailableBalanceRaw.toString()),
+          amount: r.raw.available,
+          fiatValue: isFiatDisabled ? null : r.fiatAvailableBalanceRaw,
         ),
     };
 
