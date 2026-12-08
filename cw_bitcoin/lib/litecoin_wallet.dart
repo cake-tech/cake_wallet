@@ -432,6 +432,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
             await walletInfo.updateRestoreHeight(resp.mwebUtxosHeight);
             await checkMwebUtxosSpent();
             // update the confirmations for each transaction:
+            final utxosToDelete = <String>{};
             for (final tx in transactionHistory.transactions.values) {
               if (tx.height == null || tx.height == 0) {
                 // update with first confirmation on next block since it hasn't been confirmed yet:
@@ -449,10 +450,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
                   tx.direction == TransactionDirection.outgoing &&
                   tx.unspents != null) {
                 for (var coin in tx.unspents!) {
-                  final utxo = mwebUtxosBox.get(coin.address);
-                  if (utxo != null) {
-                    printV("deleting utxo ${coin.address} @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@");
-                    await mwebUtxosBox.delete(coin.address);
+                  if (mwebUtxosBox.containsKey(coin.address)) {
+                    utxosToDelete.add(coin.address);
                   }
                 }
               }
@@ -461,6 +460,10 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
               tx.isPending = false;
               transactionHistory.addOne(tx);
               confirmationsUpdated = true;
+            }
+            for (final key in utxosToDelete) {
+              printV("deleting utxo $key");
+              await mwebUtxosBox.delete(key);
             }
             if (confirmationsUpdated) {
               await transactionHistory.save();
@@ -695,19 +698,25 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
           return;
         }
 
-        await updateUnspent();
-        await updateBalance();
+        (Object, StackTrace)? refreshFailure;
+        try {
+          await updateUnspent();
+          await updateBalance();
+        } catch (e, s) {
+          refreshFailure = (e, s);
+        }
 
         final mwebAddrs = (walletAddresses as LitecoinWalletAddresses).mwebAddrs;
 
         // don't process utxos with addresses that are not in the mwebAddrs list:
-        if (utxo.address.isNotEmpty && !mwebAddrs.contains(utxo.address)) {
-          return;
+        if (utxo.address.isEmpty || mwebAddrs.contains(utxo.address)) {
+          await mwebUtxosBox.put(utxo.outputId, utxo);
+          await handleIncoming(utxo);
         }
 
-        await mwebUtxosBox.put(utxo.outputId, utxo);
-
-        await handleIncoming(utxo);
+        if (refreshFailure != null) {
+          Error.throwWithStackTrace(refreshFailure.$1, refreshFailure.$2);
+        }
       },
       onError: (error) {
         printV("error in utxo stream: $error");
@@ -746,7 +755,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     if (!mwebEnabled) return;
 
     final pendingOutgoingTransactions = transactionHistory.transactions.values
-        .where((tx) => tx.direction == TransactionDirection.outgoing && tx.isPending);
+        .where((tx) => tx.direction == TransactionDirection.outgoing && tx.isPending)
+        .toList();
 
     // check if any of the pending outgoing transactions are now confirmed:
     bool updatedAny = false;
