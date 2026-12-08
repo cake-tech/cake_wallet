@@ -7,6 +7,7 @@ import "package:cake_wallet/new-ui/widgets/receive_page/receive_bottom_buttons.d
 import "package:cake_wallet/new-ui/widgets/send_page/send_amount_input.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cw_core/balance.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
 import "package:cw_core/wallet_base.dart";
@@ -79,7 +80,7 @@ void main() {
       wrap(
         NewSendAmountInput(
           key: const ValueKey("send_page_amount_input_key"),
-          currency: "XMR",
+          currency: CryptoCurrency.xmr,
           maxDecimals: 12,
           hasPicker: false,
           onPickerClicked: () {},

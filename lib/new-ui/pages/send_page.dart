@@ -584,8 +584,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                             allAmount: widget.sendViewModel.availableBalance,
                                             onAllButtonPressed: () async {
                                               output.setSendAll(
-                                                await widget.sendViewModel.sendingBalance,
-                                              );
+                                                  await widget.sendViewModel.sendingBalance);
                                               await output.calculateEstimatedFee();
                                             },
                                           ),
@@ -625,8 +624,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                                   keyValue: "",
                                                   testId: "send_page_fee_row_key",
                                                   label: S.of(context).fees,
-                                                  subtitle:
-                                                      "~${output.estimatedFee} ${widget.sendViewModel.currencySymbol} (${output.estimatedFeeFiatAmount} ${widget.sendViewModel.fiatCurrency})",
+                                                  subtitle: _feeSubtitle(output),
                                                   // Without fee priorities the row does nothing,
                                                   // so it must not be announced as interactive or
                                                   // show a tappable arrow.
@@ -755,6 +753,33 @@ class _NewSendPageState extends State<NewSendPage> {
           );
         },
       );
+
+  /// The fee and its unit both come from the fee's own [Money], so a sats setting can't label a
+  /// BTC value as sats.
+  String _feeSubtitle(Output output) {
+    final viewModel = widget.sendViewModel;
+    final fee = output.estimatedFee;
+    final feeText = fee.toLocalStringWithSymbol(
+      fractionalDigits: 8,
+      useBaseUnit: viewModel.amountParsingProxy.useSatoshi(fee.currency),
+      locale: viewModel.languageCode,
+    );
+
+    final fiatFee = output.estimatedFeeFiatMoney;
+    if (fiatFee == null) return "~$feeText";
+
+    // ExchangeRate.convert truncates to the fiat decimals, so a sub-cent fee arrives as zero.
+    final isBelowCent = fiatFee.isZero && !fee.isZero;
+    final fiatText = isBelowCent
+        ? "< ${Money.parse("0.01", fiatFee.currency).toLocalStringWithSymbol(trimZeros: false, locale: viewModel.languageCode)}"
+        : fiatFee.toLocalStringWithSymbol(
+            fractionalDigits: fiatFee.currency.decimals,
+            trimZeros: false,
+            locale: viewModel.languageCode,
+          );
+
+    return "~$feeText ($fiatText)";
+  }
 
   void _onFiatSwitchPressed() {
     final output = widget.sendViewModel.outputs[_selectedOutput];

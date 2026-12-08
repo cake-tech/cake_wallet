@@ -2,11 +2,9 @@ import 'dart:math' show min;
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/address_resolver/address_sources.dart';
 import 'package:cake_wallet/core/address_resolver/parsed_address.dart';
-import 'package:cake_wallet/decred/decred.dart';
-import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
-import 'package:cake_wallet/entities/calculate_fiat_amount_raw.dart';
 import 'package:cake_wallet/entities/contact_base.dart';
+import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
@@ -221,23 +219,25 @@ abstract class OutputBase with Store {
   }
 
   @computed
-  String get estimatedFeeFiatAmount {
-    // forces mobx to rebuild the computed value
+  Money? get estimatedFeeFiatMoney {
+    // forces observers to rebuild with the sync status
     final _ = _wallet.syncStatus;
 
+    final currency = (isEVMCompatibleChain(_wallet.type) ||
+                [WalletType.solana, WalletType.tron].contains(_wallet.type)) ||
+            cryptoCurrencyHandler() == CryptoCurrency.btcln
+        ? _wallet.currency
+        : cryptoCurrencyHandler();
+    final price = _fiatConversationStore.prices[currency];
+    if (price == null) {
+      return null;
+    }
+
     try {
-      final currency = (isEVMCompatibleChain(_wallet.type) ||
-                  [WalletType.solana, WalletType.tron].contains(_wallet.type)) ||
-              cryptoCurrencyHandler() == CryptoCurrency.btcln
-          ? _wallet.currency
-          : cryptoCurrencyHandler();
-
-      final cryptoAmount = double.parse(estimatedFee.toString());
-
-      return calculateFiatAmountRaw(
-          price: _fiatConversationStore.prices[currency]!, cryptoAmount: cryptoAmount);
+      return fiatExchangeRate(estimatedFee.currency, price, _settingsStore.fiatCurrency)
+          .convert(estimatedFee);
     } catch (_) {
-      return '0.00';
+      return null;
     }
   }
 
@@ -253,9 +253,8 @@ abstract class OutputBase with Store {
   SettingsStore get _settingsStore => _appStore.settingsStore;
 
   @action
-  void setSendAll(String fullBalance) {
-    cryptoFullBalance =
-        _appStore.amountParsingProxy.getCanonicalCryptoAmount(fullBalance, cryptoCurrencyHandler());
+  void setSendAll(Money fullBalance) {
+    cryptoFullBalance = fullBalance.toString();
     sendAll = true;
     _updateFiatAmount();
   }

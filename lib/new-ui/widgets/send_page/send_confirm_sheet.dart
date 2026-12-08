@@ -8,6 +8,8 @@ import 'package:cake_wallet/entities/contact_record.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/animated_dropdown.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction_details_modal.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import "package:cake_wallet/new-ui/widgets/send_page/generating_transaction_overlay.dart";
@@ -20,8 +22,8 @@ import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/cake_hive.dart';
-import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cw_core/crypto_currency.dart';
+import "package:cw_core/currency.dart";
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -185,78 +187,61 @@ class SendTransactionDetails extends StatelessWidget {
     );
   }
 
-  double sumBy<T>(List<T> list, double Function(T) picker) =>
-      list.map(picker).fold(0.0, (a, b) => a + b);
-
-  Money sumByMoney<T>(List<T> list, Money Function(T) picker, CryptoCurrency currency) =>
+  Money sumByMoney<T>(List<T> list, Money Function(T) picker, Currency currency) =>
       list.map(picker).fold(Money.zero(currency), (a, b) => a + b);
-
-  String sumStr<T>(List<T> list, double Function(T) picker) => sumBy(list, picker).toString();
-
-  String sumWithUnit<T>(List<T> list, double Function(T) picker, String unit, {int? decimals}) {
-    final str = sumStr(list, picker);
-    return "${decimals == null ? str : str.withDecimals(decimals)} $unit";
-  }
 
   Widget _buildOverlaidContent(BuildContext context) => GeneratingTransactionOverlay(
         sendViewModel: sendViewModel,
         child: _buildMainContent(context),
       );
 
-  Widget _buildMainContent(BuildContext context) => Observer(builder: (context) {
+  Widget _buildMainContent(BuildContext context) => Observer(
+    builder: (context) {
       final transaction = sendViewModel.pendingTransaction;
       final additionalCostNotice = sendViewModel.pendingTransactionAdditionalCostNotice;
 
-      final currencySymbol =
-          sendViewModel.amountParsingProxy.getCryptoSymbol(sendViewModel.selectedCryptoCurrency);
-
       final amount = (transaction == null)
-          ? sendViewModel.amountParsingProxy.asDisplayString(sumByMoney(sendViewModel.outputs, (o) {
-              final zero = Money.zero(sendViewModel.selectedCryptoCurrency);
-              if (o.sendAll)
-                return sendViewModel.amountParsingProxy.tryParseCryptoString(
-                        sendViewModel.balance, sendViewModel.selectedCryptoCurrency) ??
-                    zero;
-
-              return o.cryptoAmountMoney;
-            }, sendViewModel.selectedCryptoCurrency))
-          : sendViewModel.amountParsingProxy.asDisplayString(transaction.amount);
+          ? sumByMoney(
+              sendViewModel.outputs,
+              (o) => o.sendAll ? sendViewModel.balance : o.cryptoAmountMoney,
+              sendViewModel.selectedCryptoCurrency,
+            )
+          : transaction.amount;
 
       final fee = (transaction == null)
-          ? sendViewModel.amountParsingProxy.asDisplayString(sumByMoney(
-              sendViewModel.outputs,
-              (o) => o.estimatedFee,
-              sendViewModel.currency,
-            ))
-          : sendViewModel.amountParsingProxy.asDisplayString(transaction.fee);
+          ? sumByMoney(sendViewModel.outputs, (o) => o.estimatedFee, sendViewModel.currency)
+          : transaction.fee;
 
+      // Summed as Money: parsing the display strings broke on "< 0.01" and on a typed "12,5".
+      final fiatCurrency = sendViewModel.fiatCurrency;
       final fiatAmount = (transaction == null)
-          ? sumWithUnit(
-              sendViewModel.outputs,
-              (o) => double.tryParse(o.fiatAmount.replaceAll(",", "")) ?? 0,
-              sendViewModel.fiatCurrency.title,
-              decimals: 2)
-          : sendViewModel.pendingTransactionFiatAmountFormatted;
+          ? sumByMoney(sendViewModel.outputs, (o) => o.fiatAmountMoney, fiatCurrency)
+          : sendViewModel.pendingTransactionFiatAmount;
 
       final fiatFee = (transaction == null)
-          ? sumWithUnit(
+          ? sumByMoney(
               sendViewModel.outputs,
-              (o) => double.tryParse(o.estimatedFeeFiatAmount.replaceAll(",", "")) ?? 0,
-              sendViewModel.fiatCurrency.title,
-              decimals: 2)
-          : sendViewModel.pendingTransactionFeeFiatAmountFormatted;
+              (o) => o.estimatedFeeFiatMoney ?? Money.zero(fiatCurrency),
+              fiatCurrency,
+            )
+          : sendViewModel.pendingTransactionFeeFiatAmount;
 
-      final showAddress = !sendViewModel.outputs.any((e) =>
-          RegExp(AddressValidator.bolt11InvoiceMatcher).hasMatch(e.address.toLowerCase()) ||
-          RegExp(AddressValidator.lnurlMatcher).hasMatch(e.address.toLowerCase()) ||
-          (e.isParsedAddress &&
-              e.parsedAddress.parsedAddressByCurrencyMap[sendViewModel.selectedCryptoCurrency] !=
-                  null &&
-              e.parsedAddress.parsedAddressByCurrencyMap[sendViewModel.selectedCryptoCurrency]!
-                  .isNotEmpty &&
-              RegExp(AddressValidator.lnurlMatcher).hasMatch(e
-                  .parsedAddress.parsedAddressByCurrencyMap[sendViewModel.selectedCryptoCurrency]!
-                  .toLowerCase())));
+      final showAddress = !sendViewModel.outputs.any(
+            (e) =>
+        RegExp(AddressValidator.bolt11InvoiceMatcher).hasMatch(e.address.toLowerCase()) ||
+            RegExp(AddressValidator.lnurlMatcher).hasMatch(e.address.toLowerCase()) ||
+            (e.isParsedAddress &&
+                e.parsedAddress.parsedAddressByCurrencyMap[sendViewModel.selectedCryptoCurrency] !=
+                    null &&
+                e
+                    .parsedAddress
+                    .parsedAddressByCurrencyMap[sendViewModel.selectedCryptoCurrency]!
+                    .isNotEmpty &&
+                RegExp(AddressValidator.lnurlMatcher).hasMatch(
+                  e.parsedAddress.parsedAddressByCurrencyMap[sendViewModel.selectedCryptoCurrency]!
+                      .toLowerCase(),
+                )),
+      );
 
       final outputs = sendViewModel.outputs;
 
@@ -286,32 +271,38 @@ class SendTransactionDetails extends StatelessWidget {
                       spacing: 4,
                       children: [
                         Flexible(
-                          child: Text(
+                          child: MoneyText(
                             amount,
                             style: TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.w400,
-                                color: Theme.of(context).colorScheme.onSurface),
+                              fontSize: 36,
+                              fontWeight: FontWeight.w400,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
                           ),
                         ),
-                        Text(currencySymbol,
-                            style: TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.w400,
-                                color: Theme.of(context).colorScheme.onSurfaceVariant))
+                        CurrencySymbolText(
+                          sendViewModel.selectedCryptoCurrency,
+                          style: TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w400,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
-                    Text(
-                      fiatAmount,
+                    MoneyText.optional(
+                      sendViewModel.isFiatDisabled ? null : fiatAmount,
+                      trimZeros: false,
                       style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w500,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (outputs.length >= 1 &&
+              if (outputs.isNotEmpty &&
                   (outputs.first.extractedAddress.isNotEmpty || outputs.first.address.isNotEmpty) &&
                   showAddress)
                 Column(
@@ -343,33 +334,32 @@ class SendTransactionDetails extends StatelessWidget {
                       )
                     else
                       AnimatedDropdown(
-                          content: Column(
-                            children: outputs
-                                .map(
-                                  (item) => Column(
-                                    children: [
-                                      MultiSendAddressPreview(
-                                        index: outputs.indexOf(item) + 1,
-                                        address: item.isParsedAddress
-                                            ? item.extractedAddress
-                                            : item.address,
-                                        amount:
-                                            "${item.roundedCryptoAmount(8).withLocalSeperator(sendViewModel.languageCode)} ${sendViewModel.currency.title}",
-                                        fiatAmount:
-                                            "${item.fiatAmount.withDecimals(2).withLocalSeperator(sendViewModel.languageCode)} ${sendViewModel.fiatCurrency.title}",
-                                      ),
-                                      if (item != outputs.last)
-                                        Container(
-                                            width: double.infinity,
-                                            height: 1,
-                                            color:
-                                                Theme.of(context).colorScheme.surfaceContainerHigh)
-                                    ],
+                        content: Column(
+                          children: outputs
+                              .map(
+                                (item) => Column(
+                              children: [
+                                MultiSendAddressPreview(
+                                  index: outputs.indexOf(item) + 1,
+                                  address: item.isParsedAddress
+                                      ? item.extractedAddress
+                                      : item.address,
+                                  amount: item.cryptoAmountMoney,
+                                  fiatAmount: item.fiatAmountMoney,
+                                ),
+                                if (item != outputs.last)
+                                  Container(
+                                    width: double.infinity,
+                                    height: 1,
+                                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
                                   ),
-                                )
-                                .toList(),
-                          ),
-                          dropdownText: "${outputs.length} ${S.of(context).addresses}"),
+                              ],
+                            ),
+                          )
+                              .toList(),
+                        ),
+                        dropdownText: "${outputs.length} ${S.of(context).addresses}",
+                      ),
                   ],
                 ),
               if (memos.isNotEmpty)
@@ -424,28 +414,36 @@ class SendTransactionDetails extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(S.of(context).fee,
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w400,
-                                    color: Theme.of(context).colorScheme.onSurface)),
+                            Text(
+                              S.of(context).fee,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w400,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Text(
-                                  "${fee.withLocalSeperator(sendViewModel.languageCode)} ${sendViewModel.currencySymbol}",
+                                MoneyText(
+                                  fee,
                                   style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w400,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w400,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
-                                Text(fiatFee.withLocalSeperator(sendViewModel.languageCode),
-                                    style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w400,
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant))
+                                MoneyText.optional(
+                                  sendViewModel.isFiatDisabled ? null : fiatFee,
+                                  trimZeros: false,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w400,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ],
-                            )
+                            ),
                           ],
                         ),
                       ),
@@ -516,15 +514,8 @@ class SendTransactionDetails extends StatelessWidget {
           ),
         ),
       );
-    });
-
-  String formatAmount(String amount) {
-    try {
-      return amount.withMaxDecimals(8);
-    } catch (e) {
-      return amount;
-    }
-  }
+    },
+  );
 }
 
 class TransactionCommitedScreen extends StatefulWidget {
@@ -686,17 +677,18 @@ class TransactionCommittedScreenActionButton extends StatelessWidget {
 }
 
 class MultiSendAddressPreview extends StatefulWidget {
-  const MultiSendAddressPreview(
-      {super.key,
-      required this.index,
-      required this.address,
-      required this.amount,
-      required this.fiatAmount});
+  const MultiSendAddressPreview({
+    required this.index,
+    required this.address,
+    required this.amount,
+    required this.fiatAmount,
+    super.key,
+  });
 
   final int index;
   final String address;
-  final String amount;
-  final String fiatAmount;
+  final Money amount;
+  final Money? fiatAmount;
 
   @override
   State<MultiSendAddressPreview> createState() => _MultiSendAddressPreviewState();
@@ -756,9 +748,10 @@ class _MultiSendAddressPreviewState extends State<MultiSendAddressPreview> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(widget.amount),
-              Text(
+              MoneyText(widget.amount),
+              MoneyText.optional(
                 widget.fiatAmount,
+                trimZeros: false,
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
               )
             ],
