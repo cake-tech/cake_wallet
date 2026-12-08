@@ -454,7 +454,7 @@ jobs:
 
   build-ios:
     needs: resolve-ios
-    if: needs.resolve-ios.outputs.run_id != '' && needs.resolve-ios.outputs.has_app != 'true'
+    if: needs.resolve-ios.outputs.run_id != '' && needs.resolve-ios.outputs.has_app != 'true' && inputs.ios_build_run == ''
     runs-on: [self-hosted, macOS, ARM64, cake-m5-ultra]
     permissions:
       contents: read
