@@ -20,8 +20,9 @@ import "../../robots/wallet_network_page_robot.dart";
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  integrationTest("A Popular EVM network can be found, enabled and used for a wallet",
-      (tester) async {
+  integrationTest("A Popular EVM network can be found, enabled and used for a wallet", (
+    tester,
+  ) async {
     final appLauncher = AppLauncher(tester);
     final evmNetworkFlows = EvmNetworkFlows(tester);
     final walletFlows = WalletFlows(tester);

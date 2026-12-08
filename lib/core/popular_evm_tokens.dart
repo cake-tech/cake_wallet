@@ -1,14 +1,11 @@
-import "dart:convert";
-
+import "package:cake_wallet/core/coingecko.dart";
 import "package:cake_wallet/core/erc20_token_checks.dart";
 import "package:cake_wallet/entities/preferences_key.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/utils/print_verbose.dart";
-import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
-import "package:flutter/foundation.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 class PopularEvmToken {
@@ -69,8 +66,10 @@ class PopularEvmTokens {
       return;
     }
 
-    final walletContracts =
-        evm!.getERC20Currencies(wallet).map((token) => token.contractAddress.toLowerCase()).toSet();
+    final walletContracts = evm!
+        .getERC20Currencies(wallet)
+        .map((token) => token.contractAddress.toLowerCase())
+        .toSet();
 
     bool hasFailures = false;
     for (final token in pick(chainTokens, wallet.currency.title)) {
@@ -156,12 +155,14 @@ class PopularEvmTokens {
 
   static Future<List<PopularEvmToken>?> _fetchCoinGeckoTokens(int chainId) async {
     try {
-      final platformId = await _fetchCoinGeckoPlatformId(chainId);
+      final platformId = (await CoinGecko.platformFor(chainId))?["id"] as String?;
       if (platformId == null) {
         return [];
       }
 
-      final tokenList = await _getJson(Uri.https("tokens.coingecko.com", "/$platformId/all.json"));
+      final tokenList = await CoinGecko.getJson(
+        Uri.https("tokens.coingecko.com", "/$platformId/all.json"),
+      );
       final tokens = (tokenList as Map<String, dynamic>)["tokens"] as List;
 
       return tokens
@@ -174,27 +175,5 @@ class PopularEvmTokens {
       printV("Fetching CoinGecko tokens for chain $chainId failed: $e");
       return null;
     }
-  }
-
-  static Future<String?> _fetchCoinGeckoPlatformId(int chainId) async {
-    final platforms =
-        await _getJson(Uri.https("api.coingecko.com", "/api/v3/asset_platforms")) as List;
-
-    final platform = platforms
-        .whereType<Map<String, dynamic>>()
-        .where((platform) => platform["chain_identifier"] == chainId)
-        .firstOrNull;
-
-    return platform?["id"] as String?;
-  }
-
-  static Future<Object> _getJson(Uri uri) async {
-    final response =
-        await ProxyWrapper().get(clearnetUri: uri).timeout(const Duration(seconds: 30));
-    if (response.statusCode != 200) {
-      throw Exception("${uri.host} answered ${response.statusCode}");
-    }
-
-    return await compute(jsonDecode, response.body) as Object;
   }
 }

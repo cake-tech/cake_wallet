@@ -63,8 +63,9 @@ class NetworkDetailsBloc extends Bloc<NetworkDetailsEvent, NetworkDetailsState>
     }
 
     if (!network.isManual) {
-      _defaultEntry =
-          _chainListEntries.firstWhereOrNull((entry) => entry.chainId == network.chainId);
+      _defaultEntry = _chainListEntries.firstWhereOrNull(
+        (entry) => entry.chainId == network.chainId,
+      );
     }
 
     final walletCount = await _networkService.walletCount(network.chainId);
@@ -260,8 +261,9 @@ class NetworkDetailsBloc extends Bloc<NetworkDetailsEvent, NetworkDetailsState>
       decimals: original?.decimals ?? 18,
       tag: isChainList ? original!.tag : EvmNetworkService.tagFromName(name, chainId),
       rpcUrl: state.hasWallets ? original!.rpcUrl : state.value(NetworkField.rpcUrl).trim(),
-      failoverUrl:
-          state.hasWallets ? original!.failoverUrl : _valueOrNull(NetworkField.failoverUrl),
+      failoverUrl: state.hasWallets
+          ? original!.failoverUrl
+          : _valueOrNull(NetworkField.failoverUrl),
       explorerUrl: _valueOrNull(NetworkField.explorerUrl),
       iconUrl: isChainList ? original!.iconUrl : _valueOrNull(NetworkField.iconUrl),
       isManual: !isChainList,

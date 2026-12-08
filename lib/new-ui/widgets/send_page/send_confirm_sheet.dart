@@ -159,7 +159,7 @@ class SendTransactionDetails extends StatelessWidget {
                         height: 28,
                         isRoundedSquare: networkIconNative != null,
                         isOutlined: networkIconNative != null,
-                        fallbackName: networkIconNative?.fullName,
+                        fallbackName: networkIconNative?.networkName,
                       )
                     else if (iconPath.toLowerCase().endsWith(".svg"))
                       CakeImageWidget(

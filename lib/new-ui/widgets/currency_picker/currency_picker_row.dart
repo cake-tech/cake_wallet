@@ -165,7 +165,7 @@ class _IconWithBadge extends StatelessWidget {
             height: 28,
             isRoundedSquare: true,
             isOutlined: true,
-            fallbackName: addedNetwork.fullName,
+            fallbackName: addedNetwork.networkName,
           )
         : TokenImageWidget(
             imageUrl: currency.iconPath ?? '',

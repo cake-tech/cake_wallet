@@ -19,46 +19,48 @@ void main() {
   );
 
   WalletInfo walletInfo(WalletType type, {int? chainId}) => WalletInfo.external(
-        id: "${type.name}_$chainId",
-        name: "${type.name}_$chainId",
-        type: type,
-        isRecovery: false,
-        restoreHeight: 0,
-        date: DateTime(2026),
-        dirPath: "",
-        path: "",
-        address: "",
-        chainId: chainId,
-      );
+    id: "${type.name}_$chainId",
+    name: "${type.name}_$chainId",
+    type: type,
+    isRecovery: false,
+    restoreHeight: 0,
+    date: DateTime(2026),
+    dirPath: "",
+    path: "",
+    address: "",
+    chainId: chainId,
+  );
 
   setUp(() => EvmNativeCurrencies.register(addedChainId, addedNative, WalletType.evm));
 
   tearDown(() => EvmNativeCurrencies.unregister(addedChainId));
 
   group("EvmNativeCurrencies", () {
-    test("getChainIdByCryptoCurrency answers from a token's own chain, the table, or not at all",
-        () {
-      expect(getChainIdByCryptoCurrency(addedNative), addedChainId);
+    test(
+      "getChainIdByCryptoCurrency answers from a token's own chain, the table, or not at all",
+      () {
+        expect(getChainIdByCryptoCurrency(addedNative), addedChainId);
 
-      final baseUsdc = Erc20Token(
-        name: "USD Coin",
-        symbol: "USDC",
-        contractAddress: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-        decimal: 6,
-        chainId: 8453,
-      );
-      expect(getChainIdByCryptoCurrency(baseUsdc), 8453);
+        final baseUsdc = Erc20Token(
+          name: "USD Coin",
+          symbol: "USDC",
+          contractAddress: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+          decimal: 6,
+          chainId: 8453,
+        );
+        expect(getChainIdByCryptoCurrency(baseUsdc), 8453);
 
-      final unsavedTemplate = Erc20Token(
-        name: "Tether USD",
-        symbol: "USDT",
-        contractAddress: "0xdac17f958d2ee523a2206206994597c13d831ec7",
-        decimal: 6,
-      );
-      expect(getChainIdByCryptoCurrency(unsavedTemplate), isNull);
+        final unsavedTemplate = Erc20Token(
+          name: "Tether USD",
+          symbol: "USDT",
+          contractAddress: "0xdac17f958d2ee523a2206206994597c13d831ec7",
+          decimal: 6,
+        );
+        expect(getChainIdByCryptoCurrency(unsavedTemplate), isNull);
 
-      expect(getChainIdByCryptoCurrency(CryptoCurrency.avaxc), isNull);
-    });
+        expect(getChainIdByCryptoCurrency(CryptoCurrency.avaxc), isNull);
+      },
+    );
 
     test("an offset raw deserializes to the registered instance only", () {
       expect(
@@ -122,13 +124,13 @@ void main() {
       const secondLongChainId = 1002;
 
       EvmNetwork network(int chainId, String name, String symbol, String tag) => EvmNetwork(
-            chainId: chainId,
-            name: name,
-            symbol: symbol,
-            decimals: 18,
-            tag: tag,
-            rpcUrl: "https://rpc.example",
-          );
+        chainId: chainId,
+        name: name,
+        symbol: symbol,
+        decimals: 18,
+        tag: tag,
+        rpcUrl: "https://rpc.example",
+      );
 
       tearDown(() {
         EvmNativeCurrencies.unregister(lookalikeChainId);
@@ -158,8 +160,12 @@ void main() {
 
       test("two networks with the same tag prefix and symbol stay distinct", () {
         final first = network(firstLongChainId, "Longnetwork One", "LNW", "LONGNETWOR");
-        final second = network(secondLongChainId, "Longnetwork Two", "LNW", "LONGNETWOR")
-            .withUniqueTag([first]);
+        final second = network(
+          secondLongChainId,
+          "Longnetwork Two",
+          "LNW",
+          "LONGNETWOR",
+        ).withUniqueTag([first]);
         final firstCurrency = AddedNetworkCurrency(first.withUniqueTag([second]));
         final secondCurrency = AddedNetworkCurrency(second);
         EvmNativeCurrencies.register(firstLongChainId, firstCurrency, WalletType.evm);
@@ -197,16 +203,16 @@ void main() {
 
   group("chain badges", () {
     AddedNetworkCurrency addedNetwork(String? iconUrl) => AddedNetworkCurrency(
-          EvmNetwork(
-            chainId: addedChainId,
-            name: "XYZ Network",
-            symbol: "XYZ",
-            decimals: 18,
-            tag: "XYZNET",
-            rpcUrl: "https://rpc.example",
-            iconUrl: iconUrl,
-          ),
-        );
+      EvmNetwork(
+        chainId: addedChainId,
+        name: "XYZ Network",
+        symbol: "XYZ",
+        decimals: 18,
+        tag: "XYZNET",
+        rpcUrl: "https://rpc.example",
+        iconUrl: iconUrl,
+      ),
+    );
 
     test("an added network's badge is its own icon, bundled or remote", () {
       const bundled = "assets/new-ui/network_icons/optimism.svg";

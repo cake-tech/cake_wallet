@@ -19,10 +19,8 @@ class NetworkDetailsPage extends StatelessWidget {
   final NetworkDetailsBloc bloc;
 
   @override
-  Widget build(BuildContext context) => BlocProvider<NetworkDetailsBloc>(
-        create: (_) => bloc,
-        child: const _NetworkDetailsBody(),
-      );
+  Widget build(BuildContext context) =>
+      BlocProvider<NetworkDetailsBloc>(create: (_) => bloc, child: const _NetworkDetailsBody());
 }
 
 class _NetworkDetailsBody extends StatefulWidget {
@@ -114,10 +112,12 @@ class _NetworkDetailsBodyState extends State<_NetworkDetailsBody> {
               .added_network_borrowed_ticker_warning(event.networkName, event.symbol),
           leftButtonText: S.of(dialogContext).cancel,
           rightButtonText: S.of(dialogContext).continue_text,
-          alertLeftActionButtonKey:
-              const ValueKey("network_details_borrowed_ticker_cancel_button_key"),
-          alertRightActionButtonKey:
-              const ValueKey("network_details_borrowed_ticker_continue_button_key"),
+          alertLeftActionButtonKey: const ValueKey(
+            "network_details_borrowed_ticker_cancel_button_key",
+          ),
+          alertRightActionButtonKey: const ValueKey(
+            "network_details_borrowed_ticker_continue_button_key",
+          ),
           leftAlertButtonStyle: AlertButtonStyle(
             backgroundColor: colors.primary,
             textColor: colors.onPrimary,
@@ -135,9 +135,9 @@ class _NetworkDetailsBodyState extends State<_NetworkDetailsBody> {
     }
 
     // Dismissing the popup any other way counts as Cancel
-    context
-        .read<NetworkDetailsBloc>()
-        .add(BorrowedTickerConfirmationAnswered(isConfirmed: isConfirmed == true));
+    context.read<NetworkDetailsBloc>().add(
+      BorrowedTickerConfirmationAnswered(isConfirmed: isConfirmed == true),
+    );
   }
 
   Future<void> _confirmDelete() async {
@@ -150,10 +150,9 @@ class _NetworkDetailsBodyState extends State<_NetworkDetailsBody> {
         final colors = Theme.of(dialogContext).colorScheme;
         const nameMarker = "\u0000";
         final parts = S.of(dialogContext).delete_network_warning(nameMarker).split(nameMarker);
-        final bodyStyle = Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-              letterSpacing: -0.07,
-              decoration: TextDecoration.none,
-            );
+        final bodyStyle = Theme.of(
+          dialogContext,
+        ).textTheme.bodyMedium?.copyWith(letterSpacing: -0.07, decoration: TextDecoration.none);
 
         return AlertWithTwoActions(
           alertTitle: S.of(dialogContext).delete_network_warning_title,
@@ -163,7 +162,10 @@ class _NetworkDetailsBodyState extends State<_NetworkDetailsBody> {
               children: [
                 TextSpan(text: parts.first),
                 for (final part in parts.skip(1)) ...[
-                  TextSpan(text: name, style: bodyStyle?.copyWith(color: colors.primary)),
+                  TextSpan(
+                    text: name,
+                    style: bodyStyle?.copyWith(color: colors.primary),
+                  ),
                   TextSpan(text: part),
                 ],
               ],
@@ -201,10 +203,9 @@ class _NetworkDetailsForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final noteStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: colors.onSurfaceVariant,
-          letterSpacing: -0.06,
-        );
+    final noteStyle = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, letterSpacing: -0.06);
     final isManual = state.mode != NetworkDetailsMode.chainList;
     final network = context.read<NetworkDetailsBloc>().network;
 
@@ -344,13 +345,13 @@ class _IconUrlPreviewState extends State<_IconUrlPreview> {
 
   @override
   Widget build(BuildContext context) => CakeImageWidget(
-        imageUrl: _previewUrl,
-        width: 40,
-        height: 40,
-        isRoundedSquare: true,
-        isOutlined: true,
-        fallbackName: widget.name,
-      );
+    imageUrl: _previewUrl,
+    width: 40,
+    height: 40,
+    isRoundedSquare: true,
+    isOutlined: true,
+    fallbackName: widget.name,
+  );
 }
 
 class _NetworkDetailsField extends StatelessWidget {
@@ -442,7 +443,10 @@ class _NetworkDetailsField extends StatelessWidget {
               ? input
               : Row(
                   spacing: 12,
-                  children: [leading!, Expanded(child: input)],
+                  children: [
+                    leading!,
+                    Expanded(child: input),
+                  ],
                 ),
         ),
         if (error != null)
@@ -474,21 +478,21 @@ class _FailoverButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-        key: const ValueKey("network_details_reveal_failover_button_key"),
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        child: Text(
-          S.of(context).failover_url,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: -0.06,
-              ),
-        ),
-      );
+    key: const ValueKey("network_details_reveal_failover_button_key"),
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    child: Text(
+      S.of(context).failover_url,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+        letterSpacing: -0.06,
+      ),
+    ),
+  );
 }
 
 class _Buttons extends StatelessWidget {
@@ -502,10 +506,9 @@ class _Buttons extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final bloc = context.read<NetworkDetailsBloc>();
     final name = bloc.network?.name ?? "";
-    final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.07,
-        );
+    final labelStyle = Theme.of(
+      context,
+    ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.07);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -544,15 +547,18 @@ class _Buttons extends StatelessWidget {
           ),
           if (state.hasUsageCounts && !state.canDelete)
             Text(
-              S.of(context).network_used_cannot_delete(
+              S
+                  .of(context)
+                  .network_used_cannot_delete(
                     name,
                     state.walletCount.toString(),
                     state.contactCount.toString(),
                   ),
               key: const ValueKey("network_details_delete_refused_text_key"),
               textAlign: TextAlign.center,
-              style:
-                  Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
         ],
       ],

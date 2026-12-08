@@ -22,14 +22,24 @@ void main() {
   }
 
   group("popular.json", () {
-    test("parses through the service into the eight Popular networks", () async {
-      final entries = await ChainListService().loadPopularNetworks();
+    test(
+      "parses through the service into the nine Popular networks in their listed order",
+      () async {
+        final entries = await ChainListService().loadPopularNetworks();
 
-      expect(
-        entries.map((entry) => entry.chainId),
-        [10, 999, 5042, 143, 9745, 57073, 196, 25],
-      );
-    });
+        expect(entries.map((entry) => entry.chainId), [
+          10,
+          143,
+          999,
+          43114,
+          5042,
+          9745,
+          57073,
+          196,
+          25,
+        ]);
+      },
+    );
 
     test("has unique chain IDs", () {
       final chainIds = rawEntries.map((entry) => entry["chainId"] as int).toList();

@@ -666,14 +666,14 @@ class _RecentPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (AddedNetworkCurrency.tryWithNetworkIcon(currency) != null)
+            if (AddedNetworkCurrency.tryWithNetworkIcon(currency) case final native?)
               CakeImageWidget(
-                imageUrl: currency.iconPath,
+                imageUrl: native.iconPath,
                 width: 24,
                 height: 24,
                 isRoundedSquare: true,
                 isOutlined: true,
-                fallbackName: currency.fullName,
+                fallbackName: native.networkName,
               )
             else
               TokenImageWidget(

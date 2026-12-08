@@ -17,8 +17,9 @@ import "../../robots/wallet_network_page_robot.dart";
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  integrationTest("A manually added EVM network is validated, can be deleted, disabled and used",
-      (tester) async {
+  integrationTest("A manually added EVM network is validated, can be deleted, disabled and used", (
+    tester,
+  ) async {
     final appLauncher = AppLauncher(tester);
     final evmNetworkFlows = EvmNetworkFlows(tester);
     final pickerRobot = WalletNetworkPageRobot(tester);

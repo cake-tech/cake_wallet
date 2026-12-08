@@ -1,6 +1,11 @@
+import "dart:async";
+
 import "package:cake_wallet/new-ui/pages/wallet_network/wallet_network_page.dart";
+import "package:cake_wallet/new-ui/viewmodels/wallet_network/wallet_network_bloc.dart";
+import "package:cake_wallet/routes.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 
 import "../core/base_robot.dart";
@@ -21,9 +26,9 @@ class WalletNetworkPageRobot extends BaseRobot {
   }
 
   Finder get _scrollable => find.descendant(
-        of: find.byKey(const Key("wallet_network_scrollable_key")),
-        matching: find.byType(Scrollable),
-      );
+    of: find.byKey(const Key("wallet_network_scrollable_key")),
+    matching: find.byType(Scrollable),
+  );
 
   bool hasBuiltinRow(WalletType type) => isKeyPresent("wallet_network_${type.name}_row_key");
 
@@ -70,8 +75,20 @@ class WalletNetworkPageRobot extends BaseRobot {
     await tapByKey(key);
   }
 
+  // Show Networks lives in Display settings, which onboarding cannot reach, so the picker test
+  // opens it on top of the picker and refreshes the picker on the way back like the old row did
   Future<void> openManageBuiltinNetworks() async {
-    await _scrollAndTap("wallet_network_manage_builtin_row_key");
+    final pickerContext = tester.element(find.byType(WalletNetworkPage));
+
+    unawaited(
+      Navigator.of(pickerContext).pushNamed(Routes.manageBuiltinNetworks).then((_) {
+        if (pickerContext.mounted) {
+          pickerContext.read<WalletNetworkBloc>().add(const WalletNetworkRefreshed());
+        }
+      }),
+    );
+
+    await settle(max: const Duration(seconds: 1));
   }
 
   Future<void> openAddEvmNetworks() async {

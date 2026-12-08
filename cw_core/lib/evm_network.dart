@@ -16,24 +16,28 @@ class EvmNetwork {
     this.failoverUrl,
     this.explorerUrl,
     this.iconUrl,
+    this.currencyName,
+    this.currencyIconUrl,
     this.isManual = false,
     this.isEnabled = false,
     this.enabledAt = 0,
   });
 
   EvmNetwork.fromMap(Map<String, Object?> map)
-      : chainId = map["chainId"]! as int,
-        name = map["name"] as String? ?? "",
-        symbol = map["symbol"] as String? ?? "",
-        decimals = (map["decimals"] ?? 18) as int,
-        tag = map["tag"] as String? ?? "",
-        rpcUrl = map["rpcUrl"] as String? ?? "",
-        failoverUrl = map["failoverUrl"] as String?,
-        explorerUrl = map["explorerUrl"] as String?,
-        iconUrl = map["iconUrl"] as String?,
-        isManual = map["isManual"] == 1,
-        isEnabled = map["isEnabled"] == 1,
-        enabledAt = (map["enabledAt"] ?? 0) as int;
+    : chainId = map["chainId"]! as int,
+      name = map["name"] as String? ?? "",
+      symbol = map["symbol"] as String? ?? "",
+      decimals = (map["decimals"] ?? 18) as int,
+      tag = map["tag"] as String? ?? "",
+      rpcUrl = map["rpcUrl"] as String? ?? "",
+      failoverUrl = map["failoverUrl"] as String?,
+      explorerUrl = map["explorerUrl"] as String?,
+      iconUrl = map["iconUrl"] as String?,
+      currencyName = map["currencyName"] as String?,
+      currencyIconUrl = map["currencyIconUrl"] as String?,
+      isManual = map["isManual"] == 1,
+      isEnabled = map["isEnabled"] == 1,
+      enabledAt = (map["enabledAt"] ?? 0) as int;
 
   static String get tableName => "EvmNetwork";
 
@@ -46,6 +50,8 @@ class EvmNetwork {
   final String? failoverUrl;
   final String? explorerUrl;
   final String? iconUrl;
+  final String? currencyName;
+  final String? currencyIconUrl;
   final bool isManual;
   final bool isEnabled;
   final int enabledAt;
@@ -54,38 +60,43 @@ class EvmNetwork {
     String? symbol,
     int? decimals,
     String? tag,
+    String? currencyName,
+    String? currencyIconUrl,
     bool? isEnabled,
     int? enabledAt,
-  }) =>
-      EvmNetwork(
-        chainId: chainId,
-        name: name,
-        symbol: symbol ?? this.symbol,
-        decimals: decimals ?? this.decimals,
-        tag: tag ?? this.tag,
-        rpcUrl: rpcUrl,
-        failoverUrl: failoverUrl,
-        explorerUrl: explorerUrl,
-        iconUrl: iconUrl,
-        isManual: isManual,
-        isEnabled: isEnabled ?? this.isEnabled,
-        enabledAt: enabledAt ?? this.enabledAt,
-      );
+  }) => EvmNetwork(
+    chainId: chainId,
+    name: name,
+    symbol: symbol ?? this.symbol,
+    decimals: decimals ?? this.decimals,
+    tag: tag ?? this.tag,
+    rpcUrl: rpcUrl,
+    failoverUrl: failoverUrl,
+    explorerUrl: explorerUrl,
+    iconUrl: iconUrl,
+    currencyName: currencyName ?? this.currencyName,
+    currencyIconUrl: currencyIconUrl ?? this.currencyIconUrl,
+    isManual: isManual,
+    isEnabled: isEnabled ?? this.isEnabled,
+    enabledAt: enabledAt ?? this.enabledAt,
+  );
 
   EvmNetwork withRpcUrls(String rpcUrl, String? failoverUrl) => EvmNetwork(
-        chainId: chainId,
-        name: name,
-        symbol: symbol,
-        decimals: decimals,
-        tag: tag,
-        rpcUrl: rpcUrl,
-        failoverUrl: failoverUrl,
-        explorerUrl: explorerUrl,
-        iconUrl: iconUrl,
-        isManual: isManual,
-        isEnabled: isEnabled,
-        enabledAt: enabledAt,
-      );
+    chainId: chainId,
+    name: name,
+    symbol: symbol,
+    decimals: decimals,
+    tag: tag,
+    rpcUrl: rpcUrl,
+    failoverUrl: failoverUrl,
+    explorerUrl: explorerUrl,
+    iconUrl: iconUrl,
+    currencyName: currencyName,
+    currencyIconUrl: currencyIconUrl,
+    isManual: isManual,
+    isEnabled: isEnabled,
+    enabledAt: enabledAt,
+  );
 
   EvmNetwork withUniqueTag(
     Iterable<EvmNetwork> savedNetworks, {
@@ -112,19 +123,21 @@ class EvmNetwork {
   }
 
   Map<String, Object?> toMap() => {
-        "chainId": chainId,
-        "name": name,
-        "symbol": symbol,
-        "decimals": decimals,
-        "tag": tag,
-        "rpcUrl": rpcUrl,
-        "failoverUrl": failoverUrl,
-        "explorerUrl": explorerUrl,
-        "iconUrl": iconUrl,
-        "isManual": isManual ? 1 : 0,
-        "isEnabled": isEnabled ? 1 : 0,
-        "enabledAt": enabledAt,
-      };
+    "chainId": chainId,
+    "name": name,
+    "symbol": symbol,
+    "decimals": decimals,
+    "tag": tag,
+    "rpcUrl": rpcUrl,
+    "failoverUrl": failoverUrl,
+    "explorerUrl": explorerUrl,
+    "iconUrl": iconUrl,
+    "currencyName": currencyName,
+    "currencyIconUrl": currencyIconUrl,
+    "isManual": isManual ? 1 : 0,
+    "isEnabled": isEnabled ? 1 : 0,
+    "enabledAt": enabledAt,
+  };
 
   Future<int> save() =>
       db!.insert(tableName, toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
@@ -163,30 +176,34 @@ class EvmNetwork {
   }
 
   Future<int> deleteNodes(DatabaseExecutor executor) => executor.delete(
-        Node.tableName,
-        where: "typeRaw = ? AND chainId = ?",
-        whereArgs: [serializeToInt(WalletType.evm), chainId],
-      );
+    Node.tableName,
+    where: "typeRaw = ? AND chainId = ?",
+    whereArgs: [serializeToInt(WalletType.evm), chainId],
+  );
 
   static Future<void> restoreNodesIfNone(int chainId) => db!.transaction((txn) async {
-        final nodeRows = await txn.query(
-          Node.tableName,
-          where: "typeRaw = ? AND chainId = ?",
-          whereArgs: [serializeToInt(WalletType.evm), chainId],
-          limit: 1,
-        );
-        if (nodeRows.isNotEmpty) {
-          return;
-        }
+    final nodeRows = await txn.query(
+      Node.tableName,
+      where: "typeRaw = ? AND chainId = ?",
+      whereArgs: [serializeToInt(WalletType.evm), chainId],
+      limit: 1,
+    );
+    if (nodeRows.isNotEmpty) {
+      return;
+    }
 
-        final networkRows =
-            await txn.query(tableName, where: "chainId = ?", whereArgs: [chainId], limit: 1);
-        if (networkRows.isEmpty) {
-          return;
-        }
+    final networkRows = await txn.query(
+      tableName,
+      where: "chainId = ?",
+      whereArgs: [chainId],
+      limit: 1,
+    );
+    if (networkRows.isEmpty) {
+      return;
+    }
 
-        await EvmNetwork.fromMap(networkRows.first).replaceNodes(txn);
-      });
+    await EvmNetwork.fromMap(networkRows.first).replaceNodes(txn);
+  });
 
   static Node rpcNode(String url, int chainId, {bool isDefault = false}) {
     final uri = Uri.parse(url);
@@ -213,13 +230,13 @@ class EvmNetwork {
 
 class AddedNetworkCurrency extends CryptoCurrency {
   AddedNetworkCurrency(this.evmNetwork)
-      : super(
-          title: evmNetwork.symbol,
-          tag: evmNetwork.tag,
-          name: "evm${evmNetwork.chainId}",
-          raw: EvmNativeCurrencies.addedNetworkRaw(evmNetwork.chainId),
-          decimals: evmNetwork.decimals,
-        );
+    : super(
+        title: evmNetwork.symbol,
+        tag: evmNetwork.tag,
+        name: "evm${evmNetwork.chainId}",
+        raw: EvmNativeCurrencies.addedNetworkRaw(evmNetwork.chainId),
+        decimals: evmNetwork.decimals,
+      );
 
   static AddedNetworkCurrency? of(CryptoCurrency? currency) =>
       currency is AddedNetworkCurrency ? currency : null;
@@ -236,24 +253,30 @@ class AddedNetworkCurrency extends CryptoCurrency {
 
   int get chainId => evmNetwork.chainId;
 
-  @override
-  String get fullName => evmNetwork.name;
+  String get networkName => evmNetwork.name;
 
-  static final _bundledIconPaths = <String, String>{
+  static final _bundledCurrencies = <String, CryptoCurrency>{
     for (final currency in CryptoCurrency.all.reversed)
-      if (currency.iconPath?.startsWith("assets/") == true)
-        currency.title.toUpperCase(): currency.iconPath!,
+      if (currency.iconPath?.startsWith("assets/") == true) currency.title.toUpperCase(): currency,
   };
 
-  bool get usesNetworkIcon => !_bundledIconPaths.containsKey(evmNetwork.symbol.toUpperCase());
+  static bool hasBundledCurrency(String symbol) =>
+      _bundledCurrencies.containsKey(symbol.toUpperCase());
+
+  CryptoCurrency? get _bundledCurrency => _bundledCurrencies[evmNetwork.symbol.toUpperCase()];
 
   @override
-  String? get iconPath => _bundledIconPaths[evmNetwork.symbol.toUpperCase()] ?? evmNetwork.iconUrl;
+  String get fullName => _bundledCurrency?.fullName ?? evmNetwork.currencyName ?? evmNetwork.symbol;
+
+  bool get usesNetworkIcon => _bundledCurrency == null && evmNetwork.currencyIconUrl == null;
+
+  @override
+  String? get iconPath =>
+      _bundledCurrency?.iconPath ?? evmNetwork.currencyIconUrl ?? evmNetwork.iconUrl;
 
   @override
   String? get chainIconPath => evmNetwork.iconUrl?.isNotEmpty == true ? evmNetwork.iconUrl : null;
 
-  // The symbol and tag can repeat a built-in coin's, so only the chain ID finds this one again
   @override
   String get serialized => "evmnative^$chainId";
 }

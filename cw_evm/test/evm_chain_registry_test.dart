@@ -152,7 +152,10 @@ void main() {
       final renamed = registerAndGetCurrency(network(name: "New Name"));
 
       expect(renamed, same(currency));
-      expect(renamed.fullName, "New Name");
+      expect(
+        renamed,
+        isA<AddedNetworkCurrency>().having((c) => c.networkName, "networkName", "New Name"),
+      );
     });
 
     test("a symbol change keeps the cached currency until it is unregistered", () {

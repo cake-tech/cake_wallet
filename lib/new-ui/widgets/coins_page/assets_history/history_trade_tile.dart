@@ -58,7 +58,7 @@ class HistoryTradeTile extends StatelessWidget {
             height: currencyIconSize,
             isRoundedSquare: isFromNetworkLogo,
             isOutlined: isFromNetworkLogo,
-            fallbackName: isFromNetworkLogo ? fromNetwork?.fullName ?? from!.title : null,
+            fallbackName: isFromNetworkLogo ? fromNetwork?.networkName ?? from!.title : null,
           ),
           Positioned(
             top: currencyIconSize / 2,
@@ -79,7 +79,7 @@ class HistoryTradeTile extends StatelessWidget {
                 height: currencyIconSize,
                 isRoundedSquare: isToNetworkLogo,
                 isOutlined: isToNetworkLogo,
-                fallbackName: isToNetworkLogo ? toNetwork?.fullName ?? to!.title : null,
+                fallbackName: isToNetworkLogo ? toNetwork?.networkName ?? to!.title : null,
               ),
             ),
           ),

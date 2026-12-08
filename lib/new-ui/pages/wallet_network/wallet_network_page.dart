@@ -25,9 +25,9 @@ class WalletNetworkPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocProvider<WalletNetworkBloc>(
-        create: (_) => bloc,
-        child: _WalletNetworkBody(onSelected: onSelected),
-      );
+    create: (_) => bloc,
+    child: _WalletNetworkBody(onSelected: onSelected),
+  );
 }
 
 class _WalletNetworkBody extends StatefulWidget {
@@ -167,17 +167,7 @@ class _NetworkSections extends StatelessWidget {
           ),
           NewListSections(
             isDense: true,
-            sections: {
-              "": [
-                ...builtinRows.map((row) => _listItem(context, row)),
-                ListItemRegularRow(
-                  keyValue: "wallet_network_manage_builtin_row_key",
-                  label: S.of(context).manage_builtin_networks,
-                  foregroundColor: colors.primary,
-                  onTap: () => _openThenRefresh(context, Routes.manageBuiltinNetworks),
-                ),
-              ],
-            },
+            sections: {"": builtinRows.map((row) => _listItem(context, row)).toList()},
           ),
           const SizedBox(height: 24),
         ],
@@ -242,8 +232,9 @@ class _NetworkSections extends StatelessWidget {
   }
 
   Future<void> _openAddNetworks(BuildContext context) async {
-    final shouldContinue =
-        await Navigator.of(context).pushNamed<bool>(Routes.addEvmNetworksDisclaimer);
+    final shouldContinue = await Navigator.of(
+      context,
+    ).pushNamed<bool>(Routes.addEvmNetworksDisclaimer);
     if (shouldContinue == true && context.mounted) {
       await _openThenRefresh(context, Routes.manageEvmNetworks);
     }
@@ -284,27 +275,23 @@ class _HardwareWalletHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const SizedBox(
-        width: 138,
-        height: 75,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              child: CakeImageWidget(
-                imageUrl: "assets/new-ui/hardware_wallet.svg",
-                width: 75,
-                height: 75,
-              ),
-            ),
-            Positioned(
-              left: 63,
-              child: CakeImageWidget(
-                imageUrl: "assets/new-ui/cake_coin.svg",
-                width: 75,
-                height: 75,
-              ),
-            ),
-          ],
+    width: 138,
+    height: 75,
+    child: Stack(
+      children: [
+        Positioned(
+          left: 0,
+          child: CakeImageWidget(
+            imageUrl: "assets/new-ui/hardware_wallet.svg",
+            width: 75,
+            height: 75,
+          ),
         ),
-      );
+        Positioned(
+          left: 63,
+          child: CakeImageWidget(imageUrl: "assets/new-ui/cake_coin.svg", width: 75, height: 75),
+        ),
+      ],
+    ),
+  );
 }

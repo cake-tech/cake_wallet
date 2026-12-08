@@ -398,7 +398,7 @@ class WalletRow extends StatelessWidget {
                         height: 24,
                         isRoundedSquare: true,
                         isOutlined: true,
-                        fallbackName: addedNetwork.fullName,
+                        fallbackName: addedNetwork.networkName,
                       ),
                     Column(
                       mainAxisAlignment: MainAxisAlignment.center,

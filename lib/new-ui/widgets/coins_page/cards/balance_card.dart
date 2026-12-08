@@ -325,7 +325,7 @@ class _CornerSvgIcon extends StatelessWidget {
       height: iconWidth,
       width: iconWidth,
       isRoundedSquare: addedNetwork != null,
-      fallbackName: addedNetwork?.fullName,
+      fallbackName: addedNetwork?.networkName,
       isOutlined: addedNetwork != null,
       colorFilter: design.preColoredIcon
           ? null

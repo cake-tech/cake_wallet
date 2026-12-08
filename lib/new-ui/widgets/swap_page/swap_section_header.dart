@@ -39,7 +39,7 @@ class SwapSectionHeader extends StatelessWidget {
             color: isMonochromeSymbolIcon(networkIconPath) ? colors.primary : null,
             isRoundedSquare: addedNetwork != null,
             isOutlined: addedNetwork != null,
-            fallbackName: addedNetwork?.fullName,
+            fallbackName: addedNetwork?.networkName,
           ),
           const SizedBox(width: 4),
           Text(

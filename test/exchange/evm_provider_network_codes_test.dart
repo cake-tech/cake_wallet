@@ -31,12 +31,12 @@ class _RecordingHttpClient extends Fake implements HttpClient {
 }
 
 CryptoCurrency _addedNative(int chainId, String title) => CryptoCurrency(
-      title: title,
-      tag: "$title-$chainId",
-      name: "evm$chainId",
-      raw: EvmNativeCurrencies.addedNetworkRawOffset + chainId,
-      decimals: 18,
-    );
+  title: title,
+  tag: "$title-$chainId",
+  name: "evm$chainId",
+  raw: EvmNativeCurrencies.addedNetworkRawOffset + chainId,
+  decimals: 18,
+);
 
 void main() {
   // Ink, because ChangeNow lists no Ink network while Swaps.xyz does

@@ -235,7 +235,7 @@ class InfoboxCurrencyRow extends StatelessWidget {
                                   height: iconSize,
                                   isRoundedSquare: true,
                                   isOutlined: true,
-                                  fallbackName: currency.fullName,
+                                  fallbackName: currency.networkName,
                                 ),
                               final currency => TokenImageWidget(
                                   imageUrl: currency.iconPath ?? "",

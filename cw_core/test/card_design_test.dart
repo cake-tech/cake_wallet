@@ -9,27 +9,27 @@ void main() {
   const remoteIcon = "https://icons.llamao.fi/icons/chains/rsz_avalanche.jpg";
 
   AddedNetworkCurrency addedNetwork(String? iconUrl) => AddedNetworkCurrency(
-        EvmNetwork(
-          chainId: 43114,
-          name: "Avalanche C-Chain",
-          symbol: "AVAX",
-          decimals: 18,
-          tag: "AVAX",
-          rpcUrl: "https://rpc.example",
-          iconUrl: iconUrl,
-        ),
-      );
+    EvmNetwork(
+      chainId: 43114,
+      name: "Avalanche C-Chain",
+      symbol: "AVAX",
+      decimals: 18,
+      tag: "AVAX",
+      rpcUrl: "https://rpc.example",
+      iconUrl: iconUrl,
+    ),
+  );
 
   BalanceCardStyleSettings savedCornerIcon(int iconStyleIndex) => BalanceCardStyleSettings(
-        walletInfoId: 1,
-        accountIndex: -1,
-        gradientIndex: 0,
-        useSpecialDesign: false,
-        backgroundImagePath: "",
-        iconStyleIndex: iconStyleIndex,
-        cardOrder: 0,
-        hidden: false,
-      );
+    walletInfoId: 1,
+    accountIndex: -1,
+    gradientIndex: 0,
+    useSpecialDesign: false,
+    backgroundImagePath: "",
+    iconStyleIndex: iconStyleIndex,
+    cardOrder: 0,
+    hidden: false,
+  );
 
   group("CardDesign for an added network", () {
     for (final (label, iconUrl, expectedPath) in [
@@ -85,10 +85,7 @@ void main() {
   });
 
   test("a built-in chain with no saved style keeps its special design", () {
-    expect(
-      CardDesign.fromStyleSettings(null, CryptoCurrency.eth),
-      same(CardDesign.ethSpecial),
-    );
+    expect(CardDesign.fromStyleSettings(null, CryptoCurrency.eth), same(CardDesign.ethSpecial));
   });
 
   test("built-in chains keep their own corner icon and icon styles", () {

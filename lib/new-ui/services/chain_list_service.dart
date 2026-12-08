@@ -25,16 +25,16 @@ class ChainListEntry {
   });
 
   factory ChainListEntry.fromJson(Map<String, dynamic> json) => ChainListEntry(
-        chainId: json["chainId"] as int,
-        name: json["name"] as String,
-        shortName: json["shortName"] as String? ?? "",
-        symbol: json["symbol"] as String,
-        decimals: json["decimals"] as int? ?? 18,
-        rpcUrls: (json["rpc"] as List<dynamic>).map(_tryRpcUrl).whereType<String>().toList(),
-        explorerUrl: json["explorer"] as String?,
-        iconUrl: json["icon"] as String?,
-        tvl: _tryTvl(json["tvl"]),
-      );
+    chainId: json["chainId"] as int,
+    name: json["name"] as String,
+    shortName: json["shortName"] as String? ?? "",
+    symbol: json["symbol"] as String,
+    decimals: json["decimals"] as int? ?? 18,
+    rpcUrls: (json["rpc"] as List<dynamic>).map(_tryRpcUrl).whereType<String>().toList(),
+    explorerUrl: json["explorer"] as String?,
+    iconUrl: json["icon"] as String?,
+    tvl: _tryTvl(json["tvl"]),
+  );
 
   final int chainId;
   final String name;
@@ -51,16 +51,16 @@ class ChainListEntry {
   final double? tvl;
 
   Map<String, dynamic> toJson() => {
-        "chainId": chainId,
-        "name": name,
-        "shortName": shortName,
-        "symbol": symbol,
-        "decimals": decimals,
-        "rpc": rpcUrls,
-        "explorer": explorerUrl,
-        "icon": iconUrl,
-        "tvl": tvl,
-      };
+    "chainId": chainId,
+    "name": name,
+    "shortName": shortName,
+    "symbol": symbol,
+    "decimals": decimals,
+    "rpc": rpcUrls,
+    "explorer": explorerUrl,
+    "icon": iconUrl,
+    "tvl": tvl,
+  };
 }
 
 class ChainListSnapshot {
@@ -99,8 +99,9 @@ class ChainListService {
   }
 
   Future<ChainListSnapshot> fetch() async {
-    final response =
-        await ProxyWrapper().get(clearnetUri: _feedUri).timeout(const Duration(seconds: 30));
+    final response = await ProxyWrapper()
+        .get(clearnetUri: _feedUri)
+        .timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
       throw Exception("ChainList answered ${response.statusCode}");

@@ -130,7 +130,7 @@ class HistoryTile extends StatelessWidget {
                     height: 34,
                     isRoundedSquare: true,
                     isOutlined: true,
-                    fallbackName: networkIconNative.fullName,
+                    fallbackName: networkIconNative.networkName,
                   )
                 : TokenImageWidget(
                     imageUrl: iconAsset?.iconPath ?? "",

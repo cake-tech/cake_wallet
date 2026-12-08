@@ -79,11 +79,12 @@ void main() {
 
   group("WalletNetworkBloc", () {
     test("create, restore and restore from QR list the same rows", () {
-      when(() => settingsStore.hiddenBuiltinNetworks)
-          .thenReturn(ObservableSet.of({WalletType.zano}));
-      when(() => settingsStore.evmNetworks).thenReturn(
-        ObservableMap.of({1: ethereumChain, ink.chainId: ink}),
-      );
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.zano}));
+      when(
+        () => settingsStore.evmNetworks,
+      ).thenReturn(ObservableMap.of({1: ethereumChain, ink.chainId: ink}));
 
       for (final mode in const [
         WalletNetworkCreate(),
@@ -97,11 +98,9 @@ void main() {
           builtinNetworkTypes.where((type) => type != WalletType.zano).toList(),
           reason: mode.runtimeType.toString(),
         );
-        expect(
-          state.addedRows.map((row) => row.network),
-          [const WalletNetwork.added(57073)],
-          reason: mode.runtimeType.toString(),
-        );
+        expect(state.addedRows.map((row) => row.network), [
+          const WalletNetwork.added(57073),
+        ], reason: mode.runtimeType.toString());
       }
     });
 
@@ -119,8 +118,9 @@ void main() {
     });
 
     test("hidden built-in networks are left out", () {
-      when(() => settingsStore.hiddenBuiltinNetworks)
-          .thenReturn(ObservableSet.of({WalletType.tron, WalletType.dogecoin}));
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.tron, WalletType.dogecoin}));
 
       final state = WalletNetworkBloc(const WalletNetworkCreate(), settingsStore).state;
 
@@ -162,18 +162,15 @@ void main() {
         settingsStore,
       ).state;
 
-      expect(
-        getBuiltinTypes(state).toSet(),
-        {
-          WalletType.monero,
-          WalletType.bitcoin,
-          WalletType.litecoin,
-          WalletType.bitcoinCash,
-          WalletType.ethereum,
-          WalletType.polygon,
-          WalletType.zcash,
-        },
-      );
+      expect(getBuiltinTypes(state).toSet(), {
+        WalletType.monero,
+        WalletType.bitcoin,
+        WalletType.litecoin,
+        WalletType.bitcoinCash,
+        WalletType.ethereum,
+        WalletType.polygon,
+        WalletType.zcash,
+      });
       expect(state.addedRows.map((row) => row.network.chainId), [57073]);
     });
 
@@ -192,8 +189,9 @@ void main() {
     });
 
     test("a hidden network stays hidden in hardware mode too", () {
-      when(() => settingsStore.hiddenBuiltinNetworks)
-          .thenReturn(ObservableSet.of({WalletType.bitcoin}));
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.bitcoin}));
 
       final state = WalletNetworkBloc(
         const WalletNetworkHardware(HardwareWalletType.bitbox),
@@ -204,9 +202,9 @@ void main() {
     });
 
     test("search matches the name or the symbol and keeps the rows", () async {
-      when(() => settingsStore.evmNetworks).thenReturn(
-        ObservableMap.of({ink.chainId: ink, manualChain.chainId: manualChain}),
-      );
+      when(
+        () => settingsStore.evmNetworks,
+      ).thenReturn(ObservableMap.of({ink.chainId: ink, manualChain.chainId: manualChain}));
       final bloc = WalletNetworkBloc(const WalletNetworkCreate(), settingsStore);
 
       final byName = bloc.stream.first;

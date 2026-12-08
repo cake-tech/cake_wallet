@@ -217,12 +217,6 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
         await migrateTradeTableToNewSchema(db);
       }
       if (oldVersion <= 16) {
-        // Builds of the EVM networks branch reached version 16 before this trade step existed
-        final tradeColumns = await db.rawQuery("PRAGMA table_info(Trade)");
-        if (!tradeColumns.any((column) => column["name"] == "depositAmount")) {
-          await migrateTradeTableToNewSchema(db);
-        }
-
         await _createEvmNetworkTable(db);
         await _addColumnIfNotExists(
           db,
@@ -681,6 +675,8 @@ CREATE TABLE IF NOT EXISTS EvmNetwork (
   failoverUrl TEXT,
   explorerUrl TEXT,
   iconUrl TEXT,
+  currencyName TEXT,
+  currencyIconUrl TEXT,
   isManual INTEGER NOT NULL DEFAULT 0,
   isEnabled INTEGER NOT NULL DEFAULT 0,
   enabledAt INTEGER NOT NULL DEFAULT 0

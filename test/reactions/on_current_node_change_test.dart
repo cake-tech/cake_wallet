@@ -73,8 +73,11 @@ void main() {
     test("a node change on another added chain does not reconnect the wallet", () async {
       startOnCurrentNodeChangeReaction(appStore);
 
-      evmChainNodes[otherChainId] =
-          Node(uri: "cronos-rpc.example", type: WalletType.evm, chainId: otherChainId);
+      evmChainNodes[otherChainId] = Node(
+        uri: "cronos-rpc.example",
+        type: WalletType.evm,
+        chainId: otherChainId,
+      );
       await Future<void>.delayed(Duration.zero);
 
       verifyNever(() => wallet.connectToNode(node: any(named: "node")));

@@ -98,7 +98,7 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
                               height: 64,
                               isRoundedSquare: true,
                               isOutlined: _networkIconNative != null,
-                              fallbackName: _networkIconNative?.fullName,
+                              fallbackName: _networkIconNative?.networkName,
                             ),
                           const SizedBox(height: 10),
                           Text(

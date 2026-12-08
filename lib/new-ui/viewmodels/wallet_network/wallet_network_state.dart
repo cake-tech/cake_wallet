@@ -35,11 +35,11 @@ class WalletNetworkState {
   final bool hasAddedNetworks;
 
   WalletNetworkState copyWith({String? query}) => WalletNetworkState(
-        query: query ?? this.query,
-        builtinRows: builtinRows,
-        addedRows: addedRows,
-        hasAddedNetworks: hasAddedNetworks,
-      );
+    query: query ?? this.query,
+    builtinRows: builtinRows,
+    addedRows: addedRows,
+    hasAddedNetworks: hasAddedNetworks,
+  );
 
   List<WalletNetworkRow> get visibleBuiltinRows =>
       builtinRows.where((row) => row.matches(query)).toList();

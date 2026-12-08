@@ -35,31 +35,19 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
   ),
   // HyperEVM
   999: EvmNetworkProviderCodes(
-    exchange: {
-      ExchangeProviderDescription.changeNow: "hyperevm",
-    },
-    buy: {
-      ProviderType.robinhood: "HYPEREVM",
-    },
+    exchange: {ExchangeProviderDescription.changeNow: "hyperevm"},
+    buy: {ProviderType.robinhood: "HYPEREVM"},
   ),
   // Arc
-  5042: EvmNetworkProviderCodes(
-    exchange: {
-      ExchangeProviderDescription.changeNow: "arc",
-    },
-  ),
+  5042: EvmNetworkProviderCodes(exchange: {ExchangeProviderDescription.changeNow: "arc"}),
   // Monad
   143: EvmNetworkProviderCodes(
     exchange: {
       ExchangeProviderDescription.changeNow: "mon",
       ExchangeProviderDescription.nearIntents: "monad",
     },
-    nativeTickers: {
-      ExchangeProviderDescription.changeNow: "monad",
-    },
-    buy: {
-      ProviderType.onramper: "monad",
-    },
+    nativeTickers: {ExchangeProviderDescription.changeNow: "monad"},
+    buy: {ProviderType.onramper: "monad"},
   ),
   // Plasma
   9745: EvmNetworkProviderCodes(
@@ -67,23 +55,12 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
       ExchangeProviderDescription.changeNow: "xpl",
       ExchangeProviderDescription.nearIntents: "plasma",
     },
-    buy: {
-      ProviderType.dfx: "Plasma",
-      ProviderType.robinhood: "PLASMA",
-    },
+    buy: {ProviderType.dfx: "Plasma", ProviderType.robinhood: "PLASMA"},
   ),
   // X Layer
-  196: EvmNetworkProviderCodes(
-    exchange: {
-      ExchangeProviderDescription.nearIntents: "xlayer",
-    },
-  ),
+  196: EvmNetworkProviderCodes(exchange: {ExchangeProviderDescription.nearIntents: "xlayer"}),
   // Cronos
-  25: EvmNetworkProviderCodes(
-    exchange: {
-      ExchangeProviderDescription.changeNow: "croevm",
-    },
-  ),
+  25: EvmNetworkProviderCodes(exchange: {ExchangeProviderDescription.changeNow: "croevm"}),
   // Avalanche C-Chain
   43114: EvmNetworkProviderCodes(
     exchange: {
@@ -93,11 +70,7 @@ const Map<int, EvmNetworkProviderCodes> evmNetworkProviderCodes = {
     },
   ),
   // Ink
-  57073: EvmNetworkProviderCodes(
-    buy: {
-      ProviderType.onramper: "ink",
-    },
-  ),
+  57073: EvmNetworkProviderCodes(buy: {ProviderType.onramper: "ink"}),
 };
 
 String? evmExchangeProviderNetworkCode(

@@ -324,7 +324,7 @@ class _SwapAddressSelectionModalRowState extends State<SwapAddressSelectionModal
                           height: 24,
                           isRoundedSquare: addedNetwork != null,
                           isOutlined: addedNetwork != null,
-                          fallbackName: addedNetwork?.fullName,
+                          fallbackName: addedNetwork?.networkName,
                         ),
                         Text(widget.wallet.name)
                       ],

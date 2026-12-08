@@ -6,7 +6,8 @@ class LocalServerOverrides extends HttpOverrides {
   final int port;
 
   @override
-  HttpClient createHttpClient(SecurityContext? context) => super.createHttpClient(context)
-    ..connectionFactory =
-        (uri, proxyHost, proxyPort) => Socket.startConnect(InternetAddress.loopbackIPv4, port);
+  HttpClient createHttpClient(SecurityContext? context) =>
+      super.createHttpClient(context)
+        ..connectionFactory = (uri, proxyHost, proxyPort) =>
+            Socket.startConnect(InternetAddress.loopbackIPv4, port);
 }

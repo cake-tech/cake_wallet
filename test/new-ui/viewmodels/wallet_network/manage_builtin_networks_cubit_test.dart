@@ -20,8 +20,9 @@ void main() {
 
   group("ManageBuiltinNetworksCubit", () {
     test("starts from the stored hidden set and lists every built-in network but evm", () {
-      when(() => settingsStore.hiddenBuiltinNetworks)
-          .thenReturn(ObservableSet.of({WalletType.tron}));
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.tron}));
 
       final cubit = ManageBuiltinNetworksCubit(settingsStore);
 
@@ -33,20 +34,23 @@ void main() {
     });
 
     test("hiding a visible network writes the grown set to the store", () {
-      when(() => settingsStore.hiddenBuiltinNetworks)
-          .thenReturn(ObservableSet.of({WalletType.tron}));
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.tron}));
       final cubit = ManageBuiltinNetworksCubit(settingsStore);
 
       cubit.toggleVisibility(WalletType.solana);
 
       expect(cubit.state.hiddenNetworks, {WalletType.tron, WalletType.solana});
-      verify(() => settingsStore.setHiddenBuiltinNetworks({WalletType.tron, WalletType.solana}))
-          .called(1);
+      verify(
+        () => settingsStore.setHiddenBuiltinNetworks({WalletType.tron, WalletType.solana}),
+      ).called(1);
     });
 
     test("showing a hidden network removes it from the stored set", () {
-      when(() => settingsStore.hiddenBuiltinNetworks)
-          .thenReturn(ObservableSet.of({WalletType.tron, WalletType.zano}));
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.tron, WalletType.zano}));
       final cubit = ManageBuiltinNetworksCubit(settingsStore);
 
       cubit.toggleVisibility(WalletType.zano);
@@ -67,9 +71,9 @@ void main() {
 
     test("hiding the last visible network is refused and nothing is written", () async {
       final lastVisible = builtinNetworkTypes.first;
-      when(() => settingsStore.hiddenBuiltinNetworks).thenReturn(
-        ObservableSet.of(builtinNetworkTypes.where((type) => type != lastVisible)),
-      );
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of(builtinNetworkTypes.where((type) => type != lastVisible)));
       final cubit = ManageBuiltinNetworksCubit(settingsStore);
       final presented = <ManageBuiltinNetworksPresentation>[];
       final subscription = cubit.presentation.listen(presented.add);
@@ -91,9 +95,9 @@ void main() {
     test("with the last visible network left, showing another one is still allowed", () {
       final lastVisible = builtinNetworkTypes.first;
       final hiddenOne = builtinNetworkTypes.last;
-      when(() => settingsStore.hiddenBuiltinNetworks).thenReturn(
-        ObservableSet.of(builtinNetworkTypes.where((type) => type != lastVisible)),
-      );
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of(builtinNetworkTypes.where((type) => type != lastVisible)));
       final cubit = ManageBuiltinNetworksCubit(settingsStore);
 
       cubit.toggleVisibility(hiddenOne);

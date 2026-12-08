@@ -132,7 +132,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                                                     height: 32,
                                                     isRoundedSquare: true,
                                                     isOutlined: _networkIconNative != null,
-                                                    fallbackName: _networkIconNative?.fullName,
+                                                    fallbackName: _networkIconNative?.networkName,
                                                   ),
                                           ),
                                           Text((widget.walletAddressListViewModel.tokenCurrency ??

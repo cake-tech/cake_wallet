@@ -15,20 +15,21 @@ part "manage_evm_networks_state.dart";
 class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetworksState>
     with BlocPresentationMixin<ManageEvmNetworksState, ManageEvmNetworksPresentation> {
   ManageEvmNetworksBloc(this._networkService, this._chainListService, this._settingsStore)
-      : super(
-          const ManageEvmNetworksState(
-            manualNetworks: [],
-            popularNetworks: [],
-            alphabeticalNetworks: [],
-            chainListStatus: ChainListFetching(),
-            query: "",
-            togglingChainIds: {},
-          ),
-        ) {
+    : super(
+        const ManageEvmNetworksState(
+          manualNetworks: [],
+          popularNetworks: [],
+          alphabeticalNetworks: [],
+          chainListStatus: ChainListFetching(),
+          query: "",
+          togglingChainIds: {},
+        ),
+      ) {
     on<_Init>(_init, transformer: restartable());
     on<ChainListRetryRequested>(_onRetry, transformer: droppable());
     on<ManageEvmNetworksSearchChanged>(_onSearchChanged);
     on<NetworkToggleRequested>(_onToggleRequested);
+    on<EnableConfirmationAnswered>(_onEnableConfirmationAnswered);
     on<BorrowedTickerConfirmationAnswered>(_onBorrowedTickerAnswered);
     on<_NetworkToggled>(_onToggle, transformer: sequential());
     on<NetworksChanged>(_onNetworksChanged, transformer: sequential());
@@ -45,10 +46,7 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
   List<EvmNetwork> _chainListNetworks = const [];
   List<EvmNetwork> _savedNetworks = const [];
 
-  Future<void> _init(
-    _Init event,
-    Emitter<ManageEvmNetworksState> emit,
-  ) async {
+  Future<void> _init(_Init event, Emitter<ManageEvmNetworksState> emit) async {
     _popularEntries = {
       for (final entry in await _chainListService.loadPopularNetworks()) entry.chainId: entry,
     };
@@ -90,8 +88,7 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
   void _onSearchChanged(
     ManageEvmNetworksSearchChanged event,
     Emitter<ManageEvmNetworksState> emit,
-  ) =>
-      emit(state.copyWith(query: event.query));
+  ) => emit(state.copyWith(query: event.query));
 
   Future<void> _onNetworksChanged(
     NetworksChanged event,
@@ -101,10 +98,7 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
     emit(_rebuiltState());
   }
 
-  void _onToggleRequested(
-    NetworkToggleRequested event,
-    Emitter<ManageEvmNetworksState> emit,
-  ) {
+  void _onToggleRequested(NetworkToggleRequested event, Emitter<ManageEvmNetworksState> emit) {
     final network = event.network;
     if (state.togglingChainIds.contains(network.chainId)) {
       return;
@@ -112,12 +106,30 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
 
     emit(state.copyWith(togglingChainIds: {...state.togglingChainIds, network.chainId}));
 
-    if (event.shouldEnable && _borrowsKnownTicker(network)) {
+    if (event.shouldEnable) {
+      emitPresentation(EnableConfirmationRequested(network));
+      return;
+    }
+
+    add(_NetworkToggled(network, shouldEnable: false));
+  }
+
+  void _onEnableConfirmationAnswered(
+    EnableConfirmationAnswered event,
+    Emitter<ManageEvmNetworksState> emit,
+  ) {
+    final network = event.network;
+    if (!event.isConfirmed) {
+      emit(state.copyWith(togglingChainIds: {...state.togglingChainIds}..remove(network.chainId)));
+      return;
+    }
+
+    if (_borrowsKnownTicker(network)) {
       emitPresentation(BorrowedTickerConfirmationRequested(network));
       return;
     }
 
-    add(_NetworkToggled(network, shouldEnable: event.shouldEnable));
+    add(_NetworkToggled(network, shouldEnable: true));
   }
 
   void _onBorrowedTickerAnswered(
@@ -177,14 +189,13 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
   ManageEvmNetworksState _rebuiltState({
     ChainListStatus? chainListStatus,
     Set<int>? togglingChainIds,
-  }) =>
-      state.copyWith(
-        manualNetworks: _manualNetworks(),
-        popularNetworks: _popularNetworks(),
-        alphabeticalNetworks: _alphabeticalNetworks(),
-        chainListStatus: chainListStatus,
-        togglingChainIds: togglingChainIds,
-      );
+  }) => state.copyWith(
+    manualNetworks: _manualNetworks(),
+    popularNetworks: _popularNetworks(),
+    alphabeticalNetworks: _alphabeticalNetworks(),
+    chainListStatus: chainListStatus,
+    togglingChainIds: togglingChainIds,
+  );
 
   List<EvmNetwork> _manualNetworks() =>
       _savedNetworks.where((network) => network.isManual).toList();
@@ -217,7 +228,11 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
         if (!network.isManual && !_popularEntries.containsKey(network.chainId)) network,
     ];
 
-    return networks..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return networks..sort(
+      (a, b) => a.isEnabled != b.isEnabled
+          ? (a.isEnabled ? -1 : 1)
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
   }
 
   List<String> _rpcCandidates(EvmNetwork network) {

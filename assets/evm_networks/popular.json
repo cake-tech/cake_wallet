@@ -19,6 +19,25 @@
     "icon": "assets/new-ui/network_icons/optimism.svg"
   },
   {
+    "chainId": 143,
+    "name": "Monad",
+    "shortName": "monad",
+    "symbol": "MON",
+    "decimals": 18,
+    "rpc": [
+      {
+        "url": "https://rpc.monad.xyz",
+        "tracking": null
+      },
+      {
+        "url": "https://rpc-mainnet.monadinfra.com",
+        "tracking": null
+      }
+    ],
+    "explorer": "https://monadvision.com",
+    "icon": "assets/new-ui/network_icons/monad.svg"
+  },
+  {
     "chainId": 999,
     "name": "HyperEVM",
     "shortName": "hyper_evm",
@@ -38,6 +57,25 @@
     "icon": "assets/new-ui/network_icons/hyperliquid.svg"
   },
   {
+    "chainId": 43114,
+    "name": "Avalanche",
+    "shortName": "avax",
+    "symbol": "AVAX",
+    "decimals": 18,
+    "rpc": [
+      {
+        "url": "https://avalanche-c-chain-rpc.publicnode.com",
+        "tracking": "none"
+      },
+      {
+        "url": "https://api.avax.network/ext/bc/C/rpc",
+        "tracking": null
+      }
+    ],
+    "explorer": "https://snowtrace.io",
+    "icon": "assets/new-ui/network_icons/avalanche.svg"
+  },
+  {
     "chainId": 5042,
     "name": "Arc",
     "shortName": "arc",
@@ -55,25 +93,6 @@
     ],
     "explorer": "https://explorer.arc.io/",
     "icon": "assets/new-ui/network_icons/arc.svg"
-  },
-  {
-    "chainId": 143,
-    "name": "Monad",
-    "shortName": "monad",
-    "symbol": "MON",
-    "decimals": 18,
-    "rpc": [
-      {
-        "url": "https://rpc.monad.xyz",
-        "tracking": null
-      },
-      {
-        "url": "https://rpc-mainnet.monadinfra.com",
-        "tracking": null
-      }
-    ],
-    "explorer": "https://monadvision.com",
-    "icon": "assets/new-ui/network_icons/monad.svg"
   },
   {
     "chainId": 9745,

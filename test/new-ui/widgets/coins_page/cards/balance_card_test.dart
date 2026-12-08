@@ -10,16 +10,16 @@ import "package:flutter_test/flutter_test.dart";
 
 void main() {
   AddedNetworkCurrency addedNetwork({required bool isManual}) => AddedNetworkCurrency(
-        EvmNetwork(
-          chainId: 424242,
-          name: "Zebra Chain",
-          symbol: "ZBR",
-          decimals: 18,
-          tag: "ZBR",
-          rpcUrl: "https://rpc.example",
-          isManual: isManual,
-        ),
-      );
+    EvmNetwork(
+      chainId: 424242,
+      name: "Zebra Chain",
+      symbol: "ZBR",
+      decimals: 18,
+      tag: "ZBR",
+      rpcUrl: "https://rpc.example",
+      isManual: isManual,
+    ),
+  );
 
   Future<CakeImageWidget> pumpCornerIcon(WidgetTester tester, CardDesign design) async {
     await tester.pumpWidget(
@@ -38,8 +38,9 @@ void main() {
     );
   }
 
-  testWidgets("an added network without an icon draws its first letter in an outlined square",
-      (tester) async {
+  testWidgets("an added network without an icon draws its first letter in an outlined square", (
+    tester,
+  ) async {
     final network = addedNetwork(isManual: false);
 
     final corner = await pumpCornerIcon(tester, CardDesign.forCurrencyIcon(network));

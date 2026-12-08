@@ -2,11 +2,11 @@ import "package:cake_wallet/core/popular_evm_tokens.dart";
 import "package:flutter_test/flutter_test.dart";
 
 PopularEvmToken _token(String symbol, String address, {int decimals = 18}) => PopularEvmToken(
-      name: "$symbol token",
-      symbol: symbol,
-      contractAddress: address,
-      decimals: decimals,
-    );
+  name: "$symbol token",
+  symbol: symbol,
+  contractAddress: address,
+  decimals: decimals,
+);
 
 List<String> _symbols(List<PopularEvmToken> tokens) => tokens.map((token) => token.symbol).toList();
 
@@ -57,10 +57,7 @@ void main() {
     });
 
     test("an ETH network gets WETH once, not twice", () {
-      final tokens = [
-        _token("WETH", "0x30"),
-        _token("USDC", "0x31", decimals: 6),
-      ];
+      final tokens = [_token("WETH", "0x30"), _token("USDC", "0x31", decimals: 6)];
 
       expect(_symbols(PopularEvmTokens.pick(tokens, "ETH")), ["WETH", "USDC"]);
     });

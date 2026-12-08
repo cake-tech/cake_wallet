@@ -51,48 +51,49 @@ void main() {
   final realEvm = evm;
 
   SessionData session() => SessionData(
-        topic: topic,
-        pairingTopic: "pairing-topic",
-        relay: Relay("irn"),
-        expiry: 0,
-        acknowledged: true,
-        controller: "controller",
-        namespaces: {
-          "eip155": const Namespace(
-            accounts: [
-              "eip155:$opChainId:$walletAddress",
-              "eip155:$ethereumChainId:$walletAddress"
-            ],
-            methods: ["eth_sendTransaction"],
-            events: [],
-          ),
-        },
-        self: const ConnectionMetadata(
-          publicKey: "self",
-          metadata: PairingMetadata(name: "Cake", description: "", url: "", icons: []),
-        ),
-        peer: const ConnectionMetadata(
-          publicKey: "peer",
-          metadata: PairingMetadata(name: "Dapp", description: "", url: "", icons: []),
-        ),
-      );
+    topic: topic,
+    pairingTopic: "pairing-topic",
+    relay: Relay("irn"),
+    expiry: 0,
+    acknowledged: true,
+    controller: "controller",
+    namespaces: {
+      "eip155": const Namespace(
+        accounts: ["eip155:$opChainId:$walletAddress", "eip155:$ethereumChainId:$walletAddress"],
+        methods: ["eth_sendTransaction"],
+        events: [],
+      ),
+    },
+    self: const ConnectionMetadata(
+      publicKey: "self",
+      metadata: PairingMetadata(name: "Cake", description: "", url: "", icons: []),
+    ),
+    peer: const ConnectionMetadata(
+      publicKey: "peer",
+      metadata: PairingMetadata(name: "Dapp", description: "", url: "", icons: []),
+    ),
+  );
 
   SessionRequest sendRequest(String chainId) => SessionRequest(
-        id: 7,
-        topic: topic,
-        method: "eth_sendTransaction",
-        chainId: chainId,
-        params: [
-          {"from": walletAddress, "to": walletAddress, "value": "0x0"},
-        ],
-        verifyContext:
-            const VerifyContext(origin: "", validation: Validation.UNKNOWN, verifyUrl: ""),
-      );
+    id: 7,
+    topic: topic,
+    method: "eth_sendTransaction",
+    chainId: chainId,
+    params: [
+      {"from": walletAddress, "to": walletAddress, "value": "0x0"},
+    ],
+    verifyContext: const VerifyContext(origin: "", validation: Validation.UNKNOWN, verifyUrl: ""),
+  );
 
   Future<JsonRpcError?> respondedError() async {
-    final response = verify(
-      () => walletKit.respondSessionRequest(topic: topic, response: captureAny(named: "response")),
-    ).captured.single as JsonRpcResponse;
+    final response =
+        verify(
+              () => walletKit.respondSessionRequest(
+                topic: topic,
+                response: captureAny(named: "response"),
+              ),
+            ).captured.single
+            as JsonRpcResponse;
     return response.error;
   }
 
@@ -122,9 +123,9 @@ void main() {
 
     when(() => appStore.wallet).thenReturn(wallet);
     when(() => wallet.currency).thenReturn(CryptoCurrency.eth);
-    when(() => keyService.getKeysForChain(wallet)).thenReturn([
-      ChainKeyModel(chains: const [], privateKey: "", publicKey: walletAddress),
-    ]);
+    when(
+      () => keyService.getKeysForChain(wallet),
+    ).thenReturn([ChainKeyModel(chains: const [], privateKey: "", publicKey: walletAddress)]);
     when(() => walletKit.pendingRequests).thenReturn(pendingRequests);
     when(() => walletKit.sessions).thenReturn(sessions);
     when(() => sessions.get(topic)).thenReturn(session());

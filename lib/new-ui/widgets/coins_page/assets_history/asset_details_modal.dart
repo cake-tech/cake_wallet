@@ -92,7 +92,7 @@ class AssetDetailsModal extends StatelessWidget {
                               height: 75,
                               isRoundedSquare: true,
                               isOutlined: true,
-                              fallbackName: networkIconNative.fullName,
+                              fallbackName: networkIconNative.networkName,
                             )
                           else if (iconPath.isNotEmpty)
                             TokenImageWidget(

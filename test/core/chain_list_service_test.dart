@@ -21,19 +21,18 @@ Map<String, dynamic> _feedItem({
   Object? shortName = "ink",
   Object? tvl,
   bool isTestnet = false,
-}) =>
-    {
-      "chainId": chainId,
-      "name": name,
-      "shortName": shortName,
-      "nativeCurrency": nativeCurrency,
-      "rpc": rpc,
-      if (explorers != null) "explorers": explorers,
-      if (chainSlug != null) "chainSlug": chainSlug,
-      if (icon != null) "icon": icon,
-      if (tvl != null) "tvl": tvl,
-      if (isTestnet) "isTestnet": true,
-    };
+}) => {
+  "chainId": chainId,
+  "name": name,
+  "shortName": shortName,
+  "nativeCurrency": nativeCurrency,
+  "rpc": rpc,
+  if (explorers != null) "explorers": explorers,
+  if (chainSlug != null) "chainSlug": chainSlug,
+  if (icon != null) "icon": icon,
+  if (tvl != null) "tvl": tvl,
+  if (isTestnet) "isTestnet": true,
+};
 
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -182,9 +181,7 @@ Future<void> main() async {
 
     test("an emoji at the 32nd character is kept whole, never split into half a pair", () {
       final entries = parseChainListFeed(
-        jsonEncode([
-          _feedItem(chainId: 3004, name: "${"x" * 31}\u{1F680} Mainnet"),
-        ]),
+        jsonEncode([_feedItem(chainId: 3004, name: "${"x" * 31}\u{1F680} Mainnet")]),
       );
 
       expect(entries.single.name, "${"x" * 31}\u{1F680}");
@@ -297,10 +294,7 @@ Future<void> main() async {
 
     test("the first item for a chain ID wins", () {
       final entries = parseChainListFeed(
-        jsonEncode([
-          _feedItem(name: "Ink"),
-          _feedItem(name: "Ink Copy"),
-        ]),
+        jsonEncode([_feedItem(name: "Ink"), _feedItem(name: "Ink Copy")]),
       );
 
       expect(entries.map((entry) => entry.name), ["Ink"]);
@@ -350,10 +344,7 @@ Future<void> main() async {
       final cached = await ChainListService().readCache();
 
       expect(cached, isNotNull);
-      expect(
-        cached!.fetchedAt.millisecondsSinceEpoch,
-        fetched.fetchedAt.millisecondsSinceEpoch,
-      );
+      expect(cached!.fetchedAt.millisecondsSinceEpoch, fetched.fetchedAt.millisecondsSinceEpoch);
       final entry = cached.entries.single;
       expect(entry.rpcUrls, [untrackedRpc, trackedRpc, plainRpc]);
       expect(entry.explorerUrl, "https://explorer.inkonchain.com");
@@ -364,10 +355,7 @@ Future<void> main() async {
     });
 
     test("tvl survives the saved copy, and a network without one reads back as null", () async {
-      feedBody = jsonEncode([
-        _feedItem(chainId: 57073, tvl: 98765.25),
-        _feedItem(chainId: 25),
-      ]);
+      feedBody = jsonEncode([_feedItem(chainId: 57073, tvl: 98765.25), _feedItem(chainId: 25)]);
       await ChainListService().fetch();
 
       final cached = await ChainListService().readCache();
@@ -457,7 +445,17 @@ Future<void> main() async {
       final entries = await ChainListService().loadPopularNetworks();
 
       expect(requestedUrls, isEmpty);
-      expect(entries.map((entry) => entry.chainId), [10, 999, 5042, 143, 9745, 57073, 196, 25]);
+      expect(entries.map((entry) => entry.chainId), [
+        10,
+        143,
+        999,
+        43114,
+        5042,
+        9745,
+        57073,
+        196,
+        25,
+      ]);
       expect(entries.every((entry) => entry.iconUrl!.startsWith("assets/")), isTrue);
       expect(entries.every((entry) => entry.tvl == null), isTrue);
     });

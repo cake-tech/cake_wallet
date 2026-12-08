@@ -29,7 +29,7 @@ class SwapModalHeader extends StatelessWidget {
                 height: 24,
                 isRoundedSquare: fromNetwork != null,
                 isOutlined: fromNetwork != null,
-                fallbackName: fromNetwork?.fullName,
+                fallbackName: fromNetwork?.networkName,
               ),
               Positioned(
                 top: 12,
@@ -40,7 +40,7 @@ class SwapModalHeader extends StatelessWidget {
                   height: 24,
                   isRoundedSquare: toNetwork != null,
                   isOutlined: toNetwork != null,
-                  fallbackName: toNetwork?.fullName,
+                  fallbackName: toNetwork?.networkName,
                 ),
               ),
             ],

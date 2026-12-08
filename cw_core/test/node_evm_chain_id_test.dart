@@ -17,12 +17,12 @@ void main() {
   late List<String> receivedBodies;
 
   Node evmNode(String path, {int? chainId = ownChainId}) => Node(
-        uri: "127.0.0.1:${server.port}",
-        path: path,
-        type: WalletType.evm,
-        chainId: chainId,
-        useSSL: false,
-      );
+    uri: "127.0.0.1:${server.port}",
+    path: path,
+    type: WalletType.evm,
+    chainId: chainId,
+    useSSL: false,
+  );
 
   setUpAll(() => CakeTor.instance = CakeTorDisabled());
 
@@ -88,10 +88,12 @@ void main() {
       expect(await evmNode("/own-chain").requestEvmChainId(), ownChainId);
 
       expect(receivedPaths, ["/own-chain"]);
-      expect(
-        jsonDecode(receivedBodies.single),
-        {"jsonrpc": "2.0", "id": 1, "method": "eth_chainId", "params": <Object>[]},
-      );
+      expect(jsonDecode(receivedBodies.single), {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "eth_chainId",
+        "params": <Object>[],
+      });
     });
 
     test("returns the chain another network's RPC answers with", () async {

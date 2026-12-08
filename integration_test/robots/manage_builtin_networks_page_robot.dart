@@ -1,6 +1,6 @@
 import "package:cake_wallet/new-ui/pages/wallet_network/manage_builtin_networks_page.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
-import "package:cake_wallet/src/widgets/new_list_row/list_item_checkbox_widget.dart";
+import "package:cake_wallet/src/widgets/new_list_row/list_item_toggle_widget.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -36,7 +36,7 @@ class ManageBuiltinNetworksPageRobot extends BaseRobot {
     await settle(max: const Duration(seconds: 1));
   }
 
-  bool isVisible(WalletType type) => tester.widget<ListItemCheckboxWidget>(_networkRow(type)).value;
+  bool isVisible(WalletType type) => tester.widget<ListItemToggleWidget>(_networkRow(type)).value;
 
   Future<void> toggle(WalletType type) async {
     await _scrollIntoView(type);

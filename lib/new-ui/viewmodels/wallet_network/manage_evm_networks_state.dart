@@ -47,15 +47,14 @@ class ManageEvmNetworksState {
     ChainListStatus? chainListStatus,
     String? query,
     Set<int>? togglingChainIds,
-  }) =>
-      ManageEvmNetworksState(
-        manualNetworks: manualNetworks ?? this.manualNetworks,
-        popularNetworks: popularNetworks ?? this.popularNetworks,
-        alphabeticalNetworks: alphabeticalNetworks ?? this.alphabeticalNetworks,
-        chainListStatus: chainListStatus ?? this.chainListStatus,
-        query: query ?? this.query,
-        togglingChainIds: togglingChainIds ?? this.togglingChainIds,
-      );
+  }) => ManageEvmNetworksState(
+    manualNetworks: manualNetworks ?? this.manualNetworks,
+    popularNetworks: popularNetworks ?? this.popularNetworks,
+    alphabeticalNetworks: alphabeticalNetworks ?? this.alphabeticalNetworks,
+    chainListStatus: chainListStatus ?? this.chainListStatus,
+    query: query ?? this.query,
+    togglingChainIds: togglingChainIds ?? this.togglingChainIds,
+  );
 
   List<EvmNetwork> matchingSearch(List<EvmNetwork> networks) {
     final lowered = query.trim().toLowerCase();

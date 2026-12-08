@@ -123,16 +123,17 @@ Future<void> main() async {
     chainListService = _MockChainListService();
     settingsStore = _MockSettingsStore();
 
-    when(() => chainListService.loadPopularNetworks())
-        .thenAnswer((_) async => [inkEntry, cronosEntry]);
+    when(
+      () => chainListService.loadPopularNetworks(),
+    ).thenAnswer((_) async => [inkEntry, cronosEntry]);
     when(() => chainListService.readCache()).thenAnswer(
       (_) async => ChainListSnapshot(entries: [celoCachedEntry], fetchedAt: DateTime(2026, 9)),
     );
     when(() => networkService.walletCount(any())).thenAnswer((_) async => 0);
     when(() => networkService.contactCount(any())).thenReturn(0);
-    when(() => networkService.save(any(), previous: any(named: "previous"))).thenAnswer(
-      (invocation) async => invocation.positionalArguments.first as EvmNetwork,
-    );
+    when(
+      () => networkService.save(any(), previous: any(named: "previous")),
+    ).thenAnswer((invocation) async => invocation.positionalArguments.first as EvmNetwork);
     when(() => settingsStore.evmNetworks).thenReturn(
       ObservableMap.of({
         56: const ChainInfo(
@@ -237,33 +238,35 @@ Future<void> main() async {
       await bloc.close();
     });
 
-    test("with wallets the RPC field shows the wallets' current node and fills the field",
-        () async {
-      when(() => networkService.walletCount(ink.chainId)).thenAnswer((_) async => 1);
-      when(() => settingsStore.evmChainNodes).thenReturn(ObservableMap.of({57073: currentNode}));
-      final bloc = createBloc(ink);
-      final presented = <NetworkDetailsPresentation>[];
-      final subscription = bloc.presentation.listen(presented.add);
+    test(
+      "with wallets the RPC field shows the wallets' current node and fills the field",
+      () async {
+        when(() => networkService.walletCount(ink.chainId)).thenAnswer((_) async => 1);
+        when(() => settingsStore.evmChainNodes).thenReturn(ObservableMap.of({57073: currentNode}));
+        final bloc = createBloc(ink);
+        final presented = <NetworkDetailsPresentation>[];
+        final subscription = bloc.presentation.listen(presented.add);
 
-      final state = await opened(bloc);
-      await Future<void>.delayed(Duration.zero);
+        final state = await opened(bloc);
+        await Future<void>.delayed(Duration.zero);
 
-      expect(state.value(NetworkField.rpcUrl), "https://ink-current-node.example/rpc");
-      expect(presented, [
-        isA<NetworkDetailsFieldsFilled>().having(
-          (p) => p.values[NetworkField.rpcUrl],
-          "rpcUrl",
-          "https://ink-current-node.example/rpc",
-        ),
-      ]);
-      expect(state.isReadOnly(NetworkField.rpcUrl), isTrue);
-      expect(state.isReadOnly(NetworkField.failoverUrl), isTrue);
-      expect(state.isReadOnly(NetworkField.symbol), isTrue);
-      expect(state.isReadOnly(NetworkField.name), isFalse);
+        expect(state.value(NetworkField.rpcUrl), "https://ink-current-node.example/rpc");
+        expect(presented, [
+          isA<NetworkDetailsFieldsFilled>().having(
+            (p) => p.values[NetworkField.rpcUrl],
+            "rpcUrl",
+            "https://ink-current-node.example/rpc",
+          ),
+        ]);
+        expect(state.isReadOnly(NetworkField.rpcUrl), isTrue);
+        expect(state.isReadOnly(NetworkField.failoverUrl), isTrue);
+        expect(state.isReadOnly(NetworkField.symbol), isTrue);
+        expect(state.isReadOnly(NetworkField.name), isFalse);
 
-      await subscription.cancel();
-      await bloc.close();
-    });
+        await subscription.cancel();
+        await bloc.close();
+      },
+    );
 
     test("without wallets the stored RPC shows and nothing is filled", () async {
       when(() => settingsStore.evmChainNodes).thenReturn(ObservableMap.of({57073: currentNode}));
@@ -314,9 +317,11 @@ Future<void> main() async {
       final state = await save(bloc);
 
       expect(state.errors, isEmpty);
-      final saved = verify(
-        () => networkService.save(captureAny(), previous: any(named: "previous")),
-      ).captured.single as EvmNetwork;
+      final saved =
+          verify(
+                () => networkService.save(captureAny(), previous: any(named: "previous")),
+              ).captured.single
+              as EvmNetwork;
       expect(saved.symbol, "mADA");
 
       await bloc.close();
@@ -448,9 +453,11 @@ Future<void> main() async {
 
       await save(bloc);
 
-      final saved = verify(
-        () => networkService.save(captureAny(), previous: any(named: "previous")),
-      ).captured.single as EvmNetwork;
+      final saved =
+          verify(
+                () => networkService.save(captureAny(), previous: any(named: "previous")),
+              ).captured.single
+              as EvmNetwork;
       expect(saved.chainId, 888353);
 
       await bloc.close();
@@ -563,9 +570,11 @@ Future<void> main() async {
       final state = await save(bloc);
 
       expect(state.errors, isEmpty);
-      final saved = verify(
-        () => networkService.save(captureAny(), previous: any(named: "previous")),
-      ).captured.single as EvmNetwork;
+      final saved =
+          verify(
+                () => networkService.save(captureAny(), previous: any(named: "previous")),
+              ).captured.single
+              as EvmNetwork;
       expect(saved.symbol, ink.symbol);
       expect(saved.rpcUrl, ink.rpcUrl);
 
@@ -574,36 +583,38 @@ Future<void> main() async {
   });
 
   group("save", () {
-    test("a manual add saves the trimmed form as a manual network with a tag from its name",
-        () async {
-      final bloc = await filledManualAdd();
-      await change(bloc, NetworkField.name, "  Fresh Chain  ");
-      await change(bloc, NetworkField.explorerUrl, " https://fresh-explorer.example ");
-      final presented = <NetworkDetailsPresentation>[];
-      final subscription = bloc.presentation.listen(presented.add);
+    test(
+      "a manual add saves the trimmed form as a manual network with a tag from its name",
+      () async {
+        final bloc = await filledManualAdd();
+        await change(bloc, NetworkField.name, "  Fresh Chain  ");
+        await change(bloc, NetworkField.explorerUrl, " https://fresh-explorer.example ");
+        final presented = <NetworkDetailsPresentation>[];
+        final subscription = bloc.presentation.listen(presented.add);
 
-      await save(bloc);
-      await Future<void>.delayed(Duration.zero);
+        await save(bloc);
+        await Future<void>.delayed(Duration.zero);
 
-      final saved = verify(
-        () => networkService.save(captureAny(), previous: null),
-      ).captured.single as EvmNetwork;
-      expect(saved.chainId, 888001);
-      expect(saved.name, "Fresh Chain");
-      expect(saved.symbol, "FRSH");
-      expect(saved.decimals, 18);
-      expect(saved.tag, "FRESHCHAIN");
-      expect(saved.rpcUrl, "https://fresh-rpc.example");
-      expect(saved.failoverUrl, isNull);
-      expect(saved.explorerUrl, "https://fresh-explorer.example");
-      expect(saved.iconUrl, isNull);
-      expect(saved.isManual, isTrue);
-      expect(saved.isEnabled, isTrue);
-      expect(presented, [isA<NetworkDetailsSaved>()]);
+        final saved =
+            verify(() => networkService.save(captureAny(), previous: null)).captured.single
+                as EvmNetwork;
+        expect(saved.chainId, 888001);
+        expect(saved.name, "Fresh Chain");
+        expect(saved.symbol, "FRSH");
+        expect(saved.decimals, 18);
+        expect(saved.tag, "FRESHCHAIN");
+        expect(saved.rpcUrl, "https://fresh-rpc.example");
+        expect(saved.failoverUrl, isNull);
+        expect(saved.explorerUrl, "https://fresh-explorer.example");
+        expect(saved.iconUrl, isNull);
+        expect(saved.isManual, isTrue);
+        expect(saved.isEnabled, isTrue);
+        expect(presented, [isA<NetworkDetailsSaved>()]);
 
-      await subscription.cancel();
-      await bloc.close();
-    });
+        await subscription.cancel();
+        await bloc.close();
+      },
+    );
 
     test("a ChainList edit keeps the row's tag, icon, decimals and enabled state", () async {
       // Ink turned off with 8 decimals, values the ?? fallbacks would never give
@@ -650,9 +661,11 @@ Future<void> main() async {
 
       await save(bloc);
 
-      final saved = verify(
-        () => networkService.save(captureAny(), previous: any(named: "previous")),
-      ).captured.single as EvmNetwork;
+      final saved =
+          verify(
+                () => networkService.save(captureAny(), previous: any(named: "previous")),
+              ).captured.single
+              as EvmNetwork;
       expect(saved.rpcUrl, "https://ink-stored.example");
       expect(saved.failoverUrl, "https://ink-stored-failover.example");
 
@@ -665,9 +678,11 @@ Future<void> main() async {
 
       await save(bloc);
 
-      final saved = verify(
-        () => networkService.save(captureAny(), previous: any(named: "previous")),
-      ).captured.single as EvmNetwork;
+      final saved =
+          verify(
+                () => networkService.save(captureAny(), previous: any(named: "previous")),
+              ).captured.single
+              as EvmNetwork;
       expect(saved.decimals, 6);
 
       await bloc.close();
@@ -707,8 +722,9 @@ Future<void> main() async {
     test("an RPC that does not answer gets the no-answer message on its field", () async {
       final bloc = await filledManualAdd();
       await change(bloc, NetworkField.failoverUrl, "https://fresh-failover.example");
-      when(() => networkService.save(any(), previous: any(named: "previous")))
-          .thenThrow(const RpcNoAnswerException("https://fresh-rpc.example"));
+      when(
+        () => networkService.save(any(), previous: any(named: "previous")),
+      ).thenThrow(const RpcNoAnswerException("https://fresh-rpc.example"));
 
       final state = await save(bloc);
 
@@ -720,8 +736,9 @@ Future<void> main() async {
 
     test("any other failure is presented and nothing is marked saved", () async {
       final bloc = await filledManualAdd();
-      when(() => networkService.save(any(), previous: any(named: "previous")))
-          .thenThrow(StateError("disk full"));
+      when(
+        () => networkService.save(any(), previous: any(named: "previous")),
+      ).thenThrow(StateError("disk full"));
       final presented = <NetworkDetailsPresentation>[];
       final subscription = bloc.presentation.listen(presented.add);
 
@@ -741,8 +758,9 @@ Future<void> main() async {
     test("saving shows progress and a second tap while saving is dropped", () async {
       final bloc = await filledManualAdd();
       final saving = Completer<EvmNetwork>();
-      when(() => networkService.save(any(), previous: any(named: "previous")))
-          .thenAnswer((_) => saving.future);
+      when(
+        () => networkService.save(any(), previous: any(named: "previous")),
+      ).thenAnswer((_) => saving.future);
 
       final started = bloc.stream.first;
       bloc.add(const NetworkSaveRequested());
@@ -803,8 +821,9 @@ Future<void> main() async {
       await settled;
       await Future<void>.delayed(Duration.zero);
 
-      final saved = verify(() => networkService.save(captureAny(), previous: null)).captured.single
-          as EvmNetwork;
+      final saved =
+          verify(() => networkService.save(captureAny(), previous: null)).captured.single
+              as EvmNetwork;
       expect(saved.symbol, "BTC");
       expect(presented.last, isA<NetworkDetailsSaved>());
 
@@ -893,8 +912,9 @@ Future<void> main() async {
     });
 
     test("a chain ID change the service refuses puts the saved one back and locks it", () async {
-      when(() => networkService.save(any(), previous: any(named: "previous")))
-          .thenThrow(const NetworkInUseException(walletCount: 0, contactCount: 2));
+      when(
+        () => networkService.save(any(), previous: any(named: "previous")),
+      ).thenThrow(const NetworkInUseException(walletCount: 0, contactCount: 2));
       final bloc = createBloc(devnet);
       await opened(bloc);
       await change(bloc, NetworkField.chainId, "888002");
@@ -908,8 +928,11 @@ Future<void> main() async {
       expect(state.contactCount, 2);
       expect(state.isReadOnly(NetworkField.chainId), isTrue);
       expect(presented, [
-        isA<NetworkDetailsFieldsFilled>()
-            .having((p) => p.values[NetworkField.chainId], "chainId", "777001"),
+        isA<NetworkDetailsFieldsFilled>().having(
+          (p) => p.values[NetworkField.chainId],
+          "chainId",
+          "777001",
+        ),
       ]);
 
       await subscription.cancel();
@@ -1039,8 +1062,9 @@ Future<void> main() async {
     });
 
     test("a refusal from the service shows the fresh counts and does not pop", () async {
-      when(() => networkService.delete(any()))
-          .thenThrow(const NetworkInUseException(walletCount: 1, contactCount: 3));
+      when(
+        () => networkService.delete(any()),
+      ).thenThrow(const NetworkInUseException(walletCount: 1, contactCount: 3));
       final bloc = createBloc(devnet);
       await opened(bloc);
       final presented = <NetworkDetailsPresentation>[];

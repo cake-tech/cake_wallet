@@ -30,16 +30,13 @@ void main() {
     test("keeps the first two candidates that answer and stops there", () async {
       answering = {"https://second.example", "https://fourth.example", "https://fifth.example"};
 
-      final result = await EvmNetworkService.firstAnsweringRpcs(
-        [
-          deadRpc,
-          "https://second.example",
-          otherChainRpc,
-          "https://fourth.example",
-          "https://fifth.example",
-        ],
-        check,
-      );
+      final result = await EvmNetworkService.firstAnsweringRpcs([
+        deadRpc,
+        "https://second.example",
+        otherChainRpc,
+        "https://fourth.example",
+        "https://fifth.example",
+      ], check);
 
       expect(result, ["https://second.example", "https://fourth.example"]);
       expect(checked, [deadRpc, "https://second.example", otherChainRpc, "https://fourth.example"]);
@@ -49,16 +46,13 @@ void main() {
       answering = {"https://fifth.example"};
 
       await expectLater(
-        EvmNetworkService.firstAnsweringRpcs(
-          [
-            deadRpc,
-            "https://second-dead.example",
-            "https://third-dead.example",
-            "https://fourth-dead.example",
-            "https://fifth.example",
-          ],
-          check,
-        ),
+        EvmNetworkService.firstAnsweringRpcs([
+          deadRpc,
+          "https://second-dead.example",
+          "https://third-dead.example",
+          "https://fourth-dead.example",
+          "https://fifth.example",
+        ], check),
         throwsA(isA<RpcNoAnswerException>()),
       );
       expect(checked, hasLength(4));
@@ -68,10 +62,11 @@ void main() {
     test("one answering candidate is kept alone, with no failover", () async {
       answering = {"https://third.example"};
 
-      final result = await EvmNetworkService.firstAnsweringRpcs(
-        [deadRpc, otherChainRpc, "https://third.example"],
-        check,
-      );
+      final result = await EvmNetworkService.firstAnsweringRpcs([
+        deadRpc,
+        otherChainRpc,
+        "https://third.example",
+      ], check);
 
       expect(result, ["https://third.example"]);
     });

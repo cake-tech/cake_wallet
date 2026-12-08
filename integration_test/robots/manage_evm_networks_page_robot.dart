@@ -50,8 +50,10 @@ class ManageEvmNetworksPageRobot extends BaseRobot {
 
   /// Null while the toggle shows its spinner
   bool? isEnabled(int chainId) {
-    final toggle =
-        find.descendant(of: _networkToggle(chainId), matching: find.byType(StandardSwitch));
+    final toggle = find.descendant(
+      of: _networkToggle(chainId),
+      matching: find.byType(StandardSwitch),
+    );
 
     if (!tester.any(toggle)) {
       return null;

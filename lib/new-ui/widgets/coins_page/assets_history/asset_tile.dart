@@ -53,7 +53,7 @@ class AssetTile extends StatelessWidget {
             height: 36,
             isRoundedSquare: true,
             isOutlined: true,
-            fallbackName: networkIconNative.fullName,
+            fallbackName: networkIconNative.networkName,
           )
         : null;
 

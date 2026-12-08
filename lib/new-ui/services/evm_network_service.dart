@@ -1,3 +1,4 @@
+import "package:cake_wallet/core/coingecko.dart";
 import "package:cake_wallet/entities/contact.dart";
 import "package:cake_wallet/entities/preferences_key.dart";
 import "package:cake_wallet/evm/evm.dart";
@@ -40,17 +41,22 @@ class NetworkInUseException implements Exception {
 }
 
 class EvmNetworkService {
-  EvmNetworkService(this._settingsStore, this._sharedPreferences, this._contacts);
+  EvmNetworkService(
+    this._settingsStore,
+    this._sharedPreferences,
+    this._contacts, {
+    CoinGecko coinGecko = const CoinGecko(),
+  }) : _coinGecko = coinGecko;
 
   final SettingsStore _settingsStore;
   final SharedPreferences _sharedPreferences;
   final Box<Contact> _contacts;
+  final CoinGecko _coinGecko;
 
   Future<int> walletCount(int chainId) async => (await WalletInfo.selectList(
-        "type = ? AND chainId = ?",
-        [WalletType.evm.index, chainId],
-      ))
-          .length;
+    "type = ? AND chainId = ?",
+    [WalletType.evm.index, chainId],
+  )).length;
 
   int contactCount(int chainId) => _contacts.values
       .where((contact) => contact.raw == EvmNativeCurrencies.addedNetworkRaw(chainId))
@@ -105,7 +111,7 @@ class EvmNetworkService {
       checked = network.withRpcUrls(answering.first, answering.length > 1 ? answering[1] : null);
     }
 
-    final enabled = checked
+    final enabled = (await _withCurrencyDetails(checked, previous: network))
         .withUniqueTag(await EvmNetwork.getAll())
         .copyWith(isEnabled: true, enabledAt: DateTime.now().millisecondsSinceEpoch);
     final hasNodes = (await Node.getAllForEvmChain(network.chainId)).isNotEmpty;
@@ -141,14 +147,13 @@ class EvmNetworkService {
     final hasWallets = await walletCount(edited.chainId) > 0;
     final allowedEdit = hasWallets && previous != null
         ? edited
-            .withRpcUrls(previous.rpcUrl, previous.failoverUrl)
-            .copyWith(symbol: previous.symbol, decimals: previous.decimals)
+              .withRpcUrls(previous.rpcUrl, previous.failoverUrl)
+              .copyWith(symbol: previous.symbol, decimals: previous.decimals)
         : edited;
-    final network = allowedEdit.withUniqueTag(
-      await EvmNetwork.getAll(),
-      beforeEdit: previous,
-      hasWallets: hasWallets,
-    );
+    final network = (await _withCurrencyDetails(
+      allowedEdit,
+      previous: previous,
+    )).withUniqueTag(await EvmNetwork.getAll(), beforeEdit: previous, hasWallets: hasWallets);
 
     final needsRpcCheck = previous == null || isChainIdChange || _rpcsDiffer(previous, network);
     if (needsRpcCheck) {
@@ -187,8 +192,9 @@ class EvmNetworkService {
     return alphanumerics.length > 10 ? alphanumerics.substring(0, 10) : alphanumerics;
   }
 
-  static final _knownTickers =
-      CryptoCurrency.all.map((currency) => currency.title.toUpperCase()).toSet();
+  static final _knownTickers = CryptoCurrency.all
+      .map((currency) => currency.title.toUpperCase())
+      .toSet();
 
   // Fiat prices are looked up by symbol, so a clone on a ticker the app knows shows its price
   static bool borrowsKnownTicker(
@@ -282,6 +288,27 @@ class EvmNetworkService {
 
     await _sharedPreferences.remove(PreferencesKey.currentEvmChainNodeIdKey(network.chainId));
     evm!.unregisterAddedNetwork(network.chainId);
+  }
+
+  Future<EvmNetwork> _withCurrencyDetails(EvmNetwork network, {EvmNetwork? previous}) async {
+    if (AddedNetworkCurrency.hasBundledCurrency(network.symbol)) {
+      return network;
+    }
+
+    if (previous != null &&
+        previous.chainId == network.chainId &&
+        previous.symbol == network.symbol &&
+        previous.currencyIconUrl != null) {
+      return network.copyWith(
+        currencyName: previous.currencyName,
+        currencyIconUrl: previous.currencyIconUrl,
+      );
+    }
+
+    final coin = await _coinGecko.nativeCoinFor(network.chainId);
+    return coin == null
+        ? network
+        : network.copyWith(currencyName: coin.name, currencyIconUrl: coin.imageUrl);
   }
 
   Future<void> _registerAndReloadNetworks(EvmNetwork network) async {

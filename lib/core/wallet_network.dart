@@ -7,7 +7,6 @@ import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 
 class WalletNetwork {
-
   factory WalletNetwork(WalletType type, int? chainId) {
     if (type != WalletType.evm) {
       return WalletNetwork.builtin(type);
@@ -58,30 +57,29 @@ class WalletNetwork {
 }
 
 String builtinNetworkIconPath(WalletType type) => switch (type) {
-      WalletType.monero => "assets/new-ui/network_icons/monero.svg",
-      WalletType.bitcoin => "assets/new-ui/network_icons/bitcoin.svg",
-      WalletType.ethereum => "assets/new-ui/network_icons/ethereum.svg",
-      WalletType.bsc => "assets/new-ui/network_icons/bsc.svg",
-      WalletType.solana => "assets/new-ui/network_icons/solana.svg",
-      WalletType.zcash => "assets/new-ui/network_icons/zcash.svg",
-      WalletType.tron => "assets/new-ui/network_icons/tron.svg",
-      WalletType.dogecoin => "assets/new-ui/network_icons/dogecoin.svg",
-      WalletType.bitcoinCash => "assets/new-ui/network_icons/bitcoincash.svg",
-      WalletType.litecoin => "assets/new-ui/network_icons/litecoin.svg",
-      WalletType.base => "assets/new-ui/network_icons/base.svg",
-      WalletType.arbitrum => "assets/new-ui/network_icons/arbitrum.svg",
-      WalletType.polygon => "assets/new-ui/network_icons/polygon.svg",
-      WalletType.nano => "assets/new-ui/network_icons/nano.svg",
-      WalletType.decred => "assets/new-ui/network_icons/decred.svg",
-      WalletType.zano => "assets/new-ui/network_icons/zano.svg",
-      WalletType.haven ||
-      WalletType.banano ||
-      WalletType.wownero ||
-      WalletType.robinhood ||
-      WalletType.evm ||
-      WalletType.none =>
-        getCryptoCurrencyIconForWalletListItem(type),
-    };
+  WalletType.monero => "assets/new-ui/network_icons/monero.svg",
+  WalletType.bitcoin => "assets/new-ui/network_icons/bitcoin.svg",
+  WalletType.ethereum => "assets/new-ui/network_icons/ethereum.svg",
+  WalletType.bsc => "assets/new-ui/network_icons/bsc.svg",
+  WalletType.solana => "assets/new-ui/network_icons/solana.svg",
+  WalletType.zcash => "assets/new-ui/network_icons/zcash.svg",
+  WalletType.tron => "assets/new-ui/network_icons/tron.svg",
+  WalletType.dogecoin => "assets/new-ui/network_icons/dogecoin.svg",
+  WalletType.bitcoinCash => "assets/new-ui/network_icons/bitcoincash.svg",
+  WalletType.litecoin => "assets/new-ui/network_icons/litecoin.svg",
+  WalletType.base => "assets/new-ui/network_icons/base.svg",
+  WalletType.arbitrum => "assets/new-ui/network_icons/arbitrum.svg",
+  WalletType.polygon => "assets/new-ui/network_icons/polygon.svg",
+  WalletType.nano => "assets/new-ui/network_icons/nano.svg",
+  WalletType.decred => "assets/new-ui/network_icons/decred.svg",
+  WalletType.zano => "assets/new-ui/network_icons/zano.svg",
+  WalletType.haven ||
+  WalletType.banano ||
+  WalletType.wownero ||
+  WalletType.robinhood ||
+  WalletType.evm ||
+  WalletType.none => getCryptoCurrencyIconForWalletListItem(type),
+};
 
 List<WalletType> get builtinNetworkTypes =>
     availableWalletTypes.where((type) => type != WalletType.evm).toList();

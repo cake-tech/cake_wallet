@@ -9,9 +9,7 @@ part "manage_builtin_networks_state.dart";
 class ManageBuiltinNetworksCubit extends Cubit<ManageBuiltinNetworksState>
     with BlocPresentationMixin<ManageBuiltinNetworksState, ManageBuiltinNetworksPresentation> {
   ManageBuiltinNetworksCubit(this._settingsStore)
-      : super(
-          ManageBuiltinNetworksState(hiddenNetworks: {..._settingsStore.hiddenBuiltinNetworks}),
-        );
+    : super(ManageBuiltinNetworksState(hiddenNetworks: {..._settingsStore.hiddenBuiltinNetworks}));
 
   final SettingsStore _settingsStore;
 

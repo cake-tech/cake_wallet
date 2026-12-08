@@ -306,7 +306,7 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
             width: 24,
             isRoundedSquare: addedNetwork != null,
             isOutlined: addedNetwork != null,
-            fallbackName: addedNetwork?.fullName,
+            fallbackName: addedNetwork?.networkName,
           )
         : const SizedBox(height: 24, width: 24);
   }
@@ -414,7 +414,7 @@ class _ContactListBodyState extends State<ContactListBody> {
             width: 24,
             isRoundedSquare: addedNetwork != null,
             isOutlined: addedNetwork != null,
-            fallbackName: addedNetwork?.fullName,
+            fallbackName: addedNetwork?.networkName,
           )
         : const SizedBox(height: 24, width: 24);
 

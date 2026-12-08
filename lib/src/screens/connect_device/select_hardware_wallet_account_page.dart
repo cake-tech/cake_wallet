@@ -160,7 +160,7 @@ class _SelectHardwareWalletAccountFormState extends State<SelectHardwareWalletAc
                             width: 24,
                             isRoundedSquare: addedNetwork != null,
                             isOutlined: addedNetwork != null,
-                            fallbackName: addedNetwork?.fullName,
+                            fallbackName: addedNetwork?.networkName,
                           ),
                           text:
                               "${acc.accountIndex} - ${address.substring(0, 6)}...${address.substring(address.length - 6)}",

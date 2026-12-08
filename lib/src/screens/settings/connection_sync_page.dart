@@ -1,4 +1,5 @@
 import 'package:cake_wallet/entities/exchange_api_mode.dart';
+import "package:cake_wallet/evm/evm.dart";
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
@@ -10,6 +11,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
@@ -230,8 +232,40 @@ class ConnectionSyncPage extends BasePage {
                             onTap: () => Navigator.of(context).pushNamed(Routes.rescan))
                     ],
                   })),
+          if (evm != null) ...[
+            const SizedBox(height: 24),
+            NewListSections(
+              sections: {
+                "evm_networks": [
+                  ListItemRegularRow(
+                    keyValue: "connection_sync_custom_evm_networks",
+                    label: S.of(context).custom_evm_networks,
+                    leadingWidget: const CakeImageWidget(
+                      imageUrl: "assets/new-ui/evm_network.svg",
+                      width: 24,
+                      height: 24,
+                    ),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    onTap: () => _openEvmNetworks(context),
+                  ),
+                ],
+              },
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _openEvmNetworks(BuildContext context) async {
+    if (evm!.getAddedChains().isEmpty) {
+      final shouldContinue =
+          await Navigator.of(context).pushNamed<bool>(Routes.addEvmNetworksDisclaimer);
+      if (shouldContinue != true || !context.mounted) {
+        return;
+      }
+    }
+
+    await Navigator.of(context).pushNamed(Routes.manageEvmNetworks);
   }
 }

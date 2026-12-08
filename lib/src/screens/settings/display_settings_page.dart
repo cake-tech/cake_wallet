@@ -17,6 +17,12 @@ import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/settings/display_settings_view_model.dart';
+import "package:cake_wallet/core/wallet_network.dart";
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
+import "package:cake_wallet/routes.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/wallet_type_utils.dart";
+import "package:cw_core/wallet_type.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:image_picker/image_picker.dart';
@@ -69,6 +75,19 @@ class DisplaySettingsPage extends StatelessWidget {
                 },
               ),
             ),
+            if (!isMoneroOnly)
+              NewListSections(
+                sections: {
+                  "networks": [
+                    ListItemRegularRow(
+                      keyValue: "display_settings_show_networks",
+                      label: S.of(context).show_networks,
+                      leadingWidget: const _NetworksIcon(),
+                      onTap: () => Navigator.of(context).pushNamed(Routes.manageBuiltinNetworks),
+                    ),
+                  ],
+                },
+              ),
             if (responsiveLayoutUtil.shouldRenderMobileUI && DeviceInfo.instance.isMobile)
               _SettingsGroup(
                 title: S.of(context).theme,
@@ -266,6 +285,30 @@ class DisplaySettingsPage extends StatelessWidget {
       _displaySettingsViewModel.setBackgroundImage(pickedFile.path);
     }
   }
+}
+
+class _NetworksIcon extends StatelessWidget {
+  const _NetworksIcon();
+
+  static const _types = [
+    WalletType.bitcoin,
+    WalletType.monero,
+    WalletType.ethereum,
+    WalletType.bsc,
+  ];
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 24,
+        child: Wrap(
+          spacing: 2.4,
+          runSpacing: 2.4,
+          children: [
+            for (final type in _types)
+              CakeImageWidget(imageUrl: builtinNetworkIconPath(type), width: 10.8, height: 10.8),
+          ],
+        ),
+      );
 }
 
 class _SettingsGroup extends StatelessWidget {

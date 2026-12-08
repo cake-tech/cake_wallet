@@ -376,7 +376,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                                                   addedNetwork == null ? null : 24,
                                                               isRoundedSquare: addedNetwork != null,
                                                               isOutlined: addedNetwork != null,
-                                                              fallbackName: addedNetwork?.fullName,
+                                                              fallbackName: addedNetwork?.networkName,
                                                             ),
                                                           ),
                                                         ),

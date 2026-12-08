@@ -1,6 +1,7 @@
 import "dart:convert";
 import "dart:io";
 
+import "package:cake_wallet/core/coingecko.dart";
 import "package:cake_wallet/entities/contact.dart";
 import "package:cake_wallet/entities/preferences_key.dart";
 import "package:cake_wallet/evm/evm.dart";
@@ -56,37 +57,36 @@ Future<void> main() async {
     String tag = "NET",
     bool isManual = false,
     bool isEnabled = false,
-  }) =>
-      EvmNetwork(
-        chainId: chainId,
-        name: name,
-        symbol: symbol,
-        decimals: 18,
-        tag: tag,
-        rpcUrl: rpcUrl,
-        failoverUrl: failoverUrl,
-        isManual: isManual,
-        isEnabled: isEnabled,
-      );
+  }) => EvmNetwork(
+    chainId: chainId,
+    name: name,
+    symbol: symbol,
+    decimals: 18,
+    tag: tag,
+    rpcUrl: rpcUrl,
+    failoverUrl: failoverUrl,
+    isManual: isManual,
+    isEnabled: isEnabled,
+  );
 
   Future<void> insertEvmWallet(String name, int chainId) => db!.insert("WalletInfo", {
-        "id": "evm_$name",
-        "name": name,
-        "type": WalletType.evm.index,
-        "isRecovery": 0,
-        "restoreHeight": 0,
-        "timestamp": 0,
-        "dirPath": "",
-        "path": "",
-        "address": "",
-        "showIntroCakePayCard": 0,
-        "walletInfoDerivationInfoId": 0,
-        "isNonSeedWallet": 0,
-        "sortOrder": 0,
-        "receiveInfoboxDismissed": 0,
-        "showCombinedBalance": 1,
-        "chainId": chainId,
-      });
+    "id": "evm_$name",
+    "name": name,
+    "type": WalletType.evm.index,
+    "isRecovery": 0,
+    "restoreHeight": 0,
+    "timestamp": 0,
+    "dirPath": "",
+    "path": "",
+    "address": "",
+    "showIntroCakePayCard": 0,
+    "walletInfoDerivationInfoId": 0,
+    "isNonSeedWallet": 0,
+    "sortOrder": 0,
+    "receiveInfoboxDismissed": 0,
+    "showCombinedBalance": 1,
+    "chainId": chainId,
+  });
 
   Future<List<String>> getNodeUrls(int chainId) async =>
       (await Node.getAllForEvmChain(chainId)).map((node) => node.uri.toString()).toList();
@@ -153,7 +153,12 @@ Future<void> main() async {
     contacts = _MockContactBox();
     when(() => contacts.values).thenReturn(const []);
 
-    service = EvmNetworkService(settingsStore, sharedPreferences, contacts);
+    service = EvmNetworkService(
+      settingsStore,
+      sharedPreferences,
+      contacts,
+      coinGecko: const _NoCoinGecko(),
+    );
   });
 
   group("checkRpc", () {
@@ -404,7 +409,7 @@ Future<void> main() async {
 
       expect(requestedPaths, isEmpty);
       expect((await EvmNetwork.get(cronosChainId))!.name, "Renamed");
-      expect(EvmNativeCurrencies.getNativeCurrencyByChainId(cronosChainId)!.fullName, "Renamed");
+      expect(AddedNetworkCurrency.tryFromChainId(cronosChainId)!.networkName, "Renamed");
     });
 
     test("a changed failover is checked and replaces the node rows", () async {
@@ -680,8 +685,12 @@ Future<void> main() async {
 
   group("loadNetworks after a restart", () {
     test("an enabled network comes back as a chain, a disabled one as its currency only", () async {
-      await network(opChainId, rpcUrl: answering(opChainId, "rpc"), symbol: "OPN", isEnabled: true)
-          .save();
+      await network(
+        opChainId,
+        rpcUrl: answering(opChainId, "rpc"),
+        symbol: "OPN",
+        isEnabled: true,
+      ).save();
       await network(cronosChainId, rpcUrl: answering(cronosChainId, "rpc"), symbol: "CRN").save();
 
       await evm!.loadNetworks();
@@ -745,9 +754,7 @@ Future<void> main() async {
     });
 
     test("contactCount counts contacts stored with the chain's added raw only", () {
-      final opCurrency = AddedNetworkCurrency(
-        network(opChainId, rpcUrl: "https://rpc.example"),
-      );
+      final opCurrency = AddedNetworkCurrency(network(opChainId, rpcUrl: "https://rpc.example"));
       when(() => contacts.values).thenReturn([
         Contact(name: "a", address: "0x1", type: opCurrency),
         Contact(name: "b", address: "0x2", type: opCurrency),
@@ -810,4 +817,11 @@ Future<void> main() async {
       expect(EvmNetworkService.tagFromName("!!", 4242), "EVM4242");
     });
   });
+}
+
+class _NoCoinGecko implements CoinGecko {
+  const _NoCoinGecko();
+
+  @override
+  Future<CoinGeckoNativeCoin?> nativeCoinFor(int chainId) async => null;
 }

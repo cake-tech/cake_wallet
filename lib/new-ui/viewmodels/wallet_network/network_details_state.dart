@@ -61,10 +61,10 @@ class NetworkDetailsState {
       mode == NetworkDetailsMode.manualEdit && hasUsageCounts && !hasWallets && !hasContacts;
 
   bool isReadOnly(NetworkField field) => switch (field) {
-        NetworkField.rpcUrl || NetworkField.failoverUrl || NetworkField.symbol => hasWallets,
-        NetworkField.chainId => mode == NetworkDetailsMode.chainList || hasWallets || hasContacts,
-        NetworkField.name || NetworkField.explorerUrl || NetworkField.iconUrl => false,
-      };
+    NetworkField.rpcUrl || NetworkField.failoverUrl || NetworkField.symbol => hasWallets,
+    NetworkField.chainId => mode == NetworkDetailsMode.chainList || hasWallets || hasContacts,
+    NetworkField.name || NetworkField.explorerUrl || NetworkField.iconUrl => false,
+  };
 
   NetworkDetailsState copyWith({
     Map<NetworkField, String>? values,
@@ -73,14 +73,13 @@ class NetworkDetailsState {
     int? contactCount,
     bool? isFailoverRevealed,
     bool? isSaving,
-  }) =>
-      NetworkDetailsState(
-        mode: mode,
-        values: values ?? this.values,
-        errors: errors ?? this.errors,
-        walletCount: walletCount ?? this.walletCount,
-        contactCount: contactCount ?? this.contactCount,
-        isFailoverRevealed: isFailoverRevealed ?? this.isFailoverRevealed,
-        isSaving: isSaving ?? this.isSaving,
-      );
+  }) => NetworkDetailsState(
+    mode: mode,
+    values: values ?? this.values,
+    errors: errors ?? this.errors,
+    walletCount: walletCount ?? this.walletCount,
+    contactCount: contactCount ?? this.contactCount,
+    isFailoverRevealed: isFailoverRevealed ?? this.isFailoverRevealed,
+    isSaving: isSaving ?? this.isSaving,
+  );
 }

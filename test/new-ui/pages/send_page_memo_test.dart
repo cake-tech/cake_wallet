@@ -359,6 +359,7 @@ class _SendPage {
     when(() => fiatStore.prices).thenReturn(
       ObservableMap<CryptoCurrency, double>.of({CryptoCurrency.btc: 100000, currency: 100000}),
     );
+    when(() => fiatStore.isUnpricedAddedNetworkCurrency(any())).thenReturn(false);
     when(() => balanceViewModel.isFiatDisabled).thenReturn(false);
     when(() => contacts.contacts).thenReturn(ObservableList<ContactRecord>());
     when(() => contacts.walletContacts).thenReturn(<WalletContact>[]);

@@ -75,7 +75,7 @@ class SwitchNetworkWalletPage extends StatelessWidget {
                   color: isMonochromeSymbolIcon(destinationIconPath) ? colors.primary : null,
                   isRoundedSquare: destinationNetwork != null,
                   isOutlined: destinationNetwork != null,
-                  fallbackName: destinationNetwork?.fullName,
+                  fallbackName: destinationNetwork?.networkName,
                 ),
               ],
             ),

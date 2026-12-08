@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io";
 
+import "package:cake_wallet/core/coingecko.dart";
 import "package:cake_wallet/entities/contact.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/new-ui/services/chain_list_service.dart";
@@ -32,16 +33,15 @@ ChainListEntry _entry(
   List<String> rpcUrls, {
   String symbol = "ETH",
   double? tvl,
-}) =>
-    ChainListEntry(
-      chainId: chainId,
-      name: name,
-      shortName: name.toLowerCase(),
-      symbol: symbol,
-      decimals: 18,
-      rpcUrls: rpcUrls,
-      tvl: tvl,
-    );
+}) => ChainListEntry(
+  chainId: chainId,
+  name: name,
+  shortName: name.toLowerCase(),
+  symbol: symbol,
+  decimals: 18,
+  rpcUrls: rpcUrls,
+  tvl: tvl,
+);
 
 EvmNetwork _savedRow(
   int chainId,
@@ -51,19 +51,18 @@ EvmNetwork _savedRow(
   bool isManual = false,
   bool isEnabled = true,
   int enabledAt = 1,
-}) =>
-    EvmNetwork(
-      chainId: chainId,
-      name: name,
-      symbol: "SAV",
-      decimals: 18,
-      tag: "SAV$chainId",
-      rpcUrl: rpcUrl,
-      failoverUrl: failoverUrl,
-      isManual: isManual,
-      isEnabled: isEnabled,
-      enabledAt: enabledAt,
-    );
+}) => EvmNetwork(
+  chainId: chainId,
+  name: name,
+  symbol: "SAV",
+  decimals: 18,
+  tag: "SAV$chainId",
+  rpcUrl: rpcUrl,
+  failoverUrl: failoverUrl,
+  isManual: isManual,
+  isEnabled: isEnabled,
+  enabledAt: enabledAt,
+);
 
 Future<void> main() async {
   final dataRoot = Directory("./test/data/manage_evm_networks_bloc");
@@ -72,12 +71,11 @@ Future<void> main() async {
   final opEntry = _entry(10, "OP Mainnet", ["https://op-1.example", "https://op-2.example"]);
   final inkEntry = _entry(57073, "Ink", ["https://ink-1.example"]);
   final ethereumEntry = _entry(1, "Ethereum Mainnet", ["https://eth.example"]);
-  final gnosisEntry = _entry(
-    100,
-    "Gnosis",
-    ["https://gnosis-1.example", "https://gnosis-2.example", "https://gnosis-3.example"],
-    symbol: "XDAI",
-  );
+  final gnosisEntry = _entry(100, "Gnosis", [
+    "https://gnosis-1.example",
+    "https://gnosis-2.example",
+    "https://gnosis-3.example",
+  ], symbol: "XDAI");
   final avalancheEntry = _entry(43114, "avalanche C-Chain", ["https://avax.example"]);
   final celoEntry = _entry(42220, "Celo", ["https://celo.example"], symbol: "CELO");
   final fetchedAt = DateTime(2026, 9, 1, 12);
@@ -96,6 +94,7 @@ Future<void> main() async {
       _MockSettingsStore(),
       await SharedPreferences.getInstance(),
       _MockContactBox(),
+      coinGecko: const _NoCoinGecko(),
     );
 
     registerFallbackValue(_savedRow(1, "fallback"));
@@ -116,11 +115,13 @@ Future<void> main() async {
     settingsStore = _MockSettingsStore();
 
     when(() => networkService.networkFromEntry(any())).thenAnswer(
-      (invocation) => realNetworkService
-          .networkFromEntry(invocation.positionalArguments.first as ChainListEntry),
+      (invocation) => realNetworkService.networkFromEntry(
+        invocation.positionalArguments.first as ChainListEntry,
+      ),
     );
-    when(() => chainListService.loadPopularNetworks())
-        .thenAnswer((_) async => [opEntry, inkEntry, ethereumEntry]);
+    when(
+      () => chainListService.loadPopularNetworks(),
+    ).thenAnswer((_) async => [opEntry, inkEntry, ethereumEntry]);
     when(() => chainListService.readCache()).thenAnswer((_) async => null);
     when(() => chainListService.fetch()).thenAnswer(
       (_) async => ChainListSnapshot(
@@ -148,22 +149,25 @@ Future<void> main() async {
       bloc.stream.firstWhere((state) => state.chainListStatus is! ChainListFetching);
 
   group("init", () {
-    test("Popular leaves out built-in chains, A-Z leaves out Popular and built-in chains",
-        () async {
-      final bloc = createBloc();
-      final state = await loaded(bloc);
+    test(
+      "Popular leaves out built-in chains, A-Z leaves out Popular and built-in chains",
+      () async {
+        final bloc = createBloc();
+        final state = await loaded(bloc);
 
-      expect(state.popularNetworks.map((network) => network.chainId), [10, 57073]);
-      expect(state.alphabeticalNetworks.map((network) => network.chainId), [43114, 42220, 100]);
-      expect(
-        state.alphabeticalNetworks.map((network) => network.name),
-        ["avalanche C-Chain", "Celo", "Gnosis"],
-      );
-      expect(state.manualNetworks, isEmpty);
-      expect(state.chainListStatus, isA<ChainListLoaded>());
+        expect(state.popularNetworks.map((network) => network.chainId), [10, 57073]);
+        expect(state.alphabeticalNetworks.map((network) => network.chainId), [43114, 42220, 100]);
+        expect(state.alphabeticalNetworks.map((network) => network.name), [
+          "avalanche C-Chain",
+          "Celo",
+          "Gnosis",
+        ]);
+        expect(state.manualNetworks, isEmpty);
+        expect(state.chainListStatus, isA<ChainListLoaded>());
 
-      await bloc.close();
-    });
+        await bloc.close();
+      },
+    );
 
     test("an unsaved row is prefilled from its entry, a saved row replaces it", () async {
       await _savedRow(10, "My OP").save();
@@ -209,9 +213,9 @@ Future<void> main() async {
     test("the saved copy shows at once, before the fetch answers", () async {
       final fetch = Completer<ChainListSnapshot>();
       when(() => chainListService.fetch()).thenAnswer((_) => fetch.future);
-      when(() => chainListService.readCache()).thenAnswer(
-        (_) async => ChainListSnapshot(entries: [celoEntry], fetchedAt: cachedAt),
-      );
+      when(
+        () => chainListService.readCache(),
+      ).thenAnswer((_) async => ChainListSnapshot(entries: [celoEntry], fetchedAt: cachedAt));
 
       final bloc = createBloc();
       final first = await bloc.stream.first;
@@ -281,9 +285,9 @@ Future<void> main() async {
       final bloc = createBloc();
       await loaded(bloc);
 
-      when(() => chainListService.fetch()).thenAnswer(
-        (_) async => ChainListSnapshot(entries: [gnosisEntry], fetchedAt: fetchedAt),
-      );
+      when(
+        () => chainListService.fetch(),
+      ).thenAnswer((_) async => ChainListSnapshot(entries: [gnosisEntry], fetchedAt: fetchedAt));
       final states = bloc.stream.take(2).toList();
       bloc.add(const ChainListRetryRequested());
       final [retrying, retried] = await states;
@@ -351,41 +355,72 @@ Future<void> main() async {
   });
 
   group("toggle", () {
-    test("enabling marks the row as toggling, ignores a second tap, then shows it enabled",
-        () async {
-      final enable = Completer<EvmNetwork>();
-      when(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .thenAnswer((_) => enable.future);
+    test(
+      "enabling marks the row as toggling, ignores a second tap, then shows it enabled",
+      () async {
+        final enable = Completer<EvmNetwork>();
+        when(
+          () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+        ).thenAnswer((_) => enable.future);
+        final bloc = createBloc();
+        final state = await loaded(bloc);
+        final ink = state.popularNetworks.last;
+
+        final toggling = bloc.stream.first;
+        bloc.add(NetworkToggleRequested(ink, shouldEnable: true));
+        expect((await toggling).togglingChainIds, {57073});
+
+        bloc.add(NetworkToggleRequested(ink, shouldEnable: true));
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(EnableConfirmationAnswered(ink, isConfirmed: true));
+        await Future<void>.delayed(Duration.zero);
+
+        final done = bloc.stream.first;
+        final enabled = ink.copyWith(isEnabled: true, enabledAt: 5);
+        await enabled.save();
+        enable.complete(enabled);
+        final doneState = await done;
+
+        expect(doneState.togglingChainIds, isEmpty);
+        expect(doneState.popularNetworks.last.isEnabled, isTrue);
+        verify(
+          () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+        ).called(1);
+
+        await bloc.close();
+      },
+    );
+
+    test("Cancel on the enable question leaves the network off and asks nothing else", () async {
       final bloc = createBloc();
       final state = await loaded(bloc);
       final ink = state.popularNetworks.last;
+      final presented = <ManageEvmNetworksPresentation>[];
+      final subscription = bloc.presentation.listen(presented.add);
 
       final toggling = bloc.stream.first;
       bloc.add(NetworkToggleRequested(ink, shouldEnable: true));
-      expect((await toggling).togglingChainIds, {57073});
+      await toggling;
 
-      bloc.add(NetworkToggleRequested(ink, shouldEnable: true));
-      await Future<void>.delayed(Duration.zero);
+      final cancelled = bloc.stream.first;
+      bloc.add(EnableConfirmationAnswered(ink, isConfirmed: false));
+      final cancelledState = await cancelled;
 
-      final done = bloc.stream.first;
-      final enabled = ink.copyWith(isEnabled: true, enabledAt: 5);
-      await enabled.save();
-      enable.complete(enabled);
-      final doneState = await done;
+      expect(cancelledState.togglingChainIds, isEmpty);
+      expect(cancelledState.popularNetworks.last.isEnabled, isFalse);
+      expect(presented, [isA<EnableConfirmationRequested>()]);
+      verifyNever(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")));
 
-      expect(doneState.togglingChainIds, isEmpty);
-      expect(doneState.popularNetworks.last.isEnabled, isTrue);
-      verify(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .called(1);
-
+      await subscription.cancel();
       await bloc.close();
     });
 
     test("disabling calls the service and clears the toggling set", () async {
       await _savedRow(10, "OP Mainnet").save();
       when(() => networkService.disable(any())).thenAnswer((invocation) async {
-        final disabled =
-            (invocation.positionalArguments.first as EvmNetwork).copyWith(isEnabled: false);
+        final disabled = (invocation.positionalArguments.first as EvmNetwork).copyWith(
+          isEnabled: false,
+        );
         await disabled.save();
         return disabled;
       });
@@ -412,11 +447,15 @@ Future<void> main() async {
       Future<ManageEvmNetworksState> toggle({required bool shouldEnable}) {
         final released = bloc.stream.firstWhere((state) => state.togglingChainIds.isEmpty);
         bloc.add(NetworkToggleRequested(op, shouldEnable: shouldEnable));
+        if (shouldEnable) {
+          bloc.add(EnableConfirmationAnswered(op, isConfirmed: true));
+        }
         return released;
       }
 
-      when(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .thenThrow(
+      when(
+        () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+      ).thenThrow(
         const RpcChainIdMismatchException(
           url: "https://op-1.example",
           answeredChainId: 137,
@@ -425,28 +464,35 @@ Future<void> main() async {
       );
       await toggle(shouldEnable: true);
 
-      when(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .thenThrow(const RpcNoAnswerException("https://op-1.example"));
+      when(
+        () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+      ).thenThrow(const RpcNoAnswerException("https://op-1.example"));
       await toggle(shouldEnable: true);
 
-      when(() => networkService.disable(any()))
-          .thenThrow(const NetworkInUseException(walletCount: 3, contactCount: 1));
+      when(
+        () => networkService.disable(any()),
+      ).thenThrow(const NetworkInUseException(walletCount: 3, contactCount: 1));
       await toggle(shouldEnable: false);
 
       when(() => networkService.disable(any())).thenThrow(StateError("database is locked"));
       final last = await toggle(shouldEnable: false);
 
       expect(presented, [
+        isA<EnableConfirmationRequested>(),
         isA<RpcChainIdMismatchRefused>()
             .having((p) => p.networkName, "networkName", "OP Mainnet")
             .having((p) => p.answeredChainId, "answeredChainId", 137)
             .having((p) => p.expectedChainId, "expectedChainId", 10),
+        isA<EnableConfirmationRequested>(),
         isA<RpcNoAnswerRefused>().having((p) => p.networkName, "networkName", "OP Mainnet"),
         isA<NetworkInUseRefused>()
             .having((p) => p.networkName, "networkName", "OP Mainnet")
             .having((p) => p.walletCount, "walletCount", 3),
-        isA<NetworkToggleFailed>()
-            .having((p) => p.message, "message", contains("database is locked")),
+        isA<NetworkToggleFailed>().having(
+          (p) => p.message,
+          "message",
+          contains("database is locked"),
+        ),
       ]);
       expect(last.popularNetworks.first.isEnabled, isFalse);
 
@@ -457,8 +503,9 @@ Future<void> main() async {
     test("a second network's enable waits for the first, both rows show as toggling", () async {
       final firstEnable = Completer<EvmNetwork>();
       final enabledChainIds = <int>[];
-      when(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .thenAnswer((invocation) {
+      when(
+        () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+      ).thenAnswer((invocation) {
         final network = invocation.positionalArguments.first as EvmNetwork;
         enabledChainIds.add(network.chainId);
         return network.chainId == 10 ? firstEnable.future : Future.value(network);
@@ -471,6 +518,8 @@ Future<void> main() async {
       bloc.add(NetworkToggleRequested(op, shouldEnable: true));
       bloc.add(NetworkToggleRequested(ink, shouldEnable: true));
       expect((await bothToggling).togglingChainIds, {10, 57073});
+      bloc.add(EnableConfirmationAnswered(op, isConfirmed: true));
+      bloc.add(EnableConfirmationAnswered(ink, isConfirmed: true));
       await Future<void>.delayed(Duration.zero);
       expect(enabledChainIds, [10]);
 
@@ -486,27 +535,28 @@ Future<void> main() async {
       final uncaughtErrors = <Object>[];
 
       // The bloc and the RPC answer live in this zone, so an error after close lands here
-      await runZonedGuarded(
-        () async {
-          final enable = Completer<EvmNetwork>();
-          when(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-              .thenAnswer((_) => enable.future);
-          final bloc = createBloc();
-          final state = await loaded(bloc);
+      await runZonedGuarded(() async {
+        final enable = Completer<EvmNetwork>();
+        when(
+          () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+        ).thenAnswer((_) => enable.future);
+        final bloc = createBloc();
+        final state = await loaded(bloc);
 
-          final toggling = bloc.stream.first;
-          bloc.add(NetworkToggleRequested(state.popularNetworks.first, shouldEnable: true));
-          await toggling;
-          final closing = bloc.close();
-          enable.completeError(const RpcNoAnswerException("https://op-1.example"));
-          await closing;
-          await Future<void>.delayed(Duration.zero);
-        },
-        (error, _) => uncaughtErrors.add(error),
-      );
+        final toggling = bloc.stream.first;
+        bloc.add(NetworkToggleRequested(state.popularNetworks.first, shouldEnable: true));
+        await toggling;
+        bloc.add(EnableConfirmationAnswered(state.popularNetworks.first, isConfirmed: true));
+        await Future<void>.delayed(Duration.zero);
+        final closing = bloc.close();
+        enable.completeError(const RpcNoAnswerException("https://op-1.example"));
+        await closing;
+        await Future<void>.delayed(Duration.zero);
+      }, (error, _) => uncaughtErrors.add(error));
 
-      verify(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .called(1);
+      verify(
+        () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+      ).called(1);
       expect(uncaughtErrors, isEmpty);
     });
   });
@@ -514,8 +564,9 @@ Future<void> main() async {
   group("borrowed ticker confirmation", () {
     // Same ticker, only the tvl differs, so the tvl alone decides whether the popup shows
     final cloneEntry = _entry(777100, "Clone Chain", ["https://clone.example"]);
-    final lockedValueEntry =
-        _entry(777200, "Locked Value Chain", ["https://locked.example"], tvl: 250000000);
+    final lockedValueEntry = _entry(777200, "Locked Value Chain", [
+      "https://locked.example",
+    ], tvl: 250000000);
 
     late List<EvmNetwork> enabled;
 
@@ -527,10 +578,13 @@ Future<void> main() async {
           fetchedAt: fetchedAt,
         ),
       );
-      when(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .thenAnswer((invocation) async {
-        final network = (invocation.positionalArguments.first as EvmNetwork)
-            .copyWith(isEnabled: true, enabledAt: 9);
+      when(
+        () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+      ).thenAnswer((invocation) async {
+        final network = (invocation.positionalArguments.first as EvmNetwork).copyWith(
+          isEnabled: true,
+          enabledAt: 9,
+        );
         await network.save();
         enabled.add(network);
         return network;
@@ -538,41 +592,49 @@ Future<void> main() async {
     });
 
     EvmNetwork listedNetwork(ManageEvmNetworksState state, int chainId) => [
-          ...state.popularNetworks,
-          ...state.alphabeticalNetworks,
-        ].singleWhere((network) => network.chainId == chainId);
+      ...state.popularNetworks,
+      ...state.alphabeticalNetworks,
+    ].singleWhere((network) => network.chainId == chainId);
 
-    test("an A-Z network on a known ticker with no tvl asks once, then Continue enables it",
-        () async {
-      final bloc = createBloc();
-      final clone = listedNetwork(await loaded(bloc), 777100);
-      final presented = <ManageEvmNetworksPresentation>[];
-      final subscription = bloc.presentation.listen(presented.add);
+    test(
+      "an A-Z network on a known ticker with no tvl asks once, then Continue enables it",
+      () async {
+        final bloc = createBloc();
+        final clone = listedNetwork(await loaded(bloc), 777100);
+        final presented = <ManageEvmNetworksPresentation>[];
+        final subscription = bloc.presentation.listen(presented.add);
 
-      final toggling = bloc.stream.first;
-      bloc.add(NetworkToggleRequested(clone, shouldEnable: true));
-      expect((await toggling).togglingChainIds, {777100});
-      bloc.add(NetworkToggleRequested(clone, shouldEnable: true));
-      await Future<void>.delayed(Duration.zero);
+        final toggling = bloc.stream.first;
+        bloc.add(NetworkToggleRequested(clone, shouldEnable: true));
+        expect((await toggling).togglingChainIds, {777100});
+        bloc.add(NetworkToggleRequested(clone, shouldEnable: true));
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(EnableConfirmationAnswered(clone, isConfirmed: true));
+        await Future<void>.delayed(Duration.zero);
 
-      expect(presented, [
-        isA<BorrowedTickerConfirmationRequested>()
-            .having((p) => p.network.chainId, "chainId", 777100),
-      ]);
-      expect(bloc.state.togglingChainIds, {777100});
-      expect(enabled, isEmpty);
+        expect(presented, [
+          isA<EnableConfirmationRequested>().having((p) => p.network.chainId, "chainId", 777100),
+          isA<BorrowedTickerConfirmationRequested>().having(
+            (p) => p.network.chainId,
+            "chainId",
+            777100,
+          ),
+        ]);
+        expect(bloc.state.togglingChainIds, {777100});
+        expect(enabled, isEmpty);
 
-      final released = bloc.stream.firstWhere((state) => state.togglingChainIds.isEmpty);
-      bloc.add(BorrowedTickerConfirmationAnswered(clone, isConfirmed: true));
-      final state = await released;
+        final released = bloc.stream.firstWhere((state) => state.togglingChainIds.isEmpty);
+        bloc.add(BorrowedTickerConfirmationAnswered(clone, isConfirmed: true));
+        final state = await released;
 
-      expect(enabled.map((network) => network.chainId), [777100]);
-      expect(listedNetwork(state, 777100).isEnabled, isTrue);
-      expect(presented, hasLength(1));
+        expect(enabled.map((network) => network.chainId), [777100]);
+        expect(listedNetwork(state, 777100).isEnabled, isTrue);
+        expect(presented, hasLength(2));
 
-      await subscription.cancel();
-      await bloc.close();
-    });
+        await subscription.cancel();
+        await bloc.close();
+      },
+    );
 
     test("Cancel leaves the network off and clears the spinner", () async {
       final bloc = createBloc();
@@ -581,6 +643,8 @@ Future<void> main() async {
       final toggling = bloc.stream.first;
       bloc.add(NetworkToggleRequested(clone, shouldEnable: true));
       await toggling;
+      bloc.add(EnableConfirmationAnswered(clone, isConfirmed: true));
+      await Future<void>.delayed(Duration.zero);
 
       final cancelled = bloc.stream.first;
       bloc.add(BorrowedTickerConfirmationAnswered(clone, isConfirmed: false));
@@ -593,25 +657,29 @@ Future<void> main() async {
       await bloc.close();
     });
 
-    test("a Popular network on ETH, or an A-Z one on ETH with tvl, enables without asking",
-        () async {
-      final bloc = createBloc();
-      final state = await loaded(bloc);
-      final presented = <ManageEvmNetworksPresentation>[];
-      final subscription = bloc.presentation.listen(presented.add);
+    test(
+      "a Popular network on ETH, or an A-Z one on ETH with tvl, enables without asking",
+      () async {
+        final bloc = createBloc();
+        final state = await loaded(bloc);
+        final presented = <ManageEvmNetworksPresentation>[];
+        final subscription = bloc.presentation.listen(presented.add);
 
-      for (final chainId in [10, 777200]) {
-        final released = bloc.stream.firstWhere((state) => state.togglingChainIds.isEmpty);
-        bloc.add(NetworkToggleRequested(listedNetwork(state, chainId), shouldEnable: true));
-        await released;
-      }
+        for (final chainId in [10, 777200]) {
+          final released = bloc.stream.firstWhere((state) => state.togglingChainIds.isEmpty);
+          final network = listedNetwork(state, chainId);
+          bloc.add(NetworkToggleRequested(network, shouldEnable: true));
+          bloc.add(EnableConfirmationAnswered(network, isConfirmed: true));
+          await released;
+        }
 
-      expect(presented, isEmpty);
-      expect(enabled.map((network) => network.chainId), [10, 777200]);
+        expect(presented, everyElement(isA<EnableConfirmationRequested>()));
+        expect(enabled.map((network) => network.chainId), [10, 777200]);
 
-      await subscription.cancel();
-      await bloc.close();
-    });
+        await subscription.cancel();
+        await bloc.close();
+      },
+    );
   });
 
   group("RPC candidates on enable", () {
@@ -619,8 +687,9 @@ Future<void> main() async {
       EvmNetwork Function(ManageEvmNetworksState state) pick,
     ) async {
       final passedCandidates = <List<String>>[];
-      when(() => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")))
-          .thenAnswer((invocation) async {
+      when(
+        () => networkService.enable(any(), rpcCandidates: any(named: "rpcCandidates")),
+      ).thenAnswer((invocation) async {
         passedCandidates.add(invocation.namedArguments[#rpcCandidates] as List<String>);
         return invocation.positionalArguments.first as EvmNetwork;
       });
@@ -628,7 +697,9 @@ Future<void> main() async {
       final state = await loaded(bloc);
 
       final released = bloc.stream.firstWhere((state) => state.togglingChainIds.isEmpty);
-      bloc.add(NetworkToggleRequested(pick(state), shouldEnable: true));
+      final network = pick(state);
+      bloc.add(NetworkToggleRequested(network, shouldEnable: true));
+      bloc.add(EnableConfirmationAnswered(network, isConfirmed: true));
       await released;
       await bloc.close();
 
@@ -653,26 +724,28 @@ Future<void> main() async {
       expect(candidates, isEmpty);
     });
 
-    test("an A-Z network re-enabled on later listed RPCs walks the list, stored pair first",
-        () async {
-      await _savedRow(
-        100,
-        "Gnosis",
-        rpcUrl: "https://gnosis-2.example",
-        failoverUrl: "https://gnosis-3.example",
-        isEnabled: false,
-      ).save();
+    test(
+      "an A-Z network re-enabled on later listed RPCs walks the list, stored pair first",
+      () async {
+        await _savedRow(
+          100,
+          "Gnosis",
+          rpcUrl: "https://gnosis-2.example",
+          failoverUrl: "https://gnosis-3.example",
+          isEnabled: false,
+        ).save();
 
-      final candidates = await enabledRpcCandidates(
-        (state) => state.alphabeticalNetworks.singleWhere((network) => network.chainId == 100),
-      );
+        final candidates = await enabledRpcCandidates(
+          (state) => state.alphabeticalNetworks.singleWhere((network) => network.chainId == 100),
+        );
 
-      expect(candidates, [
-        "https://gnosis-2.example",
-        "https://gnosis-3.example",
-        "https://gnosis-1.example",
-      ]);
-    });
+        expect(candidates, [
+          "https://gnosis-2.example",
+          "https://gnosis-3.example",
+          "https://gnosis-1.example",
+        ]);
+      },
+    );
 
     test("an A-Z network with a failover the user typed keeps the strict check", () async {
       await _savedRow(
@@ -741,4 +814,11 @@ Future<void> main() async {
 
     await bloc.close();
   });
+}
+
+class _NoCoinGecko implements CoinGecko {
+  const _NoCoinGecko();
+
+  @override
+  Future<CoinGeckoNativeCoin?> nativeCoinFor(int chainId) async => null;
 }

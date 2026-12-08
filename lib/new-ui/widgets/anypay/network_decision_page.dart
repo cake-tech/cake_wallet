@@ -167,7 +167,7 @@ class _DecisionHeader extends StatelessWidget {
         color: isMonochromeSymbolIcon(destinationIconPath) ? colors.primary : null,
         isRoundedSquare: destinationNetwork != null,
         isOutlined: destinationNetwork != null,
-        fallbackName: destinationNetwork?.fullName,
+        fallbackName: destinationNetwork?.networkName,
       );
     }
 
@@ -185,7 +185,7 @@ class _DecisionHeader extends StatelessWidget {
           color: isMonochromeSymbolIcon(current) ? colors.primary : null,
           isRoundedSquare: currentNetwork != null,
           isOutlined: currentNetwork != null,
-          fallbackName: currentNetwork?.fullName,
+          fallbackName: currentNetwork?.networkName,
         ),
         Icon(Icons.arrow_forward, color: colors.primary, size: 28),
         CakeImageWidget(
@@ -196,7 +196,7 @@ class _DecisionHeader extends StatelessWidget {
           color: isMonochromeSymbolIcon(destinationIconPath) ? colors.primary : null,
           isRoundedSquare: destinationNetwork != null,
           isOutlined: destinationNetwork != null,
-          fallbackName: destinationNetwork?.fullName,
+          fallbackName: destinationNetwork?.networkName,
         ),
       ],
     );

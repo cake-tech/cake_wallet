@@ -14,23 +14,18 @@ class Erc20TokenChecks {
       return TokenCheckResult.notCovered;
     }
 
-    final uri = Uri.https(
-      "deep-index.moralis.io",
-      "/api/v2.2/erc20/metadata",
-      {
-        "chain": evm!.getHexChainId(chainId),
-        "addresses": contractAddress,
-      },
-    );
+    final uri = Uri.https("deep-index.moralis.io", "/api/v2.2/erc20/metadata", {
+      "chain": evm!.getHexChainId(chainId),
+      "addresses": contractAddress,
+    });
 
     try {
-      final response = await ProxyWrapper().get(
-        clearnetUri: uri,
-        headers: {
-          "Accept": "application/json",
-          "X-API-Key": secrets.moralisApiKey,
-        },
-      ).timeout(const Duration(seconds: 15));
+      final response = await ProxyWrapper()
+          .get(
+            clearnetUri: uri,
+            headers: {"Accept": "application/json", "X-API-Key": secrets.moralisApiKey},
+          )
+          .timeout(const Duration(seconds: 15));
 
       final decodedResponse = jsonDecode(response.body);
 
@@ -64,8 +59,9 @@ class Erc20TokenChecks {
     }
 
     try {
-      final response =
-          await ProxyWrapper().get(clearnetUri: uri).timeout(const Duration(seconds: 15));
+      final response = await ProxyWrapper()
+          .get(clearnetUri: uri)
+          .timeout(const Duration(seconds: 15));
 
       final decodedResponse = jsonDecode(response.body) as Map<String, dynamic>;
 

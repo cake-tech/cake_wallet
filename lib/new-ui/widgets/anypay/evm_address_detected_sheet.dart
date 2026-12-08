@@ -132,7 +132,7 @@ class StackedNetworkIcons extends StatelessWidget {
                   fit: BoxFit.contain,
                   isRoundedSquare: addedNetworks[i] != null,
                   isOutlined: addedNetworks[i] != null,
-                  fallbackName: addedNetworks[i]?.fullName,
+                  fallbackName: addedNetworks[i]?.networkName,
                 ),
               ),
             ),

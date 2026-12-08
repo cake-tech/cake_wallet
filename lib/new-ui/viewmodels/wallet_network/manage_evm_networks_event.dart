@@ -25,6 +25,13 @@ final class NetworkToggleRequested extends ManageEvmNetworksEvent {
   final bool shouldEnable;
 }
 
+final class EnableConfirmationAnswered extends ManageEvmNetworksEvent {
+  const EnableConfirmationAnswered(this.network, {required this.isConfirmed});
+
+  final EvmNetwork network;
+  final bool isConfirmed;
+}
+
 final class BorrowedTickerConfirmationAnswered extends ManageEvmNetworksEvent {
   const BorrowedTickerConfirmationAnswered(this.network, {required this.isConfirmed});
 

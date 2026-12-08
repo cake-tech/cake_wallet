@@ -245,7 +245,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                     height: 28,
                                     isRoundedSquare: addedNetwork != null,
                                     isOutlined: addedNetwork != null,
-                                    fallbackName: addedNetwork?.fullName,
+                                    fallbackName: addedNetwork?.networkName,
                                   ),
                                   const SizedBox(width: 10),
                                   Text(amount.currency.symbol, textAlign: TextAlign.center),

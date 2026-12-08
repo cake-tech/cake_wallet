@@ -171,7 +171,7 @@ class GroupedWalletExpansionTile extends StatelessWidget {
                       height: 32,
                       isRoundedSquare: addedNetwork != null,
                       isOutlined: addedNetwork != null,
-                      fallbackName: addedNetwork?.fullName,
+                      fallbackName: addedNetwork?.networkName,
                     ),
                   ],
                 ),
@@ -179,7 +179,7 @@ class GroupedWalletExpansionTile extends StatelessWidget {
               title: Text(
                 item.name,
                 semanticsLabel:
-                    '${item.name}, ${addedNetwork?.fullName ?? walletTypeToDisplayName(item.type)}'
+                    '${item.name}, ${addedNetwork?.networkName ?? walletTypeToDisplayName(item.type)}'
                     '${item.isCurrent && shouldShowCurrentWalletPointer ? currentSuffix : ''}',
                 maxLines: 2,
                 style: Theme.of(context).textTheme.bodyMedium!.copyWith(

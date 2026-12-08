@@ -35,7 +35,7 @@ final class WalletNetworkHardware extends WalletNetworkMode {
 
 class WalletNetworkBloc extends Bloc<WalletNetworkEvent, WalletNetworkState> {
   WalletNetworkBloc(this.mode, this._settingsStore)
-      : super(_buildState(mode, _settingsStore, query: "")) {
+    : super(_buildState(mode, _settingsStore, query: "")) {
     on<WalletNetworkRefreshed>(_onRefreshed);
     on<WalletNetworkSearchChanged>(_onSearchChanged);
   }
@@ -58,8 +58,11 @@ class WalletNetworkBloc extends Bloc<WalletNetworkEvent, WalletNetworkState> {
 
     bool isSupportedByHardwareWallet(WalletType type) =>
         hardwareType == null ||
-        DeviceConnectionType.supportedConnectionTypes(type, hardwareType, isIOS: Platform.isIOS)
-            .isNotEmpty;
+        DeviceConnectionType.supportedConnectionTypes(
+          type,
+          hardwareType,
+          isIOS: Platform.isIOS,
+        ).isNotEmpty;
 
     final builtinRows = builtinNetworkTypes
         .where((type) => !settingsStore.hiddenBuiltinNetworks.contains(type))
@@ -78,15 +81,15 @@ class WalletNetworkBloc extends Bloc<WalletNetworkEvent, WalletNetworkState> {
 
     final addedRows = isSupportedByHardwareWallet(WalletType.evm)
         ? addedNetworks
-            .map(
-              (chain) => WalletNetworkRow(
-                network: WalletNetwork.added(chain.chainId),
-                name: chain.name,
-                symbol: chain.currency.title,
-                iconPath: chain.iconPath,
-              ),
-            )
-            .toList()
+              .map(
+                (chain) => WalletNetworkRow(
+                  network: WalletNetwork.added(chain.chainId),
+                  name: chain.name,
+                  symbol: chain.currency.title,
+                  iconPath: chain.iconPath,
+                ),
+              )
+              .toList()
         : const <WalletNetworkRow>[];
 
     return WalletNetworkState(

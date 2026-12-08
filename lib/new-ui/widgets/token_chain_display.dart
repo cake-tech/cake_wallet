@@ -29,7 +29,7 @@ class TokenChainDisplay extends StatelessWidget {
               width: size,
               isRoundedSquare: _networkIconNative != null,
               isOutlined: _networkIconNative != null,
-              fallbackName: _networkIconNative?.fullName,
+              fallbackName: _networkIconNative?.networkName,
             ),
             if (_networkIconNative == null && (asset.chainIconPath ?? "").isNotEmpty)
               Align(

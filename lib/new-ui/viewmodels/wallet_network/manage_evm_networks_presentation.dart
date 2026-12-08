@@ -4,6 +4,12 @@ sealed class ManageEvmNetworksPresentation {
   const ManageEvmNetworksPresentation();
 }
 
+final class EnableConfirmationRequested extends ManageEvmNetworksPresentation {
+  const EnableConfirmationRequested(this.network);
+
+  final EvmNetwork network;
+}
+
 final class BorrowedTickerConfirmationRequested extends ManageEvmNetworksPresentation {
   const BorrowedTickerConfirmationRequested(this.network);
 

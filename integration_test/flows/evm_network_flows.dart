@@ -26,23 +26,23 @@ import "onboarding_flows.dart";
 
 class EvmNetworkFlows {
   EvmNetworkFlows(this.tester)
-      : _onboardingFlows = OnboardingFlows(tester),
-        _createPinWelcomePageRobot = CreatePinWelcomePageRobot(tester),
-        _welcomePageRobot = WelcomePageRobot(tester),
-        _dashboardRobot = NewDashboardRobot(tester),
-        _homePageRobot = HomePageRobot(tester),
-        _restoreOptionsPageRobot = RestoreOptionsPageRobot(tester),
-        _restoreFromSeedRobot = RestoreFromSeedOrKeysPageRobot(tester),
-        _walletListPageRobot = WalletListPageRobot(tester),
-        _pickerRobot = WalletNetworkPageRobot(tester),
-        _disclaimerRobot = AddEvmNetworksDisclaimerPageRobot(tester),
-        _manageRobot = ManageEvmNetworksPageRobot(tester),
-        _detailsRobot = NetworkDetailsPageRobot(tester),
-        _walletGroupDescriptionPageRobot = WalletGroupDescriptionPageRobot(tester),
-        _newWalletPageRobot = NewWalletPageRobot(tester),
-        _preSeedPageRobot = PreSeedPageRobot(tester),
-        _walletSeedPageRobot = WalletSeedPageRobot(tester),
-        _seedVerificationPageRobot = SeedVerificationPageRobot(tester);
+    : _onboardingFlows = OnboardingFlows(tester),
+      _createPinWelcomePageRobot = CreatePinWelcomePageRobot(tester),
+      _welcomePageRobot = WelcomePageRobot(tester),
+      _dashboardRobot = NewDashboardRobot(tester),
+      _homePageRobot = HomePageRobot(tester),
+      _restoreOptionsPageRobot = RestoreOptionsPageRobot(tester),
+      _restoreFromSeedRobot = RestoreFromSeedOrKeysPageRobot(tester),
+      _walletListPageRobot = WalletListPageRobot(tester),
+      _pickerRobot = WalletNetworkPageRobot(tester),
+      _disclaimerRobot = AddEvmNetworksDisclaimerPageRobot(tester),
+      _manageRobot = ManageEvmNetworksPageRobot(tester),
+      _detailsRobot = NetworkDetailsPageRobot(tester),
+      _walletGroupDescriptionPageRobot = WalletGroupDescriptionPageRobot(tester),
+      _newWalletPageRobot = NewWalletPageRobot(tester),
+      _preSeedPageRobot = PreSeedPageRobot(tester),
+      _walletSeedPageRobot = WalletSeedPageRobot(tester),
+      _seedVerificationPageRobot = SeedVerificationPageRobot(tester);
 
   final WidgetTester tester;
 
@@ -208,9 +208,9 @@ class EvmNetworkFlows {
 
   Future<void> confirmDashboardShowsNetwork(String networkName, String symbol) async {
     Finder onHome(String text) => find.descendant(
-          of: find.byType(NewHomePage),
-          matching: find.textContaining(text, findRichText: true),
-        );
+      of: find.byType(NewHomePage),
+      matching: find.textContaining(text, findRichText: true),
+    );
 
     final shown = await _homePageRobot.pumpUntil(
       () => tester.any(onHome(networkName)) && tester.any(onHome(symbol)),
@@ -219,7 +219,8 @@ class EvmNetworkFlows {
     expect(
       shown,
       true,
-      reason: "The dashboard never showed both $networkName and $symbol "
+      reason:
+          "The dashboard never showed both $networkName and $symbol "
           "(name: ${tester.any(onHome(networkName))}, symbol: ${tester.any(onHome(symbol))})",
     );
   }
