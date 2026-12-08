@@ -154,15 +154,13 @@ class _CardsViewState extends State<CardsView> {
               if (widget.dashboardViewModel.mwebEnabled && widget.dashboardViewModel.hasMweb) {
                 walletBalance = walletBalanceRecord?.combinedAvailableBalance ??
                     Money.zero(widget.dashboardViewModel.wallet.currency);
-                walletFiatBalance = walletBalanceRecord?.combinedFiatAvailableBalance ??
-                    Money.zero(widget.dashboardViewModel.settingsStore.fiatCurrency);
+                walletFiatBalance = walletBalanceRecord?.combinedFiatAvailableBalance;
               } else if (widget.dashboardViewModel.balanceViewModel.showCombinedBalance) {
                 walletFiatBalance = widget.dashboardViewModel.balanceViewModel.combinedFiatBalance;
               } else {
                 walletBalance = walletBalanceRecord?.raw.available ??
                     Money.zero(widget.dashboardViewModel.wallet.currency);
-                walletFiatBalance = walletBalanceRecord?.fiatAvailableBalanceRaw ??
-                    Money.zero(widget.dashboardViewModel.settingsStore.fiatCurrency);
+                walletFiatBalance = walletBalanceRecord?.fiatAvailableBalanceRaw;
               }
 
               // the card designs is empty if widget gets built before it loads.
