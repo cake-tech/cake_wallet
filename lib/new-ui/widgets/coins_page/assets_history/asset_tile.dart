@@ -2,6 +2,7 @@ import 'dart:math' show min;
 
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/src/screens/wallet_connect/utils/string_parsing.dart';
 import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cw_core/wallet_base.dart';
@@ -49,26 +50,23 @@ class AssetTile extends StatelessWidget {
             showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
-                builder: (context) {
-                  return AssetDetailsModal(
-                    showSwap: showSwap,
-                    showBridgeButton: showBridgeButton,
-                    asset: balance.asset,
-                    title: title ?? balance.asset.fullName ?? balance.asset.name,
-                    chainTitle: "",
-                    subtitle: trailingText ?? _getChainTitle(),
-                    amount:
-                        showSecondary ? balance.secondAvailableBalance : balance.availableBalance,
-                    currencyTitle: balance.asset.title,
-                    fiatAmount: showSecondary
-                        ? balance.fiatSecondAvailableBalance
-                        : balance.fiatAvailableBalance,
-                    iconPath: balance.asset.iconPath ?? "",
-                    chainIconPath: chainIconPath,
-                    mode: modalMode,
-                    wallet: wallet,
-                  );
-                });
+                builder: (context) =>
+                    AssetDetailsModal(
+                      showSwap: showSwap,
+                      showBridgeButton: showBridgeButton,
+                      asset: balance.asset,
+                      title: title ?? balance.asset.fullName ?? balance.asset.name,
+                      chainTitle: "",
+                      subtitle: trailingText ?? _getChainTitle(),
+                      amount: showSecondary ? balance.secondAvailableBalance : balance.raw.available,
+                      fiatAmount: showSecondary
+                          ? balance.fiatSecondAvailableBalanceRaw
+                          : balance.fiatAvailableBalanceRaw,
+                      iconPath: balance.asset.iconPath ?? "",
+                      chainIconPath: chainIconPath,
+                      mode: modalMode,
+                      wallet: wallet,
+                    ));
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18.0),
@@ -145,8 +143,8 @@ class AssetTile extends StatelessWidget {
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      "${showSecondary ? balance.secondAvailableBalance : balance.availableBalance} ${balance.formattedAssetTitle.safeSubString(0, 6)}",
+                                    child: MoneyText(
+                                      showSecondary ? balance.secondAvailableBalance : balance.raw.available,
                                       maxLines: 1,
                                       style: TextStyle(
                                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -160,10 +158,10 @@ class AssetTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Text(
+                    MoneyText.optional(
                       showSecondary
-                          ? balance.fiatSecondAvailableBalance
-                          : balance.fiatAvailableBalance,
+                          ? balance.fiatSecondAvailableBalanceRaw
+                          : balance.fiatAvailableBalanceRaw,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),

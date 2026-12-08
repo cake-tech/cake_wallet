@@ -79,12 +79,10 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   CryptoCurrency? tokenCurrency;
 
   @computed
-  String get cryptoCurrencySymbol => _appStore.amountParsingProxy.getCryptoSymbol(
-        tokenCurrency ??
-            (selectedCurrency is CryptoCurrency
-                ? selectedCurrency as CryptoCurrency
-                : wallet.currency),
-      );
+  CryptoCurrency get cryptoCurrency =>
+      tokenCurrency ??
+          (selectedCurrency is CryptoCurrency ? selectedCurrency as CryptoCurrency : wallet
+              .currency);
 
   void setTokenCurrency(Currency curr) {
     if (curr == CryptoCurrency.btcln) {
@@ -114,11 +112,6 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
   @observable
   Currency selectedCurrency;
-
-  @computed
-  String get selectedCurrencySymbol => selectedCurrency is CryptoCurrency
-      ? _appStore.amountParsingProxy.getCryptoSymbol(selectedCurrency as CryptoCurrency)
-      : selectedCurrency.name.toUpperCase();
 
   @computed
   int get selectedCurrencyDecimals => useSatoshi ? 0 : selectedCurrency.decimals;

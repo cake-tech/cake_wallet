@@ -11,6 +11,7 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header
 import 'package:cake_wallet/new-ui/widgets/currency_picker/pill_grid.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/select_network_page.dart';
 import "package:cake_wallet/new-ui/widgets/currency_picker/stablecoins_page.dart";
+import 'package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart';
 import 'package:cake_wallet/wallet_types.g.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
@@ -141,7 +142,6 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
         StablecoinsPage(
           stablecoins: stablecoins,
           selected: widget.args.selected,
-          symbolResolver: widget.args.symbolResolver,
           pickNetwork: _pickStablecoinNetwork,
         ),
       ),
@@ -187,7 +187,6 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
                 recentsLoaded: _recentsLoaded,
                 natives: _natives,
                 selected: widget.args.selected,
-                symbolResolver: widget.args.symbolResolver,
                 showStablesHeader: widget.args.showStablesHeader,
                 onSelect: _selectCurrency,
                 onStablecoinTap: _onStablecoinPillTapped,
@@ -211,7 +210,6 @@ class _MultiNetworkPickerBody extends StatefulWidget {
     required this.recentsLoaded,
     required this.natives,
     required this.selected,
-    required this.symbolResolver,
     required this.onSelect,
     required this.onStablecoinTap,
     required this.onSeeAllStablecoins,
@@ -228,7 +226,6 @@ class _MultiNetworkPickerBody extends StatefulWidget {
   final List<CryptoCurrency> recents;
   final Set<CryptoCurrency> natives;
   final void Function(CryptoCurrency) onSelect;
-  final String Function(CryptoCurrency) symbolResolver;
   final void Function(CryptoCurrency) onStablecoinTap;
   final void Function(List<CryptoCurrency>) onSeeAllStablecoins;
 
@@ -299,7 +296,6 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
     final recentsLoaded = widget.recentsLoaded;
     final natives = widget.natives;
     final selected = widget.selected;
-    final symbolResolver = widget.symbolResolver;
     final onSelect = widget.onSelect;
     final onStablecoinTap = widget.onStablecoinTap;
 
@@ -335,10 +331,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                     isSelected: selected != null && selected == item,
                     chainPillLabel: _chainPillLabelFor(item),
                     chainBadgePath: _chainBadgePathFor(item),
-                    trailing: SymbolTrailing(
-                      currency: item,
-                      symbolResolver: symbolResolver,
-                    ),
+                    trailing: SymbolTrailing(currency: item),
                     onTap: () => onSelect(item),
                   ),
               ],
@@ -404,7 +397,6 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
               child: _RecentsRow(
                 items: visibleRecents,
                 selected: section == _SelSection.recents ? selected : null,
-                symbolResolver: symbolResolver,
                 onTap: onSelect,
               ),
             ),
@@ -416,7 +408,6 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                 selected: section == _SelSection.stablecoins ? selected : null,
                 onTap: onStablecoinTap,
                 onSeeAll: hasMoreStablecoins ? () => widget.onSeeAllStablecoins(stablecoins) : null,
-                symbolResolver: symbolResolver,
               ),
             ),
           if (cryptocurrencies.isNotEmpty)
@@ -430,10 +421,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                       isSelected: section == _SelSection.cryptocurrencies && selected == item,
                       chainPillLabel: _chainPillLabelFor(item),
                       chainBadgePath: _chainBadgePathFor(item),
-                      trailing: SymbolTrailing(
-                        currency: item,
-                        symbolResolver: symbolResolver,
-                      ),
+                      trailing: SymbolTrailing(currency: item),
                       onTap: () => onSelect(item),
                     ),
                 ],
@@ -448,10 +436,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                     CurrencyPickerRow(
                       currency: item,
                       isSelected: section == _SelSection.moreCryptocurrencies && selected == item,
-                      trailing: SymbolTrailing(
-                        currency: item,
-                        symbolResolver: symbolResolver,
-                      ),
+                      trailing: SymbolTrailing(currency: item),
                       onTap: () => onSelect(item),
                     ),
                   if (moreCryptos.length > _previewCount)
@@ -472,10 +457,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                     CurrencyPickerRow(
                       currency: item,
                       isSelected: section == _SelSection.xstocks && selected == item,
-                      trailing: SymbolTrailing(
-                        currency: item,
-                        symbolResolver: symbolResolver,
-                      ),
+                      trailing: SymbolTrailing(currency: item),
                       onTap: () => onSelect(item),
                       chainPillLabel: _chainPillLabelFor(item),
                       chainBadgePath: _chainBadgePathFor(item),
@@ -500,10 +482,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                       isSelected: section == _SelSection.allAssets && selected == item,
                       chainPillLabel: _chainPillLabelFor(item),
                       chainBadgePath: _chainBadgePathFor(item),
-                      trailing: SymbolTrailing(
-                        currency: item,
-                        symbolResolver: symbolResolver,
-                      ),
+                      trailing: SymbolTrailing(currency: item),
                       onTap: () => onSelect(item),
                     ),
                 ],
@@ -617,13 +596,11 @@ class _RecentsRow extends StatelessWidget {
   const _RecentsRow({
     required this.items,
     required this.selected,
-    required this.symbolResolver,
     required this.onTap,
   });
 
   final List<CryptoCurrency> items;
   final CryptoCurrency? selected;
-  final String Function(CryptoCurrency) symbolResolver;
   final void Function(CryptoCurrency) onTap;
 
   @override
@@ -637,7 +614,6 @@ class _RecentsRow extends StatelessWidget {
           final item = items[i];
           return _RecentPill(
             currency: item,
-            label: symbolResolver(item),
             isSelected: selected != null && selected == item,
             onTap: () => onTap(item),
           );
@@ -649,13 +625,11 @@ class _RecentsRow extends StatelessWidget {
 class _RecentPill extends StatelessWidget {
   const _RecentPill({
     required this.currency,
-    required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
   final CryptoCurrency currency;
-  final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -681,8 +655,8 @@ class _RecentPill extends StatelessWidget {
               size: 24,
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
+            CurrencySymbolText(
+              currency,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.06,

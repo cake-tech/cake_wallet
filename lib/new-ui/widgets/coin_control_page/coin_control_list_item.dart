@@ -1,11 +1,16 @@
-import 'package:auto_size_text/auto_size_text.dart';
-import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
-import 'package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
+import "package:auto_size_text/auto_size_text.dart";
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
+import "package:cw_core/amount/money.dart";
+import "package:cw_core/amount/money_local.dart";
+import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 
 class CoinControlListItem extends StatelessWidget {
-  CoinControlListItem({
+  const CoinControlListItem({
     required this.note,
     required this.amount,
     required this.fiatAmount,
@@ -17,13 +22,13 @@ class CoinControlListItem extends StatelessWidget {
     required this.isFirst,
     required this.isLast,
     required this.isLoading,
-    this.onCheckBoxTap,
     required this.hasCheckbox,
+    this.onCheckBoxTap,
   });
 
   final String note;
-  final String amount;
-  final String fiatAmount;
+  final Money amount;
+  final Money? fiatAmount;
   final String address;
   final bool isSending;
   final bool isFrozen;
@@ -65,7 +70,7 @@ class CoinControlListItem extends StatelessWidget {
                       Row(
                         spacing: 4,
                         children: [
-                          Text(
+                          MoneyText(
                             amount,
                             style: TextStyle(
                                 fontSize: 14,
@@ -106,7 +111,7 @@ class CoinControlListItem extends StatelessWidget {
               Row(
                 spacing: 8,
                 children: [
-                  Text(
+                  MoneyText.optional(
                     fiatAmount,
                     style: TextStyle(
                         fontSize: 14,
@@ -140,9 +145,18 @@ class CoinControlListItem extends StatelessWidget {
       return SizedBox.shrink();
     }
 
+    final moneySettings = context.watch<MoneySettingsCubit>().state;
+    final amountLabel = moneySettings.isHidden
+        ? S.of(context).amount_hidden
+        : amount.toLocalStringWithSymbol(
+            fractionalDigits: 8,
+            useBaseUnit: moneySettings.useBaseUnit(amount.currency),
+            locale: Localizations.localeOf(context).toString(),
+          );
+
     return NewSimpleCheckbox(
         value: isSending,
-        semanticLabel: '$amount, $shortAddress',
+        semanticLabel: '$amountLabel, $shortAddress',
         onChanged: (value) {
           onCheckBoxTap?.call();
         });

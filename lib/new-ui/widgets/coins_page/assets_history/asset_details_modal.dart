@@ -8,9 +8,12 @@ import 'package:cake_wallet/new-ui/pages/send_page.dart';
 import 'package:cake_wallet/new-ui/pages/swap_page.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/new-ui/widgets/modern_button.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/utils/payment_request.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_base.dart';
@@ -20,29 +23,28 @@ import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 enum AssetDetailsModalModes { normal, ltcTransparent, ltcPrivate }
 
 class AssetDetailsModal extends StatelessWidget {
-  const AssetDetailsModal(
-      {super.key,
-      required this.title,
-      required this.chainTitle,
-      required this.subtitle,
-      required this.amount,
-      required this.currencyTitle,
-      required this.fiatAmount,
-      required this.iconPath,
-      required this.chainIconPath,
-      required this.mode,
-      required this.wallet,
-      required this.showSwap,
-      required this.showBridgeButton,
-      this.asset});
+  const AssetDetailsModal({
+    required this.title,
+    required this.chainTitle,
+    required this.subtitle,
+    required this.amount,
+    required this.fiatAmount,
+    required this.iconPath,
+    required this.chainIconPath,
+    required this.mode,
+    required this.wallet,
+    required this.showSwap,
+    required this.showBridgeButton,
+    this.asset,
+    super.key,
+  });
 
   final String title;
   final CryptoCurrency? asset;
   final String chainTitle;
   final String subtitle;
-  final String amount;
-  final String currencyTitle;
-  final String fiatAmount;
+  final Money amount;
+  final Money? fiatAmount;
   final String iconPath;
   final String chainIconPath;
   final WalletBase wallet;
@@ -141,8 +143,8 @@ class AssetDetailsModal extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(999999999)),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4),
-                                  child: Text(
-                                    asset?.title ?? "",
+                                  child: CurrencySymbolText(
+                                    asset!,
                                     style: TextStyle(
                                         color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   ),
@@ -188,18 +190,21 @@ class AssetDetailsModal extends StatelessWidget {
                       spacing: 4,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
+                        MoneyText(
                           amount,
+                          showSymbol: false,
                           style: TextStyle(fontSize: 28),
                         ),
-                        Text(currencyTitle,
+                        CurrencySymbolText(
+                        amount.currency,
                             style: TextStyle(
                                 fontSize: 28,
                                 color: Theme.of(context).colorScheme.onSurfaceVariant))
                       ],
                     ),
-                    Text(
+                    MoneyText.optional(
                       fiatAmount,
+                      trimZeros: false,
                       style: TextStyle(
                           fontSize: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     )

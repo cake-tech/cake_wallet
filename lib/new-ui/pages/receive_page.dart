@@ -1,9 +1,7 @@
-import "package:cake_wallet/anonpay/anonpay_donation_link_info.dart";
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/utilities.dart";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
-import "package:cake_wallet/entities/preferences_key.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/payjoin_copy_modal.dart";
@@ -37,7 +35,6 @@ import "package:flutter/services.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
 import "package:mobx/mobx.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
-import "package:shared_preferences/shared_preferences.dart";
 
 class NewReceivePage extends StatefulWidget {
   NewReceivePage({
@@ -320,7 +317,7 @@ class _NewReceivePageState extends State<NewReceivePage> {
                   ),
                   ReceiveLargeAmountPreview(
                     amount: widget.addressListViewModel.displayAmount,
-                    currency: widget.addressListViewModel.cryptoCurrencySymbol,
+                    currency: widget.addressListViewModel.cryptoCurrency,
                     largeQrMode: _largeQrMode,
                   ),
                   if (infobox != null && !widget.addressListViewModel.isLightning)

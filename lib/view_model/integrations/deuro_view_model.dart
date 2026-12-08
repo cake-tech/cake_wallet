@@ -156,7 +156,7 @@ abstract class DEuroViewModelBase with Store {
 
   @action
   Future<void> prepareApproval() async {
-    final ethBalance = balanceViewModel.balances[CryptoCurrency.eth]?.availableBalance ?? "0";
+    final ethBalance = balanceViewModel.balances[CryptoCurrency.eth]?.raw.available.toString() ?? "0";
     if ((double.tryParse(ethBalance) ?? 0) == 0) {
       state = NoEtherState();
       return;

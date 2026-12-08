@@ -6,6 +6,7 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
@@ -234,8 +235,8 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                                     spacing: 4.0,
                                     children: [
                                       Observer(
-                                        builder: (_) => Text(
-                                          widget.walletAddressListViewModel.selectedCurrencySymbol,
+                                        builder: (_) => CurrencySymbolText(
+                                          widget.walletAddressListViewModel.selectedCurrency,
                                           style: TextStyle(
                                             color: Theme.of(context).colorScheme.onSurface,
                                           ),
@@ -323,7 +324,6 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
         items: items,
         selected: widget.walletAddressListViewModel.tokenCurrency,
         onSelected: widget.walletAddressListViewModel.setTokenCurrency,
-        symbolResolver: widget.walletAddressListViewModel.amountParsingProxy.getCryptoSymbol,
       ),
     );
   }

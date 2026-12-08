@@ -1,6 +1,7 @@
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
+import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/dashboard/fiat_conversion_store.dart';
@@ -8,6 +9,7 @@ import 'package:cake_wallet/utils/exception_handler.dart';
 import 'package:cake_wallet/decred/decred.dart';
 import 'package:cake_wallet/view_model/unspent_coins/unspent_coins_item.dart';
 import 'package:cake_wallet/wownero/wownero.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/balance.dart';
 import 'package:cw_core/transaction_history.dart';
 import 'package:cw_core/transaction_info.dart';
@@ -73,17 +75,15 @@ abstract class UnspentCoinsListViewModelBase with Store {
   bool get isFiatDisabled => _appStore.settingsStore.fiatApiMode == FiatApiMode.disabled;
 
   @computed
-  Map<String, String> get fiatAmounts {
+  Map<Money, Money> get fiatAmounts {
     final currency = wallet.currency;
     final price = _fiatConversationStore.prices[currency];
     if (price == null || price == 0.0 || isFiatDisabled) return {};
 
-    final result = <String, String>{};
+    final rate = fiatExchangeRate(currency, price, fiatCurrency);
+    final result = <Money, Money>{};
     for (final item in items) {
-      final formatted = formatAmountToString(item.value);
-      final cryptoAmount = double.tryParse(formatted.replaceAll(',', '')) ?? 0.0;
-      final fiatValue = price * cryptoAmount;
-      result[item.amount] = '${fiatCurrency.title} ${fiatValue.toStringAsFixed(2)}';
+      result[item.amount] = rate.convert(item.amount);
     }
 
     return result;
@@ -220,12 +220,9 @@ abstract class UnspentCoinsListViewModelBase with Store {
 
             if (existingItem == null) return null;
 
-            final symbol = _appStore.amountParsingProxy.getCryptoSymbol(wallet.currency);
-
             return UnspentCoinsItem(
               address: elem.address,
-              amount:
-                  '${_appStore.amountParsingProxy.getDisplayCryptoString(elem.value, wallet.currency)} $symbol',
+              amount: Money.fromInt(elem.value, wallet.currency),
               hash: elem.hash,
               isFrozen: existingItem.isFrozen,
               note: existingItem.note,

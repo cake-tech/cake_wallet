@@ -237,7 +237,7 @@ class CoinControlListSection extends StatelessWidget {
       itemBuilder: (_, int index) {
         return Observer(builder: (_) {
           final item = items[index];
-          final fiatAmount = unspentCoinsListViewModel.fiatAmounts[item.amount] ?? '';
+          final fiatAmount = unspentCoinsListViewModel.fiatAmounts[item.amount];
           return GestureDetector(
             onTap: () => Navigator.of(context).pushNamed(
               Routes.unspentCoinsDetails,

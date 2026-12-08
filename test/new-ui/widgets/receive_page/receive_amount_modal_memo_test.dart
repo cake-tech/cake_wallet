@@ -1,16 +1,28 @@
 import "dart:async";
 
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_amount_modal.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mocktail/mocktail.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
+
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+      : super(const MoneySettingsState(
+          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+          displayMode: BalanceDisplayMode.displayableBalance,
+        ));
+}
 
 class _MockWalletAddressListViewModel extends Mock implements WalletAddressListViewModel {}
 
@@ -38,17 +50,19 @@ void main() {
     when(() => viewModel.hasTokensList).thenReturn(false);
     when(() => viewModel.selectedCurrencyDecimals).thenReturn(8);
     when(() => viewModel.useSatoshi).thenReturn(false);
-    when(() => viewModel.selectedCurrencySymbol).thenReturn("BTC");
     when(() => viewModel.isLightning).thenReturn(true);
     when(() => viewModel.lightningMemo).thenReturn("");
   });
 
   Future<void> openModal(WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: localizationDelegates,
-        supportedLocales: S.delegate.supportedLocales,
-        home: const Scaffold(),
+      BlocProvider<MoneySettingsCubit>(
+        create: (_) => _FakeMoneySettingsCubit(),
+        child: MaterialApp(
+          localizationsDelegates: localizationDelegates,
+          supportedLocales: S.delegate.supportedLocales,
+          home: const Scaffold(),
+        ),
       ),
     );
     unawaited(

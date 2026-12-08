@@ -1,3 +1,4 @@
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/unspent_comparable_mixin.dart';
 import 'package:mobx/mobx.dart';
 
@@ -24,7 +25,7 @@ abstract class UnspentCoinsItemBase with Store, UnspentComparable {
   String address;
 
   @observable
-  String amount;
+  Money amount;
 
   @observable
   String hash;

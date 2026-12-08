@@ -1019,7 +1019,6 @@ class _NewSendPageState extends State<NewSendPage> {
         filterByNetwork: widget.sendViewModel.walletType,
         balanceByAsset: balanceByAsset,
         useSingleNetworkLayout: true,
-        symbolResolver: widget.sendViewModel.amountParsingProxy.getCryptoSymbol,
         onSelected: (currency) {
           widget.sendViewModel.selectedCryptoCurrency = currency;
           output.calculateEstimatedFee();

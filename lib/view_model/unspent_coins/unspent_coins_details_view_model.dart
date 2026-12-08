@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/transaction_details/blockexplorer_list_item.dart';
+import 'package:cake_wallet/src/screens/transaction_details/money_list_item.dart';
 import 'package:cake_wallet/src/screens/transaction_details/standart_list_item.dart';
 import 'package:cake_wallet/src/screens/transaction_details/textfield_list_item.dart';
 import 'package:cake_wallet/src/screens/transaction_details/transaction_details_list_item.dart';
@@ -23,7 +24,7 @@ abstract class UnspentCoinsDetailsViewModelBase with Store {
         isFrozen = unspentCoinsItem.isFrozen,
         note = unspentCoinsItem.note {
     items = [
-      StandartListItem(title: S.current.transaction_details_amount, value: unspentCoinsItem.amount),
+      MoneyListItem(title: S.current.transaction_details_amount, amount: unspentCoinsItem.amount),
       StandartListItem(
           title: S.current.transaction_details_transaction_id, value: unspentCoinsItem.hash),
       StandartListItem(title: S.current.widgets_address, value: formattedAddress),
