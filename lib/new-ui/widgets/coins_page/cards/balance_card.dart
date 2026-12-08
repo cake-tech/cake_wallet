@@ -51,7 +51,9 @@ class BalanceCard extends StatelessWidget {
     const Duration textFadeDuration = Duration(milliseconds: 80);
     final double iconWidth = width * 0.15;
 
-    final resolvedCurrency = fiatFirst && fiatCurrency != null ? fiatCurrency! : asset;
+    // Fiat amounts carry their own sign (or ISO code), so only crypto gets a
+    // separate currency label next to the main balance.
+    final showFiatMain = fiatFirst && fiatCurrency != null;
 
     final leadText = fiatFirst ? S.of(context).wallet_balance : accountName;
 
@@ -179,7 +181,11 @@ class BalanceCard extends StatelessWidget {
                                 children: <Widget>[...previousChildren, ?currentChild],
                               ),
                               child: Row(
-                                key: ValueKey("$balance ${resolvedCurrency.symbol.toUpperCase()}"),
+                                key: ValueKey(
+                                  showFiatMain
+                                      ? "$fiatBalance ${fiatCurrency!.title}"
+                                      : "$balance ${asset.symbol.toUpperCase()}",
+                                ),
                                 spacing: 8,
                                 children: [
                                   AnimatedDefaultTextStyle(
@@ -199,19 +205,20 @@ class BalanceCard extends StatelessWidget {
                                         : MoneyText.optional(
                                             fiatFirst ? fiatBalance : balance,
                                             trimZeros: !fiatFirst,
-                                            showSymbol: false,
+                                            showSymbol: showFiatMain,
                                           ),
                                   ),
-                                  AnimatedDefaultTextStyle(
-                                    duration: designSwitchDuration,
-                                    style: DefaultTextStyle.of(context).style.copyWith(
-                                      color: design.colors.textColorSecondary,
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w400,
-                                      letterSpacing: -0.4,
+                                  if (!showFiatMain)
+                                    AnimatedDefaultTextStyle(
+                                      duration: designSwitchDuration,
+                                      style: DefaultTextStyle.of(context).style.copyWith(
+                                        color: design.colors.textColorSecondary,
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.w400,
+                                        letterSpacing: -0.4,
+                                      ),
+                                      child: CurrencySymbolText(asset),
                                     ),
-                                    child: CurrencySymbolText(resolvedCurrency),
-                                  ),
                                 ],
                               ),
                             ),

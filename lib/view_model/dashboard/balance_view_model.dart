@@ -43,6 +43,7 @@ class BalanceRecord {
     required this.asset,
     required this.secondAsset,
     required this.fiatCurrency,
+    required this.showFiatIsoCode,
     required this.formattedAssetTitle,
     this.languageCode,
     this.exchangeRate,
@@ -53,6 +54,7 @@ class BalanceRecord {
   final CryptoCurrency asset;
   final CryptoCurrency secondAsset;
   final FiatCurrency? fiatCurrency;
+  final bool showFiatIsoCode;
 
   final String availableBalance;
   final String secondAvailableBalance;
@@ -84,11 +86,14 @@ class BalanceRecord {
       : null;
 
   String _asBalanceString(Money? amount) {
-    final doubleAmount = double.tryParse(amount?.toString() ?? "0") ?? 0;
-    if (doubleAmount > 0 && doubleAmount < 0.01) {
-      return "< 0.01".withLocalSeperator(languageCode);
-    }
-    return amount?.toLocalStringWithSymbol(locale: languageCode, withSymbolPrefix: true) ?? "";
+    final currency = fiatCurrency;
+    if (amount == null || currency == null) return "";
+
+    final doubleAmount = double.tryParse(amount.toString()) ?? 0;
+    final number = doubleAmount > 0 && doubleAmount < 0.01
+        ? "< ${"0.01".withLocalSeperator(languageCode)}"
+        : amount.toLocalStringWithPrecision(locale: languageCode);
+    return currency.formatFor(number, isoCode: showFiatIsoCode);
   }
 }
 
@@ -274,6 +279,7 @@ abstract class BalanceViewModelBase with Store {
         asset: key,
         secondAsset: secondAsset,
         fiatCurrency: isFiatDisabled ? null : settingsStore.fiatCurrency,
+        showFiatIsoCode: settingsStore.showFiatIsoCode,
         formattedAssetTitle: _formatterAsset(key),
         languageCode: settingsStore.languageCode,
       ),

@@ -1052,7 +1052,10 @@ class _NewSendPageState extends State<NewSendPage> {
           amount: "${r.availableBalance} ${r.formattedAssetTitle}",
           fiat: isFiatDisabled
               ? null
-              : r.fiatCurrency?.formatFor(r.fiatAvailableBalanceRaw, isoCode: r.showFiatIsoCode),
+              : r.fiatCurrency?.formatFor(
+                  r.fiatAvailableBalanceRaw?.toString() ?? "",
+                  isoCode: r.showFiatIsoCode,
+                ),
           fiatValue: isFiatDisabled ? null : double.tryParse(r.fiatAvailableBalanceRaw.toString()),
         ),
     };
