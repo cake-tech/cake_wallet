@@ -70,12 +70,14 @@ jobs:
           if [ -n "$INPUT_SHA" ]; then
             [[ "$INPUT_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] || { echo "invalid commit SHA" > reason; exit 1; }
             SHA=$(gh api "repos/$R/commits/$INPUT_SHA" --jq .sha) || { echo "commit $INPUT_SHA not found in $R" > reason; exit 1; }
+            [ "$(gh api "repos/$R/commits/$SHA/branches-where-head" --jq length)" -gt 0 ] || { echo "refusing commit ${SHA:0:9}: not the head of a branch in $R" > reason; exit 1; }
           fi
           sim_art() {
             gh api "repos/$R/actions/runs/$1/artifacts" --jq '[.artifacts[] | select(.expired == false) | .name | select(. == "e2e-ios-app" or . == "e2e-funded-ios-app")][0] // empty'
           }
           HAS_APP=false
           if [ -n "$RUN_ID" ]; then
+            [ "$(gh api "repos/$R/actions/runs/$RUN_ID" --jq '.head_repository.full_name // empty')" = "$R" ] || { echo "refusing build run $RUN_ID: not built from a branch of $R" > reason; exit 1; }
             ART=$(sim_art "$RUN_ID")
             [ -n "$ART" ] || { echo "build run $RUN_ID has no iOS simulator app artifact" > reason; exit 1; }
             rm -rf app-dl
