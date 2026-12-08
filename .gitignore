@@ -236,3 +236,7 @@ scripts/.cache
 pubspec.lock
 
 scripts/sqlite
+
+scripts/sfos
+
+*.rpm

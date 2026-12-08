@@ -1,0 +1,53 @@
+Name: cake_wallet
+Summary: A noncustodial multi-currency wallet
+Version: 6.5.4
+Release: 92 # do not bump it.
+Group: Applications/Office
+License: MIT
+Sources:
+- '%{name}-%{version}.tar.bz2'
+- '.secrets.g.dart'
+Description: |
+    Cake Wallet build for Sailfish OS
+Configure: none
+Builder: none
+Requires:
+- flutter-sfos-3.41.9 = 3.41.9
+- libmonero-wallet2-api-c
+- libwownero-wallet2-api-c
+- libsailfishsecrets
+- flutter-daemon-sailjail
+NoIconCache: true
+# Bundled amalgamation is libsqlite3.so under the app dir (RPATH $ORIGIN/lib).
+# Drop the generated dependency so install does not require the system soname.
+Macros:
+- '__requires_exclude;^libsqlite3\\.so\\(\\)'
+- '__provides_exclude;^libsqlite3\\.so\\(\\)'
+PkgBR:
+- clang
+- cmake
+- make
+- git
+- unzip
+- curl
+- golang
+- flutter-sfos-3.41.9-devel
+- libsailfishsecrets-devel
+ExtraInstall: |
+  sh elinux/prepare_app.sh %{SOURCE1} %{version} %{release}
+  /usr/libexec/flutter-sfos/3.41.9/flutter-sfos-aot "$PWD" "$PWD/build/sfos/bundle"
+  mkdir -p %{buildroot}%{_datadir}/%{name}
+  mkdir -p %{buildroot}%{_datadir}/applications
+  cp -a build/sfos/bundle/. %{buildroot}%{_datadir}/%{name}/
+  rm -f %{buildroot}%{_datadir}/%{name}/lib/libflutter_engine.so \
+    %{buildroot}%{_datadir}/%{name}/lib/libflutter_elinux_*.so
+  install -m 644 elinux/cake_wallet.desktop %{buildroot}%{_datadir}/applications/%{name}.desktop
+  for size in 86x86 108x108 128x128 172x172 256x256; do
+    mkdir -p %{buildroot}%{_datadir}/icons/hicolor/$size/apps
+    install -m 644 elinux/icons/$size/cake_wallet.png \
+      %{buildroot}%{_datadir}/icons/hicolor/$size/apps/%{name}.png
+  done
+Files:
+- '%{_datadir}/applications/%{name}.desktop'
+- '%{_datadir}/icons/hicolor/*/apps/%{name}.png'
+- '%{_datadir}/%{name}/'

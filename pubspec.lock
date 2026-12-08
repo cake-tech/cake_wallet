@@ -288,8 +288,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "a2f383f284098adb72b45e6ae1fb0b58aae6d01e"
-      resolved-ref: "a2f383f284098adb72b45e6ae1fb0b58aae6d01e"
+      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
+      resolved-ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
       url: "https://github.com/cake-tech/blockchain_utils"
     source: git
     version: "3.3.0"
@@ -597,31 +597,10 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
-  cw_bitcoin_cash:
-    dependency: "direct main"
-    description:
-      path: cw_bitcoin_cash
-      relative: true
-    source: path
-    version: "0.0.1"
   cw_core:
     dependency: "direct main"
     description:
       path: cw_core
-      relative: true
-    source: path
-    version: "0.0.1"
-  cw_decred:
-    dependency: "direct main"
-    description:
-      path: cw_decred
-      relative: true
-    source: path
-    version: "0.0.1"
-  cw_dogecoin:
-    dependency: "direct main"
-    description:
-      path: cw_dogecoin
       relative: true
     source: path
     version: "0.0.1"
@@ -674,20 +653,6 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
-  cw_zano:
-    dependency: "direct main"
-    description:
-      path: cw_zano
-      relative: true
-    source: path
-    version: "0.0.1"
-  cw_zcash:
-    dependency: "direct main"
-    description:
-      path: cw_zcash
-      relative: true
-    source: path
-    version: "1.0.0"
   dart_style:
     dependency: "direct overridden"
     description:
@@ -1134,8 +1099,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: c5c88188214f0c2773f238e612c9d8c661ec9880
-      resolved-ref: c5c88188214f0c2773f238e612c9d8c661ec9880
+      ref: "0d730bffc061fa23e34bd4a4f77f9e3b6e8aecc0"
+      resolved-ref: "0d730bffc061fa23e34bd4a4f77f9e3b6e8aecc0"
       url: "https://github.com/MrCyjaneK/flutter_daemon"
     source: git
     version: "0.0.1"
@@ -2725,6 +2690,13 @@ packages:
       url: "https://github.com/ReactiveX/rxdart"
     source: git
     version: "0.28.0"
+  sailfish_secrets:
+    dependency: "direct main"
+    description:
+      path: sailfish_secrets
+      relative: true
+    source: path
+    version: "0.0.1"
   searchable_listview:
     dependency: "direct overridden"
     description:
@@ -2968,56 +2940,56 @@ packages:
     dependency: "direct overridden"
     description:
       path: sqflite
-      ref: "263864b51650c9d64b569de5bf48d45f73245aec"
-      resolved-ref: "263864b51650c9d64b569de5bf48d45f73245aec"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
-    version: "2.4.3"
+    version: "2.4.2+1"
   sqflite_android:
     dependency: "direct overridden"
     description:
       path: sqflite_android
-      ref: "263864b51650c9d64b569de5bf48d45f73245aec"
-      resolved-ref: "263864b51650c9d64b569de5bf48d45f73245aec"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
-    version: "2.4.3"
+    version: "2.4.2+3"
   sqflite_common:
     dependency: "direct overridden"
     description:
       path: sqflite_common
-      ref: "263864b51650c9d64b569de5bf48d45f73245aec"
-      resolved-ref: "263864b51650c9d64b569de5bf48d45f73245aec"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
-    version: "2.5.11"
+    version: "2.5.8"
   sqflite_common_ffi:
     dependency: "direct overridden"
     description:
       path: sqflite_common_ffi
-      ref: "263864b51650c9d64b569de5bf48d45f73245aec"
-      resolved-ref: "263864b51650c9d64b569de5bf48d45f73245aec"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
-    version: "2.4.2+1"
+    version: "2.4.0+3"
   sqflite_darwin:
     dependency: "direct overridden"
     description:
       path: sqflite_darwin
-      ref: "263864b51650c9d64b569de5bf48d45f73245aec"
-      resolved-ref: "263864b51650c9d64b569de5bf48d45f73245aec"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
-    version: "2.4.3+1"
+    version: "2.4.2"
   sqflite_platform_interface:
     dependency: "direct overridden"
     description:
       path: sqflite_platform_interface
-      ref: "263864b51650c9d64b569de5bf48d45f73245aec"
-      resolved-ref: "263864b51650c9d64b569de5bf48d45f73245aec"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
-    version: "2.4.1"
+    version: "2.4.0"
   sqlite3:
     dependency: "direct overridden"
     description:
@@ -3190,8 +3162,8 @@ packages:
     dependency: "direct main"
     description:
       path: trezor-flutter
-      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
-      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
+      resolved-ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.1.0"
@@ -3199,8 +3171,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: trezor_usb_transport
-      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
-      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
+      resolved-ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.0.1"

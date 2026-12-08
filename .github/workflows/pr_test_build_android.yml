@@ -24,6 +24,13 @@ jobs:
       pr_number: ${{ github.head_ref || github.ref_name }}
     secrets: inherit
 
+  sailfish:
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.fork == false
+    uses: ./.github/workflows/pr_test_build_sfos.yml
+    secrets: inherit
+
 #  # -----------------------------------------
 #  # PATH B: External Fork PRs
 #  external-build:

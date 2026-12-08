@@ -1,0 +1,105 @@
+name: Cake Wallet Sailfish
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rpm:
+    if: github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    env:
+      BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+      SFOS_VERSION: 5.2.0.22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost || true
+          df -h /
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Install sfosbuild
+        run: go install github.com/mrcyjanek/sfosbuild@latest
+
+      - name: Add secrets
+        run: |
+          # prepare_app.sh copies this one file into every package, so it has
+          # to carry the consts each package imports.
+          secrets=rpm/.secrets.g.dart
+          echo "${{ secrets.MAIN_SECRETS_FILE }}" | base64 --decode > "$secrets"
+          add() {
+            local name=$1 value=$2
+            if grep -q "^const ${name} =" "$secrets"; then
+              return
+            fi
+            printf "const %s = '%s';\n" "$name" "$value" >> "$secrets"
+          }
+          add nowNodesApiKey "${{ secrets.EVM_NOWNODES_API_KEY }}"
+          add blinkApiKey "${{ secrets.BLINK_API_KEY }}"
+          add alchemyApiKey "${{ secrets.ALCHEMY_API_KEY }}"
+          add ankrApiKey "${{ secrets.ANKR_API_KEY }}"
+          add chainStackApiKey "${{ secrets.CHAIN_STACK_API_KEY }}"
+          add moralisApiKey "${{ secrets.MORALIS_API_KEY }}"
+          add nano2ApiKey "${{ secrets.NANO2_API_KEY }}"
+          add nanoNowNodesApiKey "${{ secrets.NANO_NOW_NODES_API_KEY }}"
+          add tronGridApiKey "${{ secrets.TRON_GRID_API_KEY }}"
+          add tronNowNodesApiKey "${{ secrets.TRON_NOW_NODES_API_KEY }}"
+          add breezApiKey "${{ secrets.BREEZ_API_KEY }}"
+
+      - name: Rename package
+        id: rename
+        run: |
+          sanitized_branch_name=${BRANCH_NAME#origin/}
+          sanitized_branch_name=${sanitized_branch_name:0:16}
+          sanitized_branch_name=$(echo "$sanitized_branch_name" | tr '[:upper:]' '[:lower:]')
+          sanitized_branch_name=$(echo "$sanitized_branch_name" | sed 's/[^a-z0-9]//g')
+          pkg="cake_wallet_test_${sanitized_branch_name}"
+          echo "pkg=${pkg}" >> "$GITHUB_OUTPUT"
+
+          # Launcher label, same role as Android's name=. Drop characters that break the desktop file or the C++ string.
+          display=$(printf '%s' "$BRANCH_NAME" | tr -d '\r\n"\\')
+          if [[ -z "$display" ]]; then
+            display=$pkg
+          fi
+          display=$(printf '%s' "$display" | sed 's/[&|]/\\&/g')
+
+          sed -i "s/^Name: cake_wallet$/Name: ${pkg}/" rpm/app.yaml
+          sed -i \
+            -e "s|^Name=Cake Wallet$|Name=${display}|" \
+            -e "s/^Icon=cake_wallet$/Icon=${pkg}/" \
+            -e "s|^Exec=/usr/share/cake_wallet/cake_wallet$|Exec=/usr/share/${pkg}/cake_wallet|" \
+            -e "s/^ApplicationName=cakewallet$/ApplicationName=test${sanitized_branch_name}/" \
+            elinux/cake_wallet.desktop
+          sed -i "s/^const String sailfishApplication = 'cakewallet';$/const String sailfishApplication = 'test${sanitized_branch_name}';/" cw_core/lib/root_dir.dart
+          sed -i "s/com0cakewallet0app/com0cakewallet0test${sanitized_branch_name}/" sailfish_secrets/elinux/sailfish_secrets_plugin.cc
+          sed -i \
+            -e "s|--app-id=com.cakewallet|--app-id=com.cakewallet.test${sanitized_branch_name}|" \
+            -e "s|--title=Cake Wallet|--title=${display}|" \
+            elinux/runner/main.cc
+
+      - name: Build rpm
+        run: |
+          sfosbuild --in-place --network "$SFOS_VERSION" aarch64 rpm/app.yaml
+
+      - name: Upload rpm
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.rename.outputs.pkg }}.aarch64.rpm
+          path: rpms/*.rpm
+          if-no-files-found: error
