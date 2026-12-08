@@ -983,7 +983,7 @@ class _NewSendPageState extends State<NewSendPage> {
         r.asset: CurrencyPickerBalance(
           amount: "${r.availableBalance} ${r.formattedAssetTitle}",
           fiat: isFiatDisabled ? null : "${r.fiatAvailableBalanceRaw} ${r.fiatCurrency?.symbol}",
-          fiatValue: isFiatDisabled ? null : double.tryParse(r.fiatAvailableBalanceRaw),
+          fiatValue: isFiatDisabled ? null : double.tryParse(r.fiatAvailableBalanceRaw.toString()),
         ),
     };
 

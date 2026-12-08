@@ -1,12 +1,10 @@
 import "package:bloc/bloc.dart";
-import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/view_model/wallet_account_list/wallet_account_label.dart";
 import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance_card_style_settings.dart";
 import "package:cw_core/card_design.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/wallet_base.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter/src/painting/gradient.dart";
 import "package:meta/meta.dart";
 
@@ -14,18 +12,17 @@ part "card_customizer_event.dart";
 part "card_customizer_state.dart";
 
 class CardCustomizerBlocParams {
-  CardCustomizerBlocParams({required this.lightningMode, required this.canHide, this.amountDisplayMode});
+  const CardCustomizerBlocParams({required this.lightningMode, required this.canHide});
 
   final bool lightningMode;
-  final BitcoinAmountDisplayMode? amountDisplayMode;
   final bool canHide;
 }
 
 class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> {
 
-  CardCustomizerBloc(this._wallet, {this.lightningMode = false, this.displaySats = false, this.canHide = false})
+  CardCustomizerBloc(this._wallet, {this.lightningMode = false, this.canHide = false})
       : super(CardCustomizerNotLoaded(
-            0, 0, [CardDesign.genericDefault], [], "", -1, displaySats, 0,),) {
+            0, 0, [CardDesign.genericDefault], [], "", -1, 0,),) {
     on<_Init>(_init);
     on<CardDesignSelected>(_onDesignSelected);
     on<ColorSelected>(_onColorSelected);
@@ -39,7 +36,6 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
 
   final WalletBase _wallet;
   final bool lightningMode;
-  final bool displaySats;
   final bool canHide;
 
   bool get _accountNameEnabled => !lightningMode &&
@@ -139,7 +135,6 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
         availableColors,
         accountName,
         accountIndex,
-        displaySats,
         await _cardOrderFor(currentDesignSettings),
         availableIconPaths: availableIconPaths,
         selectedIconIndex: selectedIconIndex,),);
@@ -219,7 +214,6 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
         state.availableColors,
         state.accountName,
         state.accountIndex,
-        state.displaySats,
         state.cardOrder,
         availableIconPaths: state.availableIconPaths,
         selectedIconIndex: state.selectedIconIndex,
@@ -246,7 +240,6 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
         state.availableColors,
         state.accountName,
         state.accountIndex,
-        state.displaySats,
         state.cardOrder,
       ),
     );
