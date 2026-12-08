@@ -1,27 +1,35 @@
 import 'dart:io';
+
+import 'package:bip39/bip39.dart' as bip39;
 import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:cw_bitcoin/bitcoin_mnemonic.dart';
 import 'package:cw_bitcoin/bitcoin_mnemonics_bip39.dart';
-import 'package:cw_bitcoin/mnemonic_is_incorrect_exception.dart';
+import 'package:cw_bitcoin/bitcoin_wallet.dart';
 import 'package:cw_bitcoin/bitcoin_wallet_creation_credentials.dart';
+import 'package:cw_bitcoin/mnemonic_is_incorrect_exception.dart';
+import 'package:cw_bitcoin/multisig/multisig_wallet.dart';
+import "package:cw_core/balance.dart";
 import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cw_core/multisig/multisig_wallet_service.dart";
+import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/payjoin_session.dart';
+import "package:cw_core/transaction_history.dart";
+import "package:cw_core/transaction_info.dart";
 import 'package:cw_core/unspent_coins_info.dart';
 import 'package:cw_core/utils/zpub.dart';
-import 'package:cw_core/wallet_service.dart';
-import 'package:cw_bitcoin/bitcoin_wallet.dart';
-import 'package:cw_core/pathForWallet.dart';
+import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/wallet_info.dart';
+import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:hive/hive.dart';
-import 'package:bip39/bip39.dart' as bip39;
 
 class BitcoinWalletService extends WalletService<
-    BitcoinNewWalletCredentials,
-    BitcoinRestoreWalletFromSeedCredentials,
-    BitcoinWalletFromKeysCredentials,
-    BitcoinRestoreWalletFromHardware> {
+        BitcoinNewWalletCredentials,
+        BitcoinRestoreWalletFromSeedCredentials,
+        BitcoinWalletFromKeysCredentials,
+        BitcoinRestoreWalletFromHardware>
+    implements MultisigWalletService<BitcoinMutiSigWalletCredentials> {
   BitcoinWalletService(this.unspentCoinsInfoSource, this.payjoinSessionSource, this.isDirect);
 
   final Box<UnspentCoinsInfo> unspentCoinsInfoSource;
@@ -50,7 +58,7 @@ class BitcoinWalletService extends WalletService<
       case DerivationType.bip39:
         final strength = credentials.seedPhraseLength == 24 ? 256 : 128;
 
-        mnemonic = credentials.mnemonic ?? await MnemonicBip39.generate(strength: strength);
+        mnemonic = credentials.mnemonic ?? MnemonicBip39.generate(strength: strength);
         break;
       case DerivationType.electrum:
       default:
@@ -87,30 +95,47 @@ class BitcoinWalletService extends WalletService<
       throw WalletNotFoundException(name: name, type: getType());
     }
     try {
-      final wallet = await BitcoinWalletBase.open(
-        password: password,
-        name: name,
-        walletInfo: walletInfo,
-        unspentCoinsInfo: unspentCoinsInfoSource,
-        payjoinBox: payjoinSessionSource,
-        encryptionFileUtils: encryptionFileUtilsFor(isDirect),
-      );
+      final wallet = await _openBitcoinOrMultisigWallet(name, password, walletInfo);
       await wallet.init();
       saveBackup(name);
       return wallet;
     } catch (_) {
       await restoreWalletFilesFromBackup(name);
-      final wallet = await BitcoinWalletBase.open(
+      final wallet = await _openBitcoinOrMultisigWallet(name, password, walletInfo);
+      await wallet.init();
+      return wallet;
+    }
+  }
+
+  Future<BitcoinWallet> _openBitcoinOrMultisigWallet(
+    String name,
+    String password,
+    WalletInfo walletInfo,
+  ) async {
+    final encryptionFileUtils = encryptionFileUtilsFor(isDirect);
+
+    final derivationInfo = await walletInfo.getDerivationInfo();
+    final isMultisigPath = BitcoinMultisigWallet.isMultisigPath(derivationInfo.derivationPath);
+
+    if (isMultisigPath) {
+      return BitcoinMultisigWallet.open(
         password: password,
         name: name,
         walletInfo: walletInfo,
         unspentCoinsInfo: unspentCoinsInfoSource,
         payjoinBox: payjoinSessionSource,
-        encryptionFileUtils: encryptionFileUtilsFor(isDirect),
+        encryptionFileUtils: encryptionFileUtils,
       );
-      await wallet.init();
-      return wallet;
     }
+
+    return BitcoinWalletBase.open(
+      password: password,
+      name: name,
+      walletInfo: walletInfo,
+      unspentCoinsInfo: unspentCoinsInfoSource,
+      payjoinBox: payjoinSessionSource,
+      encryptionFileUtils: encryptionFileUtils,
+    );
   }
 
   @override
@@ -144,7 +169,7 @@ class BitcoinWalletService extends WalletService<
     final xpub = convertAnyToXpub(credentials.hwAccountData.xpub!);
 
     await credentials.walletInfo!.save();
-    final wallet = await BitcoinWallet(
+    final wallet = BitcoinWallet(
       password: credentials.password!,
       xpub: xpub,
       walletInfo: credentials.walletInfo!,
@@ -168,7 +193,7 @@ class BitcoinWalletService extends WalletService<
 
     final xpub = convertAnyToXpub(credentials.xpub);
 
-    final wallet = await BitcoinWallet(
+    final wallet = BitcoinWallet(
       password: credentials.password!,
       xpub: xpub,
       walletInfo: credentials.walletInfo!,
@@ -207,6 +232,28 @@ class BitcoinWalletService extends WalletService<
     );
     await wallet.save();
     await wallet.init();
+    return wallet;
+  }
+
+  @override
+  Future<WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>>
+      restoreMultiSigWallet(BitcoinMutiSigWalletCredentials credentials, {bool? isTestnet}) async {
+    final network = isTestnet == true ? BitcoinNetwork.testnet : BitcoinNetwork.mainnet;
+    credentials.walletInfo?.network = network.value;
+
+    final wallet = await BitcoinMultisigWallet.create(
+      password: credentials.password!,
+      walletInfo: credentials.walletInfo!,
+      unspentCoinsInfo: unspentCoinsInfoSource,
+      payjoinBox: payjoinSessionSource,
+      network: network,
+      encryptionFileUtils: encryptionFileUtilsFor(isDirect),
+      multisigConfig: credentials.multisigConfig,
+    );
+
+    await wallet.save();
+    await wallet.init();
+
     return wallet;
   }
 }

@@ -1874,6 +1874,21 @@ abstract class ElectrumWalletBase
         }
       }
 
+      if (isMultiSigWallet) {
+        return buildMultisigTransaction(
+          utxos: estimatedTx.utxos,
+          outputs: updatedOutputs,
+          publicKeys: estimatedTx.publicKeys,
+          amount: estimatedTx.amount,
+          fee: estimatedTx.fee,
+          network: network,
+          memo: estimatedTx.memo,
+          outputOrdering: BitcoinOrdering.shuffle,
+          enableRBF: true,
+          cwOutputs: transactionCredentials.outputs,
+        );
+      }
+
       if (walletInfo.isHardwareWallet) {
         final transaction = await buildHardwareWalletTransaction(
           utxos: estimatedTx.utxos,
@@ -2023,6 +2038,21 @@ abstract class ElectrumWalletBase
   Future<BtcTransaction> buildHardwareWalletTransaction({
     required List<BitcoinOutput> outputs,
     required BigInt fee,
+    required BasedUtxoNetwork network,
+    required List<UtxoWithAddress> utxos,
+    required List<OutputInfo> cwOutputs,
+    required Map<String, PublicKeyWithDerivationPath> publicKeys,
+    String? memo,
+    bool enableRBF = false,
+    BitcoinOrdering inputOrdering = BitcoinOrdering.bip69,
+    BitcoinOrdering outputOrdering = BitcoinOrdering.bip69,
+  }) async =>
+      throw UnimplementedError();
+
+  Future<PendingMultisigTransaction> buildMultisigTransaction({
+    required List<BitcoinOutput> outputs,
+    required Money amount,
+    required Money fee,
     required BasedUtxoNetwork network,
     required List<UtxoWithAddress> utxos,
     required List<OutputInfo> cwOutputs,

@@ -1,3 +1,4 @@
+import 'package:cake_wallet/entities/hardware_wallet/hardware_wallet_device.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cw_core/wallet_info.dart';
@@ -5,8 +6,8 @@ import 'package:flutter/material.dart';
 
 class HardwareWalletProceedOnDeviceMessage extends StatelessWidget {
   const HardwareWalletProceedOnDeviceMessage({
-    super.key,
     required this.hardwareWalletType,
+    super.key,
     this.note,
   });
 
@@ -28,9 +29,8 @@ class HardwareWalletProceedOnDeviceMessage extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(spacing: 8, children: [
-          if (hardwareWalletIcon != null)
             CakeImageWidget(
-              imageUrl: hardwareWalletIcon!,
+              imageUrl: hardwareWalletType.hardwareWalletIcon,
               width: 36,
               height: 36,
               colorFilter: ColorFilter.mode(Theme.of(context).colorScheme.primary, BlendMode.srcIn),
@@ -56,22 +56,5 @@ class HardwareWalletProceedOnDeviceMessage extends StatelessWidget {
         ]),
       ),
     );
-  }
-
-  String? get hardwareWalletIcon {
-    switch (hardwareWalletType) {
-      case HardwareWalletType.bitbox:
-        return "assets/new-ui/hardware_wallets/device_bitbox.svg";
-      case HardwareWalletType.ledger:
-        return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
-      case HardwareWalletType.trezor:
-        return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
-      case HardwareWalletType.cupcake:
-        return "assets/images/cupcake.svg";
-      case HardwareWalletType.coldcard:
-      case HardwareWalletType.seedsigner:
-      case HardwareWalletType.keystone:
-        return "assets/images/hardware_wallet/device_qr.svg";
-    }
   }
 }

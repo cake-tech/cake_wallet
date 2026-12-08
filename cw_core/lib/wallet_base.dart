@@ -14,6 +14,7 @@ import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_core/pathForWallet.dart';
+import "package:cw_core/multisig/multisig_config.dart";
 
 abstract class WalletBase<BalanceType extends Balance, HistoryType extends TransactionHistoryBase,
     TransactionType extends TransactionInfo> {
@@ -72,6 +73,10 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
   bool get isSoftwareWallet => walletInfo.hardwareWalletType == null;
 
   HardwareWalletType? get hardwareWalletType => walletInfo.hardwareWalletType;
+
+  bool get isMultiSigWallet => multisigConfig != null;
+
+  MultisigConfig? get multisigConfig => null;
 
   bool get hasRescan => false;
 

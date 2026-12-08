@@ -147,6 +147,7 @@ class _TopBarState extends State<TopBar> {
                       child: WalletInfoBar(
                         name: widget.dashboardViewModel.wallet.name,
                         hardwareWalletType: widget.dashboardViewModel.wallet.hardwareWalletType,
+                        isMultiSigWallet: widget.dashboardViewModel.wallet.isMultiSigWallet,
                       ),
                     ),
                     if (widget.dashboardViewModel.isTorEnabled) ...[

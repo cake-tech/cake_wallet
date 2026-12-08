@@ -586,10 +586,12 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       );
     }
 
-    final tx = (await super.createTransaction(credentials)) as PendingBitcoinTransaction;
+    final tx = await super.createTransaction(credentials);
 
     final payjoinUri = credentials.payjoinUri;
-    if (payjoinUri == null && !tx.shouldCommitUR()) return tx;
+    if (payjoinUri == null && !tx.shouldCommitUR() || tx is! PendingBitcoinTransaction) {
+      return tx;
+    }
 
     final transaction = await buildPsbt(
         utxos: tx.utxos,

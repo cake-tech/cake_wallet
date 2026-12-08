@@ -14,19 +14,10 @@ import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
-import 'package:cake_wallet/core/execution_state.dart';
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/new-ui/widgets/confirm_swiper.dart';
-import 'package:cake_wallet/new-ui/widgets/hardware_wallet/proceed_on_device_message.dart';
-import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
-import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
-import 'package:cake_wallet/view_model/send/send_view_model.dart';
-import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
-import 'package:cw_core/wallet_info.dart';
-import 'package:cw_core/wallet_type.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_mobx/flutter_mobx.dart';
+import "package:cake_wallet/new-ui/widgets/send_page/confirm_multisig_sheet.dart";
+import "package:cw_core/pending_transaction.dart";
+import "package:cw_core/wallet_info.dart";
+import "package:cw_core/wallet_type.dart";
 
 // FIXME remove this after pr passes testing, added so i see the runtimeType without having to check myself
 class UnreachableWidget extends StatelessWidget {
@@ -158,6 +149,21 @@ class SendConfirmBottomWidget extends StatelessWidget {
   Widget _buildBottomWidget(BuildContext context, Type state) {
     switch (state) {
       case ExecutedSuccessfullyState:
+        final pendingTransaction = sendViewModel.pendingTransaction;
+        if (pendingTransaction is PendingMultisigTransaction) {
+          return NewPrimaryButton(
+            key: const ValueKey("send_page_proceed_to_multisig_button_key"),
+            onPressed: () => _showConfirmMultisigSheet(context, pendingTransaction),
+            text: "Proceed to Multi-sig",
+            image: Icon(
+              Icons.group_work_outlined,
+              size: 20,
+              color: Theme.of(context).colorScheme.onPrimary,
+            ),
+            color: Theme.of(context).colorScheme.primary,
+            textColor: Theme.of(context).colorScheme.onPrimary,
+          );
+        }
         return ConfirmSwiper(
           key: ValueKey("send_page_confirm_swiper_key"),onConfirmed: () {
             sendViewModel.commitTransaction(context);
@@ -186,6 +192,31 @@ class SendConfirmBottomWidget extends StatelessWidget {
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  void _showConfirmMultisigSheet(BuildContext context, PendingMultisigTransaction transaction) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      useSafeArea: true,
+      builder: (_) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => ConfirmMultisigSheet(
+          threshold: transaction.multisigConfig.threshold,
+          signers: transaction.multisigConfig.signers,
+          signedSigners: transaction.signedSigners.toSet(),
+          onSign: (signer) async {
+            await sendViewModel.signMultiSigTransaction(context, signer);
+            setSheetState(() {});
+          },
+          onConfirm: () {
+            Navigator.of(sheetContext).pop();
+            sendViewModel.commitTransaction(context);
+          },
+        ),
+      ),
+    );
   }
 }
 
