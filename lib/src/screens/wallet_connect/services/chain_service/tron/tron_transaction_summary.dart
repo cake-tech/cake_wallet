@@ -149,7 +149,7 @@ class TronTransactionSummary {
   static WCDecodedRow _addressRow(String label, String address) =>
       WCDecodedRow(label: label, value: address, kind: WCDecodedRowKind.address);
 
-  static final _unlimitedAllowance = BigInt.one << 200;
+  static final _unlimitedAllowance = BigInt.one << 127;
 
   static const _sunFields = {"frozen_balance", "unfreeze_balance", "balance"};
 

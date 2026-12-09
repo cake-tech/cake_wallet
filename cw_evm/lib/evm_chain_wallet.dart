@@ -1290,6 +1290,11 @@ abstract class EVMChainWalletBase
     balance[nativeCurrency] = nativeBalance;
 
     await _fetchErc20Balances();
+
+    if (chainId != selectedChainId) {
+      return;
+    }
+
     await save();
   }
 

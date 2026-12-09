@@ -15,7 +15,7 @@ class SplTokenDecoder {
   final SplTokenResolver resolver;
   final SolanaAccountFetcher accountFetcher;
 
-  static final _u64Max = (BigInt.one << 64) - BigInt.one;
+  static final _unlimitedAmount = BigInt.one << 63;
 
   static const _authorityTypes = [
     "MintTokens",
@@ -186,7 +186,7 @@ class SplTokenDecoder {
         SolDecodedInstruction.accountRow(S.current.wc_token_account, accounts[0]),
         SolDecodedInstruction.accountRow(S.current.wc_approved_spender, accounts[1]),
       ],
-      warnings: [if (amount == _u64Max) S.current.wc_warning_unlimited_approval],
+      warnings: [if (amount >= _unlimitedAmount) S.current.wc_warning_unlimited_approval],
     );
   }
 
@@ -209,7 +209,7 @@ class SplTokenDecoder {
         SolDecodedInstruction.accountRow(S.current.wc_token_account, accounts[0]),
         SolDecodedInstruction.accountRow(S.current.wc_approved_spender, accounts[2]),
       ],
-      warnings: [if (amount == _u64Max) S.current.wc_warning_unlimited_approval],
+      warnings: [if (amount >= _unlimitedAmount) S.current.wc_warning_unlimited_approval],
     );
   }
 

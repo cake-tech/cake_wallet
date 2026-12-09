@@ -135,8 +135,11 @@ class EvmChainServiceImpl {
     }
 
     final message = EthUtils.getUtf8Message(payload);
+    final isBinary = message == payload && payload.startsWith("0x");
 
-    final decoded = WCDecodedRequest.signMessage(message);
+    final decoded = WCDecodedRequest.signMessage(message).copyWith(
+      warnings: [if (isBinary) S.current.wc_warning_typed_data_unrecognized],
+    );
 
     final isApproved = await MethodsUtils.requestApproval(
       decoded,
@@ -909,6 +912,10 @@ class EvmChainServiceImpl {
 
     if (!transaction.isEIP1559 && transaction.gasPrice == null) {
       return transaction.copyWith(gasPrice: await ethClient.getGasPrice());
+    }
+
+    if (transaction.isEIP1559 && transaction.maxFeePerGas == null) {
+      throw StateError("no fee quote for an EIP-1559 transaction without maxFeePerGas");
     }
 
     return transaction;

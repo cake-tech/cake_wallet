@@ -235,7 +235,7 @@ void main() {
   });
 
   group("warnings", () {
-    final unlimitedFloor = BigInt.one << 200;
+    final unlimitedFloor = BigInt.one << 127;
 
     TronTransactionSummary summaryOfUnheldToken(String selector, TronAddress to, BigInt amount) =>
         TronTransactionSummary.of(
@@ -249,7 +249,7 @@ void main() {
           const {},
         );
 
-    test("an approve of 2^200 or more reads as unlimited and warns", () {
+    test("an approve of 2^127 or more reads as unlimited and warns", () {
       for (final amount in [unlimitedFloor, BigInt.one << 255, maxUint256]) {
         final summary = summaryOfCall(approveSelector, spender, amount);
 
@@ -258,14 +258,14 @@ void main() {
       }
     });
 
-    test("an approve one unit under 2^200 keeps its amount and carries no warning", () {
+    test("an approve one unit under 2^127 keeps its amount and carries no warning", () {
       final summary = summaryOfCall(approveSelector, spender, unlimitedFloor - BigInt.one);
 
       expect(
         hasRow(
           summary,
           S.current.value,
-          "1606938044258990275541962092341162602522202993782792835.301375 USDT",
+          "170141183460469231731687303715884.105727 USDT",
         ),
         isTrue,
       );

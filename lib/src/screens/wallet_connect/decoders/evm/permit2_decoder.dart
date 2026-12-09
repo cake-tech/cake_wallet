@@ -187,7 +187,7 @@ class Permit2Decoder {
     final value = calldata.uintAt(2);
     final deadline = calldata.uintAt(3);
     if (spender == null || value == null || contractAddress == null) {
-      return _opaque(S.current.wc_action_permit);
+      return _opaque(S.current.wc_action_permit, contractAddress: contractAddress);
     }
 
     final resolved = await tokenResolver.resolve(contractAddress);
@@ -288,8 +288,18 @@ class Permit2Decoder {
     );
   }
 
-  WCDecodedRequest _opaque(String title) =>
-      WCDecodedRequest(actionTitle: title, warnings: [S.current.wc_warning_permit_review]);
+  WCDecodedRequest _opaque(String title, {String? contractAddress}) => WCDecodedRequest(
+    actionTitle: title,
+    rows: [
+      if (contractAddress != null)
+        WCDecodedRow(
+          label: S.current.wc_contract,
+          value: contractAddress,
+          kind: WCDecodedRowKind.address,
+        ),
+    ],
+    warnings: [S.current.wc_warning_permit_review, S.current.wc_warning_decode_failed],
+  );
 }
 
 class _PermitDetail {

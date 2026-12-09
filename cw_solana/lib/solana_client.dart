@@ -215,6 +215,7 @@ class SolanaWalletClient {
           (address) => _provider!.request(
             SolanaRPCGetAccountInfo(
               account: SolAddress(address),
+              commitment: Commitment.confirmed,
               encoding: SolanaRPCEncoding.base64,
               dataSlice: _accountDataSlice,
             ),

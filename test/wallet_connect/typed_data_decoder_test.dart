@@ -1417,7 +1417,7 @@ void main() {
     });
 
     test("PermitBatch lists every entry that fits, looking up only the first tokens", () async {
-      final wethAmount = "${BigInt.one << 159}";
+      final wethAmount = "${BigInt.one << 100}";
       final decoded = await decode(
         permitBatch(
           details: [
@@ -1458,7 +1458,7 @@ void main() {
         permitBatch(
           details: [
             for (int nonce = 0; nonce < 50; nonce++) entry(usdc, "1", nonce),
-            entry(weth, "${BigInt.one << 159}", 50),
+            entry(weth, "${BigInt.one << 100}", 50),
           ],
         ),
       );

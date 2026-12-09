@@ -1,7 +1,6 @@
 import "package:cake_wallet/entities/calculate_fiat_amount.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/generated/i18n.dart";
-import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/evm_calldata.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/evm_selectors.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
 import "package:cake_wallet/store/app_store.dart";
@@ -24,8 +23,7 @@ class Erc20TokenResolver {
 
   static const _maxNameLength = 64;
 
-  bool isUnlimitedAmount(BigInt amount) =>
-      amount == EvmCalldata.uint160Max || amount >= BigInt.two.pow(200);
+  bool isUnlimitedAmount(BigInt amount) => amount >= BigInt.one << 127;
 
   Future<Erc20Token?> resolve(String contractAddress) async {
     final token = await _lookUp(contractAddress);

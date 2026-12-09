@@ -88,7 +88,7 @@ class SolanaChainService {
         return;
       }
 
-      final message = params['message'].toString();
+      final message = params["message"].toString();
       if (message.length > _maxSignMessageLength) {
         throw const FormatException("solana_signMessage payload is too long");
       }
