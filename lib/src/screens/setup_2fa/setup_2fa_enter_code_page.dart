@@ -1,8 +1,8 @@
-import 'package:another_flushbar/flushbar.dart';
+import 'dart:async';
+
 import 'package:cake_wallet/core/execution_state.dart';
 import 'package:cake_wallet/core/totp_request_details.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cake_wallet/view_model/auth_state.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:flutter/material.dart';
@@ -36,11 +36,7 @@ class TotpAuthCodePage extends StatefulWidget {
 }
 
 class TotpAuthCodePageState extends State<TotpAuthCodePage> {
-  final _key = GlobalKey<ScaffoldState>();
-
   ReactionDisposer? _reaction;
-  Flushbar<void>? _authBar;
-  Flushbar<void>? _progressBar;
 
   @override
   void initState() {
@@ -72,20 +68,15 @@ class TotpAuthCodePageState extends State<TotpAuthCodePage> {
     super.dispose();
   }
 
-  void changeProcessText(String text) {
-    dismissFlushBar(_authBar);
-    _progressBar = createBar<void>(text, context, duration: null)..show(_key.currentContext!);
-  }
-
   Future<void> close({String? route, dynamic arguments}) async {
-    if (_key.currentContext == null) {
-      throw ArgumentError('Key context is null. Should be not happened');
+    if (!mounted) {
+      return;
     }
-    await Future<void>.delayed(Duration(milliseconds: 50));
+
     if (route != null) {
-      Navigator.of(_key.currentContext!).pushReplacementNamed(route, arguments: arguments);
+      unawaited(Navigator.of(context).pushReplacementNamed(route, arguments: arguments));
     } else {
-      Navigator.of(_key.currentContext!).pop();
+      Navigator.of(context).pop();
     }
   }
 
@@ -98,7 +89,6 @@ class TotpAuthCodePageState extends State<TotpAuthCodePage> {
     return PopScope(
       canPop: isClosable,
       child: Scaffold(
-        key: _key,
         body: TOTPEnterCode(
           setup2FAViewModel: widget.setup2FAViewModel,
           isForSetup: widget.totpArguments.isForSetup ?? false,
@@ -106,12 +96,6 @@ class TotpAuthCodePageState extends State<TotpAuthCodePage> {
         ),
       ),
     );
-  }
-
-  void dismissFlushBar(Flushbar<dynamic>? bar) {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await bar?.dismiss();
-    });
   }
 }
 
@@ -132,12 +116,16 @@ class TOTPEnterCode extends StatefulWidget {
 
 class _TOTPEnterCodeState extends State<TOTPEnterCode> {
   final totpController = TextEditingController();
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     totpController.addListener(() {
       widget.setup2FAViewModel.enteredOTPCode = totpController.text;
+      if (_error != null) {
+        setState(() => _error = null);
+      }
     });
   }
 
@@ -174,6 +162,20 @@ class _TOTPEnterCodeState extends State<TOTPEnterCode> {
                             fontSize: 16,
                           ),
                     ),
+                    if (_error != null)
+                      Semantics(
+                        liveRegion: true,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                          ),
+                        ),
+                      ),
                     SizedBox(height: 16),
                     Text(
                       S.current.please_fill_totp,
@@ -193,6 +195,16 @@ class _TOTPEnterCodeState extends State<TOTPEnterCode> {
                                 .totp2FAAuth(totpController.text, widget.isForSetup);
                             final bannedState =
                                 widget.setup2FAViewModel.state is AuthenticationBanned;
+
+                            if (!widget.isForSetup) {
+                              if (result) {
+                                widget.setup2FAViewModel.success();
+                              } else if (context.mounted) {
+                                setState(() => _error =
+                                    _textDisplayedInPopupOnResult(result, bannedState, context));
+                              }
+                              return;
+                            }
 
                             await showPopUp<void>(
                               context: context,

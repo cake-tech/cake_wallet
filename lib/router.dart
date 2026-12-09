@@ -31,6 +31,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/anonpay_details/anonpay_details_page.dart';
 import 'package:cake_wallet/src/screens/auth/auth_page.dart';
+import "package:cake_wallet/src/screens/auth/wallet_loading_page.dart";
 import 'package:cake_wallet/src/screens/backup/backup_page.dart';
 import 'package:cake_wallet/src/screens/backup/edit_backup_password_page.dart';
 import 'package:cake_wallet/cake_pay/cake_pay.dart';
@@ -145,7 +146,6 @@ import 'package:cw_core/wallet_type.dart';
 import 'package:cake_wallet/zcash/zcash_network_type.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'src/screens/dashboard/pages/nft_import_page.dart';
 
 late RouteSettings currentRouteSettings;
@@ -520,22 +520,6 @@ Route<dynamic> createRoute(RouteSettings settings) {
               instanceName: 'wallet_unlock_loadable',
               param2: true));
 
-    case Routes.unlock:
-      return MaterialPageRoute<void>(
-          fullscreenDialog: true,
-          builder: (_) => SettingsStoreBase.walletPasswordDirectInput
-              ? WillPopScope(
-                  child: getIt.get<WalletUnlockPage>(
-                      param1: WalletUnlockArguments(
-                          callback: settings.arguments as OnAuthenticationFinished),
-                      param2: false,
-                      instanceName: 'wallet_unlock_verifiable'),
-                  onWillPop: () async => false)
-              : WillPopScope(
-                  child: getIt.get<AuthPage>(
-                      param1: settings.arguments as OnAuthenticationFinished, param2: false),
-                  onWillPop: () async => false));
-
     case Routes.silentPaymentsSettings:
       return handleRouteWithPlatformAwareness(
         (context) => getIt.get<SilentPaymentsSettingsPage>(),
@@ -602,17 +586,8 @@ Route<dynamic> createRoute(RouteSettings settings) {
           param1: args?['editingNode'] as Node?, param2: args?['isSelected'] as bool?);
       return CupertinoPageRoute<void>(builder: (_) => page);
 
-    case Routes.login:
-      return CupertinoPageRoute<void>(
-          builder: (context) => WillPopScope(
-              child: SettingsStoreBase.walletPasswordDirectInput
-                  ? getIt.get<WalletUnlockPage>(instanceName: 'wallet_password_login')
-                  : getIt.get<AuthPage>(instanceName: 'login'),
-              onWillPop: () async =>
-                  // FIX-ME: Additional check does it works correctly
-                  (await SystemChannels.platform.invokeMethod<bool>('SystemNavigator.pop') ??
-                      false)),
-          fullscreenDialog: true);
+    case Routes.walletLoading:
+      return CupertinoPageRoute<void>(builder: (_) => const WalletLoadingPage());
 
     case Routes.newPowNode:
       final args = settings.arguments as Map<String, dynamic>?;

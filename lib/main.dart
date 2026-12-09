@@ -30,6 +30,7 @@ import 'package:cake_wallet/order/order.dart';
 import 'package:cake_wallet/reactions/bootstrap.dart';
 import 'package:cake_wallet/router.dart' as Router;
 import 'package:cake_wallet/routes.dart';
+import 'package:cake_wallet/src/screens/auth/app_lock.dart';
 import 'package:cake_wallet/src/screens/root/root.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
@@ -407,7 +408,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
             ? Routes.welcome
             : settingsStore.currentBuiltinTor
                 ? Routes.startTor
-                : Routes.login;
+                : Routes.walletLoading;
         final currentTheme = appStore.themeStore.currentTheme;
         final statusBarBrightness =
             currentTheme.type == currentTheme.isDark ? Brightness.light : Brightness.dark;
@@ -442,12 +443,16 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
                 data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
                 child: MoneySettingsProvider(
                   settingsStore: settingsStore,
-                  child: Observer(
-                    builder: (_) => CallScamBanner(
-                      navigatorKey: navigatorKey,
-                      enabled: settingsStore.shouldShowCallScamWarning,
-                      onDontShowAgain: () => settingsStore.shouldShowCallScamWarning = false,
-                      child: child!,
+                  child: AppLock(
+                    authenticationStore: authenticationStore,
+                    settingsStore: settingsStore,
+                    child: Observer(
+                      builder: (_) => CallScamBanner(
+                        navigatorKey: navigatorKey,
+                        enabled: settingsStore.shouldShowCallScamWarning,
+                        onDontShowAgain: () => settingsStore.shouldShowCallScamWarning = false,
+                        child: child!,
+                      ),
                     ),
                   ),
                 ),

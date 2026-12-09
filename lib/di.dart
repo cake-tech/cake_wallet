@@ -1,6 +1,3 @@
-import 'dart:async' show Timer;
-import 'dart:async' show Timer;
-
 import 'package:cake_wallet/.secrets.g.dart' as secrets;
 import 'package:cake_wallet/anonpay/anonpay_api.dart';
 import 'package:cake_wallet/anonpay/anonpay_invoice_info.dart';
@@ -40,7 +37,6 @@ import 'package:cake_wallet/entities/bridge_transfer.dart';
 import 'package:cake_wallet/entities/contact.dart';
 import 'package:cake_wallet/entities/contact_record.dart';
 import 'package:cake_wallet/entities/exchange_api_mode.dart';
-import 'package:cake_wallet/entities/hardware_wallet/require_hardware_wallet_connection.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/entities/qr_view_data.dart';
 import 'package:cake_wallet/entities/template.dart';
@@ -90,8 +86,6 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_label_modal.dart';
 import 'package:cake_wallet/new-ui/pages/swap_page.dart';
 import 'package:cake_wallet/order/order.dart';
-import 'package:cake_wallet/reactions/on_authentication_state_change.dart';
-import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/solana/solana.dart';
 import 'package:cake_wallet/src/screens/anonpay_details/anonpay_details_page.dart';
 import 'package:cake_wallet/src/screens/auth/auth_page.dart';
@@ -289,7 +283,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive/hive.dart';
-import 'package:mobx/mobx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trezor_connect/trezor_connect.dart';
 
@@ -461,18 +454,6 @@ Future<void> setup({
         args.authPasswordHandler,
         closable: closable);
   }, instanceName: 'wallet_unlock_loadable');
-
-  getIt.registerFactory<WalletUnlockPage>(
-      () => getIt.get<WalletUnlockPage>(
-          param1: WalletUnlockArguments(callback: (bool successful, _) {
-            if (successful) {
-              final authStore = getIt.get<AuthenticationStore>();
-              authStore.allowed();
-            }
-          }),
-          param2: false,
-          instanceName: 'wallet_unlock_loadable'),
-      instanceName: 'wallet_password_login');
 
   getIt.registerFactoryParam<WalletUnlockPage, WalletUnlockArguments, bool>((args, closable) {
     return WalletUnlockPage(getIt.get<WalletUnlockVerifiableViewModel>(param1: args), args.callback,
@@ -671,93 +652,6 @@ Future<void> setup({
             themeStore: getIt.get<ThemeStore>(),
             lightningUsernameBloc: getIt.get<LightningUsernameBloc>(),
           ));
-
-  getIt.registerFactory<AuthPage>(instanceName: 'login', () {
-    return AuthPage(getIt.get<AuthViewModel>(), closable: false, checkKeychainRestored: true,
-        onAuthenticationFinished: (isAuthenticated, AuthPageState authPageState) async {
-      if (!isAuthenticated) {
-        return;
-      }
-      final authStore = getIt.get<AuthenticationStore>();
-      final appStore = getIt.get<AppStore>();
-      final useTotp = appStore.settingsStore.useTOTP2FA;
-      final shouldUseTotp2FAToAccessWallets =
-          appStore.settingsStore.shouldRequireTOTP2FAForAccessingWallet;
-      if (useTotp && shouldUseTotp2FAToAccessWallets) {
-        authPageState.close(
-          route: Routes.totpAuthCodePage,
-          arguments: TotpAuthArgumentsModel(
-            isForSetup: false,
-            isClosable: false,
-            onTotpAuthenticationFinished:
-                (bool isAuthenticatedSuccessfully, TotpAuthCodePageState totpAuthPageState) async {
-              if (!isAuthenticatedSuccessfully) {
-                return;
-              }
-              if (appStore.wallet != null) {
-                authStore.allowed();
-                return;
-              }
-
-              totpAuthPageState.changeProcessText('Loading the wallet');
-
-              if (loginError != null) {
-                totpAuthPageState.changeProcessText('ERROR: ${loginError.toString()}'.trim());
-              }
-
-              ReactionDisposer? _reaction;
-              _reaction = reaction((_) => appStore.wallet, (Object? _) {
-                _reaction?.reaction.dispose();
-                authStore.allowed();
-              });
-            },
-          ),
-        );
-      } else {
-        // wallet is already loaded:
-        if (appStore.wallet != null || await requireHardwareWalletConnection()) {
-          // goes to the dashboard:
-          authStore.allowed();
-          // trigger any deep links:
-          final linkViewModel = getIt.get<LinkViewModel>();
-          if (linkViewModel.currentLink != null) {
-            linkViewModel.handleLink();
-          }
-          return;
-        }
-
-        // load the wallet:
-
-        authPageState.changeProcessText('Loading the wallet');
-
-        if (loginError != null) {
-          authPageState.changeProcessText('ERROR: ${loginError.toString()}'.trim());
-          loginError = null;
-        }
-
-        ReactionDisposer? _reaction;
-        _reaction = reaction((_) => appStore.wallet, (Object? _) {
-          _reaction?.reaction.dispose();
-          authStore.allowed();
-          final linkViewModel = getIt.get<LinkViewModel>();
-          if (linkViewModel.currentLink != null) {
-            linkViewModel.handleLink();
-          }
-        });
-
-        Timer.periodic(Duration(seconds: 1), (timer) {
-          if (timer.tick > 30) {
-            timer.cancel();
-          }
-
-          if (loginError != null) {
-            authPageState.changeProcessText('ERROR: ${loginError.toString()}'.trim());
-            timer.cancel();
-          }
-        });
-      }
-    });
-  });
 
   getIt.registerSingleton<BottomSheetService>(BottomSheetServiceImpl());
 
