@@ -41,6 +41,7 @@ class _RigEvm extends Fake implements EVM {
   int privateKeyReads = 0;
   final selectChainCalls = <String>[];
   Error? selectChainError;
+  EvmWalletConnectFeeQuote? feeQuote;
 
   @override
   String getCaip2ByChainId(int chainId) => "eip155:$chainId";
@@ -84,7 +85,7 @@ class _RigEvm extends Fake implements EVM {
   Future<EvmWalletConnectFeeQuote?> getWCBufferedFeeQuote(
     WalletBase wallet,
     TransactionPriority priority,
-  ) async => null;
+  ) async => feeQuote;
 }
 
 class _ScriptedNode extends RpcService {
@@ -805,7 +806,7 @@ void main() {
 
       final reply = await onlyReply();
       expect(reply.errorMessage, "The wallet could not prepare the transaction.");
-      expect(reply.errorCode, -32000);
+      expect(reply.errorCode, -32603);
       expect(sheets.shown, hasLength(1));
       expect(sheets.messages, [S.current.wc_transaction_prepare_failed]);
     });
@@ -832,7 +833,7 @@ void main() {
       final reply = await onlyReply();
       expect(reply.errorCode, 3);
       expect(reply.errorMessage, "execution reverted: not enough allowance");
-      expect(sheets.messages, [S.current.wc_transaction_prepare_failed]);
+      expect(sheets.messages, [S.current.wc_transaction_network_error]);
     });
 
     test("a node that cannot be reached at broadcast leaks nothing to the dApp", () async {
@@ -842,9 +843,23 @@ void main() {
       await rig.settle();
 
       final reply = await onlyReply();
-      expect(reply.errorCode, 11002);
-      expect(reply.errorMessage, isNot(contains("USER-PRIVATE-NODE-KEY")));
+      expect(reply.errorCode, -32603);
+      expect(reply.errorMessage, "The wallet could not send the transaction.");
     });
+
+    test(
+      "a node that cannot be reached for the nonce at signing is not called malformed",
+      () async {
+        final answer = await openSheet("eth_signTransaction", [transfer()..remove("nonce")]);
+        node.failure = Exception(nodeFailure);
+        answer.complete(WCBottomSheetResult.one);
+        await rig.settle();
+
+        final reply = await onlyReply();
+        expect(reply.errorCode, -32603);
+        expect(reply.errorMessage, "The wallet could not sign the transaction.");
+      },
+    );
 
     test("personal_sign params sent address first still show and sign the message", () async {
       sheets.answers.add(WCBottomSheetResult.one);
@@ -1011,6 +1026,140 @@ void main() {
         told: "The wallet could not switch to the requested chain.",
         shown: S.current.wc_switch_chain_failed,
       );
+    });
+  });
+
+  group("the wallet's fee quote", () {
+    Future<String> signedTransfer({
+      required int maxFeePerGas,
+      required int maxPriorityFeePerGas,
+    }) async {
+      final signature = await Web3Client.custom(node).signTransaction(
+        EthPrivateKey.fromHex(_keyA),
+        Transaction(
+          from: EthereumAddress.fromHex(_addressA),
+          to: EthereumAddress.fromHex(_recipient),
+          value: EtherAmount.inWei(BigInt.parse(_oneEther.substring(2), radix: 16)),
+          maxGas: 21000,
+          nonce: 1,
+          maxFeePerGas: EtherAmount.inWei(BigInt.from(maxFeePerGas)),
+          maxPriorityFeePerGas: EtherAmount.inWei(BigInt.from(maxPriorityFeePerGas)),
+        ),
+        chainId: 1,
+      );
+      final typed = prependTransactionType(0x02, signature);
+      return "0x${typed.map((b) => b.toRadixString(16).padLeft(2, "0")).join()}";
+    }
+
+    String shownMaxFee() => sheets.signingSheets.single.infoRows
+        .singleWhere((shown) => shown.label == S.current.wc_max_network_fee)
+        .value;
+
+    test("a dApp fee under the quote is raised to it, on the sheet and in what is sent", () async {
+      evmProxy.feeQuote = const EvmWalletConnectFeeQuote(
+        maxFeePerGasWei: 3000000000,
+        maxPriorityFeePerGasWei: 1500000000,
+        latestBaseFeeWei: 1000000000,
+      );
+      sheets.answers.add(WCBottomSheetResult.one);
+      await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [transfer()]);
+      await rig.settle();
+
+      expect(shownMaxFee(), "0.000063 ETH");
+      expect(
+        node.broadcasts.single,
+        await signedTransfer(maxFeePerGas: 3000000000, maxPriorityFeePerGas: 1500000000),
+      );
+    });
+
+    test("a dApp fee over the quote is kept", () async {
+      evmProxy.feeQuote = const EvmWalletConnectFeeQuote(
+        maxFeePerGasWei: 1500000000,
+        maxPriorityFeePerGasWei: 500000000,
+        latestBaseFeeWei: 1000000000,
+      );
+      sheets.answers.add(WCBottomSheetResult.one);
+      await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [transfer()]);
+      await rig.settle();
+
+      expect(shownMaxFee(), "0.000042 ETH");
+      expect(
+        node.broadcasts.single,
+        await signedTransfer(maxFeePerGas: 2000000000, maxPriorityFeePerGas: 1000000000),
+      );
+    });
+
+    test("a tip over what the max fee leaves above the base fee is cut to fit", () async {
+      evmProxy.feeQuote = const EvmWalletConnectFeeQuote(
+        maxFeePerGasWei: 3000000000,
+        maxPriorityFeePerGasWei: 1000000000,
+        latestBaseFeeWei: 2500000000,
+      );
+      sheets.answers.add(WCBottomSheetResult.one);
+      await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [
+        transfer()..["maxPriorityFeePerGas"] = "0x83215600",
+      ]);
+      await rig.settle();
+
+      expect(shownMaxFee(), "0.000063 ETH");
+      expect(
+        node.broadcasts.single,
+        await signedTransfer(maxFeePerGas: 3000000000, maxPriorityFeePerGas: 500000000),
+      );
+    });
+
+    test("a max fee under the base fee is raised to the base fee plus the tip", () async {
+      evmProxy.feeQuote = const EvmWalletConnectFeeQuote(
+        maxFeePerGasWei: 1500000000,
+        maxPriorityFeePerGasWei: 1000000000,
+        latestBaseFeeWei: 2500000000,
+      );
+      sheets.answers.add(WCBottomSheetResult.one);
+      await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [
+        transfer()..["maxPriorityFeePerGas"] = "0x2faf0800",
+      ]);
+      await rig.settle();
+
+      expect(shownMaxFee(), "0.0000735 ETH");
+      expect(
+        node.broadcasts.single,
+        await signedTransfer(maxFeePerGas: 3500000000, maxPriorityFeePerGas: 1000000000),
+      );
+    });
+
+    test("a dApp that sends only a tip gets the quote's max fee, shown on the sheet", () async {
+      evmProxy.feeQuote = const EvmWalletConnectFeeQuote(
+        maxFeePerGasWei: 3000000000,
+        maxPriorityFeePerGasWei: 1000000000,
+        latestBaseFeeWei: 1000000000,
+      );
+      sheets.answers.add(WCBottomSheetResult.one);
+      await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [
+        transfer()
+          ..remove("maxFeePerGas")
+          ..["maxPriorityFeePerGas"] = "0x47868c00",
+      ]);
+      await rig.settle();
+
+      expect(shownMaxFee(), "0.000063 ETH");
+      expect(
+        node.broadcasts.single,
+        await signedTransfer(maxFeePerGas: 3000000000, maxPriorityFeePerGas: 1200000000),
+      );
+    });
+
+    test("without a quote, a dApp that sends only a tip is refused before any sheet", () async {
+      await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [
+        transfer()..remove("maxFeePerGas"),
+      ]);
+      await rig.settle();
+
+      final reply = await onlyReply();
+      expect(reply.errorCode, -32603);
+      expect(reply.errorMessage, "The wallet could not prepare the transaction.");
+      expect(sheets.signingSheets, isEmpty);
+      expect(sheets.messages, [S.current.wc_transaction_prepare_failed]);
+      expect(evmProxy.privateKeyReads, 0);
     });
   });
 

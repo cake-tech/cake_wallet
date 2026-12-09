@@ -143,7 +143,11 @@ class SolanaChainService {
       }
 
       messageBytes = unSignedTransaction.serializeMessage();
-      decoded = await decoder.decodeTransaction(params, walletAddress: walletAddress);
+      final shown = await decoder.decodeTransaction(
+        unSignedTransaction,
+        walletAddress: walletAddress,
+      );
+      decoded = shown.copyWith(rawFallback: _rawView(params));
     } catch (e, s) {
       printV("solanaSignTransaction refused: $e, $s");
       await _refuse(topic, pRequest.id);
@@ -200,7 +204,8 @@ class SolanaChainService {
         return;
       }
 
-      decoded = await decoder.decodeAllTransactions(params, walletAddress: walletAddress);
+      final shown = await decoder.decodeAllTransactions(transactions, walletAddress: walletAddress);
+      decoded = shown.copyWith(rawFallback: _rawView(params));
     } catch (e, s) {
       printV("solanaSignAllTransactions refused: $e, $s");
       await _refuse(topic, pRequest.id);
@@ -331,4 +336,7 @@ class SolanaChainService {
   }
 
   String _walletAddress() => wcKeyService.getKeysForChain(appStore.wallet!).first.publicKey;
+
+  String _rawView(Map<String, dynamic> params) =>
+      const JsonEncoder.withIndent("  ").convert(params);
 }

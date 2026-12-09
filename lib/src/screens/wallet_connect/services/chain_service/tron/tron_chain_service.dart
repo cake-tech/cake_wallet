@@ -178,6 +178,7 @@ class TronChainService {
         topic,
         pRequest.id,
         Errors.getSdkError(Errors.UNSUPPORTED_METHODS, context: contractType.name),
+        message: S.current.wc_transaction_type_not_supported,
       );
       return;
     }
@@ -319,9 +320,9 @@ class TronChainService {
     String topic,
     int requestId,
     ReownCoreError error, {
-    String? message,
+    required String message,
   }) async {
-    _showMessage(message ?? error.message);
+    _showMessage(message);
     await MethodsUtils.respondForTopic(
       topic,
       JsonRpcResponse(

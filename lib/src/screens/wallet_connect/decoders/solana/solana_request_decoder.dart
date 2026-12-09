@@ -62,24 +62,11 @@ class SolanaRequestDecoder {
   }
 
   Future<WCDecodedRequest> decodeTransaction(
-    Map<String, dynamic> params, {
+    SolanaTransaction transaction, {
     required String walletAddress,
-  }) async {
-    final raw = const JsonEncoder.withIndent("  ").convert(params);
-    final transaction = transactionFromParams(params);
-    if (transaction == null) {
-      return WCDecodedRequest(
-        actionTitle: S.current.wc_action_sign_transaction,
-        warnings: [S.current.wc_warning_decode_failed],
-        rawFallback: raw,
-      );
-    }
-
-    final decoded = await _withLookups(
-      (lookups) => _decodeTransaction(transaction, walletAddress: walletAddress, lookups: lookups),
-    );
-    return decoded.copyWith(rawFallback: raw);
-  }
+  }) => _withLookups(
+    (lookups) => _decodeTransaction(transaction, walletAddress: walletAddress, lookups: lookups),
+  );
 
   Future<WCDecodedRequest> _withLookups(
     Future<WCDecodedRequest> Function(_RequestLookups lookups) decode,
@@ -182,7 +169,7 @@ class SolanaRequestDecoder {
         ..._otherSignerRows(transaction, accounts, walletAddress),
         WCDecodedRow(
           label: S.current.wc_network_fee,
-          value: "~ ${SystemProgramDecoder.formatSol(feeLamports)} SOL",
+          value: "~ ${SystemProgramDecoder.formatSol(feeLamports)}",
           kind: WCDecodedRowKind.amount,
         ),
       ],
@@ -296,36 +283,30 @@ class SolanaRequestDecoder {
   }
 
   Future<WCDecodedRequest> decodeAllTransactions(
-    Map<String, dynamic> params, {
+    List<SolanaTransaction> transactions, {
     required String walletAddress,
-  }) {
-    final raw = const JsonEncoder.withIndent("  ").convert(params);
-
-    return _withLookups((lookups) async {
-      final transactions = transactionsFromParams(params);
-      final rows = <WCDecodedRow>[];
-      final warnings = <String>{};
-      for (final (index, transaction) in transactions.indexed) {
-        final decoded = await _decodeTransaction(
-          transaction,
-          walletAddress: walletAddress,
-          lookups: lookups,
-        );
-        final label = S.current.wc_transaction_n((index + 1).toString());
-        rows.add(WCDecodedRow(label: label, value: decoded.actionTitle));
-        rows.addAll(decoded.rows);
-        warnings.addAll(decoded.warnings);
-      }
-
-      return WCDecodedRequest(
-        actionTitle: S.current.wc_action_sign_all_transactions,
-        actionSubtitle: S.current.wc_transactions_count(transactions.length.toString()),
-        rows: rows,
-        warnings: warnings.toList(),
-        rawFallback: raw,
+  }) => _withLookups((lookups) async {
+    final rows = <WCDecodedRow>[];
+    final warnings = <String>{};
+    for (final (index, transaction) in transactions.indexed) {
+      final decoded = await _decodeTransaction(
+        transaction,
+        walletAddress: walletAddress,
+        lookups: lookups,
       );
-    });
-  }
+      final label = S.current.wc_transaction_n((index + 1).toString());
+      rows.add(WCDecodedRow(label: label, value: decoded.actionTitle));
+      rows.addAll(decoded.rows);
+      warnings.addAll(decoded.warnings);
+    }
+
+    return WCDecodedRequest(
+      actionTitle: S.current.wc_action_sign_all_transactions,
+      actionSubtitle: S.current.wc_transactions_count(transactions.length.toString()),
+      rows: rows,
+      warnings: warnings.toList(),
+    );
+  });
 
   List<SolanaTransaction> transactionsFromParams(Map<String, dynamic> params) {
     final entries = (params["transactions"] as List?)?.cast<String>() ?? const [];

@@ -3,6 +3,7 @@ import "dart:convert";
 
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/solana/solana_chain_id.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/solana/solana_chain_service.dart";
@@ -110,6 +111,11 @@ void main() {
   bool isSignedByA(List<int> signedBytes, List<int> signature) =>
       keyA.publicKey().verify(message: signedBytes, signature: signature);
 
+  List<String> amountsOn(WCDecodedRequest decoded) => [
+    for (final row in decoded.rows)
+      if (row.label == S.current.wc_amount) row.value,
+  ];
+
   List<int> signatureBytes(Object? result) =>
       Base58Decoder.decode((result! as Map<String, dynamic>)["signature"] as String);
 
@@ -128,23 +134,29 @@ void main() {
 
     test("a transaction is signed over the message that was decoded", () async {
       final transaction = solTransfer(1000);
+      final params = {"transaction": encoded(transaction)};
       sheets.answers.add(WCBottomSheetResult.one);
-      await rig.deliver(_topic, chain, "solana_signTransaction", {
-        "transaction": encoded(transaction),
-      });
+      await rig.deliver(_topic, chain, "solana_signTransaction", params);
       await rig.settle();
+
+      final shown = sheets.signingSheets.single.decoded;
+      expect(amountsOn(shown), ["0.000001 SOL"]);
+      expect(shown.rawFallback, const JsonEncoder.withIndent("  ").convert(params));
 
       final signature = signatureBytes((await onlyReply()).result);
       expect(isSignedByA(transaction.serializeMessage(), signature), isTrue);
     });
 
-    test("every transaction of a batch comes back signed", () async {
+    test("every transaction of a batch is shown and comes back signed", () async {
       final transactions = [solTransfer(1000), solTransfer(2000)];
+      final params = {"transactions": transactions.map(encoded).toList()};
       sheets.answers.add(WCBottomSheetResult.one);
-      await rig.deliver(_topic, chain, "solana_signAllTransactions", {
-        "transactions": transactions.map(encoded).toList(),
-      });
+      await rig.deliver(_topic, chain, "solana_signAllTransactions", params);
       await rig.settle();
+
+      final shown = sheets.signingSheets.single.decoded;
+      expect(amountsOn(shown), ["0.000001 SOL", "0.000002 SOL"]);
+      expect(shown.rawFallback, const JsonEncoder.withIndent("  ").convert(params));
 
       final result = (await onlyReply()).result! as Map<String, dynamic>;
       final signed = [

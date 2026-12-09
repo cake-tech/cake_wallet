@@ -379,7 +379,14 @@ class EvmChainServiceImpl {
       );
     } catch (e) {
       printV("${method.name} error $e");
-      response = response.copyWith(error: _malformedError());
+      response = response.copyWith(
+        error: JsonRpcError(
+          code: -32603,
+          message: method == EVMSupportedMethods.ethSendTransaction
+              ? "The wallet could not send the transaction."
+              : "The wallet could not sign the transaction.",
+        ),
+      );
     }
 
     await MethodsUtils.respondForTopic(
@@ -757,14 +764,18 @@ class EvmChainServiceImpl {
       transaction = await _applyWCBufferedFees(transaction);
     } catch (e) {
       printV("WalletConnect transaction could not be prepared: $e");
-      _showMessage(S.current.wc_transaction_prepare_failed);
+      _showMessage(
+        e is RPCError
+            ? S.current.wc_transaction_network_error
+            : S.current.wc_transaction_prepare_failed,
+      );
       await MethodsUtils.respondForTopic(
         topic,
         response.copyWith(
           error: e is RPCError
               ? JsonRpcError(code: e.errorCode, message: e.message)
               : const JsonRpcError(
-                  code: -32000,
+                  code: -32603,
                   message: "The wallet could not prepare the transaction.",
                 ),
         ),

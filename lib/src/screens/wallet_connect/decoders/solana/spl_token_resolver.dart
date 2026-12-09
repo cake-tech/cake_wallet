@@ -71,7 +71,7 @@ class SplTokenResolver {
       final known = solana!.getSPLTokenCurrencies(wallet);
       for (final token in known) {
         final tokenAddress = solana!.getTokenAddress(token);
-        if (tokenAddress.toLowerCase() == mintAddress.toLowerCase()) {
+        if (tokenAddress == mintAddress) {
           return token;
         }
       }

@@ -3,8 +3,8 @@ import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/sol_instr
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_program_ids.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/spl_token_resolver.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/format_fixed.dart";
 
 class SolDecodedInstruction {
   const SolDecodedInstruction({
@@ -37,7 +37,8 @@ class SystemProgramDecoder {
 
   static const _recipientPositions = {2: 1, 5: 1, 11: 2};
 
-  static String formatSol(BigInt lamports) => formatFixed(lamports, 9);
+  static String formatSol(BigInt lamports) =>
+      Money(lamports, CryptoCurrency.sol).toStringWithSymbol();
 
   static final _emptyAccountRentLamports = BigInt.from(128 * 6960);
 
@@ -60,7 +61,7 @@ class SystemProgramDecoder {
         return null;
       }
       return SolDecodedInstruction(
-        title: "${S.current.wc_action_send} ${formatSol(lamports)} SOL",
+        title: "${S.current.wc_action_send} ${formatSol(lamports)}",
         rows: [
           _solAmountRow(lamports),
           SolDecodedInstruction.accountRow(S.current.from, accounts[0]),
@@ -141,7 +142,7 @@ class SystemProgramDecoder {
 
   WCDecodedRow _solAmountRow(BigInt lamports) => WCDecodedRow(
     label: S.current.wc_amount,
-    value: "${formatSol(lamports)} SOL",
+    value: formatSol(lamports),
     kind: WCDecodedRowKind.amount,
   );
 }

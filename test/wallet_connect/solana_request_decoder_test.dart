@@ -24,6 +24,18 @@ import "package:on_chain/solana/solana.dart";
 import "abi_hex.dart";
 import "stubs.dart";
 
+extension on SolanaRequestDecoder {
+  Future<WCDecodedRequest> decodeParams(
+    Map<String, dynamic> params, {
+    required String walletAddress,
+  }) => decodeTransaction(transactionFromParams(params)!, walletAddress: walletAddress);
+
+  Future<WCDecodedRequest> decodeAllParams(
+    Map<String, dynamic> params, {
+    required String walletAddress,
+  }) => decodeAllTransactions(transactionsFromParams(params), walletAddress: walletAddress);
+}
+
 void main() {
   setUpAll(() {
     S.current = const S();
@@ -130,7 +142,7 @@ void main() {
   Future<WCDecodedRequest> decode(
     List<TransactionInstruction> instructions, {
     List<AddressLookupTableAccount> lookupTables = const [],
-  }) => decoder.decodeTransaction({
+  }) => decoder.decodeParams({
     "transaction": encoded(instructions, lookupTables: lookupTables),
   }, walletAddress: wallet);
 
@@ -191,7 +203,7 @@ void main() {
   };
 
   test("system transfer decodes with title, rows and base fee", () async {
-    final decoded = await decoder.decodeTransaction(transferParams(), walletAddress: payer);
+    final decoded = await decoder.decodeParams(transferParams(), walletAddress: payer);
     final title = "${S.current.wc_action_send} 1 SOL";
     expect(decoded.actionTitle, title);
     expect(rowLines(decoded.rows), [
@@ -201,7 +213,6 @@ void main() {
       row(S.current.to, dest),
       row(S.current.wc_network_fee, "~ 0.000005 SOL"),
     ]);
-    expect(decoded.rawFallback, const JsonEncoder.withIndent("  ").convert(transferParams()));
   });
 
   test("an account the wallet funds for someone else names the wallet and warns", () async {
@@ -228,7 +239,7 @@ void main() {
   });
 
   test("ComputeBudget instructions add the priority fee", () async {
-    final decoded = await decoder.decodeTransaction(
+    final decoded = await decoder.decodeParams(
       transferParams(withPriorityFee: true),
       walletAddress: payer,
     );
@@ -337,12 +348,12 @@ void main() {
         solTransfer(attacker, 1000000),
       ]);
 
-      final twoAtTheLine = await decoder.decodeAllTransactions({
+      final twoAtTheLine = await decoder.decodeAllParams({
         "transactions": [priced(49995000), priced(49995000)],
       }, walletAddress: wallet);
       expect(twoAtTheLine.warnings, isEmpty, reason: "0.05 SOL each, 0.1 SOL together");
 
-      final oneOver = await decoder.decodeAllTransactions({
+      final oneOver = await decoder.decodeAllParams({
         "transactions": [priced(1000), priced(49996000)],
       }, walletAddress: wallet);
       expect(oneOver.warnings, [S.current.wc_warning_high_network_fee]);
@@ -360,15 +371,6 @@ void main() {
       "${S.current.wc_network_fee}: ~ 0.000005 SOL",
     ]);
     expect(decoded.warnings, [S.current.wc_warning_unknown_instruction]);
-  });
-
-  test("undeserializable params fall back to the raw view", () async {
-    const params = {"transaction": "not-base64"};
-    final decoded = await decoder.decodeTransaction(params, walletAddress: payer);
-    expect(decoded.actionTitle, S.current.wc_action_sign_transaction);
-    expect(decoded.rows, isEmpty);
-    expect(decoded.warnings, [S.current.wc_warning_decode_failed]);
-    expect(decoded.rawFallback, const JsonEncoder.withIndent("  ").convert(params));
   });
 
   group("solana_signMessage", () {
@@ -495,7 +497,7 @@ void main() {
     );
     final encoded = tx.serializeString(encoding: TransactionSerializeEncoding.base64);
 
-    final decoded = await decoder.decodeAllTransactions({
+    final decoded = await decoder.decodeAllParams({
       "transactions": [encoded, encoded],
     }, walletAddress: payer);
     final title = "${S.current.wc_action_send} 0.5 SOL";
@@ -517,7 +519,7 @@ void main() {
   });
 
   test("decodeAllTransactions decodes a batch of a hundred transactions", () async {
-    final decoded = await decoder.decodeAllTransactions({
+    final decoded = await decoder.decodeAllParams({
       "transactions": [
         for (var i = 1; i <= 100; i++) encoded([solTransfer(attacker, i * 1000000000)]),
       ],
@@ -535,38 +537,20 @@ void main() {
     expect(decoded.warnings, isEmpty);
   });
 
-  group("decodeAllTransactions with an entry that does not parse", () {
-    final refusedAsUnparsable = throwsA(
-      isA<FormatException>().having((e) => e.message, "message", contains("does not parse")),
-    );
+  test("a batch with an entry that does not parse is refused, wherever the entry sits", () {
     const unparsable = "AAAA";
-
-    test("the whole request is refused, wherever the entry sits", () async {
-      final parsable = encoded([solTransfer(attacker, 1000000000)]);
-      for (final transactions in [
-        [parsable, unparsable],
-        [unparsable, parsable],
-      ]) {
-        await expectLater(
-          decoder.decodeAllTransactions({"transactions": transactions}, walletAddress: wallet),
-          refusedAsUnparsable,
-        );
-      }
-    });
-
-    test("nothing is looked up for the entries before it", () async {
-      final node = nodeAnsweringIn(Duration.zero);
-      await expectLater(
-        SolanaRequestDecoder(WalletOnlyAppStore()).decodeAllTransactions({
-          "transactions": [
-            encoded([tokenTransfer(0)]),
-            unparsable,
-          ],
-        }, walletAddress: wallet),
-        refusedAsUnparsable,
+    final parsable = encoded([solTransfer(attacker, 1000000000)]);
+    for (final transactions in [
+      [parsable, unparsable],
+      [unparsable, parsable],
+    ]) {
+      expect(
+        () => decoder.transactionsFromParams({"transactions": transactions}),
+        throwsA(
+          isA<FormatException>().having((e) => e.message, "message", contains("does not parse")),
+        ),
       );
-      expect(node.accountLookups, isEmpty);
-    });
+    }
   });
 
   group("transaction size", () {
@@ -579,15 +563,15 @@ void main() {
       expect(decoder.transactionFromParams({"transaction": full}), isNotNull);
     });
 
-    test("a transaction over the packet size is refused, on its own and inside signAll", () async {
+    test("a transaction over the packet size is refused, on its own and inside signAll", () {
       final tooLong = withEmptyInstructions(356);
       expect(base64.decode(tooLong), hasLength(1235));
       expect(decoder.transactionFromParams({"transaction": tooLong}), isNull);
 
-      await expectLater(
-        decoder.decodeAllTransactions({
+      expect(
+        () => decoder.transactionsFromParams({
           "transactions": [tooLong],
-        }, walletAddress: wallet),
+        }),
         throwsA(isA<FormatException>()),
       );
     });
@@ -732,9 +716,7 @@ void main() {
 
     test("decode falls back to static keys when tables cannot be fetched", () async {
       final encoded = v0Tx().serializeString(encoding: TransactionSerializeEncoding.base64);
-      final decoded = await decoder.decodeTransaction({
-        "transaction": encoded,
-      }, walletAddress: payer);
+      final decoded = await decoder.decodeParams({"transaction": encoded}, walletAddress: payer);
       expect(decoded.warnings, contains(S.current.wc_warning_unresolved_accounts));
     });
   });
@@ -903,7 +885,7 @@ void main() {
       );
       return SolanaRequestDecoder(
         WalletOnlyAppStore(),
-      ).decodeTransaction({"transaction": encoded(instructions)}, walletAddress: wallet);
+      ).decodeParams({"transaction": encoded(instructions)}, walletAddress: wallet);
     }
 
     test("a leading AdvanceNonceAccount is decoded and warns that nothing expires", () async {
@@ -992,6 +974,24 @@ void main() {
     expect(decoded.warnings, [S.current.wc_warning_unknown_instruction]);
   });
 
+  test("a wallet token is matched by its exact mint, another case is another mint", () async {
+    const walletToken = CryptoCurrency(title: "WAL", name: "wal", decimals: 6);
+    final node = nodeAnsweringIn(Duration.zero);
+    node.walletTokens[mintOfTransfer(0)] = walletToken;
+    final resolver = SplTokenResolver(WalletOnlyAppStore(), SolanaLookupBudget());
+
+    expect(await resolver.resolve(mintOfTransfer(0)), same(walletToken));
+    expect(node.tokenLookups, isEmpty);
+
+    final otherCase = [
+      for (final letter in mintOfTransfer(0).split(""))
+        letter == letter.toUpperCase() ? letter.toLowerCase() : letter.toUpperCase(),
+    ].join();
+    expect(otherCase, isNot(mintOfTransfer(0)));
+    expect(await resolver.resolve(otherCase), same(node.token));
+    expect(node.tokenLookups, [otherCase]);
+  });
+
   group("lookup budget", () {
     List<String> amountsOn(WCDecodedRequest decoded) => [
       for (final row in decoded.rows)
@@ -1005,7 +1005,7 @@ void main() {
       WCDecodedRequest? decoded;
       unawaited(
         SolanaRequestDecoder(WalletOnlyAppStore())
-            .decodeTransaction({
+            .decodeParams({
               "transaction": encoded([for (var i = 0; i < 4; i++) tokenTransfer(i)]),
             }, walletAddress: wallet)
             .then((request) => decoded = request),
@@ -1029,7 +1029,7 @@ void main() {
       WCDecodedRequest? decoded;
       unawaited(
         SolanaRequestDecoder(WalletOnlyAppStore())
-            .decodeAllTransactions({
+            .decodeAllParams({
               "transactions": [
                 encoded([tokenTransfer(0), tokenTransfer(1)]),
                 encoded([tokenTransfer(2), tokenTransfer(3)]),
@@ -1055,7 +1055,7 @@ void main() {
 
       unawaited(
         shared
-            .decodeTransaction({
+            .decodeParams({
               "transaction": encoded([for (var i = 0; i < 4; i++) tokenTransfer(i)]),
             }, walletAddress: wallet)
             .then((request) => first = request),
@@ -1063,7 +1063,7 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       unawaited(
         shared
-            .decodeTransaction({
+            .decodeParams({
               "transaction": encoded([for (var i = 4; i < 8; i++) tokenTransfer(i)]),
             }, walletAddress: wallet)
             .then((request) => second = request),
@@ -1095,7 +1095,7 @@ void main() {
       WCDecodedRequest? decoded;
       unawaited(
         SolanaRequestDecoder(WalletOnlyAppStore())
-            .decodeTransaction({
+            .decodeParams({
               "transaction": encoded([tokenTransfer(0)]),
             }, walletAddress: wallet)
             .then((request) => decoded = request),
@@ -1374,7 +1374,7 @@ void main() {
 
     Future<WCDecodedRequest> decodeCaptured(List<Map<String, dynamic>> instructions) {
       solana = FakeSolanaNode(latency: Duration.zero, accounts: const {}, token: null);
-      return SolanaRequestDecoder(WalletOnlyAppStore()).decodeTransaction({
+      return SolanaRequestDecoder(WalletOnlyAppStore()).decodeParams({
         "feePayer": wallet,
         "recentBlockhash": blockhash,
         "instructions": instructions,
@@ -1776,6 +1776,7 @@ class FakeSolanaNode extends Fake implements Solana {
   final CryptoCurrency? token;
   final accountLookups = <String>[];
   final tokenLookups = <String>[];
+  final walletTokens = <String, CryptoCurrency>{};
 
   @override
   Future<List<List<int>?>?> getAccountsData(AnyWallet wallet, List<String> addresses) async {
@@ -1791,7 +1792,11 @@ class FakeSolanaNode extends Fake implements Solana {
   }
 
   @override
-  List<CryptoCurrency> getSPLTokenCurrencies(AnyWallet wallet) => const [];
+  List<CryptoCurrency> getSPLTokenCurrencies(AnyWallet wallet) => walletTokens.values.toList();
+
+  @override
+  String getTokenAddress(CryptoCurrency asset) =>
+      walletTokens.entries.singleWhere((entry) => identical(entry.value, asset)).key;
 
   @override
   List<SPLToken> getDefaultSPLTokens() => const [];

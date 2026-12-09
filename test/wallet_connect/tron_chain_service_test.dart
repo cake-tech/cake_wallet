@@ -91,7 +91,7 @@ void main() {
   String signatureByA(String text) =>
       "0x${TronPrivateKey(_keyA).signPersonalMessage(utf8.encode(text))}";
 
-  Map<String, dynamic> approveRawData(BigInt amount) => {
+  Map<String, dynamic> approveRawData(BigInt amount, {String? owner}) => {
     "contract": [
       {
         "parameter": {
@@ -99,7 +99,7 @@ void main() {
             "data":
                 "$_approveSelector${TronAddress(_spender).toHex().substring(2).padLeft(64, "0")}"
                 "${amount.toRadixString(16).padLeft(64, "0")}",
-            "owner_address": TronAddress(addressA).toHex(),
+            "owner_address": TronAddress(owner ?? addressA).toHex(),
             "contract_address": TronAddress(_usdtContract).toHex(),
           },
           "type_url": "type.googleapis.com/protocol.TriggerSmartContract",
@@ -274,6 +274,108 @@ void main() {
     expect(reply.errorCode, 5000);
     expect(reply.errorMessage, "User rejected.");
     expect(sheets.shown, hasLength(1));
+  });
+
+  Map<String, dynamic> contractRawData(String type, Map<String, dynamic> value) => {
+    "contract": [
+      {
+        "parameter": {"value": value, "type_url": "type.googleapis.com/protocol.$type"},
+        "type": type,
+      },
+    ],
+    "ref_block_bytes": "885b",
+    "ref_block_hash": "baa1c278fd0a309f",
+    "expiration": 1745849082000,
+    "timestamp": 1745849022978,
+  };
+
+  final keyOfB = {"address": TronAddress(addressB).toHex(), "weight": 1};
+  final unsignableContracts = {
+    "a v1 freeze": contractRawData("FreezeBalanceContract", {
+      "owner_address": TronAddress(addressA).toHex(),
+      "frozen_balance": 1000000,
+      "frozen_duration": 3,
+    }),
+    "a permission update that hands the account to another key": contractRawData(
+      "AccountPermissionUpdateContract",
+      {
+        "owner_address": TronAddress(addressA).toHex(),
+        "owner": {
+          "type": "Owner",
+          "permission_name": "owner",
+          "threshold": 1,
+          "keys": [keyOfB],
+        },
+        "actives": [
+          {
+            "type": "Active",
+            "id": 2,
+            "permission_name": "active",
+            "threshold": 1,
+            "operations": "7fff1fc0033e0000000000000000000000000000000000000000000000000000",
+            "keys": [keyOfB],
+          },
+        ],
+      },
+    ),
+  };
+  for (final contract in unsignableContracts.entries) {
+    test("${contract.key} is refused before any sheet", () async {
+      await rig.deliver(_topic, chain, "tron_signTransaction", {
+        "address": addressA,
+        "transaction": {"raw_data": contract.value},
+      });
+      await rig.settle();
+
+      expect((await onlyReply()).errorCode, 5101);
+      expect(sheets.signingSheets, isEmpty);
+      expect(sheets.messages, [S.current.wc_transaction_type_not_supported]);
+      expect(rig.keyService.privateKeyReads, 0);
+    });
+  }
+
+  test("a transaction owned by another account is refused before any sheet", () async {
+    await rig.deliver(_topic, chain, "tron_signTransaction", {
+      "address": addressA,
+      "transaction": {"raw_data": approveRawData(BigInt.from(5000000), owner: addressB)},
+    });
+    await rig.settle();
+
+    expect((await onlyReply()).errorCode, 4100);
+    expect(sheets.signingSheets, isEmpty);
+    expect(sheets.messages, [S.current.wc_request_for_different_wallet]);
+    expect(rig.keyService.privateKeyReads, 0);
+  });
+
+  String rawDataHex(Map<String, dynamic> rawData) =>
+      BytesUtils.toHexString(TransactionRaw.fromJson(rawData).toBuffer());
+
+  test("raw_data sent with its own raw_data_hex reaches the sheet", () async {
+    final rawData = approveRawData(BigInt.from(5000000));
+    sheets.answers.add(WCBottomSheetResult.reject);
+    await rig.deliver(_topic, chain, "tron_signTransaction", {
+      "address": addressA,
+      "transaction": {"raw_data": rawData, "raw_data_hex": rawDataHex(rawData)},
+    });
+    await rig.settle();
+
+    expect(sheets.signingSheets, hasLength(1));
+  });
+
+  test("raw_data and raw_data_hex that describe different transactions are refused", () async {
+    await rig.deliver(_topic, chain, "tron_signTransaction", {
+      "address": addressA,
+      "transaction": {
+        "raw_data": approveRawData(BigInt.from(5000000)),
+        "raw_data_hex": rawDataHex(approveRawData(unlimited)),
+      },
+    });
+    await rig.settle();
+
+    expect((await onlyReply()).errorCode, 11002);
+    expect(sheets.signingSheets, isEmpty);
+    expect(sheets.messages, [S.current.wc_request_malformed]);
+    expect(rig.keyService.privateKeyReads, 0);
   });
 
   test("an expiration too large to serialize is refused as malformed", () async {
