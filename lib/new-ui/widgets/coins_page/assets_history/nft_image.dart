@@ -5,6 +5,7 @@ class NFTImage extends StatelessWidget {
   const NFTImage({
     required this.imageUrl,
     required this.isHidden,
+    required this.isFlagged,
     required this.borderRadius,
     required this.badgeIconSize,
     super.key,
@@ -12,11 +13,13 @@ class NFTImage extends StatelessWidget {
 
   final String? imageUrl;
   final bool isHidden;
+  final bool isFlagged;
   final double borderRadius;
   final double badgeIconSize;
 
   static const _badgeColor = Color(0xD9000000);
   static const _badgeIconColor = Color(0xFF8C9FBB);
+  static const _badgeWarningColor = Color(0xFFFFB84E);
 
   @override
   Widget build(BuildContext context) => AspectRatio(
@@ -42,10 +45,10 @@ class NFTImage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: CakeImageWidget(
-                    imageUrl: "assets/new-ui/hide.svg",
+                    imageUrl: isFlagged ? "assets/new-ui/warning.svg" : "assets/new-ui/hide.svg",
                     width: badgeIconSize,
                     height: badgeIconSize,
-                    color: _badgeIconColor,
+                    color: isFlagged ? _badgeWarningColor : _badgeIconColor,
                   ),
                 ),
               ),
