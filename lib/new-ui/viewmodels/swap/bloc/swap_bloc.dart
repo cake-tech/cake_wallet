@@ -952,6 +952,8 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
   Future<void> _hideSwapAddress(Trade trade, SwapSource source, String refundAddress) async {
     if (trade.depositCurrency == CryptoCurrency.btcln ||
         source is! InternalSwapSource ||
+        (source.refundAddress != null &&
+            !_appStore.wallet!.walletAddresses.containsAddress(refundAddress)) ||
         (!isElectrumWallet(_appStore.wallet!.type) &&
             !<WalletType>[.monero, .wownero, .zcash].contains(_appStore.wallet!.type))) {
       return;
