@@ -151,3 +151,15 @@ class Contract {
     );
   }
 }
+
+class SolanaWalletNFT {
+  SolanaWalletNFT({required this.mint, required this.possibleSpam});
+
+  factory SolanaWalletNFT.fromJson(Map<String, dynamic> json) => SolanaWalletNFT(
+    mint: json["mint"] as String? ?? "",
+    possibleSpam: json["possibleSpam"]?.toString() == "true",
+  );
+
+  final String mint;
+  final bool possibleSpam;
+}

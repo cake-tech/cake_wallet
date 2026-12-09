@@ -1,6 +1,6 @@
 import "dart:async";
-import 'dart:convert';
 
+import "package:cake_wallet/core/nft_service.dart";
 import "package:cake_wallet/entities/nft_asset.dart";
 import "package:cake_wallet/entities/saved_nfts.dart";
 import 'package:cake_wallet/entities/solana_nft_asset_model.dart';
@@ -18,21 +18,12 @@ import "package:cw_core/utils/ipfs_url.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/wallet_type.dart';
-import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:mobx/mobx.dart';
-import 'package:cake_wallet/.secrets.g.dart' as secrets;
 
 import 'package:cake_wallet/entities/wallet_nft_response.dart';
 import 'package:cake_wallet/store/app_store.dart';
 
 part 'nft_view_model.g.dart';
-
-class NFTResponseException extends ServerResponseException with ResponseCodeException {
-  const NFTResponseException(super.message, this.code);
-
-  @override
-  final int code;
-}
 
 class NFTMetadataException extends CakeException {
   NFTMetadataException(super.message);
@@ -68,27 +59,11 @@ abstract class NFTViewModelBase with Store {
   Completer<void>? _queuedFetch;
 
   final SavedNFTs _savedNFTs = SavedNFTs();
+  final NFTService _nftService = NFTService();
   int _currentRefreshId = 0;
 
-  static const _requestTimeout = Duration(seconds: 20);
+  static const _maxIndexerPages = 3; // same limit as for tokens
   static const _runDeadline = Duration(minutes: 2);
-  static const _maxIndexerPages = 3;
-
-  static const _domainContracts = {
-    "eth": {
-      "0x57f1887a8bf19b14fc0df6fd9b2acc9af147ea85", // ENS
-      "0xd4416b13d2b3a9abae7acd5d6c2bbdbe25686401", // ENS Name Wrapper
-      "0xd1e5b0ff1287aa9f9a268759062e4ab08b9dacbe", // Unstoppable Domains (CNS)
-      "0x049aba7510f45ba5b64ea9e658e342f904db358d", // Unstoppable Domains (UNS)
-    },
-    "polygon": {"0xa9a6a3626993d487d2dbda3173cf58ca1a9d9e9f"}, // Unstoppable Domains
-    "base": {"0xf6c1b83977de3deffc476f5048a0a84d3375d498"}, // Unstoppable Domains
-  };
-
-  Map<String, String> get _moralisHeaders => {
-        "Accept": "application/json",
-        "X-API-Key": secrets.moralisApiKey,
-      };
 
   @observable
   bool isLoading;
@@ -203,48 +178,25 @@ abstract class NFTViewModelBase with Store {
   ) async {
     final saved = await _savedNFTs.evmNFTs(walletName, chainName);
 
-    final result = <NFTAssetModel>[];
-    Object? indexerError;
-
+    final assets = <NFTAssetModel>[];
+    (Object, StackTrace)? indexerFailure;
     try {
-      String? cursor;
       var pageCount = 0;
-
+      String? cursor;
       do {
-        final response = await ProxyWrapper()
-            .get(
-              clearnetUri: Uri.https(
-                "deep-index.moralis.io",
-                "/api/v2.2/$walletAddress/nft",
-                {
-                  "chain": chainName,
-                  "format": "decimal",
-                  "media_items": "false",
-                  "normalizeMetadata": "true",
-                  if (cursor != null) "cursor": cursor,
-                },
-              ),
-              headers: _moralisHeaders,
-            )
-            .timeout(_requestTimeout);
-
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          throw NFTResponseException(
-            "Failed to fetch wallet NFTs (${response.statusCode})",
-            response.statusCode,
-          );
-        }
-
-        final page = WalletNFTsResponseModel.fromJson(
-          jsonDecode(response.body) as Map<String, dynamic>,
+        final page = await _nftService.fetchEvmAssetsByPage(
+          walletAddress,
+          chainName,
+          cursor: cursor,
         );
-
-        result.addAll(page.result ?? []);
-        cursor = (page.cursor?.isNotEmpty ?? false) ? page.cursor : null;
+        assets.addAll(page.result ?? []);
         pageCount++;
-      } while (cursor != null && pageCount < _maxIndexerPages);
-    } catch (e) {
-      indexerError = e;
+        cursor = (page.cursor?.isNotEmpty ?? false) && pageCount < _maxIndexerPages
+            ? page.cursor
+            : null;
+      } while (cursor != null);
+    } catch (e, st) {
+      indexerFailure = (e, st);
     }
 
     final hidden = await _savedVisibility(walletName, chainName);
@@ -253,35 +205,28 @@ abstract class NFTViewModelBase with Store {
       return;
     }
 
-    final listed = result.map((asset) => asset.identifier).toSet();
+    final listed = assets.map((asset) => asset.identifier).toSet();
     final imported = saved.map((asset) => asset.identifier).toSet();
 
     nftAssetByWalletModels.clear();
-    nftAssetByWalletModels.addAll(result);
+    nftAssetByWalletModels.addAll(assets);
     nftAssetByWalletModels.addAll(saved.where((asset) => !listed.contains(asset.identifier)));
     _hiddenByIdentifier.clear();
     _hiddenByIdentifier.addAll(hidden);
     _flaggedIdentifiers.clear();
     _flaggedIdentifiers.addAll(
-      result
-          .where((asset) => !imported.contains(asset.identifier) && _shouldFlag(asset, chainName))
+      assets
+          .where(
+            (asset) =>
+                !imported.contains(asset.identifier) && _nftService.shouldFlag(asset, chainName),
+          )
           .map((asset) => asset.identifier)
           .whereType<String>(),
     );
 
-    if (indexerError != null) {
-      throw indexerError;
+    if (indexerFailure != null) {
+      Error.throwWithStackTrace(indexerFailure.$1, indexerFailure.$2);
     }
-  }
-
-  bool _shouldFlag(NFTAssetModel nft, String chainName) {
-    // OpenSea, the source of verified_collection, dropped BSC in 2023.
-    if (chainName == "bsc") {
-      return nft.possibleSpam;
-    }
-
-    return !nft.verifiedCollection &&
-        !(_domainContracts[chainName]?.contains(nft.tokenAddress?.toLowerCase()) ?? false);
   }
 
   Future<void> _getSolanaNFTAssets(
@@ -293,12 +238,12 @@ abstract class NFTViewModelBase with Store {
     final importedAssets = await _savedNFTs.solanaNFTs(wallet.name);
 
     var spamByIndexedMint = const <String, bool>{};
-    Object? indexerError;
+    (Object, StackTrace)? indexerFailure;
 
     try {
-      spamByIndexedMint = await _fetchMintsFromIndexer(walletAddress, chainName);
-    } catch (e) {
-      indexerError = e;
+      spamByIndexedMint = await _nftService.fetchSolanaMints(walletAddress, chainName);
+    } catch (e, st) {
+      indexerFailure = (e, st);
     }
 
     final heldMints = await _fetchMintsHeldOnChain(wallet);
@@ -320,7 +265,8 @@ abstract class NFTViewModelBase with Store {
     }
 
     assets.addAll(
-        _assetsToKeepFromPreviousRefresh(walletAddress, assets, failedMints, indexerError != null));
+      _assetsToKeepFromPreviousRefresh(walletAddress, assets, failedMints, indexerFailure != null),
+    );
 
     // carried over NFTs keep their last spam verdict
     final flagged = assets
@@ -346,33 +292,9 @@ abstract class NFTViewModelBase with Store {
       await _savedNFTs.refreshSolana(wallet.name, assets);
     }
 
-    if (indexerError != null) {
-      throw indexerError;
+    if (indexerFailure != null) {
+      Error.throwWithStackTrace(indexerFailure.$1, indexerFailure.$2);
     }
-  }
-
-  Future<Map<String, bool>> _fetchMintsFromIndexer(String walletAddress, String chainName) async {
-    final response = await ProxyWrapper()
-        .get(
-          clearnetUri: Uri.https(
-            "solana-gateway.moralis.io",
-            "/account/$chainName/$walletAddress/nft",
-          ),
-          headers: _moralisHeaders,
-        )
-        .timeout(_requestTimeout);
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw NFTResponseException("Failed to fetch wallet NFTs (${response.statusCode})", response.statusCode);
-    }
-
-    final entries = (jsonDecode(response.body) as List<dynamic>).cast<Map<String, dynamic>>();
-
-    return {
-      for (final entry in entries)
-        if ((entry["mint"] as String? ?? "").isNotEmpty)
-          entry["mint"] as String: entry["possibleSpam"]?.toString() == "true",
-    };
   }
 
   Future<Set<String>?> _fetchMintsHeldOnChain(WalletBase wallet) async {
@@ -455,7 +377,7 @@ abstract class NFTViewModelBase with Store {
     SolanaNFTAssetModel? asset;
 
     try {
-      asset = await _fetchMoralisNFT(address, chainName);
+      asset = await _nftService.fetchSolanaAsset(address, chainName);
       asset.address = address;
       asset.mint = address;
     } catch (e) {
@@ -490,24 +412,6 @@ abstract class NFTViewModelBase with Store {
       imageOriginalUrl: onChainData.imageUrl,
       metadataOriginalUrl: onChainData.metadataUri,
     );
-  }
-
-  Future<SolanaNFTAssetModel> _fetchMoralisNFT(String address, String chainName) async {
-    final response = await ProxyWrapper()
-        .get(
-          clearnetUri: Uri.https(
-            "solana-gateway.moralis.io",
-            "/nft/$chainName/$address/metadata",
-          ),
-          headers: _moralisHeaders,
-        )
-        .timeout(_requestTimeout);
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw NFTResponseException("Failed to fetch NFT metadata (${response.statusCode})", response.statusCode);
-    }
-
-    return SolanaNFTAssetModel.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
   // Read after the fetch, so a hide or show saved during it is not lost.
@@ -565,27 +469,7 @@ abstract class NFTViewModelBase with Store {
     String? tokenId,
     String chainName,
   ) async {
-    final response = await ProxyWrapper()
-        .get(
-          clearnetUri: Uri.https(
-            "deep-index.moralis.io",
-            "/api/v2.2/nft/$tokenAddress/$tokenId",
-            {
-              "chain": chainName,
-              "format": "decimal",
-              "media_items": "false",
-              "normalizeMetadata": "true",
-            },
-          ),
-          headers: _moralisHeaders,
-        )
-        .timeout(_requestTimeout);
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw NFTResponseException("Failed to fetch NFT metadata (${response.statusCode})", response.statusCode);
-    }
-
-    final asset = NFTAssetModel.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    final asset = await _nftService.fetchEvmAsset(tokenAddress, tokenId, chainName);
 
     nftAssetByWalletModels.add(asset);
     _flaggedIdentifiers.remove(asset.identifier);
