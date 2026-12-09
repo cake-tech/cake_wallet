@@ -1,24 +1,27 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:isolate';
+import "dart:math" show max;
 
-import 'package:cw_core/amount/money.dart';
-import "package:cw_core/exceptions/cake_exception.dart";
-import 'package:cw_core/pathForWallet.dart';
-import 'package:cw_core/transaction_priority.dart';
+import "package:collection/collection.dart";
 import 'package:cw_core/account.dart';
+import "package:cw_core/account_wallet.dart";
+import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
+import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/monero_transaction_priority.dart';
 import 'package:cw_core/monero_wallet_keys.dart';
 import 'package:cw_core/monero_wallet_utils.dart';
 import 'package:cw_core/node.dart';
+import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
+import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/unspent_coins_info.dart';
-import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import 'package:cw_core/utils/proxy_wrapper.dart';
+import "package:cw_core/wallet_account.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_monero/api/account_list.dart';
@@ -36,6 +39,7 @@ import 'package:cw_monero/monero_transaction_creation_credentials.dart';
 import 'package:cw_monero/monero_transaction_history.dart';
 import 'package:cw_monero/monero_transaction_info.dart';
 import 'package:cw_monero/monero_unspent.dart';
+import "package:cw_monero/monero_wallet_account.dart";
 import 'package:cw_monero/monero_wallet_addresses.dart';
 import 'package:cw_monero/monero_wallet_service.dart';
 import 'package:cw_monero/pending_monero_transaction.dart';
@@ -55,7 +59,8 @@ const MIN_RESTORE_HEIGHT = 1000;
 class MoneroWallet = MoneroWalletBase with _$MoneroWallet;
 
 abstract class MoneroWalletBase
-    extends WalletBase<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo> with Store {
+    extends WalletBase<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo>
+    with Store, AccountWallet<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo> {
   MoneroWalletBase(
       {required WalletInfo walletInfo,
       required DerivationInfo derivationInfo,
@@ -123,6 +128,9 @@ abstract class MoneroWalletBase
   bool get hasRescan => true;
 
   @override
+  bool get hasBlockSync => true;
+
+  @override
   bool get hasCoinControl => true;
 
   @override
@@ -130,6 +138,70 @@ abstract class MoneroWalletBase
 
   @override
   bool get hasNativeAccounts => true;
+
+  @override
+  int get currentAccountIndex => walletAddresses.account?.id ?? 0;
+
+  @override
+  List<MoneroTransactionInfo> get currentAccountTransactions => transactionHistory
+      .transactions.values
+      .where((tx) => tx.accountIndex == currentAccountIndex)
+      .toList();
+
+  @override
+  List<WalletAccount<MoneroBalance>> get walletAccounts {
+    final accounts = walletAddresses.accountList.accounts;
+    if (accounts.isEmpty) return [currentWalletAccount];
+    return [
+      for (final account in accounts)
+        MoneroWalletAccount(
+          index: account.id,
+          label: account.label,
+          balance: () => _balanceForAccount(account.id),
+        ),
+    ];
+  }
+
+  @override
+  WalletAccount<MoneroBalance> get currentWalletAccount {
+    final index = currentAccountIndex;
+    return MoneroWalletAccount(
+      index: index,
+      label: walletAddresses.account?.label ?? "",
+      balance: () => _balanceForAccount(index),
+    );
+  }
+
+  @override
+  Future<void> setCurrentAccount(int accountIndex) async {
+    final account =
+    walletAddresses.accountList.accounts.firstWhereOrNull((account) => account.id == accountIndex);
+    if (account == null) throw ArgumentError("Unknown Monero account $accountIndex");
+    walletAddresses.account = account;
+  }
+
+  @override
+  Future<int> addAccount({required String label}) async {
+    walletAddresses.accountList.addAccount(label: label);
+    return walletAddresses.accountList.accounts.map((account) => account.id).reduce(max);
+  }
+
+  @override
+  Future<void> renameAccount({required int index, required String label}) async {
+    walletAddresses.accountList.setLabelAccount(accountIndex: index, label: label);
+
+    final current = walletAddresses.account;
+    if (current != null && current.id == index) {
+      walletAddresses.account = current.copyWith(label: label);
+    }
+  }
+
+  MoneroBalance _balanceForAccount(int index) => index == currentAccountIndex
+      ? balance[currency]!
+      : MoneroBalance(
+    fullBalance: monero_wallet.getFullBalance(accountIndex: index),
+    unlockedBalance: monero_wallet.getUnlockedBalance(accountIndex: index),
+  );
 
   @override
   String get seed => monero_wallet.getSeed();
@@ -212,6 +284,11 @@ abstract class MoneroWalletBase
 
   @override
   Future<void> close({bool shouldCleanup = false}) async {
+    _listener?.stop();
+    _onAccountChangeReaction?.reaction.dispose();
+    _onTxHistoryChangeReaction?.reaction.dispose();
+    _autoSaveTimer?.cancel();
+
     if (isHardwareWallet) {
       disableLedgerExchange();
       final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
@@ -220,18 +297,28 @@ abstract class MoneroWalletBase
         final wmaddr = wmPtr.ffiAddress();
         final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
         openedWalletsByPath.remove("$currentWalletDirPath/$name");
-        closeWalletAwaitIfShould(wmaddr, waddr);
-        if (currentWallet?.ffiAddress() == waddr) {
-          currentWallet = null;
-        }
+        monero_wallet.forgetWallet(waddr);
+        releaseWalletListener(waddr);
+        await monero_wallet.closeWalletSync(wmaddr, waddr);
         printV("wallet closed");
       }
+      return;
     }
 
-    _listener?.stop();
-    _onAccountChangeReaction?.reaction.dispose();
-    _onTxHistoryChangeReaction?.reaction.dispose();
-    _autoSaveTimer?.cancel();
+    if (!shouldCleanup) return;
+
+    final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
+    final opened = openedWalletsByPath["$currentWalletDirPath/$name"];
+    if (opened == null) return;
+
+    printV("closing wallet");
+    final wmaddr = wmPtr.ffiAddress();
+    final waddr = opened.ffiAddress();
+    openedWalletsByPath.remove("$currentWalletDirPath/$name");
+    monero_wallet.forgetWallet(waddr);
+    releaseWalletListener(waddr);
+    await monero_wallet.closeWalletSync(wmaddr, waddr);
+    printV("wallet closed");
   }
 
   @override
@@ -563,19 +650,7 @@ abstract class MoneroWalletBase
       final wmaddr = wmPtr.ffiAddress();
       final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
       openedWalletsByPath.remove("$currentWalletDirPath/$name");
-      if (Platform.isWindows) {
-        await Isolate.run(() {
-          monero.WalletManager_closeWallet(
-              Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
-          monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-        });
-      } else {
-        unawaited(Isolate.run(() {
-          monero.WalletManager_closeWallet(
-              Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
-          monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-        }));
-      }
+      await monero_wallet.closeWalletSync(wmaddr, waddr);
       printV("wallet closed");
     }
     try {
