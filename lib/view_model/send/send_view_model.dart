@@ -416,11 +416,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @computed
   String get pendingTransactionFiatAmountFormatted =>
-      isFiatDisabled && pendingTransactionFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFiatAmount!)} ${fiat.title}";
+      isFiatDisabled || pendingTransactionFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFiatAmount!)} ${fiat.title}";
 
   @computed
   String get pendingTransactionFeeFiatAmountFormatted =>
-      isFiatDisabled && pendingTransactionFeeFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFeeFiatAmount!)} ${fiat.title}";
+      isFiatDisabled || pendingTransactionFeeFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFeeFiatAmount!)} ${fiat.title}";
 
   @computed
   bool get canSendWithoutSync => [...electrumWalletTypes, ...evmWalletTypes, WalletType.solana, WalletType.tron].contains(wallet.type);
