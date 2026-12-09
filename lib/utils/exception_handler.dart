@@ -5,6 +5,9 @@ import 'package:cake_wallet/error_flash_overlay.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/main.dart';
+import 'package:cake_wallet/core/secure_storage.dart';
+import 'package:cake_wallet/routes.dart';
+import 'package:cake_wallet/src/screens/support_chat/chatwoot_api.dart';
 import 'package:cake_wallet/new-ui/widgets/error_report/error_report_page.dart';
 import 'package:cake_wallet/new-ui/widgets/error_report/error_report_popup.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
@@ -94,6 +97,7 @@ class ExceptionHandler {
       ...printV.logFiles..sort((a, b) => a.path.compareTo(b.path)),
     ];
 
+    var openSupportChat = false;
     await showCupertinoModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -101,12 +105,23 @@ class ExceptionHandler {
       builder: (_) => ErrorReportPage(
         message: message,
         files: files,
-        onSend: (method) => switch (method) {
-          ErrorReportMethod.email => _sendReportByEmail(files),
-          ErrorReportMethod.save => _saveReport(files),
+        onSend: (method) async {
+          switch (method) {
+            case ErrorReportMethod.support:
+              return openSupportChat = await _sendReportToSupport(files);
+            case ErrorReportMethod.email:
+              await _sendReportByEmail(files);
+            case ErrorReportMethod.save:
+              await _saveReport(files);
+          }
+          return true;
         },
       ),
     );
+
+    if (openSupportChat && context.mounted) {
+      await Navigator.of(context, rootNavigator: true).pushNamed(Routes.supportLiveChat);
+    }
   }
 
   static Future<File> _prepareReport() async {
@@ -147,6 +162,31 @@ class ExceptionHandler {
     } catch (e, s) {
       _saveException(e.toString(), s);
     }
+  }
+
+  static Future<bool> _sendReportToSupport(List<File> files) async {
+    try {
+      await ChatwootApi(getIt.get<SecureStorage>())
+          .sendAttachment(await CakeLogger.zip(files), fileName: "logs.zip");
+      await _clearErrorFile();
+      return true;
+    } catch (e, s) {
+      printV("Sending the report to support failed: $e\n$s");
+    }
+
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      await showPopUp<void>(
+        context: context,
+        builder: (context) => AlertWithOneAction(
+          alertTitle: S.of(context).error,
+          alertContent: S.of(context).send_report_support_failed,
+          buttonText: S.of(context).ok,
+          buttonAction: () => Navigator.of(context).pop(),
+        ),
+      );
+    }
+    return false;
   }
 
   static Future<void> _saveReport(List<File> files, {bool toSupport = false}) async {

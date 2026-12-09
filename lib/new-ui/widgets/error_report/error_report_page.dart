@@ -13,7 +13,7 @@ import "package:cake_wallet/utils/log_files.dart";
 import "package:flutter/material.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
-enum ErrorReportMethod { email, save }
+enum ErrorReportMethod { support, email, save }
 
 class ErrorReportPage extends StatefulWidget {
   const ErrorReportPage({required this.message, required this.files, required this.onSend, super.key});
@@ -21,26 +21,27 @@ class ErrorReportPage extends StatefulWidget {
   final String message;
 
   final List<File> files;
-  final Future<void> Function(ErrorReportMethod method) onSend;
+  final Future<bool> Function(ErrorReportMethod method) onSend;
 
   @override
   State<ErrorReportPage> createState() => _ErrorReportPageState();
 }
 
 class _ErrorReportPageState extends State<ErrorReportPage> {
-  var _method = ErrorReportMethod.email;
+  var _method = ErrorReportMethod.support;
   var _isSending = false;
 
   Future<void> _send() async {
     setState(() => _isSending = true);
+    var sent = false;
     try {
-      await widget.onSend(_method);
+      sent = await widget.onSend(_method);
     } finally {
       if (mounted) {
         setState(() => _isSending = false);
       }
     }
-    if (mounted) {
+    if (sent && mounted) {
       Navigator.of(context).pop();
     }
   }
@@ -118,6 +119,12 @@ class _ErrorReportPageState extends State<ErrorReportPage> {
                     ),
                 ],
                 "methods": [
+                  _methodRow(
+                    ErrorReportMethod.support,
+                    S.of(context).support_ticket,
+                    S.of(context).send_report_support_description,
+                    "assets/new-ui/error_report/support.svg",
+                  ),
                   _methodRow(
                     ErrorReportMethod.email,
                     S.of(context).email,
