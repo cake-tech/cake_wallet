@@ -21,34 +21,18 @@ Wallet2WalletListener? getWlptr(Wallet2Wallet w) {
   return _wlptrs[w.ffiAddress()];
 }
 
-Wallet2SubaddressAccount? subaddressAccount;
-
-bool isUpdating = false;
-
-void refreshAccounts(Wallet2Wallet w) {
-  try {
-    isUpdating = true;
-    subaddressAccount = w.subaddressAccount();
-    subaddressAccount?.refresh();
-    isUpdating = false;
-  } catch (e) {
-    isUpdating = false;
-    rethrow;
-  }
-}
+Wallet2SubaddressAccount refreshAccounts(Wallet2Wallet w) => w.subaddressAccount()..refresh();
 
 List<Wallet2SubaddressAccountRow> getAllAccount(Wallet2Wallet w) {
   // final size = monero.Wallet_numSubaddressAccounts(wptr!);
-  refreshAccounts(w);
-  int size = subaddressAccount!.getAll_size();
+  final subaddressAccount = refreshAccounts(w);
+  int size = subaddressAccount.getAll_size();
   if (size == 0) {
     w.addSubaddressAccount();
     w.status();
     return [];
   }
-  return List.generate(size, (index) {
-    return subaddressAccount!.getAll_byIndex(index);
-  });
+  return List.generate(size, subaddressAccount.getAll_byIndex);
 }
 
 void addAccount(Wallet2Wallet w, {required String label}) {
@@ -57,7 +41,7 @@ void addAccount(Wallet2Wallet w, {required String label}) {
 }
 
 void setLabelForAccount(Wallet2Wallet w, {required int accountIndex, required String label}) {
-  subaddressAccount!.setLabel(accountIndex: accountIndex, label: label);
+  w.subaddressAccount().setLabel(accountIndex: accountIndex, label: label);
   MoneroAccountListBase.cachedAccounts[w.ffiAddress()] = [];
   refreshAccounts(w);
   unawaited(store(w));

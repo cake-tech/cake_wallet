@@ -9,7 +9,9 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_monero/api/account_list.dart';
 import "package:cw_monero/api/coins_info.dart";
+import "package:cw_monero/api/subaddress_list.dart";
 import "package:cw_monero/api/transaction_history.dart";
+import "package:cw_monero/monero_account_list.dart";
 import "package:monero/src/wallet2.dart";
 import 'package:cw_monero/api/exceptions/setup_wallet_exception.dart';
 import 'package:cw_monero/api/get_all_unspent.dart';
@@ -138,10 +140,14 @@ Map<int, Map<int, Map<int, String>>> addressCache = {};
 
 void forgetWallet(int address) {
   addressCache.remove(address);
-  if (lastStorePointer == address) {
-    lastStorePointer = 0;
-    lastStoreHeight = 0;
-  }
+  _lastStoreHeights.remove(address);
+  _storeMutexes.remove(address);
+  _nodeHeights.remove(address);
+  releaseWalletListener(address);
+  forgetTransactions(address);
+  forgetCoins(address);
+  forgetSubaddresses(address);
+  MoneroAccountListBase.cachedAccounts.remove(address);
 }
 
 String getAddress(Wallet2Wallet w, {int accountIndex = 0, int addressIndex = 0}) {
@@ -172,10 +178,7 @@ Money getUnlockedBalance(Wallet2Wallet w, {int accountIndex = 0}) => Money.fromI
 
 int getCurrentHeight(Wallet2Wallet w) => w.blockChainHeight();
 
-int cachedNodeHeight = 0;
-bool isHeightRefreshing = false;
-
-// Future<int>? _nodeHeightInFlight;
+Map<int, int> _nodeHeights = {};
 Map<int, Future<int>> _nodeHeightsInFlight = {};
 
 Future<int> _refreshNodeHeight(Wallet2Wallet w) {
@@ -183,35 +186,30 @@ Future<int> _refreshNodeHeight(Wallet2Wallet w) {
   if (inFlight != null) return inFlight;
 
   try {
-    final wallet = w;
-
-    final wptrAddress = wallet.ffiAddress();
-    isHeightRefreshing = true;
+    final wptrAddress = w.ffiAddress();
     final f = Isolate.run(() => monero.Wallet_daemonBlockChainHeight(Pointer.fromAddress(wptrAddress))).then((h) {
-      cachedNodeHeight = h;
+      _nodeHeights[wptrAddress] = h;
       return h;
-    }).catchError((_) => cachedNodeHeight).whenComplete(() {
-      isHeightRefreshing = false;
-      _nodeHeightsInFlight.remove(w.ffiAddress());
+    }).catchError((_) => _nodeHeights[wptrAddress] ?? 0).whenComplete(() {
+      _nodeHeightsInFlight.remove(wptrAddress);
     });
-    _nodeHeightsInFlight[w.ffiAddress()] = f;
+    _nodeHeightsInFlight[wptrAddress] = f;
     return f;
   } catch (e) {
     printV("error refreshing node height: $e");
-    isHeightRefreshing = false;
     _nodeHeightsInFlight.remove(w.ffiAddress());
-    return Future.value(cachedNodeHeight);
+    return Future.value(_nodeHeights[w.ffiAddress()] ?? 0);
   }
 }
 
 int getNodeHeightSync(Wallet2Wallet w) {
-  if (isHeightRefreshing == false) {
-    if (cachedNodeHeight != 0 && getWlptr(w)?.height() == 1) {
-      return cachedNodeHeight;
+  if (!_nodeHeightsInFlight.containsKey(w.ffiAddress())) {
+    if ((_nodeHeights[w.ffiAddress()] ?? 0) != 0 && getWlptr(w)?.height() == 1) {
+      return _nodeHeights[w.ffiAddress()]!;
     }
     unawaited(_refreshNodeHeight(w));
   }
-  return cachedNodeHeight;
+  return _nodeHeights[w.ffiAddress()] ?? 0;
 }
 
 Future<bool> isConnected(Wallet2Wallet w) async {
@@ -292,34 +290,35 @@ void refresh(Wallet2Wallet w) {
   w.refresh();
 }
 
-int lastStorePointer = 0;
-int lastStoreHeight = 0;
+Map<int, int> _lastStoreHeights = {};
 Future<void> storeSync(Wallet2Wallet w, {bool force = false}) async {
   final addr = w.ffiAddress();
-  _storeMutexes[addr] ??= Mutex();
-  await _storeMutexes[addr]!.acquire();
+  final mutex = _storeMutexes[addr] ??= Mutex();
+  await mutex.acquire();
   try {
-    final wallet = w;
-    if (wallet.ffiAddress() != addr) return;
+    if (_storeMutexes[addr] != mutex) return;
     final synchronized = await Isolate.run(() => monero.Wallet_synchronized(Pointer.fromAddress(addr)));
-    if (lastStorePointer == addr &&
-        lastStoreHeight + 75000 > wallet.blockChainHeight() &&
+    final lastStoreHeight = _lastStoreHeights[addr];
+    if (lastStoreHeight != null &&
+        lastStoreHeight + 75000 > w.blockChainHeight() &&
         !synchronized &&
         !force) {
       return;
     }
-    lastStorePointer = addr;
-    lastStoreHeight = wallet.blockChainHeight();
+    _lastStoreHeights[addr] = w.blockChainHeight();
     await Isolate.run(() => monero.Wallet_store(Pointer.fromAddress(addr)));
   } finally {
-    _storeMutexes[addr]!.release();
+    mutex.release();
   }
 }
 
 Future<void> closeWalletSync(Wallet2Wallet w, int wmaddr, int waddr) async {
-  _storeMutexes[w.ffiAddress()] ??= Mutex();
-  await _storeMutexes[w.ffiAddress()]!.acquire();
+  final mutexes = [_storeMutexes[waddr] ??= Mutex(), txHistoryMutex(waddr), coinsMutex(waddr)];
+  for (final mutex in mutexes) {
+    await mutex.acquire();
+  }
   try {
+    await _nodeHeightsInFlight[waddr];
     await Isolate.run(() {
       monero.Wallet_pauseRefresh(Pointer.fromAddress(waddr));
       monero.Wallet_store(Pointer.fromAddress(waddr));
@@ -327,12 +326,12 @@ Future<void> closeWalletSync(Wallet2Wallet w, int wmaddr, int waddr) async {
           Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
       monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
     });
+    forgetWallet(waddr);
   } finally {
-    _storeMutexes[w.ffiAddress()]!.release();
+    for (final mutex in mutexes) {
+      mutex.release();
+    }
   }
-
-  txHistories.remove(w.ffiAddress());
-  coinsByWallet.remove(w.ffiAddress());
 }
 
 void setPasswordSync(Wallet2Wallet w, String password) {

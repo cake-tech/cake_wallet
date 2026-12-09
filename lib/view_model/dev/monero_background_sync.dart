@@ -55,7 +55,7 @@ abstract class DevMoneroBackgroundSyncBase with Store {
   bool isBackgroundSyncing = false;
 
   Future<void> _setValues() async {
-    localBlockHeight = (await monero!.getCurrentHeight()).toString();
+    localBlockHeight = (await monero!.getCurrentHeight(wallet)).toString();
     nodeBlockHeight = (await monero!.getNodeHeight(wallet)).toString();
     final keys = monero!.getKeys(wallet);
     primaryAddress = keys["primaryAddress"];

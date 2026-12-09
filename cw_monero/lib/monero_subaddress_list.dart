@@ -87,7 +87,7 @@ abstract class MoneroSubaddressListBase with Store {
 
     try {
       _isRefreshing = true;
-      subaddress_list.refreshSubaddresses(accountIndex: accountIndex);
+      subaddress_list.refreshSubaddresses(_w, accountIndex: accountIndex);
       _isRefreshing = false;
     } on PlatformException catch (e) {
       _isRefreshing = false;

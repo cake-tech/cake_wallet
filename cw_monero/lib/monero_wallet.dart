@@ -24,7 +24,6 @@ import 'package:cw_core/utils/proxy_wrapper.dart';
 import "package:cw_core/wallet_account.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
-import 'package:cw_monero/api/account_list.dart';
 import 'package:cw_monero/api/coins_info.dart';
 import 'package:cw_monero/api/monero_output.dart';
 import 'package:cw_monero/api/structs/pending_transaction.dart';
@@ -301,15 +300,16 @@ abstract class MoneroWalletBase
         final wmaddr = wmPtr.ffiAddress();
         final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
         openedWalletsByPath.remove("$currentWalletDirPath/$name");
-        monero_wallet.forgetWallet(waddr);
-        releaseWalletListener(waddr);
         await monero_wallet.closeWalletSync(walletPtr, wmaddr, waddr);
         printV("wallet closed");
       }
       return;
     }
 
-    if (!shouldCleanup) return;
+    if (!shouldCleanup) {
+      await monero_wallet.storeSync(walletPtr, force: true);
+      return;
+    }
 
     final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
     final opened = openedWalletsByPath["$currentWalletDirPath/$name"];
@@ -319,8 +319,6 @@ abstract class MoneroWalletBase
     final wmaddr = wmPtr.ffiAddress();
     final waddr = opened.ffiAddress();
     openedWalletsByPath.remove("$currentWalletDirPath/$name");
-    monero_wallet.forgetWallet(waddr);
-    releaseWalletListener(waddr);
     await monero_wallet.closeWalletSync(walletPtr, wmaddr, waddr);
     printV("wallet closed");
   }

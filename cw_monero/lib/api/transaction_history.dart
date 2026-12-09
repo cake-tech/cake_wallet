@@ -52,19 +52,32 @@ String getTxKey(Wallet2Wallet w, String txId) {
 Map<int, Mutex> txHistoryMutexes = {};
 Map<int, Wallet2TransactionHistory> txHistories = {};
 
-bool isRefreshingTx = false;
+Mutex txHistoryMutex(int address) => txHistoryMutexes[address] ??= Mutex();
+
+void forgetTransactions(int address) {
+  txKeys.remove(address);
+  txCache.remove(address);
+  txHistories.remove(address);
+  txHistoryMutexes.remove(address);
+  _refreshingTx.remove(address);
+}
+
+Set<int> _refreshingTx = {};
 Future<void> refreshTransactions(Wallet2Wallet w) async {
-  if (isRefreshingTx == true) return;
-  isRefreshingTx = true;
-  txHistories[w.ffiAddress()] ??= w.history();
-  final ptr = txHistories[w.ffiAddress()]!.ffiAddress();
-  await (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).acquire();
-  await Isolate.run(() {
-    monero.TransactionHistory_refresh(Pointer.fromAddress(ptr));
-  });
-  await Future.delayed(Duration.zero);
-  (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).release();
-  isRefreshingTx = false;
+  if (!_refreshingTx.add(w.ffiAddress())) return;
+  final mutex = txHistoryMutex(w.ffiAddress());
+  await mutex.acquire();
+  try {
+    if (txHistoryMutexes[w.ffiAddress()] != mutex) return;
+    final ptr = (txHistories[w.ffiAddress()] ??= w.history()).ffiAddress();
+    await Isolate.run(() {
+      monero.TransactionHistory_refresh(Pointer.fromAddress(ptr));
+    });
+    await Future.delayed(Duration.zero);
+  } finally {
+    mutex.release();
+    _refreshingTx.remove(w.ffiAddress());
+  }
 }
 
 int countOfTransactions(Wallet2Wallet w) => txHistories[w.ffiAddress()]!.count();
@@ -72,7 +85,12 @@ int countOfTransactions(Wallet2Wallet w) => txHistories[w.ffiAddress()]!.count()
 Future<List<Transaction>> getAllTransactions(Wallet2Wallet w) async {
   List<Transaction> dummyTxs = [];
 
-  await (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).acquire();
+  final mutex = txHistoryMutex(w.ffiAddress());
+  await mutex.acquire();
+  if (txHistoryMutexes[w.ffiAddress()] != mutex) {
+    mutex.release();
+    return [];
+  }
   txHistories[w.ffiAddress()] ??= w.history();
   final startAddress = txHistories[w.ffiAddress()]!.ffiAddress() * w.ffiAddress();
   int size = countOfTransactions(w);
@@ -92,7 +110,7 @@ Future<List<Transaction>> getAllTransactions(Wallet2Wallet w) async {
     txCache[w.ffiAddress()]![txHash] = Transaction(w, txInfo: txInfo);
     list.add(txCache[w.ffiAddress()]![txHash]!);
   }
-  (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).release();
+  mutex.release();
   final accts = w.numSubaddressAccounts();
   for (var i = 0; i < accts; i++) {
     final fullBalance = w.balance(accountIndex: i);
@@ -136,15 +154,19 @@ Future<Transaction> getTransaction(Wallet2Wallet w, String txId) async {
       txCache[w.ffiAddress()]![txId] != null) {
     return txCache[w.ffiAddress()]![txId]!;
   }
-  await (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).acquire();
+  final mutex = txHistoryMutex(w.ffiAddress());
+  await mutex.acquire();
   try {
-    final tx = txHistories[w.ffiAddress()]!.transactionById(txId);
+    if (txHistoryMutexes[w.ffiAddress()] != mutex) {
+      throw StateError("wallet was closed, this should not happen");
+    }
+    final tx = (txHistories[w.ffiAddress()] ??= w.history()).transactionById(txId);
     final txDart = Transaction(w, txInfo: tx);
     txCache[w.ffiAddress()] ??= {};
     txCache[w.ffiAddress()]![txId] = txDart;
     return txDart;
   } finally {
-    (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).release();
+    mutex.release();
   }
 }
 
