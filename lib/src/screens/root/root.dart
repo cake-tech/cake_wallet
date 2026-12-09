@@ -159,6 +159,12 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
+      case AppLifecycleState.inactive:
+        unawaited(widget.appStore.wallet?.resumeUpdates());
+        break;
+      case AppLifecycleState.hidden:
+        widget.appStore.wallet?.pauseUpdates();
+        break;
       case AppLifecycleState.paused:
         if (isQrScannerShown) {
           return;

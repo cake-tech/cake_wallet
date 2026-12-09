@@ -16,6 +16,16 @@ class Bech32EncodeException extends CakeException {
 String _withoutLightningScheme(String invoice) =>
     invoice.replaceFirst(RegExp("^lightning:", caseSensitive: false), "");
 
+bool isBolt11Invoice(String invoice) {
+  try {
+    final request = const Bech32Codec().decode(invoice, invoice.length);
+
+    return _BOLT_PREFIXES.any(request.hrp.startsWith);
+  } catch (e) {
+    return false;
+  }
+}
+
 bool isBolt11ZeroInvoice(String invoice) {
   try {
     final request = const Bech32Codec().decode(_withoutLightningScheme(invoice), invoice.length);
