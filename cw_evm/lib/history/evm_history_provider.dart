@@ -13,5 +13,11 @@ abstract class EvmHistoryProvider {
     String contractAddress,
   );
 
+  Future<List<EVMChainTransactionModel>> tokenTransfersForContracts(
+    int chainId,
+    String address,
+    List<String> contractAddresses,
+  );
+
   Future<List<EVMChainTransactionModel>> internalTransactions(int chainId, String address);
 }

@@ -1,6 +1,7 @@
 import "dart:convert";
 import "dart:io";
 
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:cw_core/utils/tor/disabled.dart";
 import "package:cw_evm/history/blockscout_history_provider.dart";
@@ -146,19 +147,25 @@ void main() {
       expect(await BlockscoutHistoryProvider().transactions(baseChainId, wallet), isEmpty);
     });
 
-    test("a result given as a message instead of a list gives no transactions", () async {
+    test("a result given as a message instead of a list throws so the wallet retries", () async {
       body = jsonEncode({"status": "0", "message": "NOTOK", "result": "Max rate limit reached"});
 
-      expect(await BlockscoutHistoryProvider().transactions(baseChainId, wallet), isEmpty);
+      await expectLater(
+        BlockscoutHistoryProvider().transactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
     });
 
-    test("a body that is not JSON gives no transactions instead of throwing", () async {
+    test("a body that is not JSON throws a server response error", () async {
       body = "<html>502 Bad Gateway</html>";
 
-      expect(await BlockscoutHistoryProvider().transactions(baseChainId, wallet), isEmpty);
+      await expectLater(
+        BlockscoutHistoryProvider().transactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
     });
 
-    test("a non-2xx answer gives no transactions even with rows in it", () async {
+    test("a non-2xx answer throws even with rows in it", () async {
       statusCode = 500;
       body = jsonEncode({
         "status": "1",
@@ -166,7 +173,10 @@ void main() {
         "result": [txRow(hash: "0xsent", from: wallet, to: counterparty, value: "250000000000000")],
       });
 
-      expect(await BlockscoutHistoryProvider().transactions(baseChainId, wallet), isEmpty);
+      await expectLater(
+        BlockscoutHistoryProvider().transactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
     });
   });
 
@@ -213,10 +223,13 @@ void main() {
       expect(internals.single.amount, BigInt.from(42));
     });
 
-    test("a malformed answer gives no internal transactions", () async {
+    test("a malformed answer throws instead of giving no internal transactions", () async {
       body = "not json";
 
-      expect(await BlockscoutHistoryProvider().internalTransactions(baseChainId, wallet), isEmpty);
+      await expectLater(
+        BlockscoutHistoryProvider().internalTransactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
     });
   });
 }

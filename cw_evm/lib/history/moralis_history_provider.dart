@@ -172,6 +172,21 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
   }
 
   @override
+  Future<List<EVMChainTransactionModel>> tokenTransfersForContracts(
+    int chainId,
+    String address,
+    List<String> contractAddresses,
+  ) async {
+    final transfers = await Future.wait(
+      contractAddresses.map(
+        (contractAddress) => tokenTransfers(chainId, address, contractAddress),
+      ),
+    );
+
+    return transfers.expand((transfer) => transfer).toList();
+  }
+
+  @override
   Future<List<EVMChainTransactionModel>> internalTransactions(int chainId, String address) async {
     try {
       final rows = await _fetchResultRows("/$address", {

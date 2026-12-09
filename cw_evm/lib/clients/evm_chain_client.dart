@@ -53,6 +53,18 @@ class EVMChainClient {
     return provider.transactions(chainId, address);
   }
 
+  Future<List<EVMChainTransactionModel>> fetchTokenTransactions(
+    String address,
+    List<String> contractAddresses,
+  ) async {
+    final provider = historyProvider;
+    if (provider == null || contractAddresses.isEmpty) {
+      return [];
+    }
+
+    return provider.tokenTransfersForContracts(chainId, address, contractAddresses);
+  }
+
   Future<List<EVMChainTransactionModel>> fetchInternalTransactions(String address) async =>
       await historyProvider?.internalTransactions(chainId, address) ?? [];
 
