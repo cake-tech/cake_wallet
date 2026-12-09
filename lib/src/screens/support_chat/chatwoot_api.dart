@@ -4,7 +4,7 @@ import "package:cake_wallet/.secrets.g.dart" as secrets;
 import "package:cake_wallet/core/secure_storage.dart";
 import "package:cake_wallet/src/screens/support_chat/widgets/chatwoot_widget.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
-import "package:http/http.dart";
+import "package:http/http.dart"; // very_insecure_http_do_not_use
 
 const chatwootBaseUrl = "https://app.chatwoot.com";
 
