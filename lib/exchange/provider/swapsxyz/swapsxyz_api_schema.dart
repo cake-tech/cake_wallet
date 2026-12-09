@@ -197,6 +197,35 @@ class SwapsXyzChainListRequest extends ApiRequest<List<SwapsXyzChain>> {
       .toList();
 }
 
+@JsonSerializable()
+class SwapsXyzTokenListRequest extends ApiRequest<SwapsXyzTokenListResponse> {
+  const SwapsXyzTokenListRequest({required this.chainId});
+
+  @JsonKey(name: "chainId")
+  final String chainId;
+
+  @override
+  String path() => "/api/getTokenList";
+
+  @override
+  Map<String, dynamic> toJson() => _$SwapsXyzTokenListRequestToJson(this);
+
+  @override
+  SwapsXyzTokenListResponse decode(Object json) =>
+      SwapsXyzTokenListResponse.fromJson(json as Map<String, dynamic>);
+}
+
+@JsonSerializable(createToJson: false)
+class SwapsXyzTokenListResponse {
+  const SwapsXyzTokenListResponse({required this.tokens});
+
+  factory SwapsXyzTokenListResponse.fromJson(Map<String, dynamic> json) =>
+      _$SwapsXyzTokenListResponseFromJson(json);
+
+  @JsonKey(name: "tokens")
+  final List<SwapsXyzTokenInfo> tokens;
+}
+
 @JsonSerializable(createToJson: false)
 class SwapsXyzChain {
   const SwapsXyzChain({required this.chainId, required this.name, required this.vmId});
@@ -768,22 +797,12 @@ class SwapsXyzActionResponse {
 
 @JsonSerializable()
 class SwapsXyzTxRegistrationRequest extends ApiRequest<List<SwapsXyzValidatedTxId>> {
-  const SwapsXyzTxRegistrationRequest({
-    required this.txId,
-    this.txHash,
-    this.vmId,
-    this.chainId,
-  }) : super.post();
+  const SwapsXyzTxRegistrationRequest({required this.txId, required this.txHash}) : super.post();
 
   @JsonKey(name: "txId")
   final String txId;
-  @JsonKey(name: "txHash", includeIfNull: false)
-  final String? txHash;
-
-  @JsonKey(name: "vmId", includeIfNull: false)
-  final String? vmId;
-  @JsonKey(name: "chainId", includeIfNull: false)
-  final int? chainId;
+  @JsonKey(name: "txHash")
+  final String txHash;
 
   @override
   String path() => "/api/registerTxs";
