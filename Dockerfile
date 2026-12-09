@@ -76,7 +76,7 @@ RUN set -o xtrace \
     && locale-gen \
     && update-locale LANG=en_US.UTF-8
 
-ENV FLATPAK_RUNTIME_VERSION=24.08
+ENV FLATPAK_RUNTIME_VERSION=26.08
 RUN flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
     && flatpak install -y flathub org.freedesktop.Platform//${FLATPAK_RUNTIME_VERSION} \
     && flatpak install -y flathub org.freedesktop.Sdk//${FLATPAK_RUNTIME_VERSION}
