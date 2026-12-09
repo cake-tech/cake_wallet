@@ -105,7 +105,7 @@ class ModalTopBar extends StatelessWidget {
           ),
       ],
     );
-    return Padding(
+    final topBar = Padding(
       padding: padding ?? EdgeInsets.all(18),
       child: Stack(
         alignment: Alignment.topCenter,
@@ -167,5 +167,6 @@ class ModalTopBar extends StatelessWidget {
         ],
       ),
     );
+    return SafeArea(top: false, bottom: false, child: topBar);
   }
 }
