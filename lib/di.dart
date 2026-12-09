@@ -179,7 +179,6 @@ import 'package:cake_wallet/store/bridge_transfers_store.dart';
 import 'package:cake_wallet/store/dashboard/trades_store.dart';
 import 'package:cake_wallet/store/dashboard/transaction_filter_store.dart';
 import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
-import 'package:cake_wallet/store/seed_settings_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/store/wallet_list_store.dart';
 import 'package:cake_wallet/themes/core/theme_store.dart';
@@ -299,6 +298,7 @@ import 'dogecoin/dogecoin.dart';
 import 'new-ui/viewmodels/card_customizer/card_customizer_bloc.dart';
 import 'new-ui/widgets/addresses_page/address_info.dart';
 
+
 final getIt = GetIt.instance;
 
 var _isSetupFinished = false;
@@ -393,8 +393,7 @@ Future<void> setup({
       case HardwareWalletType.coldcard:
       case HardwareWalletType.seedsigner:
       case HardwareWalletType.keystone:
-        throw ArgumentError(
-            "This should not have happened, because airgapped Wallets don't need View Models");
+        throw ArgumentError("This should not have happened, because airgapped Wallets don't need View Models");
     }
   });
 
@@ -513,39 +512,40 @@ Future<void> setup({
           type: type));
 
   getIt.registerFactory<WalletAddressListViewModel>(() => WalletAddressListViewModel(
-      appStore: getIt.get<AppStore>(), fiatConversionStore: getIt.get<FiatConversionStore>()));
+      appStore: getIt.get<AppStore>(),
+      fiatConversionStore: getIt.get<FiatConversionStore>()));
 
   getIt.registerFactory(() => BalanceViewModel(
       appStore: getIt.get<AppStore>(),
       settingsStore: getIt.get<SettingsStore>(),
       fiatConversionStore: getIt.get<FiatConversionStore>()));
 
-  getIt.registerLazySingleton<ExchangeProviderRegistry>(() => ExchangeProviderRegistry(
-      sharedPreferences: getIt.get<SharedPreferences>(),
-      settingsStore: getIt.get<SettingsStore>()));
+  getIt.registerLazySingleton<ExchangeProviderRegistry>(() =>
+      ExchangeProviderRegistry(sharedPreferences: getIt.get<SharedPreferences>(), settingsStore: getIt.get<SettingsStore>()));
 
-  getIt
-      .registerFactory<RateCubit>(() => RateCubit(registry: getIt.get<ExchangeProviderRegistry>()));
+  getIt.registerFactory<RateCubit>(() =>
+      RateCubit(registry: getIt.get<ExchangeProviderRegistry>()));
 
   getIt.registerLazySingleton<SwapAmountFactory>(() =>
-      SwapAmountFactory(fcs: getIt.get<FiatConversionStore>(), appStore: getIt.get<AppStore>()));
+      SwapAmountFactory(
+          fcs: getIt.get<FiatConversionStore>(), appStore: getIt.get<AppStore>()));
 
   getIt.registerFactory<SwapCurrencyStore>(SwapCurrencyStore.new);
 
-  getIt.registerSingleton<WalletSwitchService>(WalletSwitchService(
-      walletLoadingService: getIt.get<WalletLoadingService>(), appStore: getIt.get<AppStore>()));
+  getIt.registerSingleton<WalletSwitchService>(WalletSwitchService(walletLoadingService: getIt.get<WalletLoadingService>(), appStore: getIt.get<AppStore>()));
 
   getIt.registerSingleton<TransactionService>(TransactionService(appStore: getIt.get<AppStore>()));
 
-  getIt
-      .registerSingleton<SwapAddressResolver>(SwapAddressResolver(appStore: getIt.get<AppStore>()));
+  getIt.registerSingleton<SwapAddressResolver>(SwapAddressResolver(appStore: getIt.get<AppStore>()));
 
   getIt.registerSingleton<TradeCreator>(TradeCreator(
-      appStore: getIt.get<AppStore>(), registry: getIt.get<ExchangeProviderRegistry>()));
+      appStore: getIt.get<AppStore>(),
+      registry: getIt.get<ExchangeProviderRegistry>()));
 
   getIt.registerSingleton<FeesHelper>(FeesHelper(appStore: getIt.get<AppStore>()));
 
-  getIt.registerFactory<SwapBloc>(() => SwapBloc(
+  getIt.registerFactory<SwapBloc>(() =>
+      SwapBloc(
         feesHelper: getIt.get<FeesHelper>(),
         addressResolver: getIt.get<SwapAddressResolver>(),
         creator: getIt.get<TradeCreator>(),
@@ -557,7 +557,8 @@ Future<void> setup({
         rateCubit: getIt.get<RateCubit>(),
         amountFactory: getIt.get<SwapAmountFactory>(),
         registry: getIt.get<ExchangeProviderRegistry>(),
-        appStore: getIt.get<AppStore>(),
+        appStore: getIt
+            .get<AppStore>(),
       ));
 
   getIt.registerSingleton(
@@ -589,26 +590,25 @@ Future<void> setup({
       sharedPreferences: getIt.get<SharedPreferences>(),
       keyService: getIt.get<KeyService>()));
 
-  getIt.registerFactoryParam<CardCustomizerBloc, CardCustomizerBlocParams, void>((params, _) {
+  getIt.registerFactoryParam<CardCustomizerBloc, CardCustomizerBlocParams, void>(
+      (params, _) {
     final wallet = getIt.get<AppStore>().wallet!;
     return CardCustomizerBloc(wallet,
         canHide: params.canHide,
         lightningMode: params.lightningMode,
         displaySats: wallet.type == WalletType.bitcoin &&
             (params.amountDisplayMode == BitcoinAmountDisplayMode.satoshi ||
-                (params.amountDisplayMode == BitcoinAmountDisplayMode.satoshiForLightning &&
-                    params.lightningMode)));
+                (params.amountDisplayMode == BitcoinAmountDisplayMode.satoshiForLightning && params.lightningMode)));
   });
 
-  getIt.registerLazySingleton<PriceStore>(
-      () => PriceStore(settingsStore: getIt.get<SettingsStore>()));
+  getIt.registerLazySingleton<PriceStore>(() => PriceStore(settingsStore: getIt.get<SettingsStore>()));
 
   getIt.registerFactory<ChartsBloc>(
-      () => ChartsBloc(appStore: getIt.get<AppStore>(), priceStore: getIt.get<PriceStore>()));
+          () => ChartsBloc(appStore: getIt.get<AppStore>(), priceStore: getIt.get<PriceStore>()));
 
   getIt.registerFactory<ChartsPage>(() => ChartsPage(
-        chartsBloc: getIt.get<ChartsBloc>(),
-      ));
+    chartsBloc: getIt.get<ChartsBloc>(),
+  ));
 
   getIt.registerFactory<LightningUsernameBloc>(
       () => LightningUsernameBloc(getIt.get<AppStore>().wallet!));
@@ -774,6 +774,7 @@ Future<void> setup({
     return walletKitService;
   });
 
+
   getIt.registerFactory<NewDashboard>(() => NewDashboard(
         dashboardViewModel: getIt.get<DashboardViewModel>(),
         bottomSheetService: getIt.get<BottomSheetService>(),
@@ -810,6 +811,7 @@ Future<void> setup({
       (WalletAddressListItem? item, _) =>
           WalletAddressEditOrCreateViewModel(wallet: getIt.get<AppStore>().wallet!, item: item));
 
+
   getIt.registerFactoryParam<AddressLabelInputPopup, dynamic, void>((dynamic item, _) =>
       AddressLabelInputPopup(
           walletAddressEditOrCreateViewModel:
@@ -823,6 +825,7 @@ Future<void> setup({
       ReceiveLabelModal(
           walletAddressEditOrCreateViewModel:
               getIt.get<WalletAddressEditOrCreateViewModel>(param1: item)));
+
 
   getIt.registerFactoryParam<SendViewModel, UnspentCoinType?, void>(
     (coinTypeToSpendFrom, _) => SendViewModel(
@@ -841,6 +844,8 @@ Future<void> setup({
         getIt.get<FeesViewModel>()),
   );
 
+
+
   getIt.registerFactoryParam<NewSendPage, SendPageParams?, void>((params, _) {
     params ??= SendPageParams();
     return NewSendPage(
@@ -854,6 +859,8 @@ Future<void> setup({
       walletSwitcherViewModel: getIt.get<WalletSwitcherViewModel>(),
     );
   });
+
+
 
   if (DeviceInfo.instance.isMobile) {
     getIt.registerFactory(
@@ -912,15 +919,15 @@ Future<void> setup({
       return NanoAccountListViewModel(wallet);
     }
     throw BadWalletTypeException(
-        'Unexpected wallet type: ${wallet.type} for generate Nano/Banano AccountListViewModel',
-        wallet.type);
+        'Unexpected wallet type: ${wallet.type} for generate Nano/Banano AccountListViewModel',wallet.type);
   });
 
   getIt.registerFactoryParam<WalletAccountListViewModel, AccountWallet, void>(
-      (wallet, _) => WalletAccountListViewModel(wallet));
+          (wallet, _) => WalletAccountListViewModel(wallet));
 
   getIt.registerFactoryParam<WalletAccountEditOrCreateViewModel, AccountWallet, AccountListItem?>(
-      (wallet, account) => WalletAccountEditOrCreateViewModel(wallet, account: account));
+          (wallet, account) =>
+          WalletAccountEditOrCreateViewModel(wallet, account: account));
 
   getIt.registerFactoryParam<NanoAccountEditOrCreateViewModel, NanoAccount?, void>(
       (NanoAccount? account, _) =>
@@ -954,7 +961,8 @@ Future<void> setup({
 
   getIt.registerFactory(() => WalletSeedViewModel(getIt.get<AppStore>().wallet!));
 
-  getIt.registerFactory<SeedSettingsViewModel>(() => SeedSettingsViewModel(getIt.get<AppStore>()));
+  getIt.registerFactory<SeedSettingsViewModel>(
+      () => SeedSettingsViewModel(getIt.get<AppStore>()));
 
   getIt.registerFactory(() => DevMoneroBackgroundSync(getIt.get<AppStore>().wallet!));
 
@@ -995,6 +1003,7 @@ Future<void> setup({
   getIt.registerFactoryParam<ContactPage, ContactRecord?, void>(
       (ContactRecord? contact, _) => ContactPage(getIt.get<ContactViewModel>(param1: contact)));
 
+
   getIt.registerFactoryParam<NodeListViewModel, bool, void>((isPow, _) {
     final appStore = getIt.get<AppStore>();
     return NodeListViewModel(appStore, isPow);
@@ -1017,19 +1026,23 @@ Future<void> setup({
   getIt.registerFactory(() => SecurityBackupPage(getIt.get<SecuritySettingsViewModel>(),
       getIt.get<AuthService>(), getIt.get<AppStore>().wallet!.isHardwareWallet));
 
+
+
   getIt.registerFactoryParam<WalletAccountsPage, DashboardViewModel, void>(
-    (dashboardViewModel, _) {
+        (dashboardViewModel, _) {
       final wallet = dashboardViewModel.wallet as AccountWallet;
       return WalletAccountsPage(
         dashboardViewModel: dashboardViewModel,
         accountListViewModel: dashboardViewModel.accountListViewModel ??
             getIt.get<WalletAccountListViewModel>(param1: wallet),
-        accountEditOrCreateViewModel: getIt.get<WalletAccountEditOrCreateViewModel>(param1: wallet),
+        accountEditOrCreateViewModel:
+        getIt.get<WalletAccountEditOrCreateViewModel>(param1: wallet),
       );
     },
   );
 
   getIt.registerFactory(() => PrivacyPage(getIt.get<PrivacySettingsViewModel>()));
+
 
   getIt.registerFactory(() => DomainLookupsPage(getIt.get<ConnectionSyncViewModel>()));
 
@@ -1121,6 +1134,7 @@ Future<void> setup({
     ),
   );
 
+
   getIt.registerFactoryParam<NewSwapPage, PaymentRequest?, CryptoCurrency?>(
       (PaymentRequest? paymentRequest, CryptoCurrency? initialCurrency) {
     return NewSwapPage(
@@ -1194,8 +1208,7 @@ Future<void> setup({
       case WalletType.zcash:
         return zcash!.createZcashWalletService(SettingsStoreBase.walletPasswordDirectInput);
       case WalletType.none:
-        throw BadWalletTypeException(
-            'Unexpected token: ${param1.toString()} for generating of WalletService', param1);
+        throw BadWalletTypeException('Unexpected token: ${param1.toString()} for generating of WalletService',param1);
     }
   });
 
@@ -1232,9 +1245,9 @@ Future<void> setup({
         type: type, restoredWallet: restoredWallet, hardwareWalletType: hardwareWalletType);
   });
 
-  getIt.registerFactoryParam<WalletRestorePage, WalletType, Map<String, dynamic>?>((type,
-          additionalParams) =>
-      WalletRestorePage(getIt.get<WalletRestoreViewModel>(param1: type, param2: additionalParams)));
+  getIt.registerFactoryParam<WalletRestorePage, WalletType, Map<String, dynamic>?>(
+      (type, additionalParams) => WalletRestorePage(
+          getIt.get<WalletRestoreViewModel>(param1: type, param2: additionalParams)));
 
   getIt.registerFactoryParam<WalletRestoreChooseDerivationViewModel, List<DerivationInfo>, void>(
       (derivations, _) => WalletRestoreChooseDerivationViewModel(derivationInfos: derivations));
@@ -1298,9 +1311,9 @@ Future<void> setup({
   getIt.registerFactoryParam<TradeDetailsViewModel, Trade, void>(
       (trade, _) => TradeDetailsViewModel(tradeForDetails: trade, appStore: getIt.get<AppStore>()));
 
+
   getIt.registerFactory(() => CakeFeaturesPage(
-        dashboardViewModel: getIt.get<DashboardViewModel>(),
-      ));
+      dashboardViewModel: getIt.get<DashboardViewModel>(),));
 
   getIt.registerFactory(() => BackupServiceV3(getIt.get<SecureStorage>(),
       _transactionDescriptionBox, getIt.get<KeyService>(), getIt.get<SharedPreferences>()));
@@ -1328,14 +1341,12 @@ Future<void> setup({
 
   getIt.registerFactory(() => BuyAmountViewModel());
 
-  getIt.registerFactoryParam<BuySellViewModel, NewBuySellParams, void>((params, _) =>
-      BuySellViewModel(
-          params: params,
-          getIt.get<AppStore>(),
-          fiatConversionStore: getIt.get<FiatConversionStore>()));
+  getIt.registerFactoryParam<BuySellViewModel, NewBuySellParams, void>((params, _) => BuySellViewModel(
+      params: params, getIt.get<AppStore>(), fiatConversionStore: getIt.get<FiatConversionStore>()));
 
   getIt.registerFactoryParam<NewBuySellAmountPage, NewBuySellParams, void>((params, _) =>
       NewBuySellAmountPage(buySellViewModel: getIt.get<BuySellViewModel>(param1: params)));
+
 
   getIt.registerFactoryParam<OrderDetailsViewModel, Order, void>((order, _) {
     final wallet = getIt.get<AppStore>().wallet;
