@@ -163,6 +163,7 @@ abstract class ZcashWalletBase
   Future<void> close({final bool shouldCleanup = false}) async {
     _syncLoopRunning = false;
     walletsByAccountId.remove(accountId);
+    await _stopIronwoodMigration();
   }
 
   Node? lastNode;
@@ -342,8 +343,6 @@ abstract class ZcashWalletBase
       final sync = zkool_sync.synchronize(
         accounts: [accountId, ...accountList],
         currentHeight: currentHeight,
-        actionsPerSync: 10000,
-        transparentLimit: 100,
         checkpointAge: 200,
         c: c,
         fast: false,
@@ -1226,6 +1225,16 @@ abstract class ZcashWalletBase
 
   static final ironwoodMigrateMutex = Mutex();
   static DateTime? _lastIronwoodMigrateAt;
+  static bool _ironwoodMigrationRunning = false;
+
+  /// Mean wait between migration cycles. One block, matching the balance-refresh
+  /// throttle that used to pace the old one-step API.
+  static const int _ironwoodMigrateMeanDelayMs = 75000;
+
+  zkool_migrate.NoteMigration? _noteMigration;
+  StreamSubscription<zkool_migrate.MigrationStatus>? _ironwoodMigrationSub;
+  Timer? _ironwoodHeightTimer;
+  bool _stoppingIronwoodMigration = false;
 
   bool _autorunNotReady(DateTime? lastExecution) =>
       syncStatus is! SyncedSyncStatus || (lastExecution != null &&
@@ -1393,38 +1402,123 @@ abstract class ZcashWalletBase
   }
 
   Future<void> _$ironwoodMigrate() async {
-    final event = await runWithCoin(
+    if (_ironwoodMigrationRunning) {
+      return;
+    }
+    final migratable = await runWithCoin(
       accountId: accountId,
       func: (coin) async {
         if (!await zkool_network.isIronwoodActive(c: coin)) {
-          return null;
+          return BigInt.zero;
         }
-        final bal = await zkool_sync.balance(account: accountId, c: coin);
-        if (bal.field0.length <= 2 || bal.field0[2] <= BigInt.zero) {
-          return null;
-        }
-        return zkool_migrate.stepMigration(account: accountId, c: coin);
+        return _migratableOrchardTotal(coin, accountId);
       },
     );
-    if (event == null) {
+    if (migratable <= BigInt.zero) {
       return;
     }
-    switch (event) {
-      case zkool_migrate.MigrationEvent_Complete():
-      case zkool_migrate.MigrationEvent_NothingToDo():
-        return;
-      case zkool_migrate.MigrationEvent_SplitComplete(:final fee):
-        printV("ironwood split step complete, fee: $fee");
-      case zkool_migrate.MigrationEvent_MigrateComplete(:final fee):
-        printV("ironwood migrate step complete, fee: $fee");
-      case zkool_migrate.MigrationEvent_Error(:final message):
-        printV("ironwood migration error: $message");
-        return;
-    }
 
+    _ironwoodMigrationRunning = true;
     _lastIronwoodMigrateAt = DateTime.now();
-    await updateTransactions();
-    await _refreshBalance(runAutoShield: false, runIronwoodMigrate: false);
+    final migration = zkool_migrate.NoteMigration();
+    _noteMigration = migration;
+    try {
+      _listenIronwoodMigration(migration);
+    } catch (e) {
+      await _stopIronwoodMigration();
+      rethrow;
+    }
+  }
+
+  void _listenIronwoodMigration(final zkool_migrate.NoteMigration migration) {
+    _ironwoodHeightTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      final current = _noteMigration;
+      if (current != null) {
+        unawaited(_publishIronwoodHeight(current));
+      }
+    });
+    unawaited(_publishIronwoodHeight(migration));
+
+    var lastFees = BigInt.zero;
+    _ironwoodMigrationSub = migration
+        .run(
+          account: accountId,
+          c: c,
+          source: NotePool.orchard.index,
+          destination: NotePool.ironwood.index,
+          meanDelayMs: BigInt.from(_ironwoodMigrateMeanDelayMs),
+        )
+        .listen(
+          (final status) {
+            printV(
+              "ironwood migration ${status.phase}: ${status.nextAction} "
+              "fees=${status.totalFees}",
+            );
+            if (status.unavailableReason != null) {
+              printV("ironwood migration unavailable: ${status.unavailableReason}");
+            }
+            if (status.totalFees <= lastFees) {
+              return;
+            }
+            lastFees = status.totalFees;
+            unawaited(updateTransactions());
+            unawaited(_refreshBalance(runAutoShield: false, runIronwoodMigrate: false));
+          },
+          onError: (final e) {
+            printV("ironwood migration error: $e");
+            _lastIronwoodMigrateAt = DateTime.now();
+            unawaited(_ironwoodMigrationSub?.cancel());
+            unawaited(_stopIronwoodMigration());
+          },
+          onDone: () {
+            _lastIronwoodMigrateAt = DateTime.now();
+            unawaited(_ironwoodMigrationSub?.cancel());
+            unawaited(_stopIronwoodMigration(cancelRun: false));
+            unawaited(updateTransactions());
+            unawaited(_refreshBalance(runAutoShield: false, runIronwoodMigrate: false));
+          },
+        );
+  }
+
+  Future<void> _publishIronwoodHeight(final zkool_migrate.NoteMigration migration) async {
+    if (!hasLwdUrl || !identical(migration, _noteMigration)) {
+      return;
+    }
+    try {
+      final height = await zkool_network.getCurrentHeight(c: c);
+      if (identical(migration, _noteMigration)) {
+        migration.updateHeight(height: height);
+      }
+    } catch (e) {
+      printV("ironwood migration height: $e");
+    }
+  }
+
+  Future<void> _stopIronwoodMigration({final bool cancelRun = true}) async {
+    if (_noteMigration == null && _ironwoodMigrationSub == null && _ironwoodHeightTimer == null) {
+      _ironwoodMigrationRunning = false;
+      return;
+    }
+    if (_stoppingIronwoodMigration) {
+      return;
+    }
+    _stoppingIronwoodMigration = true;
+    _ironwoodHeightTimer?.cancel();
+    _ironwoodHeightTimer = null;
+    final migration = _noteMigration;
+    _noteMigration = null;
+    final sub = _ironwoodMigrationSub;
+    _ironwoodMigrationSub = null;
+    if (cancelRun && migration != null) {
+      try {
+        await migration.cancel();
+      } catch (e) {
+        printV("ironwood migration cancel: $e");
+      }
+    }
+    await sub?.cancel();
+    _ironwoodMigrationRunning = false;
+    _stoppingIronwoodMigration = false;
   }
 
   Future<void> _updateIronwoodActive() async {

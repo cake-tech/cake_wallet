@@ -2711,8 +2711,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: rust_builder
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
-      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: dff952d3bf15a32de0d9ecedbe5a9c6d1733a3f6
+      resolved-ref: dff952d3bf15a32de0d9ecedbe5a9c6d1733a3f6
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
     version: "0.0.1"
@@ -3577,11 +3577,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
-      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: dff952d3bf15a32de0d9ecedbe5a9c6d1733a3f6
+      resolved-ref: dff952d3bf15a32de0d9ecedbe5a9c6d1733a3f6
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
-    version: "6.35.0"
+    version: "6.39.0"
 sdks:
   dart: ">=3.11.0 <4.0.0"
   flutter: ">=3.38.1"
