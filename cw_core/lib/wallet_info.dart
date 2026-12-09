@@ -45,6 +45,25 @@ enum HardwareWalletType {
   seedsigner,
   keystone,
   trezor;
+
+  String get label {
+    switch (this) {
+      case HardwareWalletType.ledger:
+        return "Ledger";
+      case HardwareWalletType.bitbox:
+        return "BitBox";
+      case HardwareWalletType.trezor:
+        return "Trezor";
+      case HardwareWalletType.cupcake:
+        return "Cupcake";
+      case HardwareWalletType.coldcard:
+        return "Coldcard";
+      case HardwareWalletType.seedsigner:
+        return "SeedSigner";
+      case HardwareWalletType.keystone:
+        return "Keystone";
+    }
+  }
 }
 
 enum WalletInfoAddressType {
@@ -638,7 +657,7 @@ class WalletInfo {
       await WalletInfoAccount.insertOrUpdate(
         walletInfoId: internalId,
         accountIndex: 0,
-        label: "Primary account",
+        label: "",
       );
 
       accounts = await WalletInfoAccount.selectList(internalId);
@@ -855,10 +874,12 @@ class WalletInfo {
     );
     return List.generate(list.length, (index) => WalletInfo.fromJson(list[index]));
   }
-
+  
   static Future<List<WalletInfo>> getAll() async {
     return selectList('', []);
   }
+  
+  static Future<List<WalletInfo>> getAllForType(WalletType type) => selectList("type = ?", [type.index]);
 
   static Future<WalletInfo?> get(String name, WalletType type) async {
     final list = await selectList('name = ? AND type = ?', [name, type.index]);

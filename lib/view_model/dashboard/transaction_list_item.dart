@@ -54,6 +54,19 @@ class TransactionListItem extends ActionListItem with Keyable {
     return transaction.amount.toStringWithSymbol(fractionalDigits: 8);
   }
 
+  static final _whitespace = RegExp(r"\s+");
+
+  String noteTitle(String note) {
+    if (displayMode == BalanceDisplayMode.hiddenBalance ||
+        transaction.isPending ||
+        transaction.additionalInfo["isIronwoodMigration"] == true ||
+        transaction.additionalInfo["isAutoShield"] == true) {
+      return "";
+    }
+
+    return note.replaceAll(_whitespace, " ").trim();
+  }
+
   String get formattedTitle {
 
     if (transaction.additionalInfo['isIronwoodMigration'] == true) {
