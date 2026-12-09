@@ -364,7 +364,7 @@ abstract class ElectrumWalletBase
   Future<WalletInfoAccount> loadCurrentAccount() async {
     final accountInfos = await walletInfo.getAccounts();
     final current = accountInfos.firstWhere(
-          (account) => account.accountIndex == currentAccountIndex,
+      (account) => account.accountIndex == currentAccountIndex,
       orElse: () => accountInfos.first,
     );
 
@@ -2491,9 +2491,51 @@ abstract class ElectrumWalletBase
       if (_parseRawTransaction(bundle.hex)?.txId != tx.txHash) return null;
       _updateInputsAndOutputs(tx, bundle);
       if (bundle.confirmations > 0) return null;
-      return bundle.originalTransaction.canReplaceByFee ? bundle.originalTransaction.toHex() : null;
+
+      if (!bundle.originalTransaction.canReplaceByFee) {
+        return null;
+      }
+
+      if (!_canSignAllInputs(bundle)) {
+        return null;
+      }
+
+      return bundle.originalTransaction.toHex();
     } catch (e) {
       return null;
+    }
+  }
+
+  bool _canSignAllInputs(ElectrumTransactionBundle bundle) {
+    if (isHardwareWallet || keys.privateKey.isEmpty) {
+      return false;
+    }
+
+    try {
+      for (var i = 0; i < bundle.originalTransaction.inputs.length; i++) {
+        final input = bundle.originalTransaction.inputs[i];
+        final prevOut = bundle.ins[i]?.outputs[input.txIndex];
+
+        if (prevOut == null) {
+          return false;
+        }
+
+        final address = addressFromOutputScript(prevOut.scriptPubKey, network);
+        final record = walletAddresses.allAddresses.firstWhereOrNull((e) => e.address == address);
+
+        if (record == null) {
+          return false;
+        }
+
+        generateECPrivate(
+          hd: _hdForAddressRecord(record: record),
+          index: record.index,
+          network: network,
+        );
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -2502,37 +2544,33 @@ abstract class ElectrumWalletBase
     if (_parseRawTransaction(bundle.hex)?.txId != txId) {
       throw RbfException("Transaction does not match $txId");
     }
-    final outputs = bundle.originalTransaction.outputs;
-
-    final receiverAmount = rbfReceiverAmount(
-      outputs: outputs,
-      changeAddresses: walletAddresses.changeAddresses,
-      network: network,
-    );
-
-    final availableInputs =
-        unspentCoinsForCurrentAccount.where((utxo) => utxo.isSending && !utxo.isFrozen).toList();
-    int totalBalance = availableInputs.fold<int>(
-        0, (previousValue, element) => previousValue + element.value.toInt());
+    final tx = bundle.originalTransaction;
 
     int allInputsAmount = 0;
-    for (int i = 0; i < bundle.originalTransaction.inputs.length; i++) {
-      final input = bundle.originalTransaction.inputs[i];
+    for (int i = 0; i < tx.inputs.length; i++) {
+      final input = tx.inputs[i];
       final inputTransaction = bundle.ins[i];
       if (inputTransaction == null || _parseRawTransaction(bundle.insHex?[i])?.txId != input.txId) {
         throw RbfException("Missing input transaction for fee calculation");
       }
-      final vout = input.txIndex;
-      final outTransaction = inputTransaction.outputs[vout];
-      allInputsAmount += outTransaction.amount.toInt();
+      allInputsAmount += inputTransaction.outputs[input.txIndex].amount.toInt();
     }
 
-    final totalOutAmount = bundle.originalTransaction.outputs
-        .fold<int>(0, (previousValue, element) => previousValue + element.amount.toInt());
-    var currentFee = allInputsAmount - totalOutAmount;
+    final totalOutAmount = tx.outputs.fold<int>(0, (sum, o) => sum + o.amount.toInt());
+    final remainingFee = newFee - (allInputsAmount - totalOutAmount);
 
-    final remainingFee = (newFee - currentFee > 0) ? newFee - currentFee : newFee;
-    return totalBalance - receiverAmount - remainingFee >= networkDustAmount.toInt();
+    return rbfCanCoverFee(
+      remainingFee: remainingFee,
+      outputs: tx.outputs,
+      changeAddresses:
+          walletAddresses.allAddresses.where((a) => a.isHidden).map((a) => a.address).toSet(),
+      extraCoins: rbfFeeBumpCandidates(
+        unspent: unspentCoinsForCurrentAccount,
+        originalOutpoints: tx.inputs.map((i) => '${i.txId}:${i.txIndex}').toSet(),
+      ),
+      dust: networkDustAmount.toInt(),
+      network: network,
+    );
   }
 
   Future<PendingBitcoinTransaction> replaceByFee(String hash, int newFee) async {
@@ -5220,23 +5258,26 @@ List<BitcoinUnspent> rbfFeeBumpCandidates({
             !originalOutpoints.contains('${utxo.hash}:${utxo.vout}'))
         .toList();
 
-/// Every output's amount except change back to us summed
-int rbfReceiverAmount({
+/// Whether a bump can pay the extra fee from our change and confirmed coins, without cutting the recipient.
+bool rbfCanCoverFee({
+  required int remainingFee,
   required Iterable<TxOutput> outputs,
-  required Iterable<BitcoinAddressRecord> changeAddresses,
+  required Set<String> changeAddresses,
+  required Iterable<BitcoinUnspent> extraCoins,
+  required int dust,
   required BasedUtxoNetwork network,
-}) =>
-    outputs.where((output) {
-      final address = addressFromOutputScript(output.scriptPubKey, network);
-      return !changeAddresses.any((changeAddress) {
-        final notChange = !changeAddress.isHidden;
-        if (notChange) {
-          throw RbfException("${changeAddress.address} is not a change address.");
-        }
+}) {
+  if (remainingFee <= 0) {
+    return true;
+  }
 
-        return changeAddress.address == address;
-      });
-    }).fold<int>(0, (sum, output) => sum + output.amount.toInt());
+  final fromChange = outputs
+      .where((o) => changeAddresses.contains(addressFromOutputScript(o.scriptPubKey, network)))
+      .fold<int>(0, (sum, o) => sum + max(0, o.amount.toInt() - dust));
+  final fromCoins = extraCoins.fold<int>(0, (sum, u) => sum + u.value);
+
+  return fromChange + fromCoins >= remainingFee;
+}
 
 bool _isSignedByOwnKey(ElectrumTransactionBundle bundle, List<UtxoWithAddress> utxos) {
   final tx = bundle.originalTransaction;
