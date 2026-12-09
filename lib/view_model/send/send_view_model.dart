@@ -224,9 +224,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   }
 
   @computed
-  Money get pendingTransactionFiatAmount {
+  Money? get pendingTransactionFiatAmount {
     if (pendingTransaction == null) {
-      return Money.zero(fiatCurrency);
+      return null;
     }
 
     try {
@@ -241,14 +241,14 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       final amount = pendingTransaction!.amount;
       return fiatExchangeRate(amount.currency, price, fiatCurrency).convert(amount);
     } catch (_) {
-      return Money.zero(fiatCurrency);
+      return null;
     }
   }
 
   @computed
-  Money get pendingTransactionFeeFiatAmount {
+  Money? get pendingTransactionFeeFiatAmount {
     if (pendingTransaction == null) {
-      return Money.zero(fiatCurrency);
+      return null;
     }
 
     try {
@@ -258,7 +258,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       final fee = pendingTransaction!.fee;
       return fiatExchangeRate(fee.currency, price, fiatCurrency).convert(fee);
     } catch (_) {
-      return Money.zero(fiatCurrency);
+      return null;
     }
   }
 
@@ -416,11 +416,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @computed
   String get pendingTransactionFiatAmountFormatted =>
-      isFiatDisabled ? '' : '${_formatFiat(pendingTransactionFiatAmount)} ${fiat.title}';
+      isFiatDisabled && pendingTransactionFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFiatAmount!)} ${fiat.title}";
 
   @computed
   String get pendingTransactionFeeFiatAmountFormatted =>
-      isFiatDisabled ? '' : '${_formatFiat(pendingTransactionFeeFiatAmount)} ${fiat.title}';
+      isFiatDisabled && pendingTransactionFeeFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFeeFiatAmount!)} ${fiat.title}";
 
   @computed
   bool get canSendWithoutSync => [...electrumWalletTypes, ...evmWalletTypes, WalletType.solana, WalletType.tron].contains(wallet.type);
