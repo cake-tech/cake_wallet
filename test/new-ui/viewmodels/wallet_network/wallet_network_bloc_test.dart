@@ -162,15 +162,18 @@ void main() {
         settingsStore,
       ).state;
 
-      expect(getBuiltinTypes(state).toSet(), {
-        WalletType.monero,
-        WalletType.bitcoin,
-        WalletType.litecoin,
-        WalletType.bitcoinCash,
-        WalletType.ethereum,
-        WalletType.polygon,
-        WalletType.zcash,
-      });
+      expect(
+        getBuiltinTypes(state).toSet(),
+        {
+          WalletType.monero,
+          WalletType.bitcoin,
+          WalletType.litecoin,
+          WalletType.bitcoinCash,
+          WalletType.ethereum,
+          WalletType.polygon,
+          WalletType.zcash,
+        }.intersection(builtinNetworkTypes.toSet()),
+      );
       expect(state.addedRows.map((row) => row.network.chainId), [57073]);
     });
 

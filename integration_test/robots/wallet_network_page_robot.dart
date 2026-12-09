@@ -78,7 +78,9 @@ class WalletNetworkPageRobot extends BaseRobot {
   // Show Networks lives in Display settings, which onboarding cannot reach, so the picker test
   // opens it on top of the picker and refreshes the picker on the way back like the old row did
   Future<void> openManageBuiltinNetworks() async {
-    final pickerContext = tester.element(find.byType(WalletNetworkPage));
+    final pickerContext = tester.element(
+      find.byKey(const ValueKey("wallet_network_scrollable_key")),
+    );
 
     unawaited(
       Navigator.of(pickerContext).pushNamed(Routes.manageBuiltinNetworks).then((_) {

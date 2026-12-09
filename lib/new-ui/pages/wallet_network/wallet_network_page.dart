@@ -255,6 +255,7 @@ class _NetworkSections extends StatelessWidget {
       keyValue: chainId == null
           ? "wallet_network_${network.type.name}_row_key"
           : "wallet_network_evm_${chainId}_row_key",
+      testId: chainId == null ? "new_wallet_type_${network.type.name}_button_key" : null,
       label: row.name,
       subtitle: network.type == WalletType.bitcoin ? S.of(context).mainnet_and_lightning : null,
       leadingWidget: CakeImageWidget(
