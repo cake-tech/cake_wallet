@@ -112,6 +112,8 @@ abstract class ZcashWalletBase
 
   static const int _autoShieldMinSweep = 30000;
 
+  static const Duration _autoShieldCooldown = Duration(seconds: 75);
+
   // zkool's migrate::MIN_SD.
   static const int _ironwoodMigrateMinNote = 500000;
 
@@ -1227,9 +1229,31 @@ abstract class ZcashWalletBase
   static final ironwoodMigrateMutex = Mutex();
   static DateTime? _lastIronwoodMigrateAt;
 
+  bool _autoShieldWalletAllowed() => !isHardwareWallet && !isQrSigner;
+
+  bool _autoShieldSynced() => syncStatus is SyncedSyncStatus;
+
+  bool _autoShieldCooldownElapsed(DateTime? last) =>
+      last == null || !last.isAfter(DateTime.now().subtract(_autoShieldCooldown));
+
   bool _autorunNotReady(DateTime? lastExecution) =>
-      syncStatus is! SyncedSyncStatus || (lastExecution != null &&
-          lastExecution.isAfter(DateTime.now().subtract(const Duration(seconds: 75))));
+      !_autoShieldSynced() || !_autoShieldCooldownElapsed(lastExecution);
+
+  static bool _notePoolValid(zkool_account.TxNote note) =>
+      note.pool >= 0 && note.pool < NotePool.values.length;
+
+  static bool _noteIsSweepPool(zkool_account.TxNote note) {
+    final noteType = NotePool.values[note.pool];
+    return noteType == NotePool.transparent || noteType == NotePool.sapling;
+  }
+
+  static bool _noteMeetsSpendableFloor(zkool_account.TxNote note) =>
+      note.value >= BigInt.from(ZcashTaddressRotation.minSpendableNote);
+
+  static bool _noteCountsTowardSweep(zkool_account.TxNote note) =>
+      _notePoolValid(note) && _noteIsSweepPool(note) && _noteMeetsSpendableFloor(note);
+
+  static bool _sweepMeetsMinimum(BigInt sweepable) => sweepable > BigInt.from(_autoShieldMinSweep);
 
   Future<void> _autoShield() async {
     if (_autorunNotReady(_lastAutoShieldAt)) {
@@ -1251,16 +1275,8 @@ abstract class ZcashWalletBase
   static Future<BigInt> _sweepableTotal(final zkool_coin.Coin coin, final int account) async {
     final notes = await zkool_account.listNotes(account: account, c: coin);
     BigInt sweepable = BigInt.zero;
-    for (int i = 0; i < notes.length; i++) {
-      final note = notes[i];
-      if (note.pool < 0 || note.pool >= NotePool.values.length) {
-        continue;
-      }
-      final noteType = NotePool.values[note.pool];
-      if ((noteType == NotePool.transparent || noteType == NotePool.sapling) &&
-          note.value >= BigInt.from(ZcashTaddressRotation.minSpendableNote)) {
-        sweepable += note.value;
-      }
+    for (final note in notes) {
+      if (_noteCountsTowardSweep(note)) sweepable += note.value;
     }
     return sweepable;
   }
@@ -1314,7 +1330,7 @@ abstract class ZcashWalletBase
         final sweepable = await _sweepableTotal(coin, accountId);
         final ironwood = await zkool_network.isIronwoodActive(c: coin);
 
-        if (sweepable <= BigInt.from(_autoShieldMinSweep)) {
+        if (!_sweepMeetsMinimum(sweepable)) {
           return null;
         }
         return zkool_pay.prepare(
@@ -1369,11 +1385,99 @@ abstract class ZcashWalletBase
     );
   }
 
-  Future<void> _$autoShield() async {
+  Future<PendingTransaction?> _$autoShield() async {
     final shieldTx = await createShieldingTransaction();
     if (shieldTx != null) {
       await shieldTx.commit();
     }
+    return shieldTx;
+  }
+
+  /// False autoshield checks, with the operands from this class. [execute] runs `_$autoShield`
+  /// only when the wallet, caller, sync, and cooldown checks pass. `print` during the call is kept.
+  Future<List<String>> debugAutoShield({
+    required bool execute,
+    required bool runAutoShield,
+  }) async {
+    final lines = <String>[];
+    void fail(bool passed, String line) {
+      if (!passed) lines.add(line);
+    }
+
+    await runZoned(
+      () async {
+        try {
+          final walletAllowed = _autoShieldWalletAllowed();
+          final synced = _autoShieldSynced();
+          final cooldownElapsed = _autoShieldCooldownElapsed(_lastAutoShieldAt);
+          fail(
+            walletAllowed,
+            '_autoShieldWalletAllowed  isHardwareWallet=$isHardwareWallet isQrSigner=$isQrSigner',
+          );
+          fail(runAutoShield, 'runAutoShield  runAutoShield=$runAutoShield');
+          fail(synced, '_autoShieldSynced  syncStatus=$syncStatus');
+          fail(
+            cooldownElapsed,
+            '_autoShieldCooldownElapsed  _lastAutoShieldAt=$_lastAutoShieldAt now=${DateTime.now()} cooldown=$_autoShieldCooldown',
+          );
+
+          final notes = await runWithCoin(
+            accountId: accountId,
+            func: (coin) => zkool_account.listNotes(account: accountId, c: coin),
+          );
+          for (var i = 0; i < notes.length; i++) {
+            final note = notes[i];
+            final poolValid = _notePoolValid(note);
+            final pool = poolValid ? NotePool.values[note.pool].name : '${note.pool}';
+            if (!poolValid) {
+              lines.add(
+                '_notePoolValid  index=$i pool=$pool NotePool.values.length=${NotePool.values.length}',
+              );
+            } else if (!_noteIsSweepPool(note)) {
+              lines.add('_noteIsSweepPool  index=$i pool=$pool');
+            } else {
+              fail(
+                _noteMeetsSpendableFloor(note),
+                '_noteMeetsSpendableFloor  index=$i pool=$pool value=${note.value} minSpendableNote=${ZcashTaddressRotation.minSpendableNote}',
+              );
+            }
+          }
+
+          final sweepable = await runWithCoin(
+            accountId: accountId,
+            func: (coin) => _sweepableTotal(coin, accountId),
+          );
+          fail(
+            _sweepMeetsMinimum(sweepable),
+            '_sweepMeetsMinimum  sweepable=$sweepable _autoShieldMinSweep=$_autoShieldMinSweep',
+          );
+
+          if (!execute || !walletAllowed || !runAutoShield || !synced || !cooldownElapsed) return;
+
+          lines.add('trying autoshield');
+          await autoShieldMutex.acquire();
+          try {
+            final shieldTx = await _$autoShield();
+            lines.add(
+              shieldTx == null ? 'shieldTx != null  shieldTx=null' : 'commit  id=${shieldTx.id}',
+            );
+          } finally {
+            autoShieldMutex.release();
+          }
+        } catch (e, s) {
+          lines
+            ..add('error  $e')
+            ..addAll(s.toString().split('\n').where((line) => line.isNotEmpty));
+        }
+      },
+      zoneSpecification: ZoneSpecification(
+        print: (self, parent, zone, message) {
+          lines.add(message);
+          parent.print(zone, message);
+        },
+      ),
+    );
+    return List<String>.from(lines);
   }
 
   Future<void> _ironwoodMigrate() async {
@@ -1471,7 +1575,7 @@ abstract class ZcashWalletBase
     try {
       await _updateIronwoodActive();
 
-      if (!isHardwareWallet && !isQrSigner) {
+      if (_autoShieldWalletAllowed()) {
         if (runAutoShield) {
           await _autoShield();
         }
@@ -1508,8 +1612,7 @@ abstract class ZcashWalletBase
         unavailableAmount = sweepableUnavailable;
       }
 
-      final notShowSweepable = _lastAutoShieldAt?.isAfter(
-          DateTime.now().subtract(const Duration(seconds: 75))) == true;
+      final notShowSweepable = !_autoShieldCooldownElapsed(_lastAutoShieldAt);
       runInAction(() {
         _orchardMigratable =
             ironwoodActive == true && migratableOrchard > BigInt.zero;

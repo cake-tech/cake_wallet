@@ -278,6 +278,14 @@ class CWZcash extends Zcash {
   @override
   Future<PendingTransaction?> createShieldingTransaction(WalletBase wallet) =>
       (wallet as ZcashWallet).createShieldingTransaction();
+
+  @override
+  Future<List<String>> debugAutoShield(
+    WalletBase wallet, {
+    required bool execute,
+    required bool runAutoShield,
+  }) =>
+      (wallet as ZcashWallet).debugAutoShield(execute: execute, runAutoShield: runAutoShield);
 }
 
 const wordList = [

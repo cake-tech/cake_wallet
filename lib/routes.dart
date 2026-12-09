@@ -121,6 +121,7 @@ class Routes {
   static const receiveAddresses = "/receive_addresses";
 
   static const devMoneroBackgroundSync = '/dev/monero_background_sync';
+  static const devZcashAutoshield = '/dev/zcash_autoshield';
   static const devMoneroCallProfiler = '/dev/monero_call_profiler';
   static const devMoneroWalletCacheDebug = '/dev/monero_wallet_cache_debug';
 
