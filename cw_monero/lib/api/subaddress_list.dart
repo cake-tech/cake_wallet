@@ -2,6 +2,8 @@ import 'package:cw_monero/api/account_list.dart';
 import 'package:cw_monero/api/transaction_history.dart';
 import 'package:cw_monero/api/wallet.dart';
 import 'package:monero/monero.dart';
+import 'package:monero/src/wallet2.dart';
+import "package:mutex/mutex.dart";
 
 bool isUpdating = false;
 
@@ -14,8 +16,8 @@ class SubaddressInfoMetadata {
 
 SubaddressInfoMetadata? subaddress = null;
 
-String getRawLabel({required int accountIndex, required int addressIndex}) {
-  return currentWallet?.getSubaddressLabel(
+String getRawLabel(Wallet2Wallet w, {required int accountIndex, required int addressIndex}) {
+  return w.getSubaddressLabel(
           accountIndex: accountIndex, addressIndex: addressIndex) ??
       "";
 }
@@ -32,13 +34,17 @@ void refreshSubaddresses({required int accountIndex}) {
 }
 
 class Subaddress {
-  Subaddress({
+  Subaddress(this._w, {
     required this.addressIndex,
     required this.accountIndex,
     required this.received,
     required this.txCount,
   });
+
+  final Wallet2Wallet _w;
+
   late String address = getAddress(
+    _w,
     accountIndex: accountIndex,
     addressIndex: addressIndex,
   );
@@ -48,8 +54,7 @@ class Subaddress {
   final int txCount;
   String get label {
     final localLabel =
-        currentWallet?.getSubaddressLabel(accountIndex: accountIndex, addressIndex: addressIndex) ??
-            "";
+        _w.getSubaddressLabel(accountIndex: accountIndex, addressIndex: addressIndex);
     if (localLabel.startsWith("#$addressIndex"))
       return localLabel; // don't duplicate the ID if it was user-providen
     return "#$addressIndex ${localLabel}".trim();
@@ -69,27 +74,24 @@ int lastWptr = 0;
 int lastTxCount = 0;
 List<TinyTransactionDetails> ttDetails = [];
 
-Future<List<Subaddress>> getAllSubaddresses() async {
+Future<List<Subaddress>> getAllSubaddresses(Wallet2Wallet w) async {
   try {
-    await txHistoryMutex.acquire();
-    if (currentWallet == null) {
-      return [];
-    }
-    txhistory = currentWallet!.history();
-    final txCount = txhistory!.count();
-    if (lastTxCount != txCount && lastWptr != currentWallet!.ffiAddress()) {
+    await (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).acquire();
+    txHistories[w.ffiAddress()] = w.history();
+    final txCount = txHistories[w.ffiAddress()]!.count();
+    if (lastTxCount != txCount && lastWptr != w.ffiAddress()) {
       final List<TinyTransactionDetails> newttDetails = [];
       lastTxCount = txCount;
-      lastWptr = currentWallet!.ffiAddress();
+      lastWptr = w.ffiAddress();
       for (var i = 0; i < txCount; i++) {
-        final tx = txhistory!.transaction(i);
+        final tx = txHistories[w.ffiAddress()]!.transaction(i);
         if (tx.direction() == TransactionInfo_Direction.Out.index) continue;
         final subaddrs = tx.subaddrIndex().split(",");
         final account = tx.subaddrAccount();
         newttDetails.add(TinyTransactionDetails(
           address: List.generate(
               subaddrs.length,
-              (index) => getAddress(
+              (index) => getAddress(w,
                   accountIndex: account, addressIndex: int.tryParse(subaddrs[index]) ?? 0)),
           amount: tx.amount(),
         ));
@@ -98,12 +100,12 @@ Future<List<Subaddress>> getAllSubaddresses() async {
       ttDetails.addAll(newttDetails);
     }
   } finally {
-    txHistoryMutex.release();
+    (txHistoryMutexes[w.ffiAddress()] ??= Mutex()).release();
   }
-  final size = currentWallet!.numSubaddresses(accountIndex: subaddress!.accountIndex);
+  final size = w.numSubaddresses(accountIndex: subaddress!.accountIndex);
   final list = List.generate(size, (index) {
     final ttDetailsLocal = ttDetails.where((element) {
-      final address = getAddress(
+      final address = getAddress(w,
         accountIndex: subaddress!.accountIndex,
         addressIndex: index,
       );
@@ -114,7 +116,7 @@ Future<List<Subaddress>> getAllSubaddresses() async {
     for (var i = 0; i < ttDetailsLocal.length; i++) {
       received += ttDetailsLocal[i].amount;
     }
-    return Subaddress(
+    return Subaddress(w,
       accountIndex: subaddress!.accountIndex,
       addressIndex: index,
       received: received,
@@ -122,7 +124,7 @@ Future<List<Subaddress>> getAllSubaddresses() async {
     );
   }).reversed.toList();
   if (list.length == 0) {
-    list.add(Subaddress(
+    list.add(Subaddress(w,
       addressIndex: subaddress!.accountIndex,
       accountIndex: 0,
       received: 0,
@@ -132,19 +134,19 @@ Future<List<Subaddress>> getAllSubaddresses() async {
   return list;
 }
 
-int numSubaddresses(int subaccountIndex) {
-  return currentWallet?.numSubaddresses(accountIndex: subaccountIndex) ?? 0;
+int numSubaddresses(Wallet2Wallet w, int subaccountIndex) {
+  return w.numSubaddresses(accountIndex: subaccountIndex) ?? 0;
 }
 
-Future<void> addSubaddress({required int accountIndex, required String label}) async {
-  currentWallet?.addSubaddress(accountIndex: accountIndex, label: label);
+Future<void> addSubaddress(Wallet2Wallet w, {required int accountIndex, required String label}) async {
+  w.addSubaddress(accountIndex: accountIndex, label: label);
   refreshSubaddresses(accountIndex: accountIndex);
-  await store();
+  await store(w);
 }
 
-Future<void> setLabelForSubaddress(
+Future<void> setLabelForSubaddress(Wallet2Wallet w,
     {required int accountIndex, required int addressIndex, required String label}) async {
-  currentWallet?.setSubaddressLabel(
+  w.setSubaddressLabel(
       accountIndex: accountIndex, addressIndex: addressIndex, label: label);
-  await store();
+  await store(w);
 }

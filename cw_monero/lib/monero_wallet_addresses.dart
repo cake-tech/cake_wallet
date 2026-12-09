@@ -10,17 +10,18 @@ import 'package:cw_monero/monero_account_list.dart';
 import 'package:cw_monero/monero_subaddress_list.dart';
 import 'package:cw_monero/monero_transaction_history.dart';
 import 'package:mobx/mobx.dart';
+import 'package:monero/src/wallet2.dart';
 
 part 'monero_wallet_addresses.g.dart';
 
 class MoneroWalletAddresses = MoneroWalletAddressesBase with _$MoneroWalletAddresses;
 
 abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
-  MoneroWalletAddressesBase(
+  MoneroWalletAddressesBase(this.walletPtr,
       WalletInfo walletInfo, MoneroTransactionHistory moneroTransactionHistory)
-      : accountList = MoneroAccountList(),
+      : accountList = MoneroAccountList(walletPtr),
         _moneroTransactionHistory = moneroTransactionHistory,
-        subaddressList = MoneroSubaddressList(),
+        subaddressList = MoneroSubaddressList(walletPtr),
         address = '',
         super(walletInfo);
 
@@ -29,16 +30,18 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
   @observable
   String address;
 
+  final Wallet2Wallet walletPtr;
+
   @override
-  String get primaryAddress => getAddress(accountIndex: account?.id ?? 0, addressIndex: 0);
+  String get primaryAddress => getAddress(walletPtr, accountIndex: account?.id ?? 0, addressIndex: 0);
 
   @override
   String get latestAddress {
-    var addressIndex = subaddress_list.numSubaddresses(account?.id ?? 0) - 1;
-    var address = getAddress(accountIndex: account?.id ?? 0, addressIndex: addressIndex);
+    var addressIndex = subaddress_list.numSubaddresses(walletPtr, account?.id ?? 0) - 1;
+    var address = getAddress(walletPtr, accountIndex: account?.id ?? 0, addressIndex: addressIndex);
     while (hiddenAddresses.contains(address)) {
       addressIndex++;
-      address = getAddress(accountIndex: account?.id ?? 0, addressIndex: addressIndex);
+      address = getAddress(walletPtr, accountIndex: account?.id ?? 0, addressIndex: addressIndex);
       subaddressList.update(accountIndex: account?.id ?? 0);
     }
     return address;
@@ -46,15 +49,15 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
 
   @override
   String get addressForExchange {
-    var addressIndex = subaddress_list.numSubaddresses(account?.id ?? 0) - 1;
-    var address = getAddress(accountIndex: account?.id ?? 0, addressIndex: addressIndex);
+    var addressIndex = subaddress_list.numSubaddresses(walletPtr, account?.id ?? 0) - 1;
+    var address = getAddress(walletPtr, accountIndex: account?.id ?? 0, addressIndex: addressIndex);
     while (hiddenAddresses.contains(address) ||
         manualAddresses.contains(address) ||
         subaddress_list
-            .getRawLabel(accountIndex: account?.id ?? 0, addressIndex: addressIndex)
+            .getRawLabel(walletPtr, accountIndex: account?.id ?? 0, addressIndex: addressIndex)
             .isNotEmpty) {
       addressIndex++;
-      address = getAddress(accountIndex: account?.id ?? 0, addressIndex: addressIndex);
+      address = getAddress(walletPtr, accountIndex: account?.id ?? 0, addressIndex: addressIndex);
       subaddressList.update(accountIndex: account?.id ?? 0);
     }
     return address;
@@ -85,7 +88,7 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
   @override
   Future<void> updateAddressesInBox() async {
     try {
-      final _subaddressList = MoneroSubaddressList();
+      final _subaddressList = MoneroSubaddressList(walletPtr);
 
       addressesMap.clear();
       addressInfos.clear();
@@ -132,7 +135,7 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
     await subaddressList.update(accountIndex: accountIndex);
     address = subaddressList.subaddresses.isNotEmpty
         ? subaddressList.subaddresses.first.address
-        : getAddress();
+        : getAddress(walletPtr);
   }
 
   Future<void> updateUsedSubaddress() async {
@@ -141,7 +144,7 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
     transactions.forEach((element) {
       final accountIndex = element.additionalInfo['accountIndex'] as int? ?? 0;
       final addressIndex = element.additionalInfo['addressIndex'] as int? ?? 0;
-      usedAddresses.add(getAddress(accountIndex: accountIndex, addressIndex: addressIndex));
+      usedAddresses.add(getAddress(walletPtr, accountIndex: accountIndex, addressIndex: addressIndex));
     });
   }
 
@@ -155,7 +158,7 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
         ? Subaddress(id: 0, address: address, label: defaultLabel, balance: '0', txCount: 0)
         : subaddressList.subaddresses.last;
     if (num.tryParse(subaddress!.balance ?? '0') != 0) {
-      getAddress(accountIndex: accountIndex, addressIndex: (subaddress?.id ?? 0) + 1);
+      getAddress(walletPtr, accountIndex: accountIndex, addressIndex: (subaddress?.id ?? 0) + 1);
     }
     address = subaddress!.address;
   }

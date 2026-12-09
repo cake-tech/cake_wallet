@@ -40,16 +40,7 @@ class MoneroUnspent extends Unspent {
   set isFrozen(bool freeze) {
     _frozen = freeze;
     printV("set isFrozen: $freeze ($keyImage): $freeze");
-    getCoinByKeyImage(keyImage!).then((coinId) async {
-      if (coinId == null) return;
-      if (freeze) {
-        await freezeCoin(coinId);
-        _frozen = true;
-      } else {
-        await thawCoin(coinId);
-        _frozen = false;
-      }
-    });
+
   }
 
   @override

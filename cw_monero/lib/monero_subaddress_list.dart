@@ -2,6 +2,7 @@ import 'package:cw_core/subaddress.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_monero/api/coins_info.dart';
 import 'package:cw_monero/api/subaddress_list.dart' as subaddress_list;
+import 'package:monero/src/wallet2.dart';
 
 import 'package:flutter/services.dart';
 import 'package:mobx/mobx.dart';
@@ -11,12 +12,13 @@ part 'monero_subaddress_list.g.dart';
 class MoneroSubaddressList = MoneroSubaddressListBase with _$MoneroSubaddressList;
 
 abstract class MoneroSubaddressListBase with Store {
-  MoneroSubaddressListBase()
+  MoneroSubaddressListBase(this._w)
       : _isRefreshing = false,
         _isUpdating = false,
         subaddresses = ObservableList<Subaddress>();
 
   final List<String> _usedAddresses = [];
+  final Wallet2Wallet _w;
 
   @observable
   ObservableList<Subaddress> subaddresses;
@@ -25,7 +27,7 @@ abstract class MoneroSubaddressListBase with Store {
   bool _isUpdating;
 
   Future<void> update({required int accountIndex}) async {
-    refreshCoins(accountIndex);
+    refreshCoins(_w, accountIndex);
 
     if (_isUpdating) {
       return;
@@ -45,7 +47,7 @@ abstract class MoneroSubaddressListBase with Store {
   }
 
   Future<List<Subaddress>> getAll() async {
-    var subaddresses = await subaddress_list.getAllSubaddresses();
+    var subaddresses = await subaddress_list.getAllSubaddresses(_w);
 
     if (subaddresses.length > 2) {
       final primary = subaddresses.first;
@@ -67,13 +69,13 @@ abstract class MoneroSubaddressListBase with Store {
   }
 
   Future<void> addSubaddress({required int accountIndex, required String label}) async {
-    await subaddress_list.addSubaddress(accountIndex: accountIndex, label: label);
+    await subaddress_list.addSubaddress(_w, accountIndex: accountIndex, label: label);
     await update(accountIndex: accountIndex);
   }
 
   Future<void> setLabelSubaddress(
       {required int accountIndex, required int addressIndex, required String label}) async {
-    await subaddress_list.setLabelForSubaddress(
+    await subaddress_list.setLabelForSubaddress(_w,
         accountIndex: accountIndex, addressIndex: addressIndex, label: label);
     await update(accountIndex: accountIndex);
   }
@@ -123,11 +125,11 @@ abstract class MoneroSubaddressListBase with Store {
 
   Future<List<Subaddress>> _getAllUnusedAddresses(
       {required int accountIndex, required String label}) async {
-    var allAddresses = await subaddress_list.getAllSubaddresses();
+    var allAddresses = await subaddress_list.getAllSubaddresses(_w);
     // first because addresses come in reversed order.
     if (allAddresses.isEmpty || _usedAddresses.contains(allAddresses.first.address)) {
-      await subaddress_list.addSubaddress(accountIndex: accountIndex, label: label);
-      allAddresses = await subaddress_list.getAllSubaddresses();
+      await subaddress_list.addSubaddress(_w, accountIndex: accountIndex, label: label);
+      allAddresses = await subaddress_list.getAllSubaddresses(_w);
     }
 
     return allAddresses

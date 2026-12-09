@@ -79,13 +79,12 @@ Wallet2Wallet createWalletPointer() {
   return newWptr;
 }
 
-void createWallet(
+Wallet2Wallet createWallet(
     {required String path,
     required String password,
     required String language,
     required String passphrase,
     int nettype = 0}) {
-  txhistory = null;
   language = getSeedLanguage(language)!;
   final newW =
       wmPtr.createWallet(path: path, password: password, language: language, networkType: 0);
@@ -98,24 +97,22 @@ void createWallet(
   setupBackgroundSync(password, newW);
   newW.store(path: path);
 
-  currentWallet = newW;
-  currentWallet!.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
-  currentWallet!.store(path: path);
-  openedWalletsByPath[path] = currentWallet!;
+  newW.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
+  newW.store(path: path);
+  openedWalletsByPath[path] = newW;
+
+  return newW;
 }
 
-bool isWalletExist({required String path}) {
-  return wmPtr.walletExists(path);
-}
+bool isWalletExist({required String path}) => wmPtr.walletExists(path);
 
-void restoreWalletFromSeedSync(
+Wallet2Wallet restoreWalletFromSeedSync(
     {required String path,
     required String password,
     required String passphrase,
     required String seed,
     int nettype = 0,
     int restoreHeight = 0}) {
-  txhistory = null;
   final newW = wmPtr.recoveryWallet(
     path: path,
     password: password,
@@ -137,24 +134,25 @@ void restoreWalletFromSeedSync(
     }
     throw WalletRestoreFromSeedException(message: error);
   }
-  currentWallet = newW;
 
-  setRefreshFromBlockHeight(height: restoreHeight);
+  setRefreshFromBlockHeight(newW, height: restoreHeight);
   setupBackgroundSync(password, newW);
 
-  currentWallet!.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
+  newW.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
 
-  openedWalletsByPath[path] = currentWallet!;
+  openedWalletsByPath[path] = newW;
 
-  currentWallet!.store(path: path);
+  newW.store(path: path);
+
+  return newW;
 }
 
-void storePassphrase({required String path, required String passphrase}) {
-  currentWallet!.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
-  currentWallet!.store(path: path);
+void storePassphrase(Wallet2Wallet w, {required String path, required String passphrase}) {
+  w.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
+  w.store(path: path);
 }
 
-void restoreWalletFromKeys(
+Wallet2Wallet restoreWalletFromKeys(
     {required String path,
     required String password,
     required String language,
@@ -163,7 +161,6 @@ void restoreWalletFromKeys(
     required String spendKey,
     int nettype = 0,
     int restoreHeight = 0}) {
-  txhistory = null;
   var newW = (spendKey != "")
       ? wmPtr.createDeterministicWalletFromSpendKey(
           path: path,
@@ -216,25 +213,25 @@ void restoreWalletFromKeys(
     }
   }
 
-  currentWallet = newW;
 
   if (restoreHeight > 0) {
-    setRefreshFromBlockHeight(height: restoreHeight);
-    currentWallet!.store(path: path);
+    setRefreshFromBlockHeight(newW, height: restoreHeight);
+    newW.store(path: path);
   }
 
-  openedWalletsByPath[path] = currentWallet!;
+  openedWalletsByPath[path] = newW;
+
+  return newW;
 }
 
 // English only, because normalization.
-void restoreWalletFromPolyseedWithOffset(
+Wallet2Wallet restoreWalletFromPolyseedWithOffset(
     {required String path,
     required String password,
     required String seed,
     required String seedOffset,
     required String language,
     int nettype = 0}) {
-  txhistory = null;
   final newW = wmPtr.createWalletFromPolyseed(
     path: path,
     password: password,
@@ -254,19 +251,20 @@ void restoreWalletFromPolyseedWithOffset(
     throw WalletRestoreFromKeysException(message: err);
   }
 
-  currentWallet = newW;
 
-  currentWallet!.setCacheAttribute(key: "cakewallet.seed", value: seed);
-  currentWallet!.setCacheAttribute(key: "cakewallet.passphrase", value: seedOffset);
-  currentWallet!.store(path: path);
+  newW.setCacheAttribute(key: "cakewallet.seed", value: seed);
+  newW.setCacheAttribute(key: "cakewallet.passphrase", value: seedOffset);
+  newW.store(path: path);
 
-  setupBackgroundSync(password, currentWallet!);
-  storeSync();
+  setupBackgroundSync(password, newW);
+  storeSync(newW);
 
-  openedWalletsByPath[path] = currentWallet!;
+  openedWalletsByPath[path] = newW;
+
+  return newW;
 }
 
-void restoreWalletFromSpendKeySync(
+Wallet2Wallet restoreWalletFromSpendKeySync(
     {required String path,
     required String password,
     required String seed,
@@ -286,7 +284,6 @@ void restoreWalletFromSpendKeySync(
   //   nettype: 0,
   // );
 
-  txhistory = null;
   final newW = wmPtr.createDeterministicWalletFromSpendKey(
     path: path,
     password: password,
@@ -304,28 +301,28 @@ void restoreWalletFromSpendKeySync(
     throw WalletRestoreFromKeysException(message: err);
   }
 
-  currentWallet = newW;
 
   if (restoreHeight > 0) {
-    setRefreshFromBlockHeight(height: restoreHeight);
-    currentWallet!.store(path: path);
+    setRefreshFromBlockHeight(newW, height: restoreHeight);
+    newW.store(path: path);
   }
-  currentWallet!.setCacheAttribute(key: "cakewallet.seed", value: seed);
+  newW.setCacheAttribute(key: "cakewallet.seed", value: seed);
 
-  storeSync();
+  storeSync(newW);
 
-  setupBackgroundSync(password, currentWallet!);
+  setupBackgroundSync(password, newW);
 
-  openedWalletsByPath[path] = currentWallet!;
+  openedWalletsByPath[path] = newW;
+
+  return newW;
 }
 
-Future<void> restoreWalletFromHardwareWallet(
+Future<Wallet2Wallet> restoreWalletFromHardwareWallet(
     {required String path,
     required String password,
     required String deviceName,
     int nettype = 0,
     int restoreHeight = 0}) async {
-  txhistory = null;
   final wmPtr = MoneroWalletManagerFactory().getWalletManager().ffiAddress();
   final newWptrAddr = await Isolate.run(() {
     return monero.WalletManager_createWalletFromDevice(Pointer.fromAddress(wmPtr),
@@ -341,30 +338,28 @@ Future<void> restoreWalletFromHardwareWallet(
     throw WalletRestoreFromSeedException(message: error);
   }
 
-  currentWallet = newW;
 
-  setRefreshFromBlockHeight(height: restoreHeight);
+  setRefreshFromBlockHeight(newW, height: restoreHeight);
 
-  currentWallet!.store(path: path);
-  openedWalletsByPath[path] = currentWallet!;
+  newW.store(path: path);
+  openedWalletsByPath[path] = newW;
+
+  return newW;
 }
 
 Map<String, Wallet2Wallet> openedWalletsByPath = {};
 
-Future<void> loadWallet({required String path, required String password, int nettype = 0}) async {
+Future<Wallet2Wallet> loadWallet({required String path, required String password, int nettype = 0}) async {
   if (openedWalletsByPath[path] != null) {
-    txhistory = null;
-    currentWallet = openedWalletsByPath[path]!;
-    return;
+    return openedWalletsByPath[path]!;
   }
-
-  if (currentWallet != null) {
-    final addr = currentWallet!.ffiAddress();
-    unawaited(Isolate.run(() {
-      monero.Wallet_store(Pointer.fromAddress(addr));
-    }));
-  }
-  txhistory = null;
+  // TODO(malik): save the wallet somewhere else ig
+  // if (currentWallet != null) {
+  //   final addr = currentWallet!.ffiAddress();
+  //   unawaited(Isolate.run(() {
+  //     monero.Wallet_store(Pointer.fromAddress(addr));
+  //   }));
+  // }
 
   /// Get the device type
   /// 0: Software Wallet
@@ -419,8 +414,9 @@ Future<void> loadWallet({required String path, required String password, int net
     setupBackgroundSync(password, newW);
   }
 
-  currentWallet = newW;
-  openedWalletsByPath[path] = currentWallet!;
+  openedWalletsByPath[path] = newW;
+
+  return newW;
 }
 
 void setupBackgroundSync(String password, Wallet2Wallet wallet) {
@@ -435,8 +431,7 @@ void setupBackgroundSync(String password, Wallet2Wallet wallet) {
   }
 }
 
-Future<void> openWallet({required String path, required String password, int nettype = 0}) async =>
+Future<Wallet2Wallet> openWallet({required String path, required String password, int nettype = 0}) =>
     loadWallet(path: path, password: password, nettype: nettype);
 
-bool isViewOnlyBySpendKey(Wallet2Wallet? wallet) =>
-    int.tryParse((wallet ?? currentWallet!).secretSpendKey()) == 0;
+bool isViewOnlyBySpendKey(Wallet2Wallet wallet) => int.tryParse(wallet.secretSpendKey()) == 0;
