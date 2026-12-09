@@ -319,6 +319,7 @@ class _WalletNameFormState extends State<WalletNameForm> {
                   "zcashNetwork": _walletNewVM.zcashNetwork,
                   "setZcashNetwork": _walletNewVM.setZcashNetwork,
                   "isChildWallet": widget.isChildWallet,
+                  "seedSettingsViewModel": widget._seedSettingsViewModel,
                 });
               },
               text: S.of(context).advanced_settings,
