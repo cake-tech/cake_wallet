@@ -115,7 +115,7 @@ void main() {
     when(() => settingsStore.allowBiometricalAuthentication).thenReturn(false);
     when(() => settingsStore.useTOTP2FA).thenReturn(false);
     when(() => settingsStore.shouldRequireTOTP2FAForAccessingWallet).thenReturn(false);
-    when(() => settingsStore.selectedCake2FAPreset).thenReturn(Cake2FAPresetsOptions.none);
+    when(() => settingsStore.selectedCake2FAPreset).thenReturn(Cake2FAPresetsOptions.custom);
 
     final preferences = _MockSharedPreferences();
     authViewModel = AuthViewModel(authService, preferences, settingsStore, _MockBiometricAuth());
