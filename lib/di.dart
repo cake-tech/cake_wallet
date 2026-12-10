@@ -69,6 +69,12 @@ import 'package:cake_wallet/new-ui/pages/home_page.dart';
 import 'package:cake_wallet/new-ui/pages/send_page.dart';
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
 import 'package:cake_wallet/new-ui/pages/lightning_username_page.dart';
+import 'package:cake_wallet/new-ui/pages/onramper_headless_checkout.dart';
+import 'package:cake_wallet/new-ui/services/onramper_headless_checkout/onramper_headless_client_service.dart';
+import 'package:cake_wallet/new-ui/services/onramper_headless_checkout/onramper_headless_credentials.dart';
+import 'package:cake_wallet/new-ui/services/onramper_headless_checkout/onramper_session_service.dart';
+import 'package:cake_wallet/new-ui/viewmodels/onramper_headless_checkout/bloc/onramper_headless_checkout_bloc.dart';
+import 'package:cake_wallet/new-ui/viewmodels/onramper_headless_checkout/onramper_headless_checkout_args.dart';
 import 'package:cake_wallet/new-ui/pages/receive_page.dart';
 import "package:cake_wallet/new-ui/pages/seed/pre_seed_page.dart";
 import "package:cake_wallet/new-ui/pages/seed/show_keys_disclaimer_page.dart";
@@ -1117,9 +1123,33 @@ Future<void> setup({
         isTestEnvironment: kDebugMode || kProfileMode,
       ));
 
+  getIt.registerLazySingleton<OnramperHeadlessCredentials>(
+      OnramperHeadlessCredentials.forCurrentBuild);
+
+  getIt.registerLazySingleton<OnramperSessionService>(() => OnramperSessionService(
+        credentials: getIt.get<OnramperHeadlessCredentials>(),
+      ));
+
+  getIt.registerLazySingleton<OnramperHeadlessClientService>(() => OnramperHeadlessClientService(
+        sessionService: getIt.get<OnramperSessionService>(),
+        credentials: getIt.get<OnramperHeadlessCredentials>(),
+      ));
+
   getIt.registerFactory<OnRamperBuyProvider>(() => OnRamperBuyProvider(
         wallet: getIt.get<AppStore>().wallet!,
+        headlessClientService: getIt.get<OnramperHeadlessClientService>(),
       ));
+
+  getIt.registerFactoryParam<OnramperHeadlessCheckoutBloc, OnramperHeadlessCheckoutArgs, void>(
+      (args, _) => OnramperHeadlessCheckoutBloc(
+            clientService: getIt.get<OnramperHeadlessClientService>(),
+            args: args,
+          ));
+
+  getIt.registerFactoryParam<OnramperHeadlessCheckoutPage, OnramperHeadlessCheckoutArgs, void>(
+      (args, _) => OnramperHeadlessCheckoutPage(
+            bloc: getIt.get<OnramperHeadlessCheckoutBloc>(param1: args),
+          ));
 
   getIt.registerFactory<MeldBuyProvider>(() => MeldBuyProvider(
         wallet: getIt.get<AppStore>().wallet!,

@@ -9,11 +9,13 @@ import 'package:cake_wallet/buy/pairs_utils.dart';
 import 'package:cake_wallet/buy/payment_method.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/services/onramper_headless_checkout/onramper_headless_client_service.dart";
+import "package:cake_wallet/new-ui/viewmodels/onramper_headless_checkout/onramper_headless_checkout_args.dart";
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/utils/print_verbose.dart';
-import 'package:cw_core/wallet_base.dart';
 import 'package:flutter/material.dart';
+import "package:onramper_flutter/onramper_flutter.dart";
 import 'package:url_launcher/url_launcher.dart';
 
 class OnramperSignatureException implements Exception {
@@ -26,10 +28,12 @@ class OnramperSignatureException implements Exception {
 }
 
 class OnRamperBuyProvider extends BuyProvider {
-  OnRamperBuyProvider({required WalletBase wallet, bool isTestEnvironment = false})
-      : super(
-            wallet: wallet,
-            isTestEnvironment: isTestEnvironment,
+  OnRamperBuyProvider({
+    required super.wallet,
+    required OnramperHeadlessClientService headlessClientService,
+    super.isTestEnvironment = false,
+  })  : _headlessClientService = headlessClientService,
+        super(
             hardwareWalletVM: null,
             supportedCryptoList: supportedCryptoToFiatPairs(
                 notSupportedCrypto: _notSupportedCrypto, notSupportedFiat: _notSupportedFiat),
@@ -48,6 +52,8 @@ class OnRamperBuyProvider extends BuyProvider {
   static const List<CryptoCurrency> _notSupportedCrypto = [];
   static const List<FiatCurrency> _notSupportedFiat = [];
   static Map<String, dynamic> _onrampMetadata = {};
+
+  final OnramperHeadlessClientService _headlessClientService;
 
   String? recommendedPaymentType;
 
@@ -347,6 +353,33 @@ class OnRamperBuyProvider extends BuyProvider {
       throw BuySellLaunchException('Could not launch URL ${uri.toString()}');
     }
   }
+
+  bool supportsHeadlessCheckout(Quote quote, {required bool isBuyAction}) =>
+      isBuyAction && quote.paymentType == PaymentType.applePay && _headlessClientService.isSupported;
+
+  OnramperHeadlessCheckoutArgs headlessCheckoutArgs({
+    required Quote quote,
+    required double amount,
+    required String cryptoCurrencyAddress,
+    required CheckoutButtonStyle buttonStyle,
+  }) =>
+      OnramperHeadlessCheckoutArgs(
+        fiat: quote.fiatCurrency,
+        curr: quote.cryptoCurrency,
+        fiatAmount: amount,
+        quotedRate: quote.rate,
+        destinationId:
+            (quote.cryptoCurrency.title + _getNormalizeNetwork(quote.cryptoCurrency)).toLowerCase(),
+        network: _networkId(quote.cryptoCurrency),
+        walletAddress: cryptoCurrencyAddress,
+        paymentMethod: normalizePaymentMethod(PaymentType.applePay)!,
+        buttonStyle: buttonStyle,
+        rampId: quote.rampId,
+      );
+
+  String _networkId(CryptoCurrency currency) => currency.tag != null
+      ? _tagToNetwork(currency.tag!).toLowerCase()
+      : (currency.fullName ?? currency.title).replaceAll(" ", "").toLowerCase();
 
   List<CryptoCurrency> mainCurrency = [
     CryptoCurrency.btc,
