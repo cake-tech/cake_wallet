@@ -578,7 +578,7 @@ abstract class MoneroWalletBase
         throw MoneroTransactionCreationException('You do not have enough XMR to send this amount.');
       }
 
-      if (inputs.isEmpty) MoneroTransactionCreationException('No inputs selected');
+      if (inputs.isEmpty) throw MoneroTransactionCreationException('No inputs selected');
 
       final moneroOutputs = outputs.map((output) {
         final outputAddress = output.isParsedAddress ? output.extractedAddress : output.address;
@@ -610,7 +610,7 @@ abstract class MoneroWalletBase
       //       'You do not have enough unlocked balance. Unlocked: $formattedBalance. Transaction amount: ${output.cryptoAmount}.');
       // }
 
-      if (inputs.isEmpty) MoneroTransactionCreationException('No inputs selected');
+      if (inputs.isEmpty) throw MoneroTransactionCreationException('No inputs selected');
       pendingTransactionDescription = await transaction_history.createTransactionSync(
           address: address!,
           amount: amount,

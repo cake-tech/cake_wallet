@@ -6,6 +6,7 @@ import "package:cake_wallet/new-ui/widgets/coin_control_page/coin_control_list_i
 import "package:cake_wallet/new-ui/widgets/modal_header.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
+import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cw_core/coin_control/coin_selection.dart";
@@ -63,7 +64,7 @@ class NewCoinControlPage extends StatelessWidget {
                   title: "",
                   trailingWidget: GestureDetector(
                     onTap: () {
-                            if (!canEdit) {
+                            if (!canEdit || state is CoinControlFailure) {
                               Navigator.of(context).pop();
                               return;
                             }
@@ -245,7 +246,7 @@ class CoinControlListSection extends StatelessWidget {
           ),
           child: CoinControlListItem(
             note: row.note,
-            amount: row.amount.toStringWithSymbol(),
+            amount: getIt.get<AppStore>().amountParsingProxy.asDisplayStringWithSymbol(row.amount),
             fiatAmount: fiatConversionStore
                   .convertSync(row.amount, getIt.get<SettingsStore>().fiatCurrency)?.toStringWithSymbol(trimZeros: false) ?? "",
               address: row.address,

@@ -1,9 +1,11 @@
+import "package:cake_wallet/di.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/coin_control/coin_control_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/screens/transaction_details/widgets/textfield_list_row.dart";
 import "package:cake_wallet/src/screens/unspent_coins/widgets/unspent_coins_switch_row.dart";
 import "package:cake_wallet/src/widgets/list_row.dart";
+import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/utils/show_bar.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
@@ -45,7 +47,7 @@ class UnspentCoinsDetailsPage extends StatelessWidget {
                   Expanded(
                     child: Column(
                     children: [
-                      _row(context, S.of(context).transaction_details_amount, "${row.amount.toString()} ${bloc.wallet.currency.symbol}"),
+                      _row(context, S.of(context).transaction_details_amount, getIt.get<AppStore>().amountParsingProxy.asDisplayStringWithSymbol(row.amount)),
                       _row(context, S.of(context).transaction_details_transaction_id, row.txHash),
                       _row(context, S.of(context).widgets_address, row.address),
                       TextFieldListRow(

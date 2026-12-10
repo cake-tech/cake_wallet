@@ -161,12 +161,7 @@ Future<void> main() async {
       expect((await notes.forWallet(btc.internalId))["aabb:0"], "cold");
     });
 
-    test("an untouched output gets a row holding the default", () async {
-      // The legacy box mirrored the whole output list, so most of its records
-      // said nothing. Each still becomes a row, which reads identically to an
-      // absent one -- so the outcome is right, and the cost is one row per
-      // output the wallet had ever seen rather than one per output the user
-      // touched.
+    test("an untouched output gets no row", () async {
       await migrate([
         record(walletId: btc.id, hash: "aa"),
         record(walletId: btc.id, hash: "bb", vout: 1),
@@ -181,8 +176,16 @@ Future<void> main() async {
         where: "walletInfoId = ?",
         whereArgs: [btc.internalId],
       );
-      expect(rows, hasLength(3));
-      expect(rows.where((row) => row["frozen"] == 1), hasLength(1));
+      expect(rows, hasLength(1));
+    });
+
+    test("a duplicate unfrozen record does not undo a freeze", () async {
+      await migrate([
+        record(walletId: btc.id, hash: "aa", vout: 1, isFrozen: true),
+        record(walletId: btc.id, hash: "aa", vout: 1),
+      ]);
+
+      expect(await frozen.frozenIds(btc.internalId), {"aa:1"});
     });
 
     test("an unselected output does not become a frozen one", () async {

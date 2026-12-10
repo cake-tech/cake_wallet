@@ -102,17 +102,19 @@ class CoinControlBloc extends Bloc<CoinControlEvent, CoinControlState> {
   }
 
   Future<void> _onNoteChanged(NoteChanged event, Emitter<CoinControlState> emit) async {
-    if (state case final CoinControlLoaded s) {
+    if (state is CoinControlLoaded) {
       try {
         await CoinNotesStore.instance.save(wallet.walletInfo.internalId, event.id, event.note);
 
-        emit(
-          s.withRow(
-            s.rowFor(event.id)!.copyWith(
-                  note: event.note,
-                ),
-          ),
-        );
+        if (state case final CoinControlLoaded latest) {
+          emit(
+            latest.withRow(
+              latest.rowFor(event.id)!.copyWith(
+                    note: event.note,
+                  ),
+            ),
+          );
+        }
       } catch (e, st) {
         emit(CoinControlFailure(e, st));
         return;
@@ -121,18 +123,20 @@ class CoinControlBloc extends Bloc<CoinControlEvent, CoinControlState> {
   }
 
   Future<void> _onFreezeToggled(FreezeToggled event, Emitter<CoinControlState> emit) async {
-    if (state case final CoinControlLoaded s) {
+    if (state is CoinControlLoaded) {
       try {
         await wallet.setFrozen(event.id, event.value);
 
-        emit(
-          s.withRow(
-            s.rowFor(event.id)!.copyWith(
-                  isFrozen: event.value,
-                  isSelected: event.value ? false : null,
-                ),
-          ),
-        );
+        if (state case final CoinControlLoaded latest) {
+          emit(
+            latest.withRow(
+              latest.rowFor(event.id)!.copyWith(
+                    isFrozen: event.value,
+                    isSelected: event.value ? false : null,
+                  ),
+            ),
+          );
+        }
       } catch (e, st) {
         emit(CoinControlFailure(e, st));
         return;

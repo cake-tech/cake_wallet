@@ -980,6 +980,12 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       addressRecord.txCount = 0;
     }
 
+    for (final coin in unspentCoins) {
+      if (coin.bitcoinAddressRecord is! BitcoinSilentPaymentAddressRecord) {
+        coin.bitcoinAddressRecord.balance += coin.value;
+      }
+    }
+
     // update the txCount for each address using the tx history, since we can't rely on mwebd
     // to have an accurate count, we should just keep it in sync with what we know from the tx history:
     for (final tx in transactionHistory.transactions.values) {

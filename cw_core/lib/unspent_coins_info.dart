@@ -115,8 +115,8 @@ class UnspentCoinsInfo extends HiveObject with UnspentComparable {
     if (note.isNotEmpty) {
       await CoinNotesStore.instance.save(wallet.internalId, id, note);
     }
-    if (wallet.type != WalletType.monero) {
-      await FrozenCoinsStore.instance.setFrozen(wallet.internalId, id, isFrozen);
+    if (wallet.type != WalletType.monero && isFrozen) {
+      await FrozenCoinsStore.instance.setFrozen(wallet.internalId, id, true);
     }
   }
 
