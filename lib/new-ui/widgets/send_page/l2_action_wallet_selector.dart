@@ -2,18 +2,19 @@ import "dart:async";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/generated/i18n.dart";
-import "package:cake_wallet/main.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
-import "package:cake_wallet/new-ui/widgets/send_page/l2_send_external_modal.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_address_input.dart";
+import "package:cake_wallet/new-ui/widgets/swap_page/swap_send_external_modal.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
 import "package:cake_wallet/view_model/contact_list/contact_list_view_model.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/view_model/wallet_switcher_view_model.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/payment_uris.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/cupertino.dart";
@@ -229,16 +230,27 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(16),
                               onTap: () {
-                                Navigator.of(context, rootNavigator: true).pop();
-                                showCupertinoModalBottomSheet(
-                                  context: navigatorKey.currentContext ?? context,
-                                  builder: (context) {
-                                    return Material(
-                                      child: L2SendExternalModal(
-                                        sendViewModel: widget.sendViewModel,
-                                      ),
-                                    );
-                                  },
+                                final output = widget.sendViewModel.outputs.first;
+                                final uriFuture = _getDepositUri();
+                                // Shown above this sheet; SwapSendExternalModal pops
+                                // the root navigator on close, which closes this sheet.
+                                showMaterialModalBottomSheet(
+                                  context: context,
+                                  useRootNavigator: true,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (context) => FutureBuilder<PaymentURI>(
+                                    future: uriFuture,
+                                    builder: (context, snapshot) => SwapSendExternalModal(
+                                      title: S.of(context).bitcoin_lightning_deposit,
+                                      from: widget.sendViewModel.currency,
+                                      to: widget.sendViewModel.walletType == WalletType.litecoin
+                                          ? CryptoCurrency.ltcmweb
+                                          : CryptoCurrency.btcln,
+                                      address: output.address,
+                                      amount: output.cryptoAmount,
+                                      uri: snapshot.data,
+                                    ),
+                                  ),
                                 );
                               },
                               child: Padding(
@@ -308,6 +320,19 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
         )
       ],
     );
+  }
+
+  Future<PaymentURI> _getDepositUri() async {
+    final wallet = widget.sendViewModel.wallet;
+    if (wallet.type == WalletType.bitcoin) {
+      await bitcoin!.setAddressType(
+          wallet, bitcoin!.getOptionToType(bitcoin!.getBitcoinLightningReceivePageOption()));
+    } else if (wallet.type == WalletType.litecoin) {
+      await bitcoin!.setAddressType(
+          wallet, bitcoin!.getOptionToType(bitcoin!.getLitecoinMwebReceivePageOption()));
+    }
+    return wallet.walletAddresses
+        .getPaymentRequestUri(widget.sendViewModel.outputs.first.cryptoAmount);
   }
 
   Future<void> _handleChangeWallet(WalletInfo wallet) async {

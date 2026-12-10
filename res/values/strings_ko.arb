@@ -644,7 +644,6 @@
   "lightning_address_desc": "즉시, 낮은 수수료로 결제",
   "lightning_deposit_desc": "Lightning에 입금하면 이 지갑의 온체인 비트코인이 Lightning 계정으로 스왑됩니다.",
   "lightning_deposit_disclaimer": "새로운 라이트닝 잔액은 비트코인 거래가 완전히 컨펌될 때까지 사용할 수 없습니다.",
-  "lightning_external_disclaimer": "자금을 전송할 때까지 이 페이지를 닫지 마세요. 그렇지 않으면 입금이 진행되지 않습니다.",
   "lightning_memo_not_accepted": "수신자가 메모를 허용하지 않습니다.",
   "lightning_memo_too_long": "수신자는 최대 ${limit}자까지 메모를 허용합니다.",
   "lightning_mode": "라이트닝 모드",

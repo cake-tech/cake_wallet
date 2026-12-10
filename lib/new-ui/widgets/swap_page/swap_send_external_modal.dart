@@ -21,6 +21,7 @@ class SwapSendExternalModal extends StatefulWidget {
     required this.to,
     super.key,
     this.extraId,
+    this.title,
   });
 
   final CryptoCurrency from;
@@ -29,6 +30,9 @@ class SwapSendExternalModal extends StatefulWidget {
   final String amount;
   final PaymentURI? uri;
   final String? extraId;
+
+  /// Header text; defaults to "Swap".
+  final String? title;
 
   @override
   State<SwapSendExternalModal> createState() => _SwapSendExternalModalState();
@@ -63,7 +67,9 @@ class _SwapSendExternalModalState extends State<SwapSendExternalModal> {
                 testId: "swap_send_external_modal_top_bar",
                 title: "",
                 leadingWidget: SwapModalHeader(
-                    fromIconPath: widget.from.iconPath ?? "", toIconPath: widget.to.iconPath ?? ""),
+                    fromIconPath: widget.from.iconPath ?? "",
+                    toIconPath: widget.to.iconPath ?? "",
+                    title: widget.title),
                 trailingIcon: const Icon(Icons.close),
                 trailingSemanticLabel: S.of(context).close,
                 onTrailingPressed: Navigator.of(context).pop,
