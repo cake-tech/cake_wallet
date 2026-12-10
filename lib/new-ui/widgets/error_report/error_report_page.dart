@@ -10,6 +10,7 @@ import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/utils/log_files.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
@@ -139,12 +140,14 @@ class _ErrorReportPageState extends State<ErrorReportPage> {
                     S.of(context).send_report_support_description,
                     "assets/new-ui/error_report/support.svg",
                   ),
-                  _methodRow(
-                    ErrorReportMethod.email,
-                    S.of(context).email,
-                    S.of(context).send_report_email_description,
-                    "assets/new-ui/error_report/email.svg",
-                  ),
+                  if (defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS)
+                    _methodRow(
+                      ErrorReportMethod.email,
+                      S.of(context).email,
+                      S.of(context).send_report_email_description,
+                      "assets/new-ui/error_report/email.svg",
+                    ),
                   _methodRow(
                     ErrorReportMethod.save,
                     S.of(context).save_to_device,
