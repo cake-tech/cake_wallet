@@ -18,7 +18,7 @@ dependencies:
   zkool:
     git:
       url: https://github.com/cake-tech/zkool2.git
-      ref: dff952d3bf15a32de0d9ecedbe5a9c6d1733a3f6
+      ref: 69a83bb52637f6032739d7b55cdb53223cc66351
   sqflite_common_ffi: any
   ur:
     git:

@@ -330,7 +330,9 @@ abstract class ZcashWalletBase
         isSyncing = false;
         return true;
       }
-      await zkool_sync.cancelSync(c: c);
+      if (_activeIronwoodMigration == null) {
+        await zkool_sync.cancelSync(c: c);
+      }
       late final List<int> accountList;
       late final int lagHeight;
       await withSharedCoinLock(() async {
@@ -1225,14 +1227,14 @@ abstract class ZcashWalletBase
 
   static final ironwoodMigrateMutex = Mutex();
   static DateTime? _lastIronwoodMigrateAt;
-  static bool _ironwoodMigrationRunning = false;
 
-  /// Mean wait between migration cycles. One block, matching the balance-refresh
-  /// throttle that used to pace the old one-step API.
+  static zkool_migrate.NoteMigration? _activeIronwoodMigration;
+
   static const int _ironwoodMigrateMeanDelayMs = 75000;
 
   zkool_migrate.NoteMigration? _noteMigration;
   StreamSubscription<zkool_migrate.MigrationStatus>? _ironwoodMigrationSub;
+  Completer<void>? _ironwoodRunDone;
   Timer? _ironwoodHeightTimer;
   bool _stoppingIronwoodMigration = false;
 
@@ -1402,7 +1404,7 @@ abstract class ZcashWalletBase
   }
 
   Future<void> _$ironwoodMigrate() async {
-    if (_ironwoodMigrationRunning) {
+    if (_activeIronwoodMigration != null) {
       return;
     }
     final migratable = await runWithCoin(
@@ -1414,23 +1416,29 @@ abstract class ZcashWalletBase
         return _migratableOrchardTotal(coin, accountId);
       },
     );
-    if (migratable <= BigInt.zero) {
+    if (migratable <= BigInt.zero || _activeIronwoodMigration != null) {
       return;
     }
 
-    _ironwoodMigrationRunning = true;
-    _lastIronwoodMigrateAt = DateTime.now();
     final migration = zkool_migrate.NoteMigration();
+    _activeIronwoodMigration = migration;
+    _lastIronwoodMigrateAt = DateTime.now();
     _noteMigration = migration;
     try {
       _listenIronwoodMigration(migration);
     } catch (e) {
+      final done = _ironwoodRunDone;
+      if (done != null && !done.isCompleted) {
+        done.complete();
+      }
       await _stopIronwoodMigration();
       rethrow;
     }
   }
 
   void _listenIronwoodMigration(final zkool_migrate.NoteMigration migration) {
+    final done = Completer<void>();
+    _ironwoodRunDone = done;
     _ironwoodHeightTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       final current = _noteMigration;
       if (current != null) {
@@ -1467,12 +1475,12 @@ abstract class ZcashWalletBase
           onError: (final e) {
             printV("ironwood migration error: $e");
             _lastIronwoodMigrateAt = DateTime.now();
-            unawaited(_ironwoodMigrationSub?.cancel());
-            unawaited(_stopIronwoodMigration());
+            if (!done.isCompleted) done.complete();
+            unawaited(_stopIronwoodMigration(cancelRun: false));
           },
           onDone: () {
             _lastIronwoodMigrateAt = DateTime.now();
-            unawaited(_ironwoodMigrationSub?.cancel());
+            if (!done.isCompleted) done.complete();
             unawaited(_stopIronwoodMigration(cancelRun: false));
             unawaited(updateTransactions());
             unawaited(_refreshBalance(runAutoShield: false, runIronwoodMigrate: false));
@@ -1495,30 +1503,46 @@ abstract class ZcashWalletBase
   }
 
   Future<void> _stopIronwoodMigration({final bool cancelRun = true}) async {
-    if (_noteMigration == null && _ironwoodMigrationSub == null && _ironwoodHeightTimer == null) {
-      _ironwoodMigrationRunning = false;
+    final migration = _noteMigration;
+    final sub = _ironwoodMigrationSub;
+    final done = _ironwoodRunDone;
+    if (migration == null && sub == null && _ironwoodHeightTimer == null) {
       return;
     }
     if (_stoppingIronwoodMigration) {
+      if (done != null) await done.future;
       return;
     }
     _stoppingIronwoodMigration = true;
     _ironwoodHeightTimer?.cancel();
     _ironwoodHeightTimer = null;
-    final migration = _noteMigration;
     _noteMigration = null;
-    final sub = _ironwoodMigrationSub;
     _ironwoodMigrationSub = null;
-    if (cancelRun && migration != null) {
-      try {
-        await migration.cancel();
-      } catch (e) {
-        printV("ironwood migration cancel: $e");
+    _ironwoodRunDone = null;
+    try {
+      if (cancelRun && migration != null) {
+        try {
+          await migration.cancel();
+        } catch (e) {
+          printV("ironwood migration cancel: $e");
+        }
       }
+      if (done != null) {
+        await done.future;
+      }
+    } finally {
+      try {
+        await sub?.cancel();
+      } catch (e) {
+        printV("ironwood migration subscription: $e");
+      }
+      if ((done == null || done.isCompleted) &&
+          migration != null &&
+          identical(_activeIronwoodMigration, migration)) {
+        _activeIronwoodMigration = null;
+      }
+      _stoppingIronwoodMigration = false;
     }
-    await sub?.cancel();
-    _ironwoodMigrationRunning = false;
-    _stoppingIronwoodMigration = false;
   }
 
   Future<void> _updateIronwoodActive() async {
