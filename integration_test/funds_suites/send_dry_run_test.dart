@@ -37,6 +37,8 @@ void main() {
 
     for (final type in walletTypes) {
       tester.printToConsole("Send dry run starting for ${type.name}");
+      var pass = "open";
+      var provenFunded = false;
 
       try {
         final opened = await fundsFlows.openFundedWallet(type);
@@ -51,35 +53,47 @@ void main() {
 
         final ownAddress = appStore.wallet!.walletAddresses.address;
 
-        await homePageRobot.openSendSheet();
-        await sendRobot.isDisplayed();
+        Future<void> dryRun(String currentPass, Future<void> Function() setAmount) async {
+          pass = currentPass;
+          await homePageRobot.openSendSheet();
+          await sendRobot.isDisplayed();
 
-        await sendRobot.enterAddress(ownAddress);
-        await sendRobot.enterAmount(TestConfig.fundsSendAmountFor(type));
-        await sendRobot.tapSendButtonWhenReady();
+          await sendRobot.enterAddress(ownAddress);
+          await setAmount();
+          await sendRobot.tapSendButtonWhenReady();
 
-        await authFlows.authenticateWithPin(required: false);
+          await authFlows.authenticateWithPin(required: false);
 
-        await sendRobot.confirmTransactionBuilt();
+          await sendRobot.confirmTransactionBuilt();
 
-        await sendRobot.confirmSendButtonReplacesSwiper();
+          if (currentPass == "all") {
+            sendRobot.confirmSendAllAmountValid();
+          }
 
-        tester.printToConsole("${type.name} built a transaction, leaving it unsent");
-        FundsOutcome.ok(tester, type.name, "built and signed, not broadcast");
+          await sendRobot.confirmSendButtonReplacesSwiper();
 
-        expect(
-          await fundsFlows.returnToHome(),
-          true,
-          reason: "${type.name} finished but the send flow would not close",
-        );
-      } catch (e) {
-        if (FundsOutcome.needsFurtherReview(e.toString())) {
-          failures.add("${type.name}: $e");
-        } else {
-          tester.printToConsole("${type.name} needs attention rather than a fix: $e");
+          expect(
+            await fundsFlows.returnToHome(),
+            true,
+            reason: "${type.name} ($currentPass) finished but the send flow would not close",
+          );
         }
 
-        FundsOutcome.failed(tester, type.name, e.toString());
+        await dryRun("fixed", () => sendRobot.enterAmount(TestConfig.fundsSendAmountFor(type)));
+        provenFunded = true;
+        await dryRun("all", sendRobot.tapAllButton);
+
+        tester.printToConsole("${type.name} built fixed and all transactions, leaving them unsent");
+        FundsOutcome.ok(tester, type.name, "built fixed and all, not broadcast");
+      } catch (e) {
+        final detail = "$pass: $e";
+        if (FundsOutcome.needsFurtherReview(detail, provenFunded: provenFunded)) {
+          failures.add("${type.name} ($pass): $e");
+        } else {
+          tester.printToConsole("${type.name} ($pass) needs attention rather than a fix: $e");
+        }
+
+        FundsOutcome.failed(tester, type.name, detail, provenFunded: provenFunded);
 
         if (!await fundsFlows.returnToHome()) {
           // The app is hanging or found itself somewhere we don't know,
@@ -92,7 +106,7 @@ void main() {
             );
           }
 
-          if (FundsOutcome.needsFurtherReview(e.toString())) {
+          if (FundsOutcome.needsFurtherReview(e.toString(), provenFunded: provenFunded)) {
             failures.add("${type.name}: could not get back to the home page, "
                 "the chains after this one never ran");
           }
