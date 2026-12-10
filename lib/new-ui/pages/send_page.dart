@@ -648,6 +648,15 @@ class _NewSendPageState extends State<NewSendPage> {
                                                   testId: "send_page_coin_control_row_key",
                                                   label: S.of(context).coin_control,
                                                   onTap: () async {
+                                                    final page = getIt.get<NewCoinControlPage>(
+                                                      param1: CoinControlPageArgs(
+                                                        canEdit: true,
+                                                        coinTypeToSpendFrom: widget
+                                                            .sendViewModel.coinTypeToSpendFrom,
+                                                        initialSelection: widget
+                                                            .sendViewModel.coinSelection,
+                                                      ),
+                                                    );
                                                     final selection =
                                                         await showCupertinoModalBottomSheet<
                                                             CoinSelection?>(
@@ -655,16 +664,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                                       useRootNavigator: true,
                                                       isDismissible: false,
                                                       context: context,
-                                                      builder: (_) =>
-                                                          getIt.get<NewCoinControlPage>(
-                                                        param1: CoinControlPageArgs(
-                                                          canEdit: true,
-                                                          coinTypeToSpendFrom: widget
-                                                              .sendViewModel.coinTypeToSpendFrom,
-                                                          initialSelection: widget
-                                                              .sendViewModel.coinSelection,
-                                                        ),
-                                                      ),
+                                                      builder: (_) =>page
                                                     );
 
                                                     if (selection != null) {

@@ -111,22 +111,23 @@ class SwapOptionsPage extends StatelessWidget {
                             keyValue: "coin control",
                             label: "Coin Control",
                             onTap: () async {
+                              final page = getIt.get<NewCoinControlPage>(
+                                param1: CoinControlPageArgs(
+                                  canEdit: true,
+                                  coinTypeToSpendFrom: UnspentCoinType.nonMweb,
+                                  initialSelection: state is SwapInputState
+                                      ? state.coinSelection
+                                      : null,
+                                ),
+                              );
                               final selection =
                                   await showCupertinoModalBottomSheet<CoinSelection?>(
                                       enableDrag: false,
                                       useRootNavigator: true,
                                       isDismissible: false,
                                       context: context,
-                                      builder: (_) => getIt.get<NewCoinControlPage>(
-                                            param1: CoinControlPageArgs(
-                                              canEdit: true,
-                                              coinTypeToSpendFrom: UnspentCoinType.nonMweb,
-                                              initialSelection: state is SwapInputState
-                                                  ? state.coinSelection
-                                                  : null,
-                                            ),
-                                          ));
-
+                                      builder: (_) => page
+                                  );
                               if (selection != null) {
                                 bloc.add(CoinSelectionChanged(selection));
                               }
