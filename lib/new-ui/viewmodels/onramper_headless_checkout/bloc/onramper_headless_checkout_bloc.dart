@@ -5,7 +5,6 @@ import "package:bloc_concurrency/bloc_concurrency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/services/onramper_headless_checkout/onramper_checkout_gateway.dart";
 import "package:cake_wallet/new-ui/services/onramper_headless_checkout/onramper_headless_client_service.dart";
-import "package:cake_wallet/new-ui/services/onramper_headless_checkout/simulated_onramper_checkout_gateway.dart";
 import "package:cake_wallet/new-ui/viewmodels/onramper_headless_checkout/onramper_headless_checkout_args.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:meta/meta.dart";
@@ -25,7 +24,6 @@ class OnramperHeadlessCheckoutBloc
     on<_Init>(_init, transformer: droppable());
     on<CheckoutEventReceived>(_onCheckoutEventReceived, transformer: sequential());
     on<CheckoutRetryRequested>(_onCheckoutRetryRequested, transformer: droppable());
-    on<SimulatedCheckoutRequested>(_onSimulatedCheckoutRequested, transformer: droppable());
 
     add(const _Init());
   }
@@ -37,8 +35,6 @@ class OnramperHeadlessCheckoutBloc
   StreamSubscription<CheckoutEvent>? _checkoutEventSubscription;
   int _preparationCount = 0;
 
-  bool get isSimulatedCheckout => _clientService.isSimulated;
-
   Future<void> _init(_Init event, Emitter<OnramperHeadlessCheckoutState> emit) =>
       _prepareCheckout(emit);
 
@@ -46,19 +42,6 @@ class OnramperHeadlessCheckoutBloc
     CheckoutRetryRequested event,
     Emitter<OnramperHeadlessCheckoutState> emit,
   ) => _prepareCheckout(emit);
-
-  Future<void> _onSimulatedCheckoutRequested(
-    SimulatedCheckoutRequested event,
-    Emitter<OnramperHeadlessCheckoutState> emit,
-  ) async {
-    final gateway = _gateway;
-
-    if (gateway is! SimulatedOnramperCheckoutGateway) {
-      throw StateError("Simulated checkout requested while the real SDK is in use");
-    }
-
-    await gateway.runCheckout(event.outcome);
-  }
 
   Future<void> _onCheckoutEventReceived(
     CheckoutEventReceived event,
@@ -100,6 +83,9 @@ class OnramperHeadlessCheckoutBloc
       );
 
       final requirements = await gateway.prepareCheckout(args);
+      if (preparation != _preparationCount) {
+        return;
+      }
 
       final unmetAmountLimit = requirements.requirements
           .map((requirement) => requirement.amountLimit)
@@ -109,6 +95,9 @@ class OnramperHeadlessCheckoutBloc
 
       if (unmetAmountLimit != null) {
         await gateway.cancelPreparedCheckout(requirements.buttonHandle);
+        if (preparation != _preparationCount) {
+          return;
+        }
 
         emit(
           _amountOutOfRangeFailure(
@@ -122,7 +111,7 @@ class OnramperHeadlessCheckoutBloc
 
       emit(OnramperHeadlessCheckoutReady(requirements));
     } on OnramperError catch (e) {
-      if (e.kind == OnramperErrorKind.intentInvalidated && preparation != _preparationCount) {
+      if (preparation != _preparationCount) {
         return;
       }
 
@@ -142,6 +131,9 @@ class OnramperHeadlessCheckoutBloc
         ),
       );
     } on Exception catch (e) {
+      if (preparation != _preparationCount) {
+        return;
+      }
       printV("Onramper checkout preparation failed: $e");
 
       emit(
