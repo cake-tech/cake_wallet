@@ -101,6 +101,7 @@ void main() {
     when(() => viewModel.selectedCurrencyDecimals).thenReturn(8);
     when(() => viewModel.useSatoshi).thenReturn(false);
     when(() => viewModel.selectedCurrencySymbol).thenReturn("BTC");
+    when(() => viewModel.isLightning).thenReturn(false);
     await tester.pumpWidget(
       wrap(ReceiveAmountModal(walletAddressListViewModel: viewModel, onSubmitted: (_) {})),
     );
@@ -197,6 +198,7 @@ void main() {
     when(() => balance.showCombinedBalance).thenReturn(false);
     when(() => dashboard.mwebEnabled).thenReturn(false);
     when(() => dashboard.hasMweb).thenReturn(false);
+    when(() => dashboard.hasBalance).thenReturn(true);
     when(() => dashboard.isEnabledTradeAction).thenReturn(false);
     when(() => dashboard.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.fiatCurrency).thenReturn(FiatCurrency.usd);

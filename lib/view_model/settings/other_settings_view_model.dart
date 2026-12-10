@@ -1,25 +1,26 @@
-import 'dart:io';
+import "dart:io";
 
-import 'package:cake_wallet/bitcoin/bitcoin.dart';
-import 'package:cake_wallet/entities/auto_generate_subaddress_status.dart';
-import 'package:cake_wallet/entities/priority_for_wallet_type.dart';
-import 'package:cake_wallet/store/settings_store.dart';
+import "package:cake_wallet/bitcoin/bitcoin.dart";
+import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
+import "package:cake_wallet/entities/priority_for_wallet_type.dart";
+import "package:cake_wallet/store/settings_store.dart";
 import 'package:cake_wallet/utils/network_image_cache.dart';
 import 'package:cake_wallet/utils/package_info.dart';
-import 'package:cake_wallet/view_model/send/send_view_model.dart';
-import 'package:collection/collection.dart';
-import 'package:cw_core/balance.dart';
+import "package:cake_wallet/view_model/hardware_wallet/trezor_connect_view_model.dart";
+import "package:cake_wallet/view_model/send/send_view_model.dart";
+import "package:collection/collection.dart";
+import "package:cw_core/balance.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
-import 'package:cw_core/pathForWallet.dart';
-import 'package:cw_core/transaction_history.dart';
-import 'package:cw_core/transaction_info.dart';
-import 'package:cw_core/transaction_priority.dart';
-import 'package:cw_core/wallet_base.dart';
-import 'package:cw_core/wallet_info.dart';
-import 'package:cw_core/wallet_type.dart';
-import 'package:mobx/mobx.dart';
+import "package:cw_core/pathForWallet.dart";
+import "package:cw_core/transaction_history.dart";
+import "package:cw_core/transaction_info.dart";
+import "package:cw_core/transaction_priority.dart";
+import "package:cw_core/wallet_base.dart";
+import "package:cw_core/wallet_info.dart";
+import "package:cw_core/wallet_type.dart";
+import "package:mobx/mobx.dart";
 
-part 'other_settings_view_model.g.dart';
+part "other_settings_view_model.g.dart";
 
 class OtherSettingsViewModel = OtherSettingsViewModelBase with _$OtherSettingsViewModel;
 
@@ -57,7 +58,7 @@ abstract class OtherSettingsViewModelBase with Store {
     final priority = _settingsStore.getPriority(walletType, chainId: chainId);
 
     if (priority == null) {
-      throw BadWalletTypeException('Unexpected type ${walletType.toString()}', walletType);
+      throw BadWalletTypeException("Unexpected type ${walletType.toString()}", walletType);
     }
 
     return priority;
@@ -81,7 +82,7 @@ abstract class OtherSettingsViewModelBase with Store {
         WalletType.litecoin,
         WalletType.bitcoinCash,
         WalletType.dogecoin,
-        WalletType.decred
+        WalletType.decred,
       ].contains(_wallet.type);
 
   @computed
@@ -204,22 +205,27 @@ abstract class OtherSettingsViewModelBase with Store {
 
   bool get hasPayjoin => _wallet.hasPayjoinSupport;
 
+  bool get isTrezorWallet => _wallet.hardwareWalletType == HardwareWalletType.trezor;
+
   bool get hasLightning => _wallet.hasLightningSupport;
 
   Future<File?> getLightningLog() async {
     final path = await pathForWalletDir(name: _wallet.name, type: walletType);
     final logFile = File("$path/lightning.log");
 
-    if (await logFile.exists()) return logFile;
-    return null;
+    return logFile.existsSync() ? logFile : null;
   }
 
   Future<File?> getPayjoinLog() async {
     final path = await pathForWalletDir(name: _wallet.name, type: walletType);
     final logFile = File("$path/payjoin.log");
 
-    if (await logFile.exists()) return logFile;
-    return null;
+    return logFile.existsSync() ? logFile : null;
+  }
+
+  Future<File?> getTrezorLog() async {
+    final logFile = File(await TrezorConnectViewModelBase.logFile);
+    return logFile.existsSync() ? logFile : null;
   }
 
   String _formatByteSize(int bytes) {

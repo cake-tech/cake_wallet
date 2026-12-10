@@ -70,12 +70,14 @@ jobs:
           if [ -n "$INPUT_SHA" ]; then
             [[ "$INPUT_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] || { echo "invalid commit SHA" > reason; exit 1; }
             SHA=$(gh api "repos/$R/commits/$INPUT_SHA" --jq .sha) || { echo "commit $INPUT_SHA not found in $R" > reason; exit 1; }
+            [ "$(gh api "repos/$R/commits/$SHA/branches-where-head" --jq length)" -gt 0 ] || { echo "refusing commit ${SHA:0:9}: not the head of a branch in $R" > reason; exit 1; }
           fi
           sim_art() {
             gh api "repos/$R/actions/runs/$1/artifacts" --jq '[.artifacts[] | select(.expired == false) | .name | select(. == "e2e-ios-app" or . == "e2e-funded-ios-app")][0] // empty'
           }
           HAS_APP=false
           if [ -n "$RUN_ID" ]; then
+            [ "$(gh api "repos/$R/actions/runs/$RUN_ID" --jq '.head_repository.full_name // empty')" = "$R" ] || { echo "refusing build run $RUN_ID: not built from a branch of $R" > reason; exit 1; }
             ART=$(sim_art "$RUN_ID")
             [ -n "$ART" ] || { echo "build run $RUN_ID has no iOS simulator app artifact" > reason; exit 1; }
             rm -rf app-dl
@@ -118,7 +120,7 @@ jobs:
 
       - name: Hand the prebuilt simulator app to the suite job
         if: steps.resolve.outputs.has_app == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-funded-ios-app
           path: app-pkg/Runner.app.tgz
@@ -145,7 +147,7 @@ jobs:
       built: ${{ steps.pack.outputs.built }}
     steps:
       - name: Checkout the app
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
@@ -168,6 +170,19 @@ jobs:
           GIT_CONFIG_VALUE_0: ci@example.invalid
           GIT_CONFIG_KEY_1: user.name
           GIT_CONFIG_VALUE_1: CI
+          POLYGON_SCAN_API_KEY: ${{ secrets.POLYGON_SCAN_API_KEY }}
+          ETHER_SCAN_API_KEY: ${{ secrets.ETHER_SCAN_API_KEY }}
+          MORALIS_API_KEY: ${{ secrets.MORALIS_API_KEY }}
+          EVM_NOWNODES_API_KEY: ${{ secrets.EVM_NOWNODES_API_KEY }}
+          BLINK_API_KEY: ${{ secrets.BLINK_API_KEY }}
+          ALCHEMY_API_KEY: ${{ secrets.ALCHEMY_API_KEY }}
+          ANKR_API_KEY: ${{ secrets.ANKR_API_KEY }}
+          CHAIN_STACK_API_KEY: ${{ secrets.CHAIN_STACK_API_KEY }}
+          NANO2_API_KEY: ${{ secrets.NANO2_API_KEY }}
+          NANO_NOW_NODES_API_KEY: ${{ secrets.NANO_NOW_NODES_API_KEY }}
+          TRON_GRID_API_KEY: ${{ secrets.TRON_GRID_API_KEY }}
+          TRON_NOW_NODES_API_KEY: ${{ secrets.TRON_NOW_NODES_API_KEY }}
+          BREEZ_API_KEY: ${{ secrets.BREEZ_API_KEY }}
         run: bash scripts/ci/ios_sim_build.sh "$GITHUB_WORKSPACE"
 
       - name: Pack the app
@@ -177,7 +192,7 @@ jobs:
           echo "built=true" >> "$GITHUB_OUTPUT"
 
       - name: Hand the simulator app to the suite job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-funded-ios-app
           path: ${{ runner.temp }}/Runner.app.tgz
@@ -244,7 +259,7 @@ jobs:
           }
 
       - name: Checkout the QA project
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: cake-tech/cake-qa
           ref: ${{ inputs.qa_ref || 'main' }}
@@ -253,7 +268,8 @@ jobs:
           persist-credentials: false
 
       - name: Node
-        uses: actions/setup-node@v4
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "26"
 
@@ -262,7 +278,7 @@ jobs:
         run: npm ci
 
       - name: Download the simulator app
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: e2e-funded-ios-app
           path: ${{ runner.temp }}
@@ -272,6 +288,13 @@ jobs:
           mkdir -p app
           tar -C app -xzf "$RUNNER_TEMP/Runner.app.tgz"
           test -d app/Runner.app
+          SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' app/Runner.app/Info.plist 2>/dev/null || true)
+          BLD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' app/Runner.app/Info.plist 2>/dev/null || true)
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' app/Runner.app/Info.plist 2>/dev/null || true)
+          BUILD_VERSION=""
+          if [ -n "$SHORT" ]; then BUILD_VERSION="v${SHORT}${BLD:+ (build ${BLD})}"; fi
+          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+          echo "CW_PACKAGE=$BUNDLE_ID" >> "$GITHUB_ENV"
 
       - name: Simulator runtime
         run: |
@@ -296,6 +319,7 @@ jobs:
           pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
           print(rt['identifier'], pick['identifier'])")
           echo "runtime=$RUNTIME device=$DEVICE_TYPE"
+          echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
           UDID=$(xcrun simctl create qa-funded-ios "$DEVICE_TYPE" "$RUNTIME")
           echo "$UDID" > "$RUNNER_TEMP/sim-udid.txt"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
@@ -303,7 +327,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" app/Runner.app
 
-      - name: Run the funded tests
+      - name: Run funded tests
         working-directory: cake-qa
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
@@ -343,12 +367,35 @@ jobs:
             node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
           fi
 
+      - name: Extract PR summary
+        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        env:
+          PLATFORM: ios
+          LANE: funded
+          SHARD: 1/1
+          RUNNER_LABEL: cake-ios-qa
+          BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha }}
+          PR_NUMBER: ${{ inputs.pr }}
+          RUN_ID: ${{ github.run_id }}
+          TRACE_ARTIFACT: e2e-funded-ios-trace
+          WORKFLOW_FILE: e2e_funded_ios.yml
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [ -d cake-qa ] || exit 0
+          node cake-qa/tools/qa/format-pr-comment.mjs extract \
+            --e2e-dir cake-qa/.e2e \
+            --out cake-qa/.e2e/pr-summary.json
+
       - name: Upload results
         if: always() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-funded-ios-results
-          path: cake-qa/.e2e/summary.md
+          path: |
+            cake-qa/.e2e/summary.md
+            cake-qa/.e2e/pr-summary.json
           include-hidden-files: true
           if-no-files-found: warn
 
@@ -378,65 +425,93 @@ jobs:
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-funded-ios-trace
           path: ${{ runner.temp }}/e2e-funded-ios-trace.tgz.gpg
           if-no-files-found: ignore
 
-      - name: PR comment with the result and each failure's reason
+      - name: Fetch run jobs and PR changed files
         if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' }}
-        uses: actions/github-script@v7
-        env:
-          RUN_ID: ${{ needs.resolve.outputs.run_id }}
-          HEAD_SHA: ${{ needs.resolve.outputs.sha }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const { pathToFileURL } = require('url');
-            const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
-            const hasResults = fs.existsSync('cake-qa/.e2e/junit.xml') || fs.existsSync('cake-qa/.e2e/summary.md');
-            const redactPath = path.join(process.env.GITHUB_WORKSPACE || process.cwd(), 'cake-qa', 'tools', 'qa', 'redact.mjs');
-            const { redact } = hasResults
-              ? await import(pathToFileURL(redactPath).href)
-              : { redact: (s) => s };
-            const decodeChar = (m, n) => (n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m);
-            const plain = (s) => s
-              .replace(/&#[xX]([0-9a-fA-F]+);/g, (m, h) => decodeChar(m, parseInt(h, 16)))
-              .replace(/&#([0-9]+);/g, (m, d) => decodeChar(m, parseInt(d, 10)))
-              .replace(/&quot;/g, '"')
-              .replace(/&apos;/g, "'")
-              .replace(/&lt;/g, '<')
-              .replace(/&gt;/g, '>')
-              .replace(/&amp;/g, '&');
-            const kind = (m) =>
-              /MODEL_PROVIDER|model provider|Service Unavailable/i.test(m) ? 'model provider unavailable, not the app'
-              : /insufficient|not enough|balance is above 0/i.test(m) ? 'wallet not synced or underfunded'
-              : /TIMEOUT|timed out/i.test(m) ? 'timed out'
-              : /shadow check\(s\) failed/.test(m) ? 'checks failed'
-              : 'error';
-            const failures = [...read('cake-qa/.e2e/junit.xml').matchAll(/<testcase\b[^>]*\bname="([^"]*)"[^>]*>\s*<(?:failure|error)\b([^>]*)>/g)]
-              .map(([, name, attrs]) => [
-                redact(plain(name)),
-                redact(plain(attrs.match(/\bmessage="([^"]*)"/)?.[1] ?? '')),
-                redact(plain(attrs)),
-              ])
-              .map(([name, message, attrs]) => `- **${name}** (${kind(attrs)})\n  \`\`\`\n  ${message.slice(0, 600).replace(/\n/g, '\n  ')}\n  \`\`\``);
-            const counts = redact(read('cake-qa/.e2e/summary.md')).split('\n').slice(0, 2).join('\n') || '_the run produced no summary; the job log has the reason_';
-            const sha = (process.env.HEAD_SHA || '').slice(0, 9);
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const body = [
-              process.env.MARKER,
-              `#### QA e2e funded (iOS, ${process.env.SPEND === 'true' ? 'self-sends broadcast' : 'dry run, nothing broadcast'}${sha ? ` · \`${sha}\`` : ''})`,
-              counts,
-              failures.length ? `Failed:\n${failures.join('\n')}` : '',
-              `[Run](${run}) against build run ${process.env.RUN_ID}. Re-dispatch the workflow to re-run.`,
-            ].filter(Boolean).join('\n\n');
+            const { owner, repo } = context.repo;
+            let jobs = [];
+            try {
+              const all = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                owner,
+                repo,
+                run_id: context.runId,
+                per_page: 100,
+              });
+              jobs = all.map((j) => ({
+                name: j.name,
+                html_url: j.html_url,
+                conclusion: j.conclusion,
+                started_at: j.started_at,
+                completed_at: j.completed_at,
+                steps: (j.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
+              }));
+            } catch {}
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'jobs.json'), JSON.stringify(jobs));
+            let changed = [];
+            const prNum = Number(process.env.PR);
+            if (Number.isInteger(prNum) && prNum > 0) {
+              try {
+                const files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner,
+                  repo,
+                  pull_number: prNum,
+                  per_page: 100,
+                });
+                changed = files.map((f) => f.filename).filter(Boolean);
+              } catch {}
+            }
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'changed-files.json'), JSON.stringify(changed));
+
+      - name: Render expressive PR comment
+        id: render_comment
+        if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' }}
+        env:
+          PLATFORM: ios
+          LANE: funded
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          HEAD_SHA: ${{ needs.resolve.outputs.sha }}
+          RUNNER_LABEL: cake-ios-qa
+          TRACE_ARTIFACT: e2e-funded-ios-trace
+        run: |
+          set -euo pipefail
+          if [ -f cake-qa/tools/qa/format-pr-comment.mjs ] && [ -f cake-qa/.e2e/pr-summary.json ]; then
+            node cake-qa/tools/qa/format-pr-comment.mjs render \
+              cake-qa/.e2e/pr-summary.json \
+              --jobs-json "$RUNNER_TEMP/jobs.json" \
+              --changed-files "$RUNNER_TEMP/changed-files.json" \
+              --out "$RUNNER_TEMP/comment.md"
+          else
+            printf '%s\n\n#### QA e2e funded (iOS · `%s`) — run ended before QA summary extraction\n\nSee [run](%s/%s/actions/runs/%s).\n' \
+              "$MARKER" "${HEAD_SHA:0:9}" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/comment.md"
+          fi
+
+      - name: Post or update PR comment
+        if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' && steps.render_comment.outcome == 'success' }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const body = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'comment.md'), 'utf8').trim();
             const { owner, repo } = context.repo;
             const issue_number = Number(process.env.PR);
+            if (!Number.isInteger(issue_number) || issue_number <= 0) return;
+            const markerMatch = body.match(/^<!--\s*[A-Za-z0-9._-]+\s*-->/);
+            const marker = markerMatch ? markerMatch[0] : process.env.MARKER;
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find((c) => c.body && c.body.includes(process.env.MARKER));
+            const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
             if (prev) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
             } else {

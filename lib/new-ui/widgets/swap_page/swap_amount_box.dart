@@ -79,6 +79,12 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
 
       final amount = widget.isReceiverCard ? state.payoutAmount : state.depositAmount;
       final hasSwapAll = state is SwapInputState && state.hasSwapAll && !widget.bloc.spendingBalance.isZero;
+      final isDepositSwapAll = !widget.isReceiverCard && state.isSwapAll;
+      final swapAllLabel = Text(
+        S.of(context).all,
+        softWrap: false,
+        style: const TextStyle(fontSize: 28),
+      );
       final Currency inputCurrency = _fiatInputMode ? widget.bloc.fiat : amount.currency;
       return Column(
         spacing: 12,
@@ -164,24 +170,28 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                           enabledBorder: InputBorder.none,
                                         ),
                                       )),
+                                      if (isDepositSwapAll)
+                                        Visibility(
+                                          visible: false,
+                                          maintainSize: true,
+                                          maintainAnimation: true,
+                                          maintainState: true,
+                                          child: swapAllLabel,
+                                        ),
                                       Positioned.fill(
                                         child: IgnorePointer(
                                           child: AnimatedOpacity(
                                             duration: const Duration(milliseconds: 150),
-                                            opacity: widget.isReceiverCard || !state.isSwapAll || amountFocusNode.hasFocus
-                                                ? 0
-                                                : 1,
+                                            opacity: isDepositSwapAll && !amountFocusNode.hasFocus
+                                                ? 1
+                                                : 0,
                                             child: ExcludeSemantics(
                                               child: ColoredBox(
                                                 color: Theme.of(context).colorScheme.surfaceContainer,
-                                                child: Align(
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
                                                   alignment: Alignment.centerLeft,
-                                                  child: Text(
-                                                    S.of(context).all,
-                                                    style: const TextStyle(
-                                                      fontSize: 28,
-                                                    ),
-                                                  ),
+                                                  child: swapAllLabel,
                                                 ),
                                               ),
                                             ),
