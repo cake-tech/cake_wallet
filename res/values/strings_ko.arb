@@ -515,6 +515,7 @@
   "expiresOn": "만료일",
   "expiry_and_validity": "만료 및 유효 기간",
   "export_all_logs": "모두 내보내기",
+  "export_everything": "전체 내보내기",
   "export_backup": "백업 내보내기",
   "export_csv": "CSV 내보내기",
   "export_lightning_logs": "Lightning 로그 내보내기",

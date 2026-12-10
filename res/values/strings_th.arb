@@ -515,6 +515,7 @@
   "expiresOn": "หมดอายุวันที่",
   "expiry_and_validity": "วันหมดอายุและระยะเวลาที่มีผล",
   "export_all_logs": "ส่งออกทั้งหมด",
+  "export_everything": "ส่งออกทุกอย่าง",
   "export_backup": "ส่งออกข้อมูลสำรอง",
   "export_csv": "ส่งออก CSV",
   "export_lightning_logs": "ส่งออกล็อก Lightning",

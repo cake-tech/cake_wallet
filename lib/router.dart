@@ -605,6 +605,10 @@ Route<dynamic> createRoute(RouteSettings settings) {
       return handleRouteWithPlatformAwareness(
           (context) => LogSessionPage(settings.arguments as Directory));
 
+    case Routes.logExportPage:
+      return handleRouteWithPlatformAwareness(
+          (context) => LogExportPage(settings.arguments as LogExportArguments));
+
     case Routes.newNode:
       final args = settings.arguments as Map<String, dynamic>?;
       final page = getIt.get<NodeCreateOrEditPage>(

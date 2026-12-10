@@ -510,6 +510,7 @@
   "expiresOn": "Expira em",
   "expiry_and_validity": "Expiração e Validade",
   "export_all_logs": "Exportar tudo",
+  "export_everything": "Exportar tudo",
   "export_backup": "Exportar backup",
   "export_csv": "Exportar CSV",
   "export_lightning_logs": "Exportar logs do Lightning",

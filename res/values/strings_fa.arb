@@ -515,6 +515,7 @@
   "expiresOn": "انقضا در",
   "expiry_and_validity": "انقضا و اعتبار",
   "export_all_logs": "همه را صادر کنید",
+  "export_everything": "صادر کردن همه چیز",
   "export_backup": "صدور نسخه پشتیبان",
   "export_csv": "صدور CSV",
   "export_lightning_logs": "خروجی گرفتن از گزارش‌های لایتنینگ",

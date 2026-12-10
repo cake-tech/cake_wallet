@@ -548,6 +548,7 @@
   "expiresOn": "कालबाह्य होण्याची तारीख",
   "expiry_and_validity": "कालबाह्यता आणि वैधता",
   "export_all_logs": "सर्व निर्यात करा",
+  "export_everything": "सर्व काही निर्यात करा",
   "export_backup": "बॅकअप निर्यात करा",
   "export_csv": "सीएसव्ही निर्यात करा",
   "export_lightning_logs": "लाइटनिंग लॉग निर्यात करा",

@@ -515,6 +515,7 @@
   "expiresOn": "Istječe",
   "expiry_and_validity": "Istek i valjanost",
   "export_all_logs": "Izvezi sve",
+  "export_everything": "Izvezi sve",
   "export_backup": "Izvezi sigurnosnu kopiju",
   "export_csv": "Izvezi CSV",
   "export_lightning_logs": "Izvezi Lightning zapise",

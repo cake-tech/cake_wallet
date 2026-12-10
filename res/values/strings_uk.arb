@@ -515,6 +515,7 @@
   "expiresOn": "Дійсний до",
   "expiry_and_validity": "Термін дії та чинність",
   "export_all_logs": "Експортувати все",
+  "export_everything": "Експортувати все",
   "export_backup": "Експортувати резервну копію",
   "export_csv": "Export CSV",
   "export_lightning_logs": "Експортувати логи Lightning",

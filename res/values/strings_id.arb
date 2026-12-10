@@ -515,6 +515,7 @@
   "expiresOn": "Kedaluwarsa pada",
   "expiry_and_validity": "Kedaluwarsa dan Validitas",
   "export_all_logs": "Ekspor semua",
+  "export_everything": "Ekspor semuanya",
   "export_backup": "Ekspor cadangan",
   "export_csv": "Ekspor CSV",
   "export_lightning_logs": "Ekspor log Lightning",

@@ -548,6 +548,7 @@
   "expiresOn": "గడువు ముగిసే తేదీ",
   "expiry_and_validity": "గడువు మరియు చెల్లుబాటు",
   "export_all_logs": "అన్నింటినీ ఎగుమతి చేయండి",
+  "export_everything": "ప్రతిదీ ఎగుమతి చేయండి",
   "export_backup": "బ్యాకప్ ఎగుమతి చేయండి",
   "export_csv": "సీఎస్వీ ఎగుమతి చేయండి",
   "export_lightning_logs": "లైట్నింగ్ లాగ్లను ఎగుమతి చేయండి",

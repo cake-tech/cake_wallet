@@ -515,6 +515,7 @@
   "expiresOn": "میعاد ختم ہونے کی تاریخ",
   "expiry_and_validity": "میعادِ ختم اور درستگی",
   "export_all_logs": "تمام برآمد کریں۔",
+  "export_everything": "سب کچھ برآمد کریں",
   "export_backup": "بیک اپ ایکسپورٹ کریں",
   "export_csv": "CSV ایکسپورٹ کریں",
   "export_lightning_logs": "لائٹننگ لاگز برآمد کریں",

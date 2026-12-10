@@ -552,6 +552,7 @@
   "expiresOn": "इस दिन समाप्त होता है",
   "expiry_and_validity": "समाप्ति और वैधता",
   "export_all_logs": "सभी निर्यात करें",
+  "export_everything": "सब कुछ निर्यात करें",
   "export_backup": "बैकअप निर्यात करें",
   "export_csv": "CSV निर्यात करें",
   "export_lightning_logs": "लाइटनिंग लॉग्स निर्यात करें",

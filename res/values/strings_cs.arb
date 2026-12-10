@@ -515,6 +515,7 @@
   "expiresOn": "Vyprší dne",
   "expiry_and_validity": "Vypršení platnosti",
   "export_all_logs": "Exportovat vše",
+  "export_everything": "Exportovat všechno",
   "export_backup": "Exportovat zálohu",
   "export_csv": "Export CSV",
   "export_lightning_logs": "Exportovat protokoly Lightning",

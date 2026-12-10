@@ -515,6 +515,7 @@
   "expiresOn": "Verloopt op",
   "expiry_and_validity": "Vervaldatum en geldigheid",
   "export_all_logs": "Alles exporteren",
+  "export_everything": "Alles exporteren",
   "export_backup": "Back-up exporteren",
   "export_csv": "Export CSV",
   "export_lightning_logs": "Lightning-logboeken exporteren",

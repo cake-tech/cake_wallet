@@ -516,6 +516,7 @@
   "expiresOn": "Hết hạn vào",
   "expiry_and_validity": "Thời hạn và hiệu lực",
   "export_all_logs": "Xuất tất cả",
+  "export_everything": "Xuất mọi thứ",
   "export_backup": "Xuất bản sao lưu",
   "export_csv": "Xuất CSV",
   "export_lightning_logs": "Xuất nhật ký Lightning",

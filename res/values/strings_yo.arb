@@ -516,6 +516,7 @@
   "expiresOn": "Yóò parí ní",
   "expiry_and_validity": "Ọjọ́ ìparí àti ìmúlò",
   "export_all_logs": "Gbejade gbogbo",
+  "export_everything": "Gbe ohun gbogbo jade",
   "export_backup": "Gbé ẹ̀dà àfipamọ́ jáde",
   "export_csv": "Gbé CSV jáde",
   "export_lightning_logs": "Gbe àwọn àkọọlẹ Lightning jáde",

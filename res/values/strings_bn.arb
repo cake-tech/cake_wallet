@@ -548,6 +548,7 @@
   "expiresOn": "মেয়াদ শেষের তারিখ",
   "expiry_and_validity": "মেয়াদ ও বৈধতা",
   "export_all_logs": "সব রপ্তানি করুন",
+  "export_everything": "সবকিছু রপ্তানি করুন",
   "export_backup": "ব্যাকআপ রপ্তানি করুন",
   "export_csv": "সিএসভি রপ্তানি করুন",
   "export_lightning_logs": "লাইটনিং লগ রপ্তানি করুন",

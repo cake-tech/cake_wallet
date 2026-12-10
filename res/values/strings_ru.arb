@@ -515,6 +515,7 @@
   "expiresOn": "Истекает",
   "expiry_and_validity": "Срок действия и действительность",
   "export_all_logs": "Экспортировать все",
+  "export_everything": "Экспортировать всё",
   "export_backup": "Экспорт резервной копии",
   "export_csv": "Экспорт CSV",
   "export_lightning_logs": "Экспорт логов Lightning",

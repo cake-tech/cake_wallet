@@ -555,6 +555,7 @@
   "expiresOn": "Expires on",
   "expiry_and_validity": "Expiry and Validity",
   "export_all_logs": "Export all",
+  "export_everything": "Export everything",
   "export_backup": "Export backup",
   "export_csv": "Export CSV",
   "export_lightning_logs": "Export Lightning logs",
