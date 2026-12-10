@@ -348,26 +348,25 @@ class PayjoinStorage {
   /// eligible (never a success/cancelled one, never one already tied to a
   /// txId) and the most recent one wins — older stale sessions must never
   /// absorb the outcome of a newer request.
-  ///
-  /// Among the transaction's [spentOutpoints] (`txid:vout`), there must also be
-  /// an input of the session's original and the coin the session added to its
-  /// proposal. Only the payjoin spends both.
   Future<PayjoinSession?> findReceiverSessionByRecipientAddress(
     String walletId,
     Set<String> addresses,
-    Set<String> spentOutpoints,
   ) async {
-    if (addresses.isEmpty || spentOutpoints.isEmpty) {
+    if (addresses.isEmpty) {
       return null;
     }
     PayjoinSession? best;
-    for (final (session, contributedInputs) in await _pendingReceiverSessions(walletId)) {
-      final recipient = session.recipientAddress;
-      if (recipient == null || recipient.isEmpty || !addresses.contains(recipient)) {
+    for (final session in await _pendingReceiverSessions(walletId)) {
+      // Only sessions with evidence of a submitted original payload are
+      // eligible: a plain (non-payjoin) payment to the recipient address
+      // must not be claimed as the session's outcome.
+      final hasProposalEvidence = (session.originalPsbt?.isNotEmpty ?? false) ||
+          (BigInt.tryParse(session.rawAmount ?? "") ?? BigInt.zero) > BigInt.zero;
+      if (!hasProposalEvidence) {
         continue;
       }
-      if (!contributedInputs.any(spentOutpoints.contains) ||
-          !_spendsOriginalInput(session.originalPsbt, spentOutpoints)) {
+      final recipient = session.recipientAddress;
+      if (recipient == null || recipient.isEmpty || !addresses.contains(recipient)) {
         continue;
       }
       final bestSince = best?.inProgressSince;
@@ -379,20 +378,7 @@ class PayjoinStorage {
     return best;
   }
 
-  static bool _spendsOriginalInput(String? originalPsbt, Set<String> spentOutpoints) {
-    if (originalPsbt == null || originalPsbt.isEmpty) {
-      return false;
-    }
-    try {
-      return storedOriginalTransaction(originalPsbt)
-          .inputs
-          .any((input) => spentOutpoints.contains("${input.txId}:${input.txIndex}"));
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<List<(PayjoinSession, List<String>)>> _pendingReceiverSessions(String walletId) async {
+  Future<List<PayjoinSession>> _pendingReceiverSessions(String walletId) async {
     final rows = await _db.query(
       _tableName,
       where: "walletId = ? AND sender IS NULL "
@@ -405,10 +391,7 @@ class PayjoinStorage {
       ],
       orderBy: "rowid ASC",
     );
-    return [
-      for (final row in rows)
-        (_fromRow(row), (row["contributedInputs"] as String?)?.split(",") ?? const <String>[]),
-    ];
+    return rows.map(_fromRow).toList();
   }
 
   Future<bool> hasActiveReceiverSession(String walletId) async {

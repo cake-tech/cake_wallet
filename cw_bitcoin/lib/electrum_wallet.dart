@@ -2888,12 +2888,9 @@ abstract class ElectrumWalletBase
     );
   }
 
-  /// Overlays app-side metadata on [info]. [transaction] is the full
-  /// transaction when the caller has it, and null for a stored one.
   Future<bool> applyTransactionMetadata(
     ElectrumTransactionInfo info, {
     required String txId,
-    BtcTransaction? transaction,
   }) async =>
       false;
 
@@ -2914,7 +2911,7 @@ abstract class ElectrumWalletBase
       info.accountIndex = owner;
       info.id = hash;
 
-      await applyTransactionMetadata(info, txId: hash, transaction: bundle.originalTransaction);
+      await applyTransactionMetadata(info, txId: hash);
 
       return info;
     } catch (e) {
@@ -3675,11 +3672,7 @@ abstract class ElectrumWalletBase
           info.id = txId;
           info.accountIndex = owner;
 
-          await applyTransactionMetadata(
-            info,
-            txId: txId,
-            transaction: bundle.originalTransaction,
-          );
+          await applyTransactionMetadata(info, txId: txId);
 
           result[txId] = info;
         } catch (_) {

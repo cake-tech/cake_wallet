@@ -432,16 +432,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet
   Future<bool> applyTransactionMetadata(
     ElectrumTransactionInfo info, {
     required String txId,
-    BtcTransaction? transaction,
   }) async {
-    final session = await payjoinManager.sessionForTxIdWithBackfill(
-      txId,
-      info.outputAddresses ?? const [],
-      spentOutpoints: {
-        for (final input in transaction?.inputs ?? const <TxInput>[])
-          "${input.txId}:${input.txIndex}",
-      },
-    );
+    final session =
+        await payjoinManager.sessionForTxIdWithBackfill(txId, info.outputAddresses ?? const []);
     if (session == null) {
       return false;
     }
