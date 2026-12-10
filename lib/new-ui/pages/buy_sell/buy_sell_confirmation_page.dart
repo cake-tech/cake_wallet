@@ -106,14 +106,14 @@ class BuySellConfirmationPage extends StatelessWidget {
                                     trailingText: buySellViewModel.selectedQuote!.paymentType.title
                                         ?? buySellViewModel.selectedQuote!.customPaymentMethodType,
                                   ),
-                                if (buySellViewModel.cryptoCurrencyAddress.isNotEmpty)
+                                if (buySellViewModel.launchAddress.isNotEmpty)
                                   ListItemRegularRow(
                                     showArrow: false,
                                     keyValue: "address",
                                     label: S.of(context).address,
-                                    trailingText: middleTruncate(
-                                        buySellViewModel.cryptoCurrencyAddress, 8, 8),
-                                    copyableText: buySellViewModel.cryptoCurrencyAddress,
+                                    trailingText:
+                                        middleTruncate(buySellViewModel.launchAddress, 8, 8),
+                                    copyableText: buySellViewModel.launchAddress,
                                   ),
                                 ListItemRegularRow(
                                   showArrow: false,
