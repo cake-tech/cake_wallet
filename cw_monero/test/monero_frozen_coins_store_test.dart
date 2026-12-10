@@ -63,11 +63,11 @@ void main() {
   final notes = CoinNotesStore();
 
   /// Mimics the walk MoneroWallet.updateUnspent does over wallet2's coin list.
-  void walk(Map<String, bool> frozenByKeyImage) {
+  void walk(Map<String, bool> frozenById) {
     store.beginRefresh();
     var index = 0;
-    frozenByKeyImage.forEach((keyImage, frozen) {
-      store.record(keyImage: keyImage, index: index++, frozen: frozen);
+    frozenById.forEach((id, frozen) {
+      store.record(id: id, index: index++, frozen: frozen);
     });
   }
 

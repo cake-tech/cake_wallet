@@ -7,12 +7,13 @@ Unspent coin(String hash, int vout, {int value = 1000, String? keyImage}) =>
 
 void main() {
   group("Unspent.id", () {
-    test("is the hash and index when there is no key image", () {
+    test("is the hash and index", () {
       expect(coin("aa", 1).id, "aa:1");
     });
 
-    test("is the key image when there is one", () {
-      expect(coin("aa", 0, keyImage: "ki-1").id, "ki-1");
+    test("ignores the key image, which watch-only Monero wallets share", () {
+      expect(coin("aa", 0, keyImage: "ki-1").id, "aa:0");
+      expect(coin("aa", 0, keyImage: "ki-1").id, isNot(coin("aa", 1, keyImage: "ki-1").id));
     });
 
     test("distinguishes two outputs of the same transaction", () {
@@ -90,10 +91,10 @@ void main() {
       expect(selection.allows(after), isTrue);
     });
 
-    test("matches a Monero output on its key image", () {
-      final selection = SpecificCoinSelection({"ki-1"});
+    test("tells apart Monero outputs that share a key image", () {
+      final selection = SpecificCoinSelection({"aa:0"});
       expect(selection.allows(coin("aa", 0, keyImage: "ki-1")), isTrue);
-      expect(selection.allows(coin("aa", 0, keyImage: "ki-2")), isFalse);
+      expect(selection.allows(coin("aa", 1, keyImage: "ki-1")), isFalse);
     });
 
     test("holds exactly the ids it was given, whatever the order", () {

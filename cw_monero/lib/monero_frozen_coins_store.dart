@@ -21,9 +21,9 @@ class MoneroFrozenCoinsStore extends FrozenCoinsStore {
     _indexes.clear();
   }
 
-  void record({required String keyImage, required int index, required bool frozen}) {
-    _frozen[keyImage] = frozen;
-    _indexes[keyImage] = index;
+  void record({required String id, required int index, required bool frozen}) {
+    _frozen[id] = frozen;
+    _indexes[id] = index;
   }
 
   @override

@@ -7,6 +7,7 @@ import "package:collection/collection.dart";
 import 'package:cw_core/account.dart';
 import "package:cw_core/account_wallet.dart";
 import 'package:cw_core/amount/money.dart';
+import 'package:cw_core/coin_control/coin_notes_store.dart';
 import 'package:cw_core/crypto_currency.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/monero_transaction_priority.dart';
@@ -791,19 +792,16 @@ abstract class MoneroWalletBase
         final coin = allCoins[i];
         final coinSpent = coin.spent();
         if (coinSpent == false && coin.subaddrAccount() == walletAddresses.account!.id) {
-          frozenCoinsStore.record(
-            keyImage: coin.keyImage(),
-            index: i,
-            frozen: coin.frozen(),
-          );
           final unspent = MoneroUnspent(
             address: coin.address(),
             hash: coin.hash(),
             keyImage: coin.keyImage(),
+            vout: coin.internalOutputIndex(),
             value: coin.amount(),
             isUnlocked: coin.unlocked(),
             isSpent: coinSpent,
           );
+          frozenCoinsStore.record(id: unspent.id, index: i, frozen: coin.frozen());
           // TODO: double-check the logic here
           if (unspent.hash.isNotEmpty) {
             try {
@@ -816,6 +814,14 @@ abstract class MoneroWalletBase
             }
           }
           unspentCoins.add(unspent);
+        }
+      }
+
+      final notes = await CoinNotesStore.instance.forWallet(walletInfo.internalId);
+      for (final coin in unspentCoins) {
+        final legacyNote = notes[coin.keyImage];
+        if (legacyNote != null && legacyNote.isNotEmpty && !notes.containsKey(coin.id)) {
+          await CoinNotesStore.instance.save(walletInfo.internalId, coin.id, legacyNote);
         }
       }
 

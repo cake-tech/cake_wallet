@@ -11,7 +11,7 @@ class Unspent {
   bool isChange;
   int? confirmations;
 
-  String get id => keyImage ?? "$hash:$vout";
+  String get id => "$hash:$vout";
 
   bool get isSilentPayment => false;
 

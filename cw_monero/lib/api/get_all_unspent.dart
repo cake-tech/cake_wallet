@@ -19,6 +19,7 @@ Map<String, Map<String, dynamic>> getAllUnspent() {
       address: coin.address(),
       hash: coin.hash(),
       keyImage: coin.keyImage(),
+      vout: coin.internalOutputIndex(),
       value: coin.amount(),
       isUnlocked: coin.unlocked(),
       isSpent: coin.spent(),
