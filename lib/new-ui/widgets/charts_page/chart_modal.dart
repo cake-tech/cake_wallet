@@ -1,3 +1,5 @@
+import "dart:math";
+
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/main.dart";
@@ -31,7 +33,7 @@ class ChartModal extends StatelessWidget {
             color: Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
           ),
-          child: SafeArea(
+          child: _SheetSafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -175,4 +177,27 @@ class ChartModal extends StatelessWidget {
         .where((c) => c.title == currency.title && !excluded.contains(c))
         .firstOrNull;
   }
+}
+
+class _SheetSafeArea extends StatelessWidget {
+  const _SheetSafeArea({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final mediaQuery = MediaQuery.of(context);
+      final sheetMargin = (mediaQuery.size.width - constraints.maxWidth) / 2;
+      return MediaQuery(
+        data: mediaQuery.copyWith(
+          padding: mediaQuery.padding.copyWith(
+            left: max(0, mediaQuery.padding.left - sheetMargin),
+            right: max(0, mediaQuery.padding.right - sheetMargin),
+          ),
+        ),
+        child: SafeArea(child: child),
+      );
+    },
+  );
 }
