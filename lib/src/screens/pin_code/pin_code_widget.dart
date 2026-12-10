@@ -104,13 +104,12 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
     setState(() {});
   }
 
-  double _keypadMaxWidth(BoxConstraints constraints) {
-    if (DeviceInfo.instance.isDesktop) {
-      return constraints.maxWidth;
-    }
+  double get _keyAspectRatio =>
+      DeviceInfo.instance.isDesktop ? _aspectRatio : _mobileKeyAspectRatio;
 
+  double _keypadMaxWidth(BoxConstraints constraints) {
     final keyHeightToFitFourRows = constraints.maxHeight / 4;
-    return min(constraints.maxWidth, keyHeightToFitFourRows * _mobileKeyAspectRatio * 3);
+    return min(constraints.maxWidth, keyHeightToFitFourRows * _keyAspectRatio * 3);
   }
 
   void changeProcessText(String text) {
@@ -229,9 +228,7 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
                                 child: GridView.count(
                                   shrinkWrap: true,
                                   crossAxisCount: 3,
-                                  childAspectRatio: DeviceInfo.instance.isDesktop
-                                      ? _aspectRatio
-                                      : _mobileKeyAspectRatio,
+                                  childAspectRatio: _keyAspectRatio,
                                   physics: const NeverScrollableScrollPhysics(),
                                   children: List.generate(12, (index) {
                                     const double marginRight = 10;
