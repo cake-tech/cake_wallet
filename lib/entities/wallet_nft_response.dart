@@ -33,6 +33,7 @@ class NFTAssetModel implements NFTAsset {
   final String? symbol;
   final bool verifiedCollection;
   final bool possibleSpam;
+  final String? previewImageUrl;
   NormalizedMetadata? normalizedMetadata;
 
   NFTAssetModel(
@@ -43,6 +44,7 @@ class NFTAssetModel implements NFTAsset {
       this.symbol,
       this.verifiedCollection = false,
       this.possibleSpam = false,
+      this.previewImageUrl,
       this.normalizedMetadata});
 
   factory NFTAssetModel.fromJson(Map<String, dynamic> json) {
@@ -54,6 +56,7 @@ class NFTAssetModel implements NFTAsset {
       symbol: sanitizeNFTText(json["symbol"] as String?),
       verifiedCollection: json["verified_collection"]?.toString() == "true",
       possibleSpam: json["possible_spam"]?.toString() == "true",
+      previewImageUrl: NFTAsset.previewUrlFromMedia(json["media"] as Map<String, dynamic>?),
       normalizedMetadata: json['normalized_metadata'] != null
           ? new NormalizedMetadata.fromJson(json['normalized_metadata'] as Map<String, dynamic>)
           : null,
@@ -75,7 +78,7 @@ class NFTAssetModel implements NFTAsset {
   String? get displayName => normalizedMetadata?.name ?? name;
 
   @override
-  String? get imageUrl => normalizedMetadata?.imageUrl;
+  String? get imageUrl => previewImageUrl ?? normalizedMetadata?.imageUrl;
 
   @override
   String? get description => normalizedMetadata?.description;

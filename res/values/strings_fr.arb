@@ -769,7 +769,6 @@
   "nft_show_confirm": "Cet élément a été précédemment marqué comme masqué. Voulez-vous continuer ?",
   "nft_show_hidden_items": "Afficher les éléments masqués",
   "nft_show_title": "Afficher le NFT ?",
-  "nft_some_not_loaded": "Certains NFT n'ont pas pu être chargés",
   "nft_unflag_caution": "Ne retirez le marquage que des NFT de confiance que vous reconnaissez",
   "nft_unflag_confirm": "Ce NFT sera affiché avec tous les NFT vérifiés de votre portefeuille.",
   "nft_unflag_title": "Retirer le marquage du NFT ?",

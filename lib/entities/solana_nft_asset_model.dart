@@ -11,6 +11,7 @@ class SolanaNFTAssetModel implements NFTAsset {
   @override
   String? description;
   String? imageOriginalUrl;
+  final String? previewImageUrl;
   String? externalUrl;
   String? metadataOriginalUrl;
   String? totalSupply;
@@ -18,6 +19,7 @@ class SolanaNFTAssetModel implements NFTAsset {
   Collection? collection;
   Contract? contract;
   bool? isOwned;
+  final bool possibleSpam;
   @override
   List<NFTTrait> traits;
 
@@ -29,6 +31,7 @@ class SolanaNFTAssetModel implements NFTAsset {
     String? symbol,
     String? description,
     String? imageOriginalUrl,
+    this.previewImageUrl,
     this.externalUrl,
     this.metadataOriginalUrl,
     this.totalSupply,
@@ -36,6 +39,7 @@ class SolanaNFTAssetModel implements NFTAsset {
     this.collection,
     this.contract,
     this.isOwned,
+    this.possibleSpam = false,
     this.traits = const [],
   })  : name = sanitizeNFTText(name),
         symbol = sanitizeNFTText(symbol),
@@ -49,7 +53,9 @@ class SolanaNFTAssetModel implements NFTAsset {
         name: json["name"] as String?,
         symbol: json["symbol"] as String?,
         description: json["description"] as String?,
-        imageOriginalUrl: json["imageOriginalUrl"] as String?,
+        imageOriginalUrl: json["imageOriginalUrl"] as String? ??
+            (json["media"] as Map<String, dynamic>?)?["originalMediaUrl"] as String?,
+        previewImageUrl: NFTAsset.previewUrlFromMedia(json["media"] as Map<String, dynamic>?),
         externalUrl: json["externalUrl"] as String?,
         metadataOriginalUrl: json["metadataOriginalUrl"] as String?,
         totalSupply: json["totalSupply"] as String?,
@@ -63,6 +69,7 @@ class SolanaNFTAssetModel implements NFTAsset {
             ? Contract.fromJson(json["contract"] as Map<String, dynamic>)
             : null,
         isOwned: json["isOwned"] as bool?,
+        possibleSpam: json["possibleSpam"]?.toString() == "true",
         traits: NFTTrait.listFromJson(json["attributes"] as List<dynamic>?, typeKey: "traitType"),
       );
 
@@ -73,7 +80,7 @@ class SolanaNFTAssetModel implements NFTAsset {
   String? get displayName => (name?.isNotEmpty ?? false) ? name : symbol;
 
   @override
-  String? get imageUrl => imageOriginalUrl;
+  String? get imageUrl => previewImageUrl ?? imageOriginalUrl;
 
   @override
   String? get collectionName => collection?.name;
@@ -150,16 +157,4 @@ class Contract {
       symbol: sanitizeNFTText(json["symbol"] as String?),
     );
   }
-}
-
-class SolanaWalletNFT {
-  SolanaWalletNFT({required this.mint, required this.possibleSpam});
-
-  factory SolanaWalletNFT.fromJson(Map<String, dynamic> json) => SolanaWalletNFT(
-    mint: json["mint"] as String? ?? "",
-    possibleSpam: json["possibleSpam"]?.toString() == "true",
-  );
-
-  final String mint;
-  final bool possibleSpam;
 }

@@ -104,7 +104,7 @@ class _NFTSendPage extends BasePage {
                   border: Border.all(color: colorScheme.outline),
                   color: colorScheme.surface,
                 ),
-                child: CakeImageWidget(imageUrl: asset.imageOriginalUrl),
+                child: CakeImageWidget(imageUrl: asset.imageUrl),
               ),
               const SizedBox(height: 16),
               Text(

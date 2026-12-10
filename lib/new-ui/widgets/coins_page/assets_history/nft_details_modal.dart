@@ -176,7 +176,7 @@ class NFTDetailsModal extends StatelessWidget {
     final wallet = nftViewModel.appStore.wallet!;
     final nft = this.nft;
     final name = nft.displayName ?? "";
-    final description = nft.description ?? "";
+    final description = nftViewModel.descriptionOf(nft) ?? "";
     final collectionName = nft.collectionName ?? "";
 
     return Column(

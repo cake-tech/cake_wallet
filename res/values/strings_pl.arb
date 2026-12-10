@@ -769,7 +769,6 @@
   "nft_show_confirm": "Ten element był wcześniej oznaczony jako ukryty. Czy chcesz kontynuować?",
   "nft_show_hidden_items": "Pokaż ukryte elementy",
   "nft_show_title": "Pokazać NFT?",
-  "nft_some_not_loaded": "Nie można załadować niektórych plików NFT",
   "nft_unflag_caution": "Usuwaj oznaczenie tylko z zaufanych NFT, które rozpoznajesz",
   "nft_unflag_confirm": "Ten NFT zostanie wyświetlony razem ze wszystkimi zweryfikowanymi NFT w Twoim portfelu.",
   "nft_unflag_title": "Usunąć oznaczenie z NFT?",

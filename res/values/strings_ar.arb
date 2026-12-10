@@ -769,7 +769,6 @@
   "nft_show_confirm": "تم وضع علامة على هذا العنصر مسبقًا على أنه مخفي. هل تريد المتابعة؟",
   "nft_show_hidden_items": "إظهار العناصر المخفية",
   "nft_show_title": "إظهار NFT؟",
-  "nft_some_not_loaded": "تعذر تحميل بعض NFTs",
   "nft_unflag_caution": "أزِل العلامة فقط من رموز NFT الموثوقة التي تعرفها",
   "nft_unflag_confirm": "سيتم عرض هذا الـ NFT مع جميع رموز NFT التي تم التحقق منها في محفظتك.",
   "nft_unflag_title": "إزالة العلامة من NFT؟",

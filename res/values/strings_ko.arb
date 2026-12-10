@@ -769,7 +769,6 @@
   "nft_show_confirm": "이 항목은 이전에 숨김으로 설정되었습니다. 계속하시겠습니까?",
   "nft_show_hidden_items": "숨겨진 항목 표시",
   "nft_show_title": "NFT를 표시하시겠습니까?",
-  "nft_some_not_loaded": "일부 NFT를 로드할 수 없습니다",
   "nft_unflag_caution": "알고 있는 신뢰할 수 있는 NFT만 플래그를 해제하세요",
   "nft_unflag_confirm": "이 NFT는 지갑의 모든 인증된 NFT와 함께 표시됩니다.",
   "nft_unflag_title": "NFT의 플래그를 해제하시겠습니까?",

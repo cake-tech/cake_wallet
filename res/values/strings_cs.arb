@@ -769,7 +769,6 @@
   "nft_show_confirm": "Tato položka byla dříve označena jako skrytá. Chcete pokračovat?",
   "nft_show_hidden_items": "Zobrazit skryté položky",
   "nft_show_title": "Zobrazit NFT?",
-  "nft_some_not_loaded": "Některé NFT se nepodařilo načíst",
   "nft_unflag_caution": "Odstraňte označení pouze z důvěryhodných NFT, které znáte",
   "nft_unflag_confirm": "Tento NFT se zobrazí společně se všemi ověřenými NFT ve vaší peněžence.",
   "nft_unflag_title": "Odstranit označení z NFT?",
