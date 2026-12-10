@@ -7,7 +7,6 @@ import "package:collection/collection.dart";
 import 'package:cw_core/account.dart';
 import "package:cw_core/account_wallet.dart";
 import 'package:cw_core/amount/money.dart';
-import 'package:cw_core/coin_control/coin_notes_store.dart';
 import 'package:cw_core/crypto_currency.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/monero_transaction_priority.dart';
@@ -814,14 +813,6 @@ abstract class MoneroWalletBase
             }
           }
           unspentCoins.add(unspent);
-        }
-      }
-
-      final notes = await CoinNotesStore.instance.forWallet(walletInfo.internalId);
-      for (final coin in unspentCoins) {
-        final legacyNote = notes[coin.keyImage];
-        if (legacyNote != null && legacyNote.isNotEmpty && !notes.containsKey(coin.id)) {
-          await CoinNotesStore.instance.save(walletInfo.internalId, coin.id, legacyNote);
         }
       }
 
