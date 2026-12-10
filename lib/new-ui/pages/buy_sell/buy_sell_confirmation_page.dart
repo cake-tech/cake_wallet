@@ -1,4 +1,5 @@
 import "package:cake_wallet/buy/payment_method.dart";
+import "package:cake_wallet/core/utilities.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_redirecting_page.dart";
@@ -104,6 +105,15 @@ class BuySellConfirmationPage extends StatelessWidget {
                                     label: S.of(context).payment_method,
                                     trailingText: buySellViewModel.selectedQuote!.paymentType.title
                                         ?? buySellViewModel.selectedQuote!.customPaymentMethodType,
+                                  ),
+                                if (buySellViewModel.cryptoCurrencyAddress.isNotEmpty)
+                                  ListItemRegularRow(
+                                    showArrow: false,
+                                    keyValue: "address",
+                                    label: S.of(context).address,
+                                    trailingText: middleTruncate(
+                                        buySellViewModel.cryptoCurrencyAddress, 8, 8),
+                                    copyableText: buySellViewModel.cryptoCurrencyAddress,
                                   ),
                                 ListItemRegularRow(
                                   showArrow: false,
