@@ -304,7 +304,7 @@ abstract class MoneroWalletBase
     }
 
     if (!shouldCleanup) {
-      await monero_wallet.storeSync(walletPtr, force: true);
+      unawaited(monero_wallet.storeSync(walletPtr, force: true));
       return;
     }
 
