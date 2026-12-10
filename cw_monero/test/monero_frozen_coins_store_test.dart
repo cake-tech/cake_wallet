@@ -69,6 +69,7 @@ void main() {
     frozenById.forEach((id, frozen) {
       store.record(id: id, index: index++, frozen: frozen);
     });
+    store.endRefresh();
   }
 
   setUpAll(() async {
@@ -206,13 +207,47 @@ void main() {
       expect(await store.frozenIds(wallet), {"ki-a"});
     });
 
-    test("a coin absent from the last walk caches its flag and calls nothing", () async {
-      // No index to act on, so wallet2 cannot be told -- but reads must still
-      // reflect what the user asked for until the next refresh.
-      await store.setFrozen(wallet, "ki-unknown", true);
+    test("a coin absent from the last walk fails and calls nothing", () async {
+      await expectLater(store.setFrozen(wallet, "ki-unknown", true), throwsStateError);
 
       expect(wallet2.calls, isEmpty);
-      expect(await store.frozenIds(wallet), {"ki-unknown"});
+      expect(await store.frozenIds(wallet), isEmpty);
+    });
+  });
+
+  group("a refresh in progress", () {
+    test("reads keep the previous walk until the refresh ends", () async {
+      walk({"ki-a": true});
+
+      store.beginRefresh();
+      store.record(id: "ki-a", index: 0, frozen: false);
+
+      expect(await store.frozenIds(wallet), {"ki-a"});
+
+      store.endRefresh();
+      expect(await store.frozenIds(wallet), isEmpty);
+    });
+
+    test("a freeze made during it is not overwritten by the walk", () async {
+      walk({"ki-a": false});
+
+      store.beginRefresh();
+      store.record(id: "ki-a", index: 0, frozen: false);
+      await store.setFrozen(wallet, "ki-a", true);
+      store.endRefresh();
+
+      expect(wallet2.calls, ["freeze:0"]);
+      expect(await store.frozenIds(wallet), {"ki-a"});
+    });
+
+    test("a coin gone from the new walk is not brought back by a change", () async {
+      walk({"ki-a": false});
+
+      store.beginRefresh();
+      await store.setFrozen(wallet, "ki-a", true);
+      store.endRefresh();
+
+      expect(await store.frozenIds(wallet), isEmpty);
     });
   });
 

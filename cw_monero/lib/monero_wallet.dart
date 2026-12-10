@@ -782,41 +782,47 @@ abstract class MoneroWalletBase
 
   Future<void> _updateUnspent() async {
     try {
-      await refreshCoins(walletAddresses.account!.id);
+      final accountId = walletAddresses.account!.id;
+      await refreshCoins(accountId);
 
-      unspentCoins.clear();
       frozenCoinsStore.beginRefresh();
 
-      final allCoins = await readAllCoins();
-      for (var i = 0; i < allCoins.length; i++) {
-        final coin = allCoins[i];
-        final coinSpent = coin.spent();
-        if (coinSpent == false && coin.subaddrAccount() == walletAddresses.account!.id) {
-          final unspent = MoneroUnspent(
-            address: coin.address(),
-            hash: coin.hash(),
-            keyImage: coin.keyImage(),
-            vout: coin.internalOutputIndex(),
-            value: coin.amount(),
-            isUnlocked: coin.unlocked(),
-            isSpent: coinSpent,
-          );
-          frozenCoinsStore.record(id: unspent.id, index: i, frozen: coin.frozen());
-          // TODO: double-check the logic here
-          if (unspent.hash.isNotEmpty) {
-            try {
-              final tx = await transaction_history.getTransaction(unspent.hash);
-              unspent.isChange = tx.isSpend == true;
-            } catch (e) {
-              // The transaction may not be in the (not yet refreshed) history, that must not
-              // keep the output, and all the ones after it, out of coin control.
-              printV("isChange lookup failed for ${unspent.hash}: $e");
-            }
-          }
-          unspentCoins.add(unspent);
+      final allCoins = await readAllCoins((index, coin) {
+        if (coin.spent() || coin.subaddrAccount() != accountId) {
+          return null;
         }
+        final unspent = MoneroUnspent(
+          address: coin.address(),
+          hash: coin.hash(),
+          keyImage: coin.keyImage(),
+          vout: coin.internalOutputIndex(),
+          value: coin.amount(),
+          isUnlocked: coin.unlocked(),
+          isSpent: false,
+        );
+        frozenCoinsStore.record(id: unspent.id, index: index, frozen: coin.frozen());
+        return unspent;
+      });
+
+      final updatedUnspentCoins = <MoneroUnspent>[];
+      for (final unspent in allCoins.nonNulls) {
+        // TODO: double-check the logic here
+        if (unspent.hash.isNotEmpty) {
+          try {
+            final tx = await transaction_history.getTransaction(unspent.hash);
+            unspent.isChange = tx.isSpend == true;
+          } catch (e) {
+            printV("isChange lookup failed for ${unspent.hash}: $e");
+          }
+        }
+        updatedUnspentCoins.add(unspent);
       }
 
+      unspentCoins = updatedUnspentCoins;
+      frozenCoinsStore.endRefresh();
+
+
+      // needed because of placeholder keyimage values
       final notes = await CoinNotesStore.instance.forWallet(walletInfo.internalId);
       for (final coin in unspentCoins) {
         final legacyNote = notes[coin.keyImage];

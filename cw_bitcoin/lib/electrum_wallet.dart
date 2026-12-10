@@ -2231,7 +2231,6 @@ abstract class ElectrumWalletBase
     final failedCount = results.where((result) => result == null).length;
 
     if (failedCount == 0) {
-      _resetAddressBalances(targetAddresses);
       for (final result in results) {
         updatedUnspentCoins.addAll(result!);
       }
@@ -2251,6 +2250,10 @@ abstract class ElectrumWalletBase
       }
     }
 
+    _resetAddressBalances(
+      failedCount == 0 ? targetAddresses : unspentCoins.map((coin) => coin.bitcoinAddressRecord),
+    );
+
     for (final coin in unspentCoins) {
       if (coin.bitcoinAddressRecord is! BitcoinSilentPaymentAddressRecord) {
         coin.bitcoinAddressRecord.balance += coin.value;
@@ -2260,7 +2263,7 @@ abstract class ElectrumWalletBase
     await _updateAccountBalancesFromUnspents();
   }
 
-  void _resetAddressBalances(Iterable<BitcoinAddressRecord> addresses) {
+  void _resetAddressBalances(Iterable<BaseBitcoinAddressRecord> addresses) {
     for (final addr in addresses) {
       if (addr is BitcoinSilentPaymentAddressRecord) continue;
       addr.balance = 0;

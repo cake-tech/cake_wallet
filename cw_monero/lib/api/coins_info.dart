@@ -16,9 +16,10 @@ Future<void> refreshCoins(int accountIndex) => coinsMutex.protect(() async {
       coins = refreshed;
     });
 
-Future<List<Wallet2CoinsInfo>> readAllCoins() => coinsMutex.protect(() async {
+Future<List<T>> readAllCoins<T>(T Function(int index, Wallet2CoinsInfo coin) read) =>
+    coinsMutex.protect(() async {
       final all = coins!;
-      return List.generate(all.count(), all.coin);
+      return List.generate(all.count(), (i) => read(i, all.coin(i)));
     });
 
 Future<void> freezeCoin(int index) => coinsMutex.protect(() async {
