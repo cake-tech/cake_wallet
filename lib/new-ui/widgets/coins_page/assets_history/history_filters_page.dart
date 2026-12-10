@@ -37,7 +37,8 @@ class HistoryFiltersPage extends StatelessWidget {
                 child: SingleChildScrollView(
               controller: ModalScrollController.of(context),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18.0),
+                padding: const EdgeInsets.symmetric(horizontal: 18.0) +
+                    MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                 child: Observer(
                   builder: (_) => Column(
                     children: [
