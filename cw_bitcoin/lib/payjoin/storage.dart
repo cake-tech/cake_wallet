@@ -136,11 +136,9 @@ class PayjoinStorage {
     final session = (await _getSessionByKey(key))!;
     session
       ..status = PayjoinSessionStatus.success.name
+      ..txId = txId
       ..rawAmount = amount
       ..usedFallback = usedFallback;
-    if (txId.isNotEmpty) {
-      session.txId = txId;
-    }
     await _upsert(key, session);
   }
 
@@ -347,9 +345,8 @@ class PayjoinStorage {
   ///
   /// The same script address can back multiple receiver sessions (one per
   /// receive-page visit), so only sessions that can still be pending are
-  /// eligible (never a cancelled one, never one already tied to a txId; a
-  /// success one without a txId still needs its tx) and the most recent one
-  /// wins — older stale sessions must never
+  /// eligible (never a success/cancelled one, never one already tied to a
+  /// txId) and the most recent one wins — older stale sessions must never
   /// absorb the outcome of a newer request.
   ///
   /// Among the transaction's [spentOutpoints] (`txid:vout`), there must also be

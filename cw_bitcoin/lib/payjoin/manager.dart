@@ -164,6 +164,9 @@ class PayjoinManager {
       final replayResult = pj.replayReceiverEventLog(persister: persister);
       final state = replayResult.state();
       final address = _sessionAddress(sessionId, replayResult);
+      final fallbackTx = state is pj.HasReplyableExceptionReceiveSession
+          ? _sessionFallbackTx(sessionId, replayResult)
+          : null;
       replayResult.dispose();
 
       if (state is pj.ClosedReceiveSession) {
@@ -180,8 +183,6 @@ class PayjoinManager {
 
       // The worker tells the sender its proposal was rejected.
       if (state is pj.HasReplyableExceptionReceiveSession) {
-        final fallbackTx = _sessionFallbackTx(sessionId, replayResult);
-
         if (fallbackTx != null && fallbackTx.isNotEmpty) {
           await _payjoinStorage.storeReceiverPsbt(
             sessionId,
@@ -1438,9 +1439,8 @@ class PayjoinManager {
     if (matched.txId?.isNotEmpty ?? false) {
       return null;
     }
-    // A success session without a txId (resumed after its proposal was
-    // posted, without a readable txid) still needs this link.
-    if (matched.status == PayjoinSessionStatus.cancelled.name) {
+    if (matched.status == PayjoinSessionStatus.success.name ||
+        matched.status == PayjoinSessionStatus.cancelled.name) {
       return null;
     }
 
