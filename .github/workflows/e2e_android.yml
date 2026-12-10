@@ -27,7 +27,7 @@ on:
         type: string
         default: ""
       test_file:
-        description: "test file to run (default: tests/generated/no-funds.e2e.ts; funds.e2e.ts disallowed)"
+        description: "test file to run (default: tests/generated/no-funds.e2e.ts; funded suites disallowed)"
         type: string
         default: ""
       suite:
@@ -49,7 +49,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-android-${{ github.event.pull_request.number || github.ref }}-${{ inputs.test_file || inputs.suite || 'default' }}-${{ inputs.shard }}-${{ inputs.grep }}
+  group: e2e-android-${{ github.event.pull_request.number || github.ref }}-${{ inputs.test_file || inputs.suite || 'default' }}-${{ inputs.shard }}-${{ inputs.grep }}-${{ inputs.build_run }}
   cancel-in-progress: true
 
 jobs:
@@ -70,33 +70,41 @@ jobs:
       run_id: ${{ steps.resolve.outputs.run_id }}
       sha: ${{ steps.resolve.outputs.sha }}
       shards: ${{ steps.resolve.outputs.shards }}
-      suite: ${{ steps.resolve.outputs.suite }}
-      lane: ${{ steps.resolve.outputs.lane }}
+      suite: ${{ steps.validate_suite.outputs.test_file }}
+      lane: ${{ steps.validate_suite.outputs.lane }}
       marker: ${{ steps.resolve.outputs.marker }}
     steps:
+      - name: Checkout QA actions
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate test_file input
+        id: validate_suite
+        uses: ./.github/actions/qa-validate-suite
+        with:
+          mode: single
+          suites: ${{ inputs.test_file || inputs.suite }}
+          default_suites: tests/generated/no-funds.e2e.ts
+          label: test_file/suite
+
       - name: Resolve and download the build artifact
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_BUILD_RUN: ${{ inputs.build_run }}
           INPUT_SHARD: ${{ inputs.shard }}
-          INPUT_TEST_FILE: ${{ inputs.test_file }}
-          INPUT_SUITE: ${{ inputs.suite }}
+          SUITE: ${{ steps.validate_suite.outputs.test_file }}
           INPUT_GREP: ${{ inputs.grep }}
           INPUT_PR: ${{ inputs.pr }}
           TARGET_RUNNER: ${{ inputs.runs_on || 'cake-ultra-android-qa' }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          SUITE="${INPUT_TEST_FILE:-${INPUT_SUITE:-tests/generated/no-funds.e2e.ts}}"
-          [[ "$SUITE" =~ ^tests/[a-zA-Z0-9._/-]+\.e2e\.ts$ ]] || { echo "::error::invalid test_file/suite: $SUITE"; exit 1; }
           SUITE_LOWER=$(printf '%s' "$SUITE" | tr '[:upper:]' '[:lower:]')
-          case "$SUITE_LOWER" in
-            *..*|*//*|*/./*|tests/shadow/funds.e2e.ts|*/funds.e2e.ts)
-              echo "::error::disallowed test_file/suite for no-funds qa lane: $SUITE"
-              exit 1
-              ;;
-          esac
           PR_HEAD_SHA=""
           if [ -n "$INPUT_PR" ]; then
             [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "::error::invalid pr input"; exit 1; }
@@ -110,10 +118,6 @@ jobs:
               exit 1
             fi
           fi
-          LANE="no-funds"
-          case "$SUITE_LOWER" in
-            tests/shadow/*) LANE="shadow" ;;
-          esac
           if [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
             ARCH=x86_64
             JQ_FILTER='[.artifacts[] | select(.expired == false) | .name | select(. == "android apk" or endswith("_x86.apk"))][0] // empty'
@@ -207,8 +211,6 @@ jobs:
           fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "sha=$RESOLVED_SHA" >> "$GITHUB_OUTPUT"
-          echo "suite=$SUITE" >> "$GITHUB_OUTPUT"
-          echo "lane=$LANE" >> "$GITHUB_OUTPUT"
           echo "marker=$MARKER" >> "$GITHUB_OUTPUT"
           if [ -n "$INPUT_SHARD" ]; then
             SHARDS_JSON=$(python3 -c 'import json,os; print(json.dumps([os.environ["INPUT_SHARD"]]))')
@@ -245,46 +247,26 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.resolve.outputs.shards || '["1/4","2/4","3/4","4/4"]') }}
     steps:
-      - name: Check LLM router health
-        env:
-          GLM_BASE_URL: https://llm.cakewallet.com/v1
-          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-        run: |
-          set -euo pipefail
-          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
-          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
-            -H "Authorization: Bearer $GLM_API_KEY" \
-            "$GLM_BASE_URL/models" || echo "000")
-          if [ "$STATUS" != "200" ]; then
-            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
-            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
-            exit 1
-          fi
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
-            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
-            exit 1
-          }
-
-      - name: Checkout the QA project (cake-qa, via deploy key)
+      - name: Checkout QA actions
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: cake-tech/cake-qa
-          ref: ${{ inputs.qa_ref || 'main' }}
-          path: cake-qa
-          ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
           persist-credentials: false
 
-      - name: Node
-        id: node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - name: Check LLM router health
+        uses: ./.github/actions/qa-llm-health
         with:
-          node-version: "26"
-          cache: npm
-          cache-dependency-path: cake-qa/package-lock.json
+          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
 
-      - name: Install the QA project
-        working-directory: cake-qa
-        run: npm ci
+      - name: Setup QA environment
+        id: setup_qa
+        uses: ./.github/actions/qa-setup-env
+        with:
+          qa_ref: ${{ inputs.qa_ref || 'main' }}
+          deploy_key: ${{ secrets.QA_DEPLOY_KEY }}
+          use_npm_cache: "true"
 
       - name: Download the build artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -294,44 +276,19 @@ jobs:
 
       - name: Run e2e no-funds slice (Redroid)
         if: (inputs.runs_on || 'cake-ultra-android-qa') != 'ubuntu-latest'
-        env:
-          GLM_BASE_URL: https://llm.cakewallet.com/v1
-          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
-          E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
-          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
-          E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
-          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
-          SUITE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
-          GREP: ${{ inputs.grep }}
-          SHARD: ${{ matrix.shard }}
-          SHADOW_BUILD: run-${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          SERIAL=$(/usr/local/bin/start-redroid.sh 1)
-          while IFS= read -r pkg; do
-            if [ -n "$pkg" ]; then adb -s "$SERIAL" uninstall "$pkg" </dev/null; fi
-          done < <(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep '^com\.cakewallet\.test_' || true)
-          adb -s "$SERIAL" install -r apk/app-release.apk
-          nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
-          sleep 2
-          CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
-          [ -n "$CW_PACKAGE" ] || exit 1
-          BUILD_VERSION=$(adb -s "$SERIAL" shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
-          ANDROID_REL=$(adb -s "$SERIAL" shell getprop ro.build.version.release </dev/null | tr -d '\r' || true)
-          echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"
-          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
-          echo "DEVICE_DESC=Redroid arm64${ANDROID_REL:+ (Android $ANDROID_REL)}" >> "$GITHUB_ENV"
-          RUN_SUITE="$SUITE"
-          RUN_SHARD="$SHARD"
-          if [ "$SHARD" = "uri-fuzz" ]; then
-            RUN_SUITE="tests/shadow/payment-uri-fuzz.e2e.ts"
-            RUN_SHARD="1/1"
-          fi
-          cd cake-qa
-          ARGS=(--target pixel "$RUN_SUITE" --reporter list,junit,markdown --shard "$RUN_SHARD")
-          if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
-          CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-android" node node_modules/.bin/e2e run "${ARGS[@]}"
+        uses: ./.github/actions/qa-redroid-run
+        with:
+          apk_path: apk/app-release.apk
+          suite: ${{ matrix.shard == 'uri-fuzz' && 'tests/shadow/payment-uri-fuzz.e2e.ts' || (needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts') }}
+          shard: ${{ matrix.shard == 'uri-fuzz' && '1/1' || matrix.shard }}
+          grep: ${{ inputs.grep }}
+          shadow_build: run-${{ github.run_id }}
+          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          seed_btc: ${{ secrets.E2E_SECRET_SEED_BTC }}
+          seed_sol: ${{ secrets.E2E_SECRET_SEED_SOL }}
+          seed_xmr: ${{ secrets.E2E_SECRET_SEED_XMR }}
+          seed_nano: ${{ secrets.E2E_SECRET_SEED_NANO }}
+          wallet_passphrase: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
 
       - name: Enable KVM
         if: inputs.runs_on == 'ubuntu-latest'
@@ -387,7 +344,7 @@ jobs:
           fi
 
       - name: Extract PR summary
-        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         env:
           PLATFORM: android
           LANE: ${{ matrix.shard == 'uri-fuzz' && 'shadow' || (needs.resolve.outputs.lane || 'no-funds') }}
@@ -425,36 +382,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-      - name: Encrypt the agent trace and screenshots
+      - name: Encrypt and upload trace
         if: always() && steps.redact.outcome == 'success'
-        env:
-          QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
-        run: |
-          set -euo pipefail
-          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
-          [ -d cake-qa/.e2e ] || exit 0
-          cd cake-qa/.e2e
-          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
-          [ -n "$FILES" ] || exit 0
-          export GNUPGHOME
-          GNUPGHOME=$(mktemp -d)
-          chmod 700 "$GNUPGHOME"
-          trap 'rm -rf "$GNUPGHOME"' EXIT
-          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
-          RECIPIENTS=()
-          while IFS= read -r fpr; do
-            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
-          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
-          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
-          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-trace.tgz.gpg"
-
-      - name: Upload the encrypted trace
-        if: always() && steps.redact.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: ./.github/actions/qa-encrypt-trace
         with:
-          name: e2e-trace-${{ steps.redact.outputs.shard_id }}
-          path: ${{ runner.temp }}/e2e-trace.tgz.gpg
-          if-no-files-found: ignore
+          pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
+          trace_entries: report.json junit.xml results artifacts
+          output_filename: e2e-trace.tgz.gpg
+          artifact_name: e2e-trace-${{ steps.redact.outputs.shard_id }}
 
   report:
     needs: [resolve, e2e]

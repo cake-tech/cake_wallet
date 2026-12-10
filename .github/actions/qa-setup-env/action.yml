@@ -1,0 +1,46 @@
+name: QA Setup Environment
+description: Checkout cake-qa, install Node 26, and run npm ci
+
+inputs:
+  qa_ref:
+    description: "cake-qa git ref"
+    required: false
+    default: main
+  deploy_key:
+    description: "SSH deploy key for cake-tech/cake-qa"
+    required: true
+  use_npm_cache:
+    description: "Enable setup-node npm caching"
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout the QA project (cake-qa, via deploy key)
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        repository: cake-tech/cake-qa
+        ref: ${{ inputs.qa_ref || 'main' }}
+        path: cake-qa
+        ssh-key: ${{ inputs.deploy_key }}
+        persist-credentials: false
+
+    - name: Node (cached)
+      if: inputs.use_npm_cache == 'true'
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: "26"
+        cache: npm
+        cache-dependency-path: cake-qa/package-lock.json
+
+    - name: Node
+      if: inputs.use_npm_cache != 'true'
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: "26"
+
+    - name: Install the QA project
+      shell: bash
+      working-directory: cake-qa
+      run: npm ci
