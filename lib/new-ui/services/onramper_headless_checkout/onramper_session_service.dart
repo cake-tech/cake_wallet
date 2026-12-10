@@ -2,16 +2,12 @@ import "dart:convert";
 
 import "package:cake_wallet/.secrets.g.dart" as secrets;
 import "package:cake_wallet/new-ui/services/onramper_headless_checkout/onramper_headless_credentials.dart";
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:onramper_flutter/onramper_flutter.dart";
 
-class OnramperSessionException implements Exception {
-  OnramperSessionException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => "OnramperSessionException: $message";
+class OnramperSessionException extends CakeException {
+  const OnramperSessionException(super.message);
 }
 
 class OnramperSessionService {
@@ -32,7 +28,7 @@ class OnramperSessionService {
 
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw OnramperSessionException(
-        "Failed to mint session. Status: ${response.statusCode} ${response.body}",
+        "Failed to mint session. Status: ${response.statusCode}",
       );
     }
 

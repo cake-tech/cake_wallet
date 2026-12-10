@@ -35,6 +35,7 @@ class OnramperHeadlessCheckoutBloc
 
   OnramperCheckoutGateway? _gateway;
   StreamSubscription<CheckoutEvent>? _checkoutEventSubscription;
+  int _preparationCount = 0;
 
   bool get isSimulatedCheckout => _clientService.isSimulated;
 
@@ -88,6 +89,7 @@ class OnramperHeadlessCheckoutBloc
   }
 
   Future<void> _prepareCheckout(Emitter<OnramperHeadlessCheckoutState> emit) async {
+    final preparation = ++_preparationCount;
     emit(const OnramperHeadlessCheckoutNotLoaded());
 
     try {
@@ -120,7 +122,7 @@ class OnramperHeadlessCheckoutBloc
 
       emit(OnramperHeadlessCheckoutReady(requirements));
     } on OnramperError catch (e) {
-      if (e.kind == OnramperErrorKind.intentInvalidated) {
+      if (e.kind == OnramperErrorKind.intentInvalidated && preparation != _preparationCount) {
         return;
       }
 
