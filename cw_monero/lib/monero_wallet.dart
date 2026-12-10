@@ -24,6 +24,7 @@ import 'package:cw_core/utils/proxy_wrapper.dart';
 import "package:cw_core/wallet_account.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
+import 'package:cw_core/wallet_type.dart';
 import 'package:cw_monero/api/coins_info.dart';
 import 'package:cw_monero/api/monero_output.dart';
 import 'package:cw_monero/api/structs/pending_transaction.dart';
@@ -631,68 +632,7 @@ abstract class MoneroWalletBase
   }
 
   @override
-  Future<void> renameWalletFiles(String newWalletName) async {
-    final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-    // NOTE: this is realistically only required on windows.
-    // That's why we await it only on that platform - other platforms actually understand
-    // the concept of a file properly...
-    await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
-    try {
-      // -- rename the waller folder --
-      final currentWalletDir = Directory(await pathForWalletDir(name: name, type: type));
-      final newWalletDirPath = await pathForWalletDir(name: newWalletName, type: type);
-
-      // Create new directory if it doesn't exist
-      await Directory(newWalletDirPath).create(recursive: true);
-
-      // -- use new waller folder to copy files with old names still --
-      final currentWalletPath = currentWalletDir.path + '/$name';
-
-      final currentCacheFile = File(currentWalletPath);
-      final currentKeysFile = File('$currentWalletPath.keys');
-      final currentAddressListFile = File('$currentWalletPath.address.txt');
-      final backgroundSyncFile = File('$currentWalletPath.background');
-
-      if (currentCacheFile.existsSync()) {
-        await currentCacheFile.copy("${newWalletDirPath}/$newWalletName");
-      }
-      if (currentKeysFile.existsSync()) {
-        await currentKeysFile.copy("${newWalletDirPath}/$newWalletName.keys");
-      }
-      if (currentAddressListFile.existsSync()) {
-        await currentAddressListFile.copy("${newWalletDirPath}/$newWalletName.address.txt");
-      }
-      if (backgroundSyncFile.existsSync()) {
-        await backgroundSyncFile.copy("${newWalletDirPath}/$newWalletName.background");
-      }
-
-      await currentWalletDir.delete(recursive: true);
-
-      await backupWalletFiles(newWalletName);
-    } catch (e) {
-      final currentWalletPath = await pathForWallet(name: name, type: type);
-
-      final currentCacheFile = File(currentWalletPath);
-      final currentKeysFile = File('$currentWalletPath.keys');
-      final currentAddressListFile = File('$currentWalletPath.address.txt');
-
-      final newWalletPath = await pathForWallet(name: newWalletName, type: type);
-
-      // Copies current wallet files into new wallet name's dir and files
-      if (currentCacheFile.existsSync()) {
-        await currentCacheFile.copy(newWalletPath);
-      }
-      if (currentKeysFile.existsSync()) {
-        await currentKeysFile.copy('$newWalletPath.keys');
-      }
-      if (currentAddressListFile.existsSync()) {
-        await currentAddressListFile.copy('$newWalletPath.address.txt');
-      }
-
-      // Delete old name's dir and files
-      await Directory(currentWalletDirPath).delete(recursive: true);
-    }
-  }
+  Future<void> renameWalletFiles(String newWalletName) => renameMoneroWalletFiles(name, newWalletName);
 
   @override
   Future<void> changePassword(String password) async => monero_wallet.setPasswordSync(walletPtr, password);
@@ -1110,5 +1050,69 @@ abstract class MoneroWalletBase
 
   Future<void> setLedgerConnection(LedgerConnection connection) async {
     await enableLedgerExchange(connection);
+  }
+}
+
+Future<void> renameMoneroWalletFiles(String name, String newWalletName) async {
+  const type = WalletType.monero;
+  final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
+  // NOTE: this is realistically only required on windows.
+  // That's why we await it only on that platform - other platforms actually understand
+  // the concept of a file properly...
+  await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
+  try {
+    // -- rename the waller folder --
+    final currentWalletDir = Directory(await pathForWalletDir(name: name, type: type));
+    final newWalletDirPath = await pathForWalletDir(name: newWalletName, type: type);
+
+    // Create new directory if it doesn't exist
+    await Directory(newWalletDirPath).create(recursive: true);
+
+    // -- use new waller folder to copy files with old names still --
+    final currentWalletPath = currentWalletDir.path + '/$name';
+
+    final currentCacheFile = File(currentWalletPath);
+    final currentKeysFile = File('$currentWalletPath.keys');
+    final currentAddressListFile = File('$currentWalletPath.address.txt');
+    final backgroundSyncFile = File('$currentWalletPath.background');
+
+    if (currentCacheFile.existsSync()) {
+      await currentCacheFile.copy("${newWalletDirPath}/$newWalletName");
+    }
+    if (currentKeysFile.existsSync()) {
+      await currentKeysFile.copy("${newWalletDirPath}/$newWalletName.keys");
+    }
+    if (currentAddressListFile.existsSync()) {
+      await currentAddressListFile.copy("${newWalletDirPath}/$newWalletName.address.txt");
+    }
+    if (backgroundSyncFile.existsSync()) {
+      await backgroundSyncFile.copy("${newWalletDirPath}/$newWalletName.background");
+    }
+
+    await currentWalletDir.delete(recursive: true);
+
+    await backupWalletFiles(newWalletName);
+  } catch (e) {
+    final currentWalletPath = await pathForWallet(name: name, type: type);
+
+    final currentCacheFile = File(currentWalletPath);
+    final currentKeysFile = File('$currentWalletPath.keys');
+    final currentAddressListFile = File('$currentWalletPath.address.txt');
+
+    final newWalletPath = await pathForWallet(name: newWalletName, type: type);
+
+    // Copies current wallet files into new wallet name's dir and files
+    if (currentCacheFile.existsSync()) {
+      await currentCacheFile.copy(newWalletPath);
+    }
+    if (currentKeysFile.existsSync()) {
+      await currentKeysFile.copy('$newWalletPath.keys');
+    }
+    if (currentAddressListFile.existsSync()) {
+      await currentAddressListFile.copy('$newWalletPath.address.txt');
+    }
+
+    // Delete old name's dir and files
+    await Directory(currentWalletDirPath).delete(recursive: true);
   }
 }

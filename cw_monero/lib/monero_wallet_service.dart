@@ -242,20 +242,7 @@ class MoneroWalletService extends WalletService<
       throw WalletNotFoundException(name: currentName, type: getType());
     }
 
-    // i know it's not the best approach
-    // but we're about to remove renaming wallet files anyway
-    // it'll hold for a few weeks
-    final walletPtr = await monero_wallet_manager.openWallet(
-        path: await pathForWallet(name: currentName, type: WalletType.monero), password: password);
-
-    final currentWallet = MoneroWallet(walletPtr,
-      walletInfo: currentWalletInfo,
-      derivationInfo: await currentWalletInfo.getDerivationInfo(),
-      unspentCoinsInfo: unspentCoinsInfoSource,
-      password: password,
-    );
-
-    await currentWallet.renameWalletFiles(newName);
+    await renameMoneroWalletFiles(currentName, newName);
 
     final newWalletInfo = currentWalletInfo;
     newWalletInfo.id = WalletBase.idFor(newName, getType());
