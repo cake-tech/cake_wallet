@@ -354,23 +354,13 @@ class OnRamperBuyProvider extends BuyProvider {
     CryptoCurrency.sol,
   ];
 
+  static const _networksNamedByTag = {'TON', 'NEAR', 'XRP', 'XLM'};
+
   String _tagToNetwork(String tag) {
-    switch (tag) {
-      case 'POL':
-        return 'POLYGON';
-      case 'ARB':
-        return 'ARBITRUM';
-      case 'ETH':
-        return 'ETHEREUM';
-      case 'TRX':
-        return 'TRON';
-      case 'SOL':
-        return 'SOLANA';
-      case 'ZEC':
-        return 'ZCASH';
-      default:
-        return tag;
-    }
+    if (_networksNamedByTag.contains(tag)) return tag;
+
+    final chain = CryptoCurrency.all.where((currency) => currency.title == tag).firstOrNull;
+    return chain?.fullName?.replaceAll(' ', '').toUpperCase() ?? tag;
   }
 
   String _getNormalizeNetwork(CryptoCurrency currency) {
