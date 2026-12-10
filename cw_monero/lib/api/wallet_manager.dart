@@ -93,13 +93,13 @@ Wallet2Wallet createWallet(
   if (status != 0) {
     throw WalletCreationException(newW.errorString());
   }
+  openedWalletsByPath[path] = newW;
   newW.store(path: path);
   setupBackgroundSync(password, newW);
   newW.store(path: path);
 
   newW.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
   newW.store(path: path);
-  openedWalletsByPath[path] = newW;
 
   return newW;
 }
@@ -134,13 +134,12 @@ Wallet2Wallet restoreWalletFromSeedSync(
     }
     throw WalletRestoreFromSeedException(message: error);
   }
+  openedWalletsByPath[path] = newW;
 
   setRefreshFromBlockHeight(newW, height: restoreHeight);
   setupBackgroundSync(password, newW);
 
   newW.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase);
-
-  openedWalletsByPath[path] = newW;
 
   newW.store(path: path);
 
@@ -212,14 +211,12 @@ Wallet2Wallet restoreWalletFromKeys(
       setupBackgroundSync(password, newW);
     }
   }
-
+  openedWalletsByPath[path] = newW;
 
   if (restoreHeight > 0) {
     setRefreshFromBlockHeight(newW, height: restoreHeight);
     newW.store(path: path);
   }
-
-  openedWalletsByPath[path] = newW;
 
   return newW;
 }
@@ -250,7 +247,7 @@ Wallet2Wallet restoreWalletFromPolyseedWithOffset(
     printV("err: $err");
     throw WalletRestoreFromKeysException(message: err);
   }
-
+  openedWalletsByPath[path] = newW;
 
   newW.setCacheAttribute(key: "cakewallet.seed", value: seed);
   newW.setCacheAttribute(key: "cakewallet.passphrase", value: seedOffset);
@@ -258,8 +255,6 @@ Wallet2Wallet restoreWalletFromPolyseedWithOffset(
 
   setupBackgroundSync(password, newW);
   storeSync(newW);
-
-  openedWalletsByPath[path] = newW;
 
   return newW;
 }
@@ -300,7 +295,7 @@ Wallet2Wallet restoreWalletFromSpendKeySync(
     printV("err: $err");
     throw WalletRestoreFromKeysException(message: err);
   }
-
+  openedWalletsByPath[path] = newW;
 
   if (restoreHeight > 0) {
     setRefreshFromBlockHeight(newW, height: restoreHeight);
@@ -311,8 +306,6 @@ Wallet2Wallet restoreWalletFromSpendKeySync(
   storeSync(newW);
 
   setupBackgroundSync(password, newW);
-
-  openedWalletsByPath[path] = newW;
 
   return newW;
 }
@@ -337,12 +330,11 @@ Future<Wallet2Wallet> restoreWalletFromHardwareWallet(
     final error = newW.errorString();
     throw WalletRestoreFromSeedException(message: error);
   }
-
+  openedWalletsByPath[path] = newW;
 
   setRefreshFromBlockHeight(newW, height: restoreHeight);
 
   newW.store(path: path);
-  openedWalletsByPath[path] = newW;
 
   return newW;
 }
