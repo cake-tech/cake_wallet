@@ -696,7 +696,6 @@
   "lightning_deposit_explainer_description": "If you want to add funds to Lightning, you can send them from your Bitcoin Onchain account and into your Lightning account",
   "lightning_deposit_explainer_headline": "Transfer Bitcoin to Lightning Network",
   "lightning_explainer_subtitle": "Fast, cheap and without leaving Cake Wallet",
-  "lightning_external_disclaimer": "Don't close this page until you send the funds, or else the deposit won't proceed.",
   "lightning_memo_not_accepted": "The recipient doesn't accept a memo",
   "lightning_memo_too_long": "The recipient accepts memos up to ${limit} characters",
   "lightning_mode": "Lightning mode",

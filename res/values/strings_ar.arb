@@ -644,7 +644,6 @@
   "lightning_address_desc": "مدفوعات فورية برسوم منخفضة",
   "lightning_deposit_desc": "عند الإيداع في Lightning، تقوم بمبادلة بيتكوينك على السلسلة من هذه المحفظة إلى حساب Lightning الخاص بك.",
   "lightning_deposit_disclaimer": "لن يكون رصيد Lightning الجديد متاحًا حتى يتم تأكيد معاملة Bitcoin بالكامل.",
-  "lightning_external_disclaimer": "لا تُغلق هذه الصفحة حتى تُرسل الأموال، وإلا فلن تتم عملية الإيداع.",
   "lightning_memo_not_accepted": "لا يقبل المستلم مذكرة",
   "lightning_memo_too_long": "يقبل المستلم مذكرات حتى ${limit} حرفًا",
   "lightning_mode": "وضع البرق",

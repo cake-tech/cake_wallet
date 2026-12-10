@@ -644,7 +644,6 @@
   "lightning_address_desc": "即时、低手续费支付",
   "lightning_deposit_desc": "当您存入闪电网络时，您会将此钱包中的链上比特币兑换到您的闪电网络账户。",
   "lightning_deposit_disclaimer": "在比特币交易完全确认之前，新的闪电网络余额将无法使用。",
-  "lightning_external_disclaimer": "在您发送资金之前请勿关闭此页面，否则充值将无法继续。",
   "lightning_memo_not_accepted": "接收方不接受备注",
   "lightning_memo_too_long": "接收方接受最多 ${limit} 个字符的备注",
   "lightning_mode": "闪电模式",
