@@ -928,7 +928,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       var registered = trade;
       if (p.saveBeforeRegister) {
         registered = trade.copyWith(txId: txHash);
-        await _creator.persistTrade(registered);
+        await _creator.persistTrade(registered, isExternal: false);
       }
 
       registered = await p.registerTransaction(trade, txHash).catchError((Object e, StackTrace st) {
