@@ -1,5 +1,3 @@
-import "dart:math";
-
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/main.dart";
@@ -187,15 +185,11 @@ class _SheetSafeArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final mediaQuery = MediaQuery.of(context);
-      final sheetMargin = (mediaQuery.size.width - constraints.maxWidth) / 2;
-      return MediaQuery(
-        data: mediaQuery.copyWith(
-          padding: mediaQuery.padding.copyWith(
-            left: max(0, mediaQuery.padding.left - sheetMargin),
-            right: max(0, mediaQuery.padding.right - sheetMargin),
-          ),
-        ),
+      final spansScreen = constraints.maxWidth >= MediaQuery.sizeOf(context).width;
+      return MediaQuery.removePadding(
+        context: context,
+        removeLeft: !spansScreen,
+        removeRight: !spansScreen,
         child: SafeArea(child: child),
       );
     },
