@@ -233,11 +233,11 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
                                 final output = widget.sendViewModel.outputs.first;
                                 final isLitecoin =
                                     widget.sendViewModel.walletType == WalletType.litecoin;
-                                // Shown above this sheet; SwapSendExternalModal pops
-                                // the root navigator on close, which closes this sheet.
+                                // Pushed on the deposit sheet's nested ModalNavigator, as
+                                // swaps do: SwapSendExternalModal pops the root navigator on
+                                // close, which then closes the deposit sheet.
                                 showMaterialModalBottomSheet(
                                   context: context,
-                                  useRootNavigator: true,
                                   backgroundColor: Colors.transparent,
                                   builder: (context) => SwapSendExternalModal(
                                     title: S.of(context).bitcoin_lightning_deposit,
