@@ -106,6 +106,8 @@ abstract class MoneroWalletBase
 
   Wallet2Wallet walletPtr;
 
+  bool get isClosed => isWalletClosed(walletPtr);
+
   static const int _autoSaveInterval = 30;
 
   Box<UnspentCoinsInfo> unspentCoinsInfo;
@@ -258,6 +260,7 @@ abstract class MoneroWalletBase
       }
     }
 
+    _autoSaveTimer?.cancel();
     _autoSaveTimer =
         Timer.periodic(Duration(seconds: _autoSaveInterval), (_) async => await save());
     // update transaction details after restore
@@ -295,14 +298,7 @@ abstract class MoneroWalletBase
     if (isHardwareWallet) {
       disableLedgerExchange();
       final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-      if (openedWalletsByPath["$currentWalletDirPath/$name"] != null) {
-        printV("closing wallet");
-        final wmaddr = wmPtr.ffiAddress();
-        final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
-        openedWalletsByPath.remove("$currentWalletDirPath/$name");
-        await monero_wallet.closeWalletSync(walletPtr, wmaddr, waddr);
-        printV("wallet closed");
-      }
+      await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
       return;
     }
 
@@ -312,15 +308,7 @@ abstract class MoneroWalletBase
     }
 
     final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-    final opened = openedWalletsByPath["$currentWalletDirPath/$name"];
-    if (opened == null) return;
-
-    printV("closing wallet");
-    final wmaddr = wmPtr.ffiAddress();
-    final waddr = opened.ffiAddress();
-    openedWalletsByPath.remove("$currentWalletDirPath/$name");
-    await monero_wallet.closeWalletSync(walletPtr, wmaddr, waddr);
-    printV("wallet closed");
+    await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
   }
 
   @override
@@ -623,6 +611,7 @@ abstract class MoneroWalletBase
 
   @override
   Future<void> save() async {
+    if (isClosed) return;
     await walletAddresses.updateUsedSubaddress();
 
     if (isEnabledAutoGenerateSubaddress) {
@@ -644,17 +633,10 @@ abstract class MoneroWalletBase
   @override
   Future<void> renameWalletFiles(String newWalletName) async {
     final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-    if (openedWalletsByPath["$currentWalletDirPath/$name"] != null) {
-      // NOTE: this is realistically only required on windows.
-      // That's why we await it only on that platform - other platforms actually understand
-      // the concept of a file properly...
-      printV("closing wallet");
-      final wmaddr = wmPtr.ffiAddress();
-      final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
-      openedWalletsByPath.remove("$currentWalletDirPath/$name");
-      await monero_wallet.closeWalletSync(walletPtr, wmaddr, waddr);
-      printV("wallet closed");
-    }
+    // NOTE: this is realistically only required on windows.
+    // That's why we await it only on that platform - other platforms actually understand
+    // the concept of a file properly...
+    await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
     try {
       // -- rename the waller folder --
       final currentWalletDir = Directory(await pathForWalletDir(name: name, type: type));
@@ -840,6 +822,7 @@ abstract class MoneroWalletBase
       _askForUpdateBalance();
     } catch (e, s) {
       printV(e.toString());
+      if (e is WalletClosedException) return;
       onError?.call(FlutterErrorDetails(
         exception: e,
         stack: s,
@@ -1027,6 +1010,7 @@ abstract class MoneroWalletBase
   }
 
   void _askForUpdateBalance() {
+    if (isClosed) return;
     final unlockedBalance = _getUnlockedBalance();
     final fullBalance = monero_wallet.getFullBalance(walletPtr, accountIndex: walletAddresses.account!.id);
     final frozenBalance = _getFrozenBalance();
@@ -1055,14 +1039,17 @@ abstract class MoneroWalletBase
   void _onNewBlock(int height, int blocksLeft, double ptc) async {
     printV("onNewBlock: $height, $blocksLeft, $ptc");
     try {
+      if (isClosed) return;
       if (walletInfo.isRecovery) {
         await updateTransactions();
+        if (isClosed) return;
         _askForUpdateBalance();
         walletAddresses.accountList.update();
       }
 
       if (blocksLeft < 100) {
         await updateTransactions();
+        if (isClosed) return;
         _askForUpdateBalance();
         walletAddresses.accountList.update();
         syncStatus = SyncedSyncStatus();
@@ -1085,6 +1072,7 @@ abstract class MoneroWalletBase
 
   void _onNewTransaction() async {
     try {
+      if (isClosed) return;
       await updateTransactions();
       _askForUpdateBalance();
       await Future<void>.delayed(Duration(seconds: 1));

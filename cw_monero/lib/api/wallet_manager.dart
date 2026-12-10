@@ -349,6 +349,23 @@ Future<Wallet2Wallet> restoreWalletFromHardwareWallet(
 
 Map<String, Wallet2Wallet> openedWalletsByPath = {};
 
+// by identity, not address: a wallet reopened at a recycled address is a new object
+bool isWalletClosed(Wallet2Wallet w) => !openedWalletsByPath.values.any((o) => identical(o, w));
+
+class WalletClosedException implements Exception {
+  WalletClosedException(this.address);
+
+  final int address;
+
+  @override
+  String toString() => "WalletClosedException: wallet 0x${address.toRadixString(16)} was closed";
+}
+
+Wallet2Wallet ensureOpen(Wallet2Wallet w) {
+  if (isWalletClosed(w)) throw WalletClosedException(w.ffiAddress());
+  return w;
+}
+
 Future<Wallet2Wallet> loadWallet({required String path, required String password, int nettype = 0}) async {
   if (openedWalletsByPath[path] != null) {
     return openedWalletsByPath[path]!;

@@ -15,6 +15,7 @@ import "package:cw_monero/monero_account_list.dart";
 import "package:monero/src/wallet2.dart";
 import 'package:cw_monero/api/exceptions/setup_wallet_exception.dart';
 import 'package:cw_monero/api/get_all_unspent.dart';
+import 'package:cw_monero/api/wallet_manager.dart';
 import "package:cw_monero/exceptions/monero_exceptions.dart";
 import 'package:monero/monero.dart' as monero;
 import 'package:mutex/mutex.dart';
@@ -24,7 +25,7 @@ bool debugMonero = false;
 
 int getSyncingHeight(Wallet2Wallet w) {
   // final height = monero.MONERO_cw_WalletListener_height(getWlptr());
-  final h2 = w.blockChainHeight();
+  final h2 = ensureOpen(w).blockChainHeight();
   // printV("height: $height / $h2");
   return h2;
 }
@@ -45,11 +46,11 @@ bool isNewTransactionExist(Wallet2Wallet w) {
   return ret;
 }
 
-String getFilename(Wallet2Wallet w) => w.filename();
+String getFilename(Wallet2Wallet w) => ensureOpen(w).filename();
 
 String getSeed(Wallet2Wallet w) {
   // monero.Wallet_setCacheAttribute(wptr!, key: "cakewallet.seed", value: seed);
-  final cakepolyseed = w.getCacheAttribute(key: "cakewallet.seed");
+  final cakepolyseed = ensureOpen(w).getCacheAttribute(key: "cakewallet.seed");
   final cakepassphrase = getPassphrase(w);
 
   final weirdPolyseed = w.getPolyseed(passphrase: cakepassphrase);
@@ -101,6 +102,7 @@ String? getSeedLanguage(String? language) {
 }
 
 String getSeedLegacy(Wallet2Wallet w, String? language) {
+  ensureOpen(w);
   final cakepassphrase = getPassphrase(w);
   language = getSeedLanguage(language);
   var legacy = w.seed(seedOffset: cakepassphrase);
@@ -134,7 +136,7 @@ String getSeedLegacy(Wallet2Wallet w, String? language) {
   return legacy;
 }
 
-String getPassphrase(Wallet2Wallet w) => w.getCacheAttribute(key: "cakewallet.passphrase");
+String getPassphrase(Wallet2Wallet w) => ensureOpen(w).getCacheAttribute(key: "cakewallet.passphrase");
 
 Map<int, Map<int, Map<int, String>>> addressCache = {};
 
@@ -151,7 +153,7 @@ void forgetWallet(int address) {
 }
 
 String getAddress(Wallet2Wallet w, {int accountIndex = 0, int addressIndex = 0}) {
-
+  ensureOpen(w);
   addressCache[w.ffiAddress()] ??= {};
   addressCache[w.ffiAddress()]![accountIndex] ??= {};
   final cached = addressCache[w.ffiAddress()]![accountIndex]![addressIndex];
@@ -171,17 +173,18 @@ String getAddress(Wallet2Wallet w, {int accountIndex = 0, int addressIndex = 0})
 }
 
 Money getFullBalance(Wallet2Wallet w, {int accountIndex = 0}) =>
-    Money.fromInt(w.balance(accountIndex: accountIndex), CryptoCurrency.xmr);
+    Money.fromInt(ensureOpen(w).balance(accountIndex: accountIndex), CryptoCurrency.xmr);
 
 Money getUnlockedBalance(Wallet2Wallet w, {int accountIndex = 0}) => Money.fromInt(
-    w.unlockedBalance(accountIndex: accountIndex), CryptoCurrency.xmr);
+    ensureOpen(w).unlockedBalance(accountIndex: accountIndex), CryptoCurrency.xmr);
 
-int getCurrentHeight(Wallet2Wallet w) => w.blockChainHeight();
+int getCurrentHeight(Wallet2Wallet w) => ensureOpen(w).blockChainHeight();
 
 Map<int, int> _nodeHeights = {};
 Map<int, Future<int>> _nodeHeightsInFlight = {};
 
 Future<int> _refreshNodeHeight(Wallet2Wallet w) {
+  if (isWalletClosed(w)) return Future.value(0);
   final inFlight = _nodeHeightsInFlight[w.ffiAddress()];
   if (inFlight != null) return inFlight;
 
@@ -203,6 +206,7 @@ Future<int> _refreshNodeHeight(Wallet2Wallet w) {
 }
 
 int getNodeHeightSync(Wallet2Wallet w) {
+  if (isWalletClosed(w)) return 0;
   if (!_nodeHeightsInFlight.containsKey(w.ffiAddress())) {
     if ((_nodeHeights[w.ffiAddress()] ?? 0) != 0 && getWlptr(w)?.height() == 1) {
       return _nodeHeights[w.ffiAddress()]!;
@@ -213,7 +217,7 @@ int getNodeHeightSync(Wallet2Wallet w) {
 }
 
 Future<bool> isConnected(Wallet2Wallet w) async {
-  final wptrAddress = w.ffiAddress();
+  final wptrAddress = ensureOpen(w).ffiAddress();
   return await Isolate.run(() => monero.Wallet_connected(Pointer.fromAddress(wptrAddress))) == 1;
 }
 
@@ -235,7 +239,7 @@ Future<bool> setupNodeSync(
   daemonPassword: $password ?? ''
 }
 """);
-  final addr = w.ffiAddress();
+  final addr = ensureOpen(w).ffiAddress();
   printV("init: start");
   await Isolate.run(() {
     monero.Wallet_init(Pointer.fromAddress(addr),
@@ -246,6 +250,7 @@ Future<bool> setupNodeSync(
         daemonPassword: password ?? '');
   });
   printV("init: end");
+  ensureOpen(w);
 
   final status = w.status();
 
@@ -270,15 +275,15 @@ Future<bool> setupNodeSync(
 }
 
 void startRefreshSync(Wallet2Wallet w) {
-  w.startRefresh();
+  ensureOpen(w).startRefresh();
 }
 
 void setRefreshFromBlockHeight(Wallet2Wallet w, {required int height}) {
-  w.setRefreshFromBlockHeight(refresh_from_block_height: height);
+  ensureOpen(w).setRefreshFromBlockHeight(refresh_from_block_height: height);
 }
 
 void setRecoveringFromSeed(Wallet2Wallet w, {required bool isRecovery}) {
-  w.setRecoveringFromSeed(recoveringFromSeed: isRecovery);
+  ensureOpen(w).setRecoveringFromSeed(recoveringFromSeed: isRecovery);
   w.store();
 }
 
@@ -287,17 +292,19 @@ void setRecoveringFromSeed(Wallet2Wallet w, {required bool isRecovery}) {
 Map<int, Mutex> _storeMutexes = {};
 
 void refresh(Wallet2Wallet w) {
-  w.refresh();
+  ensureOpen(w).refresh();
 }
 
 Map<int, int> _lastStoreHeights = {};
 Future<void> storeSync(Wallet2Wallet w, {bool force = false}) async {
+  if (isWalletClosed(w)) return;
   final addr = w.ffiAddress();
   final mutex = _storeMutexes[addr] ??= Mutex();
   await mutex.acquire();
   try {
-    if (_storeMutexes[addr] != mutex) return;
+    if (isWalletClosed(w)) return;
     final synchronized = await Isolate.run(() => monero.Wallet_synchronized(Pointer.fromAddress(addr)));
+    if (isWalletClosed(w)) return;
     final lastStoreHeight = _lastStoreHeights[addr];
     if (lastStoreHeight != null &&
         lastStoreHeight + 75000 > w.blockChainHeight() &&
@@ -312,7 +319,11 @@ Future<void> storeSync(Wallet2Wallet w, {bool force = false}) async {
   }
 }
 
-Future<void> closeWalletSync(Wallet2Wallet w, int wmaddr, int waddr) async {
+Future<void> closeWalletSync(String path) async {
+  final w = openedWalletsByPath.remove(path);
+  if (w == null) return;
+  final wmaddr = wmPtr.ffiAddress();
+  final waddr = w.ffiAddress();
   final mutexes = [_storeMutexes[waddr] ??= Mutex(), txHistoryMutex(waddr), coinsMutex(waddr)];
   for (final mutex in mutexes) {
     await mutex.acquire();
@@ -335,7 +346,7 @@ Future<void> closeWalletSync(Wallet2Wallet w, int wmaddr, int waddr) async {
 }
 
 void setPasswordSync(Wallet2Wallet w, String password) {
-  w.setPassword(password: password);
+  ensureOpen(w).setPassword(password: password);
 
   final status = w.status();
   if (status != 0) {
@@ -344,13 +355,13 @@ void setPasswordSync(Wallet2Wallet w, String password) {
 }
 
 
-String getSecretViewKey(Wallet2Wallet w) => w.secretViewKey();
+String getSecretViewKey(Wallet2Wallet w) => ensureOpen(w).secretViewKey();
 
-String getPublicViewKey(Wallet2Wallet w) => w.publicViewKey();
+String getPublicViewKey(Wallet2Wallet w) => ensureOpen(w).publicViewKey();
 
-String getSecretSpendKey(Wallet2Wallet w) => w.secretSpendKey();
+String getSecretSpendKey(Wallet2Wallet w) => ensureOpen(w).secretSpendKey();
 
-String getPublicSpendKey(Wallet2Wallet w) => w.publicSpendKey();
+String getPublicSpendKey(Wallet2Wallet w) => ensureOpen(w).publicSpendKey();
 
 class SyncListener {
   SyncListener(this.w, this.onNewBlock, this.onNewTransaction)
@@ -387,6 +398,7 @@ class SyncListener {
     _ticksSinceEmit = 0;
     _initialSyncHeight = 0;
     _updateSyncInfoTimer ??= Timer.periodic(Duration(milliseconds: 1200), (_) async {
+      if (isWalletClosed(w)) return stop();
       if (isNewTransactionExist(w)) {
         onNewTransaction();
       }
@@ -404,6 +416,7 @@ class SyncListener {
       // in case when node didn't report new height yet
       // it is a workaround for moving height request to another isolate
       final nodeHeight = await getNodeHeightOrUpdate(syncHeight);
+      if (isWalletClosed(w)) return stop();
       if (nodeHeight == 0) {
         return;
       }
@@ -459,28 +472,28 @@ Future<int> getNodeHeight(Wallet2Wallet w) async {
   return _refreshNodeHeight(w);
 }
 
-void rescanBlockchainAsync(Wallet2Wallet w) => w.rescanBlockchainAsync();
+void rescanBlockchainAsync(Wallet2Wallet w) => ensureOpen(w).rescanBlockchainAsync();
 
 String getSubaddressLabel(Wallet2Wallet w, int accountIndex, int addressIndex) {
-  return w.getSubaddressLabel(accountIndex: accountIndex, addressIndex: addressIndex);
+  return ensureOpen(w).getSubaddressLabel(accountIndex: accountIndex, addressIndex: addressIndex);
 }
 
-Future setTrustedDaemon(Wallet2Wallet w, bool trusted) async => w.setTrustedDaemon(arg: trusted);
+Future setTrustedDaemon(Wallet2Wallet w, bool trusted) async => ensureOpen(w).setTrustedDaemon(arg: trusted);
 
-Future<bool> trustedDaemon(Wallet2Wallet w) async => w.trustedDaemon();
+Future<bool> trustedDaemon(Wallet2Wallet w) async => ensureOpen(w).trustedDaemon();
 
 String signMessage(Wallet2Wallet w, String message, {String address = ""}) =>
-    w.signMessage(message: message, address: address);
+    ensureOpen(w).signMessage(message: message, address: address);
 
 bool verifyMessage(Wallet2Wallet w, String message, String address, String signature) =>
-    w.verifySignedMessage(message: message, address: address, signature: signature);
+    ensureOpen(w).verifySignedMessage(message: message, address: address, signature: signature);
 
 Map<String, List<int>> debugCallLength() => monero.debugCallLength;
 
 Map<String, dynamic> getWalletCacheDebug(Wallet2Wallet w) {
   try {
     final jsonString =
-        monero.MONERO_Wallet_serializeCacheToJson(Pointer.fromAddress(w.ffiAddress()));
+        monero.MONERO_Wallet_serializeCacheToJson(Pointer.fromAddress(ensureOpen(w).ffiAddress()));
     final blob = json.decode(jsonString);
     blob['cake:unspent'] = getAllUnspent(w);
     return blob as Map<String, dynamic>;

@@ -8,6 +8,7 @@ import 'package:cw_monero/api/exceptions/creation_transaction_exception.dart';
 import 'package:cw_monero/api/monero_output.dart';
 import 'package:cw_monero/api/structs/pending_transaction.dart';
 import 'package:cw_monero/api/wallet.dart';
+import "package:cw_monero/api/wallet_manager.dart";
 import 'package:cw_monero/exceptions/monero_transaction_creation_exception.dart';
 import 'package:ffi/ffi.dart';
 import 'package:monero/src/monero.dart';
@@ -31,6 +32,7 @@ String _formatTransactionError(String error) {
 
 Map<int, Map<String, String>> txKeys = {};
 String getTxKey(Wallet2Wallet w, String txId) {
+  ensureOpen(w);
   txKeys[w.ffiAddress()] ??= {};
   if (txKeys[w.ffiAddress()]![txId] != null) {
     return txKeys[w.ffiAddress()]![txId]!;
@@ -64,11 +66,12 @@ void forgetTransactions(int address) {
 
 Set<int> _refreshingTx = {};
 Future<void> refreshTransactions(Wallet2Wallet w) async {
+  if (isWalletClosed(w)) return;
   if (!_refreshingTx.add(w.ffiAddress())) return;
   final mutex = txHistoryMutex(w.ffiAddress());
   await mutex.acquire();
   try {
-    if (txHistoryMutexes[w.ffiAddress()] != mutex) return;
+    if (isWalletClosed(w)) return;
     final ptr = (txHistories[w.ffiAddress()] ??= w.history()).ffiAddress();
     await Isolate.run(() {
       monero.TransactionHistory_refresh(Pointer.fromAddress(ptr));
@@ -80,14 +83,15 @@ Future<void> refreshTransactions(Wallet2Wallet w) async {
   }
 }
 
-int countOfTransactions(Wallet2Wallet w) => txHistories[w.ffiAddress()]!.count();
+int countOfTransactions(Wallet2Wallet w) => txHistories[ensureOpen(w).ffiAddress()]!.count();
 
 Future<List<Transaction>> getAllTransactions(Wallet2Wallet w) async {
   List<Transaction> dummyTxs = [];
 
+  if (isWalletClosed(w)) return [];
   final mutex = txHistoryMutex(w.ffiAddress());
   await mutex.acquire();
-  if (txHistoryMutexes[w.ffiAddress()] != mutex) {
+  if (isWalletClosed(w)) {
     mutex.release();
     return [];
   }
@@ -111,6 +115,7 @@ Future<List<Transaction>> getAllTransactions(Wallet2Wallet w) async {
     list.add(txCache[w.ffiAddress()]![txHash]!);
   }
   mutex.release();
+  if (isWalletClosed(w)) return [];
   final accts = w.numSubaddressAccounts();
   for (var i = 0; i < accts; i++) {
     final fullBalance = w.balance(accountIndex: i);
@@ -150,6 +155,7 @@ class DummyTransaction implements Wallet2TransactionInfo {
 
 Map<int, Map<String, Transaction>> txCache = {};
 Future<Transaction> getTransaction(Wallet2Wallet w, String txId) async {
+  ensureOpen(w);
   if (txCache[w.ffiAddress()] != null &&
       txCache[w.ffiAddress()]![txId] != null) {
     return txCache[w.ffiAddress()]![txId]!;
@@ -157,9 +163,7 @@ Future<Transaction> getTransaction(Wallet2Wallet w, String txId) async {
   final mutex = txHistoryMutex(w.ffiAddress());
   await mutex.acquire();
   try {
-    if (txHistoryMutexes[w.ffiAddress()] != mutex) {
-      throw StateError("wallet was closed, this should not happen");
-    }
+    ensureOpen(w);
     final tx = (txHistories[w.ffiAddress()] ??= w.history()).transactionById(txId);
     final txDart = Transaction(w, txInfo: tx);
     txCache[w.ffiAddress()] ??= {};
@@ -177,7 +181,7 @@ Future<PendingTransactionDescription> createTransactionSync(Wallet2Wallet w,
     String? amount,
     int accountIndex = 0,
     List<String> preferredInputs = const []}) async {
-  final amt = amount == null ? 0 : w.amountFromString(amount);
+  final amt = amount == null ? 0 : ensureOpen(w).amountFromString(amount);
 
   if (amount != null && amt == 0) {
     throw MoneroTransactionCreationException(
@@ -257,6 +261,7 @@ Future<PendingTransactionDescription> createTransactionMultDest(Wallet2Wallet w,
     required int priorityRaw,
     int accountIndex = 0,
     List<String> preferredInputs = const []}) async {
+  ensureOpen(w);
   final dstAddrs = outputs.map((e) => e.address).toList();
   final amounts = outputs.map((e) => w.amountFromString(e.amount)).toList();
 
@@ -300,6 +305,7 @@ Future<String?> commitTransactionFromPointerAddress(Wallet2Wallet w, {required i
 
 Future<String?> commitTransaction(Wallet2Wallet w,
     {required Wallet2PendingTransaction tx, required bool useUR}) async {
+  ensureOpen(w);
   final txCommit = useUR
       ? tx.commitUR(120)
       : await Isolate.run(() {
@@ -318,7 +324,7 @@ Future<String?> commitTransaction(Wallet2Wallet w,
     }
     return tx.errorString();
   })();
-  if (error == null) {
+  if (error == null && !isWalletClosed(w)) {
     error = (() {
       final status = w.status();
       if (status == 0) {
@@ -342,7 +348,7 @@ class Transaction {
 
   final Wallet2Wallet _w;
   final String displayLabel;
-  late final String subaddressLabel = _w.getSubaddressLabel(
+  late final String subaddressLabel = ensureOpen(_w).getSubaddressLabel(
     accountIndex: accountIndex,
     addressIndex: addressIndex,
   );

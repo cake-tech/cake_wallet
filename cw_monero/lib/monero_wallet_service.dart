@@ -16,7 +16,6 @@ import 'package:cw_core/wallet_type.dart';
 import 'package:cw_monero/api/account_list.dart';
 import 'package:cw_monero/api/wallet.dart';
 import 'package:cw_monero/api/wallet_manager.dart' as monero_wallet_manager;
-import 'package:cw_monero/api/wallet_manager.dart';
 import 'package:cw_monero/bip39_seed.dart';
 import 'package:cw_monero/ledger.dart';
 import 'package:cw_monero/monero_wallet.dart';
@@ -219,16 +218,8 @@ class MoneroWalletService extends WalletService<
   @override
   Future<void> remove(String wallet) async {
     final path = await pathForWalletDir(name: wallet, type: getType());
-    if (openedWalletsByPath["$path/$wallet"] != null) {
-      printV("closing wallet");
-      final w = openedWalletsByPath["$path/$wallet"]!;
-      final wmaddr = wmPtr.ffiAddress();
-      final waddr = w.ffiAddress();
-      openedWalletsByPath.remove("$path/$wallet");
-      // must finish before deleting the files, a pending close stores the cache mid-deletion
-      await closeWalletSync(w, wmaddr, waddr);
-      printV("wallet closed");
-    }
+    // must finish before deleting the files, a pending close stores the cache mid-deletion
+    await closeWalletSync("$path/$wallet");
 
     final file = Directory(path);
     final isExist = file.existsSync();
