@@ -231,25 +231,25 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
                               borderRadius: BorderRadius.circular(16),
                               onTap: () {
                                 final output = widget.sendViewModel.outputs.first;
-                                final uriFuture = _getDepositUri();
+                                final isLitecoin =
+                                    widget.sendViewModel.walletType == WalletType.litecoin;
                                 // Shown above this sheet; SwapSendExternalModal pops
                                 // the root navigator on close, which closes this sheet.
                                 showMaterialModalBottomSheet(
                                   context: context,
                                   useRootNavigator: true,
                                   backgroundColor: Colors.transparent,
-                                  builder: (context) => FutureBuilder<PaymentURI>(
-                                    future: uriFuture,
-                                    builder: (context, snapshot) => SwapSendExternalModal(
-                                      title: S.of(context).bitcoin_lightning_deposit,
-                                      from: widget.sendViewModel.currency,
-                                      to: widget.sendViewModel.walletType == WalletType.litecoin
-                                          ? CryptoCurrency.ltcmweb
-                                          : CryptoCurrency.btcln,
-                                      address: output.address,
-                                      amount: output.cryptoAmount,
-                                      uri: snapshot.data,
-                                    ),
+                                  builder: (context) => SwapSendExternalModal(
+                                    title: S.of(context).bitcoin_lightning_deposit,
+                                    from: widget.sendViewModel.currency,
+                                    to: isLitecoin ? CryptoCurrency.ltcmweb : CryptoCurrency.btcln,
+                                    address: output.address,
+                                    amount: output.cryptoAmount,
+                                    uri: isLitecoin
+                                        ? LitecoinURI(
+                                            address: output.address, amount: output.cryptoAmount)
+                                        : BitcoinURI(
+                                            address: output.address, amount: output.cryptoAmount),
                                   ),
                                 );
                               },
@@ -320,19 +320,6 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
         )
       ],
     );
-  }
-
-  Future<PaymentURI> _getDepositUri() async {
-    final wallet = widget.sendViewModel.wallet;
-    if (wallet.type == WalletType.bitcoin) {
-      await bitcoin!.setAddressType(
-          wallet, bitcoin!.getOptionToType(bitcoin!.getBitcoinLightningReceivePageOption()));
-    } else if (wallet.type == WalletType.litecoin) {
-      await bitcoin!.setAddressType(
-          wallet, bitcoin!.getOptionToType(bitcoin!.getLitecoinMwebReceivePageOption()));
-    }
-    return wallet.walletAddresses
-        .getPaymentRequestUri(widget.sendViewModel.outputs.first.cryptoAmount);
   }
 
   Future<void> _handleChangeWallet(WalletInfo wallet) async {
