@@ -25,7 +25,7 @@ class OnramperCheckoutQuoteSummary extends StatelessWidget {
             style: const TextStyle(fontSize: 32),
           ),
           Text(
-            "≈ ${quote.payout.toString().withMaxDecimals(args.curr.decimals)} ${args.curr.title}",
+            "~ ${quote.payout.toString().withMaxDecimals(args.curr.decimals)} ${args.curr.title}",
             key: const ValueKey("onramper_checkout_payout"),
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
