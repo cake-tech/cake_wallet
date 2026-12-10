@@ -130,13 +130,14 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Money get spendingBalance {
     if (state case final SwapStateWithInputs s) {
-      return _appStore
-              .wallet!
-              .balance[_appStore.wallet!.balance.keys.firstWhereOrNull(
-                (item) => item.symbol == s.depositAmount.currency.symbol,
-              )]
-              ?.available ??
-          Money.zero(s.depositAmount.currency);
+      final currency = s.depositAmount.currency;
+      final balances = _appStore.wallet!.balance;
+      final key =
+          balances.keys.firstWhereOrNull(
+            (item) => item.symbol == currency.symbol && item.tag == currency.tag,
+          ) ??
+          balances.keys.firstWhereOrNull((item) => item.symbol == currency.symbol);
+      return balances[key]?.available ?? Money.zero(currency);
     }
     return _appStore.wallet!.balance[_appStore.wallet!.currency]?.available ??
         Money.zero(_appStore.wallet!.currency);
@@ -144,7 +145,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Future<void> _reloadRates() async {
     if (state case final SwapStateWithInputs s when s is! SwapStateWithTrade) {
-      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend);
+      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend, isSwapAll: s.isSwapAll);
     }
   }
 
@@ -794,7 +795,14 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         return;
       }
 
-      if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider) {
+      // the refund address has been handed to the provider; retire it so the next swap gets a fresh one
+      await _hideSwapAddress(trade, s.source, refundAddress);
+
+      if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider ||
+          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
+              .saveBeforeRegister ||
+          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
+              .supportsExternalSend && s.source is ExternalSwapSource) {
         await _creator.persistTrade(trade);
       }
 
@@ -948,24 +956,27 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
           isFixedRate: s.isFixedRate,
         ),
       );
-      await _hideSwapAddress(trade, s.source);
     }
   }
 
   Future<Trade> _registerTransaction(Trade trade, String txHash) async {
     if (_registry.getProvider(trade.provider) case final TransactionRegistrationExchangeProvider p) {
       var registered = trade;
-      try {
-        registered = await p.registerTransaction(trade, txHash);
-      } catch (e, st) {
+      if (p.saveBeforeRegister) {
+        registered = trade.copyWith(txId: txHash);
+        await _creator.persistTrade(registered);
+      }
+
+      registered = await p.registerTransaction(trade, txHash).catchError((Object e, StackTrace st) {
         ExchangeProviderLogger.logError(
           provider: trade.provider,
           error: e,
           stackTrace: st,
           function: "registerTransaction",
-          requestData: {"txHash": txHash},
+          requestData: {"tradeId": trade.id, "txHash": txHash},
         );
-      }
+        return trade;
+      });
 
       await _creator.persistTrade(registered);
       return registered;
@@ -974,17 +985,18 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     return trade;
   }
 
-  Future<void> _hideSwapAddress(Trade trade, SwapSource source) async {
+  Future<void> _hideSwapAddress(Trade trade, SwapSource source, String refundAddress) async {
     if (trade.depositCurrency == CryptoCurrency.btcln ||
-        (source is InternalSwapSource && source.refundAddress != null) ||
+        source is! InternalSwapSource ||
+        (source.refundAddress != null &&
+            !_appStore.wallet!.walletAddresses.containsAddress(refundAddress)) ||
         (!isElectrumWallet(_appStore.wallet!.type) &&
-            !<WalletType>[.monero, .zcash].contains(_appStore.wallet!.type))) {
+            !<WalletType>[.monero, .wownero, .zcash].contains(_appStore.wallet!.type))) {
       return;
     }
 
     try {
-      _appStore.wallet!.walletAddresses.hiddenAddresses
-          .add(_appStore.wallet!.walletAddresses.addressForExchange);
+      _appStore.wallet!.walletAddresses.hiddenAddresses.add(refundAddress);
       await _appStore.wallet!.walletAddresses.saveAddressesInBox();
     } catch (e) {
       printV("failed to hide swap address: $e");

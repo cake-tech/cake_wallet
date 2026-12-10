@@ -101,6 +101,9 @@ abstract class ZanoWalletBase
   ObservableMap<CryptoCurrency, ZanoBalance> balance;
 
   @override
+  bool get hasBlockSync => true;
+
+  @override
   String seed = '';
 
   @override

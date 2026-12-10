@@ -36,6 +36,9 @@ class ElectrumBalance extends Balance {
   @override
   Money frozen;
 
+  @override
+  Money get total => confirmed + unconfirmed;
+
   ElectrumBalance copyWith({Money? frozen}) => ElectrumBalance(
         confirmed: confirmed,
         unconfirmed: unconfirmed,
@@ -93,6 +96,8 @@ class ElectrumBalance extends Balance {
         secondConfirmed,
         secondUnconfirmed,
       );
+
+  bool get isZero => confirmed.isZero && unconfirmed.isZero;
 }
 
 

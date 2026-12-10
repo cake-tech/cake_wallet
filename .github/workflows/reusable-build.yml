@@ -323,6 +323,9 @@ jobs:
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
 
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
+
       - name: Execute Build and Setup Commands
         run: |
           pushd scripts/android
@@ -337,7 +340,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate key properties
         run: |
@@ -449,7 +452,8 @@ jobs:
             fi
           else
             title=$(printf '%s' "$PR_TITLE" | tr '\n\r' ' ' | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
-            text=$(printf ':x: Build failed for PR <%s|#%s>: %s' "$PR_URL" "$PR_NUMBER" "$title")
+            branch=$(printf '%s' "$BRANCH_NAME" | tr '\n\r' ' ' | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
+            text=$(printf ':x: Build failed for PR <%s|#%s> (`%s`): %s' "$PR_URL" "$PR_NUMBER" "$branch" "$title")
           fi
 
           response=$(curl -sS -X POST https://slack.com/api/chat.postMessage \
