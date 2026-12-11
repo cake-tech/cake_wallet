@@ -1401,6 +1401,7 @@ import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/erc20_token.dart';
+import 'package:cw_core/exceptions/cake_exception.dart';
 import 'package:cw_core/hardware/hardware_account_data.dart';
 import 'package:cw_core/hardware/hardware_wallet_service.dart';
 import 'package:cw_core/output_info.dart';
@@ -1429,6 +1430,7 @@ import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cw_evm/utils/evm_chain_formatter.dart';
 import 'package:cw_evm/evm_chain_mnemonics.dart';
 import 'package:cw_evm/pending_evm_chain_transaction.dart';
+import 'package:cw_evm/evm_chain_client_factory.dart';
 import 'package:cw_evm/evm_chain_registry.dart';
 import 'package:cw_evm/evm_erc20_balance.dart';
 import 'package:cw_evm/evm_chain_transaction_credentials.dart';
@@ -1614,6 +1616,7 @@ abstract class EVM {
   String? getExplorerUrlForChainId(int chainId, {bool showProtocol = true});
   
   Future<bool?> getTransactionReceipt(WalletBase wallet, String txHash);
+  Future<bool?> getTransactionResult(int chainId, String txHash);
 
   bool hasPriorityFee(int chainId);
 

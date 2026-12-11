@@ -264,6 +264,20 @@ class CWEVM extends EVM {
   }
 
   @override
+  Future<bool?> getTransactionResult(int chainId, String txHash) {
+    final client = EVMChainClientFactory.createClient(chainId);
+    final node = getIt.get<SettingsStore>().getCurrentNode(
+      getWalletTypeByChainId(chainId)!,
+      chainId: chainId,
+    );
+    if (!client.connect(node)) {
+      throw const ConnectionException("Failed to connect to the EVM node");
+    }
+
+    return client.getTransactionResult(txHash);
+  }
+
+  @override
   String getTokenAddress(CryptoCurrency asset) => (asset as Erc20Token).contractAddress;
 
   @override

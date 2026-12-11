@@ -523,6 +523,12 @@ class EVMChainClient {
     return await _client!.sendRawTransaction(prepared);
   }
 
+  // whether the transaction succeeded, failed or is still pending (null)
+  Future<bool?> getTransactionResult(String transactionHash) async {
+    final receipt = await _client!.getTransactionReceipt(transactionHash);
+    return receipt?.status;
+  }
+
   Future getTransactionDetails(String transactionHash) async {
     // Wait for the transaction receipt to become available
     TransactionReceipt? receipt;
