@@ -19,11 +19,13 @@ class ChipTabBar extends StatefulWidget {
 
 class _ChipTabBarState extends State<ChipTabBar> {
   late final _chipKeys = List.generate(widget.tabs.length, (_) => GlobalKey());
+  late int _currentIndex;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onTabChanged);
+    _currentIndex = widget.controller.index;
   }
 
   @override
@@ -33,12 +35,15 @@ class _ChipTabBarState extends State<ChipTabBar> {
   }
 
   void _onTabChanged() {
-    setState(() {});
-    Scrollable.ensureVisible(
-      _chipKeys[widget.controller.index].currentContext!,
-      alignment: 0.5,
-      duration: kTabScrollDuration,
-    );
+    if (_currentIndex != widget.controller.index) {
+      _currentIndex = widget.controller.index;
+      setState(() {});
+      Scrollable.ensureVisible(
+        _chipKeys[widget.controller.index].currentContext!,
+        alignment: 0.5,
+        duration: kTabScrollDuration,
+      );
+    }
   }
 
   @override
