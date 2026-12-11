@@ -52,7 +52,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    continue-on-error: true
     timeout-minutes: 10
     outputs:
       valid: ${{ steps.resolve.outputs.valid }}
@@ -109,18 +108,16 @@ jobs:
             HEAD_BRANCH=$(jq -r '.head_branch // empty' <<< "$RUN_META")
             HAS_APK="true"
           else
-            for wf in pr_test_build_android.yml e2e_nightly.yml; do
-              for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${wf}/runs?head_sha=${GITHUB_SHA}&per_page=5" --jq '.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY) | .id' 2>/dev/null || true); do
-                [ "$id" = "$GITHUB_RUN_ID" ] && continue
-                cand_art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${id}/artifacts" --jq "$JQ_FILTER")
-                if [ -n "$cand_art" ]; then
-                  RUN_ID="$id"
-                  SOURCE_RUN_ID="$id"
-                  SOURCE_ARTIFACT="$cand_art"
-                  HAS_APK="true"
-                  break 2
-                fi
-              done
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e_nightly.yml/runs?head_sha=${GITHUB_SHA}&per_page=5" --jq '.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY) | .id' 2>/dev/null || true); do
+              [ "$id" = "$GITHUB_RUN_ID" ] && continue
+              cand_art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${id}/artifacts" --jq "$JQ_FILTER")
+              if [ -n "$cand_art" ]; then
+                RUN_ID="$id"
+                SOURCE_RUN_ID="$id"
+                SOURCE_ARTIFACT="$cand_art"
+                HAS_APK="true"
+                break
+              fi
             done
           fi
           echo "valid=true" >> "$GITHUB_OUTPUT"
@@ -221,11 +218,6 @@ jobs:
           shard: "1/1"
           shadow_build: run-${{ github.run_id }}
           glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-          seed_btc: ${{ secrets.E2E_SECRET_SEED_BTC }}
-          seed_sol: ${{ secrets.E2E_SECRET_SEED_SOL }}
-          seed_xmr: ${{ secrets.E2E_SECRET_SEED_XMR }}
-          seed_nano: ${{ secrets.E2E_SECRET_SEED_NANO }}
-          wallet_passphrase: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -289,7 +281,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    continue-on-error: true
     timeout-minutes: 10
     outputs:
       run_id: ${{ steps.resolve.outputs.run_id }}
@@ -518,11 +509,11 @@ jobs:
         env:
           GLM_BASE_URL: https://llm.cakewallet.com/v1
           GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-          E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
-          E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
-          E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
-          E2E_SECRET_SEED_NANO: ${{ secrets.E2E_SECRET_SEED_NANO }}
-          E2E_SECRET_WALLET_PASSPHRASE: ${{ secrets.E2E_SECRET_WALLET_PASSPHRASE }}
+          E2E_SECRET_SEED_BTC: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_BTC || '' }}
+          E2E_SECRET_SEED_SOL: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_SOL || '' }}
+          E2E_SECRET_SEED_XMR: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_XMR || '' }}
+          E2E_SECRET_SEED_NANO: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_NANO || '' }}
+          E2E_SECRET_WALLET_PASSPHRASE: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_WALLET_PASSPHRASE || '' }}
           CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
           SHADOW_BUILD: run-${{ github.run_id }}
           TASKS_JSON: ${{ toJSON(matrix.bucket.tasks) }}
@@ -704,7 +695,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    continue-on-error: true
     timeout-minutes: 10
     steps:
       - name: Download Android nightly results
@@ -772,13 +762,14 @@ jobs:
                 steps: (j.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
               }));
             } catch {}
-            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'jobs.json'), JSON.stringify(jobs));
+            const androidJobs = jobs.filter((j) => !String(j.name || '').startsWith('e2e ios'));
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'android-jobs.json'), JSON.stringify(androidJobs));
             let buckets = [];
             try {
               const parsed = JSON.parse(process.env.IOS_BUCKETS || '[]');
               if (Array.isArray(parsed)) buckets = parsed;
             } catch {}
-            const iosJobs = [...jobs];
+            const iosJobs = jobs.filter((j) => !String(j.name || '').startsWith('e2e android'));
             for (const b of buckets) {
               const bName = String(b?.name || '');
               if (!bName || !Array.isArray(b?.tasks)) continue;
@@ -817,7 +808,7 @@ jobs:
                 BUILD_RUN_ID="$ANDROID_BUILD_RUN" HEAD_SHA="$ANDROID_SHA" HEAD_BRANCH="$ANDROID_BRANCH" \
                 node cake-qa/tools/qa/format-pr-comment.mjs render android-results \
                   --expected-shards "$ANDROID_EXPECTED" \
-                  --jobs-json "$RUNNER_TEMP/jobs.json" \
+                  --jobs-json "$RUNNER_TEMP/android-jobs.json" \
                   --marker "<!-- qa-e2e-nightly-android -->" \
                   --out "$RUNNER_TEMP/android-summary.md"
               cat "$RUNNER_TEMP/android-summary.md" >> "$GITHUB_STEP_SUMMARY"
@@ -840,3 +831,69 @@ jobs:
               printf '### 🔴 QA E2E Nightly (iOS) — simulator build or reuse failed\n\nThe iOS simulator app could not be built or reused for `%s` before nightly E2E suites could start.\n' "$IOS_BRANCH" >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+
+          function collectSummaries(dir) {
+            const out = [];
+            if (!fs.existsSync(dir)) return out;
+            const walk = (d) => {
+              for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+                const full = path.join(d, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (/^pr-summary.*\.json$/.test(entry.name)) {
+                  try {
+                    out.push(JSON.parse(fs.readFileSync(full, 'utf8')));
+                  } catch {
+                    out.push({ reportMissing: true, shard: { label: entry.name } });
+                  }
+                }
+              }
+            };
+            walk(dir);
+            return out;
+          }
+
+          function checkPlatform(label, enabled, ready, dir, expectedRaw) {
+            if (!enabled) return [];
+            const issues = [];
+            if (ready !== 'true') {
+              issues.push(`${label}: build or artifact resolution failed`);
+              return issues;
+            }
+            let expected = [];
+            try {
+              const parsed = JSON.parse(expectedRaw || '[]');
+              if (Array.isArray(parsed)) expected = parsed.map(String);
+            } catch {}
+            const summaries = collectSummaries(dir);
+            const seen = new Set();
+            let newRegs = 0;
+            let blockedInfra = 0;
+            let missingReports = 0;
+            for (const s of summaries) {
+              const shard = String(s?.shard?.label || s?.meta?.shard || '');
+              if (shard) seen.add(shard);
+              if (s?.reportMissing || s?.secretGateBlocked) missingReports += 1;
+              newRegs += Number(s?.counts?.newRegressions || 0);
+              blockedInfra += Number(s?.counts?.blockedInfra || 0);
+            }
+            const missingShards = expected.filter((e) => !seen.has(e));
+            if (newRegs > 0) issues.push(`${label}: ${newRegs} new regression(s)`);
+            if (blockedInfra > 0) issues.push(`${label}: ${blockedInfra} infra-blocked test(s)`);
+            if (missingReports > 0) issues.push(`${label}: ${missingReports} missing/blocked report(s)`);
+            if (missingShards.length > 0) issues.push(`${label}: missing shard(s): ${missingShards.join(', ')}`);
+            return issues;
+          }
+
+          const platforms = process.env.PLATFORMS || 'both';
+          const issues = [
+            ...checkPlatform('Android', platforms !== 'ios', process.env.ANDROID_READY, 'android-results', process.env.ANDROID_EXPECTED),
+            ...checkPlatform('iOS', platforms !== 'android', process.env.IOS_READY, 'ios-results', process.env.IOS_EXPECTED),
+          ];
+          if (issues.length > 0) {
+            console.error(`::error::Nightly QA detected actionable failures: ${issues.join(' | ')}`);
+            process.exit(1);
+          }
+          NODE

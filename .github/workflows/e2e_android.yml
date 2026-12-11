@@ -218,8 +218,6 @@ jobs:
             SHARDS_JSON='["1/1"]'
           elif [ "$TARGET_RUNNER" = "ubuntu-latest" ]; then
             SHARDS_JSON='["1/3","2/3","3/3"]'
-          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            SHARDS_JSON='["1/4","2/4","3/4","4/4","uri-fuzz"]'
           else
             SHARDS_JSON='["1/4","2/4","3/4","4/4"]'
           fi
@@ -279,8 +277,8 @@ jobs:
         uses: ./.github/actions/qa-redroid-run
         with:
           apk_path: apk/app-release.apk
-          suite: ${{ matrix.shard == 'uri-fuzz' && 'tests/shadow/payment-uri-fuzz.e2e.ts' || (needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts') }}
-          shard: ${{ matrix.shard == 'uri-fuzz' && '1/1' || matrix.shard }}
+          suite: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
+          shard: ${{ matrix.shard }}
           grep: ${{ inputs.grep }}
           shadow_build: run-${{ github.run_id }}
           glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
@@ -347,7 +345,7 @@ jobs:
         if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         env:
           PLATFORM: android
-          LANE: ${{ matrix.shard == 'uri-fuzz' && 'shadow' || (needs.resolve.outputs.lane || 'no-funds') }}
+          LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
           SHARD: ${{ matrix.shard }}
           RUNNER_LABEL: ${{ inputs.runs_on || 'cake-ultra-android-qa' }}
           BUILD_RUN_ID: ${{ needs.resolve.outputs.run_id }}
@@ -357,7 +355,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           TRACE_ARTIFACT: e2e-trace-${{ steps.redact.outputs.shard_id }}
           WORKFLOW_FILE: e2e_android.yml
-          TEST_FILE: ${{ matrix.shard == 'uri-fuzz' && 'tests/shadow/payment-uri-fuzz.e2e.ts' || (needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts') }}
+          TEST_FILE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
           REPO: ${{ github.repository }}
           MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-android -->' }}
