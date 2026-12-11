@@ -1784,7 +1784,8 @@ abstract class EVMChainWalletBase
       final fetched = await _fetchAllAccountBalances(tokens, owners: [owner]);
       if (_isStale(generation)) return null;
 
-      final nativeBalance = fetched[(owner.toLowerCase(), null)] ?? BigInt.zero;
+      final nativeBalance = fetched[(owner.toLowerCase(), null)];
+      if (nativeBalance == null) return null;
       final hasTokens = fetched.entries.any((entry) => entry.key.$2 != null && entry.value > BigInt.zero);
 
       final account = EVMChainAccount(
