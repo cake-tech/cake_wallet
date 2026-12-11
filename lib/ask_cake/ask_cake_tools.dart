@@ -1,10 +1,10 @@
 import 'package:cake_wallet/entities/contact.dart';
 import 'package:cake_wallet/entities/transaction_description.dart';
 import 'package:cake_wallet/exchange/trade.dart';
-import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/dashboard/fiat_conversion_store.dart';
+import 'package:cw_core/account_wallet.dart';
 import 'package:cw_core/cake_hive.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/transaction_direction.dart';
@@ -181,11 +181,18 @@ class AskCakeAccount {
 List<AskCakeAccount> askCakeAccounts(WalletBase? wallet) {
   if (wallet == null) return const [];
   try {
-    if (wallet.type == WalletType.monero) {
-      final current = monero!.getCurrentAccount(wallet).id;
+    if (wallet is AccountWallet) {
+      final current = wallet.currentWalletAccount.index;
       return [
-        for (final a in monero!.getAccountList(wallet).getAll(wallet))
-          AskCakeAccount(a.id, a.label, a.balance, current: a.id == current)
+        for (final a in wallet.walletAccounts)
+          AskCakeAccount(
+            a.index,
+            (a.label?.trim().isNotEmpty ?? false)
+                ? a.label!.trim()
+                : (a.index == 0 ? 'Primary account' : 'Account ${a.index}'),
+            a.balance.total.toString(),
+            current: a.index == current,
+          )
       ];
     }
     if (wallet.type == WalletType.wownero) {

@@ -7,6 +7,7 @@ import 'package:cake_wallet/ask_cake/ask_cake_guards.dart';
 import 'package:cake_wallet/ask_cake/ask_cake_model.dart';
 import 'package:cake_wallet/ask_cake/ask_cake_router.dart';
 import 'package:cake_wallet/ask_cake/selftest/ask_cake_selftest.dart';
+import 'package:cw_core/utils/print_verbose.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Persistent JSON-lines client for `bench/ask_cake/harness/ask_cake_native_host`.
@@ -241,18 +242,15 @@ void main() {
             'by_category': summary.byCategory,
             'fails': setFails,
           };
-          // ignore: avoid_print
-          print(
+          printV(
               '[E2E ${useAfm ? "AFM" : "STUB"}] ${entry.key.padRight(14)}: ${summary.passed}/${summary.total} '
               '(med ${(summary.medianSeconds * 1000).round()} ms, err ${summary.modelErrors})');
         }
 
         final avgRouterMs = router.calls == 0 ? 0.0 : router.totalMs / router.calls;
-        // ignore: avoid_print
-        print('[E2E TOTAL] $totalPass/$totalCases passed | router avg ${avgRouterMs.toStringAsFixed(1)} ms (${router.calls} calls)');
+        printV('[E2E TOTAL] $totalPass/$totalCases passed | router avg ${avgRouterMs.toStringAsFixed(1)} ms (${router.calls} calls)');
         for (final f in allFails) {
-          // ignore: avoid_print
-          print('  FAIL ${f['set']}:${f['id']} [${f['route']}] -> ${f['fails']}');
+          printV('  FAIL ${f['set']}:${f['id']} [${f['route']}] -> ${f['fails']}');
         }
 
         if (outPath != null && outPath.isNotEmpty) {

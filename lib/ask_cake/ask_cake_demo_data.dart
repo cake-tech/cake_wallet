@@ -64,7 +64,7 @@ class AskCakeDemoData {
       (47, ExchangeProviderDescription.changeNow, CryptoCurrency.ltc, '1.40', CryptoCurrency.btc, '0.00128', TradeState.complete),
       (67, ExchangeProviderDescription.sideShift, CryptoCurrency.btc, '0.0021', CryptoCurrency.xmr, '0.71', TradeState.complete),
       (99, ExchangeProviderDescription.trocador, CryptoCurrency.ltc, '0.90', CryptoCurrency.xmr, '0.47', TradeState.complete),
-      (139, ExchangeProviderDescription.exolix, CryptoCurrency.usdt, '150.0', CryptoCurrency.xmr, '0.93', TradeState.failed),
+      (139, ExchangeProviderDescription.exolix, CryptoCurrency.usdterc20, '150.0', CryptoCurrency.xmr, '0.93', TradeState.failed),
     ];
     var addedTrades = 0;
     for (var i = 0; i < demoTrades.length; i++) {

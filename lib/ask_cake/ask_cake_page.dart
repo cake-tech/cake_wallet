@@ -2,7 +2,7 @@ import 'package:cake_wallet/ask_cake/ask_cake_app_actions.dart';
 import 'package:flutter/services.dart';
 import 'package:cake_wallet/ask_cake/ask_cake_demo_data.dart';
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
-import 'package:cake_wallet/monero/monero.dart';
+import 'package:cw_core/account_wallet.dart';
 import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/action_row/coin_action_row.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -529,13 +529,13 @@ class _AskCakePageState extends State<AskCakePage> {
   }
 
   /// Another account of the open wallet: the same call the account picker makes.
-  void _switchAccount(AskCakeSwitchAccountAction action) {
+  Future<void> _switchAccount(AskCakeSwitchAccountAction action) async {
     final wallet = getIt.get<AppStore>().wallet;
     final account = _app.accounts().where((a) => a.id == action.id).firstOrNull;
     if (wallet == null || account == null) return _say('I could not find that account any more.');
     try {
-      if (wallet.type == WalletType.monero) {
-        monero!.setCurrentAccount(wallet, account.id, account.name, account.balance);
+      if (wallet is AccountWallet) {
+        await wallet.setCurrentAccount(account.id);
       } else if (wallet.type == WalletType.wownero) {
         wownero!.setCurrentAccount(wallet, account.id, account.name, account.balance);
       } else {

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cake_wallet/ask_cake/ask_cake_docs.dart';
+import 'package:cw_core/utils/print_verbose.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -34,11 +35,9 @@ void main() {
       }
     }
 
-    // ignore: avoid_print
-    print('[DOCS BENCH] cases_help: url=$urlHits/$urlTotal, url+answer=$answerHits/$urlTotal');
+    printV('[DOCS BENCH] cases_help: url=$urlHits/$urlTotal, url+answer=$answerHits/$urlTotal');
     for (final m in misses) {
-      // ignore: avoid_print
-      print('  MISS $m');
+      printV('  MISS $m');
     }
     expect(urlHits, greaterThanOrEqualTo(18));
   });
@@ -59,10 +58,8 @@ void main() {
           hit.url.toLowerCase().contains(entry.value.urlPart) &&
           hit.excerpts.toLowerCase().contains(entry.value.mustContain.toLowerCase());
       if (ok) passed++;
-      // ignore: avoid_print
-      print('  PROBE [${ok ? "PASS" : "FAIL"}] "${entry.key}" -> ${hit?.url ?? "NONE"}');
+      printV('  PROBE [${ok ? "PASS" : "FAIL"}] "${entry.key}" -> ${hit?.url ?? "NONE"}');
     }
-    // ignore: avoid_print
-    print('[DOCS PROBES] $passed/${probes.length} passed');
+    printV('[DOCS PROBES] $passed/${probes.length} passed');
   });
 }
