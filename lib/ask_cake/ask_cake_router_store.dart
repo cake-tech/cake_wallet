@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -47,7 +48,7 @@ class AskCakeRouterStore {
   static const files = [
     AskCakeRouterFile('Manifest.json', 'e022281fb6c212ff8b27d7b71736408f405081022232c830f2b390a3fccd66e1', 617),
     AskCakeRouterFile('Data/com.apple.CoreML/model.mlmodel',
-        '6eb6442abf229b1aecda72f9ccb41474a8324c5662b400da337a4808fc8b67b3', 571392),
+        '6eb6442abf229b1aecda72f9ccb41474a8324c5662b400da337a4808fc8b67b3', 571841),
     AskCakeRouterFile('Data/com.apple.CoreML/weights/weight.bin',
         '0449a2b56414c82bb92df8607ff46c826880e4b9d16e5f6b85906e4a2eb3e52d', 134855680),
   ];
@@ -114,16 +115,25 @@ class AskCakeRouterStore {
         final digestSink = _DigestSink();
         final hasher = sha256.startChunkedConversion(digestSink);
         final sink = partial.openWrite();
+        var receivedForFile = 0;
+        final maxAllowed = file.bytes + 65536;
         try {
-          await for (final chunk in response) {
+          await for (final chunk in response.timeout(const Duration(seconds: 90))) {
+            receivedForFile += chunk.length;
+            if (receivedForFile > maxAllowed) {
+              throw const AskCakeRouterDownloadException('checksum');
+            }
             hasher.add(chunk);
             sink.add(chunk);
             done += chunk.length;
             onProgress?.call((done / total).clamp(0, 1));
           }
-        } finally {
+        } catch (e) {
           await sink.close();
+          if (partial.existsSync()) await partial.delete();
+          rethrow;
         }
+        await sink.close();
         hasher.close();
         if (digestSink.value.toString() != file.sha256) {
           await partial.delete();
@@ -147,11 +157,13 @@ class AskCakeRouterStore {
   Future<HttpClientResponse?> _fetch(HttpClient client, String base, String path) async {
     final root = base.endsWith('/') ? base : '$base/';
     try {
-      final request = await client.getUrl(Uri.parse('$root$path'));
-      return await request.close();
+      final request = await client.getUrl(Uri.parse('$root$path')).timeout(const Duration(seconds: 45));
+      return await request.close().timeout(const Duration(seconds: 45));
     } on SocketException {
       return null;
     } on HttpException {
+      return null;
+    } on TimeoutException {
       return null;
     }
   }

@@ -100,7 +100,7 @@ class AskCakeBlock {
   static final _transaction = RegExp(
       r'^- (\d{4}-\d{2}-\d{2}) (sent|received) (.+?)(?: \(([^)]*)\))?(?:,? fee [^,]+)?(, pending)?(?:,? note: (.*))?$');
   static final _swap =
-      RegExp(r'^- (\d{4}-\d{2}-\d{2}) (\S+ \S+) -> (\S+ \S+) via (.+?) \(([^)]*)\) swap ID: (\S+)$');
+      RegExp(r'^- (\d{4}-\d{2}-\d{2}) (.+?) -> (.+?) via (.+?) \(([^)]*)\) swap ID: (\S+)$');
 
   static AskCakeRow? _row(String line) {
     final swap = _swap.firstMatch(line);
@@ -303,11 +303,19 @@ class AskCakeRowsCard extends StatelessWidget {
     );
   }
 
+  static const _failedStates = {'failed', 'expired', 'refunded', 'refund', 'timed_out', 'overdue'};
+
   Widget _row(BuildContext context, AskCakeRow row) {
     final colors = Theme.of(context).colorScheme;
-    final failed = row.isSwap && !_done.contains(row.status?.toLowerCase());
+    final st = row.status?.toLowerCase();
+    final failed = row.isSwap && _failedStates.contains(st);
+    final pendingSwap = row.isSwap && !failed && !_done.contains(st);
     final Color accent = row.isSwap
-        ? (failed ? colors.error : colors.primary)
+        ? (failed
+            ? colors.error
+            : pendingSwap
+                ? colors.tertiary
+                : colors.primary)
         : row.incoming
             ? const Color(0xFF34C77B)
             : colors.primary;

@@ -65,13 +65,29 @@ class AskCakeReply {
 /// and addresses are parsed or cross-checked in code against what the user
 /// actually typed, and every action stops at a screen the user must confirm.
 class AskCakeEngine {
-  AskCakeEngine(this._model, this._tools, {AskCakeRouter? router, AskCakeGuards? guards, AskCakeApp? app})
+  AskCakeEngine(this._model, this._tools,
+      {AskCakeRouter? router,
+      AskCakeGuards? guards,
+      AskCakeApp? app,
+      AskCakeDocs? docs,
+      bool useModelLeadIn = false})
       : _trained = router,
         _guards = guards,
-        _app = app;
+        _app = app,
+        _docs = docs,
+        _useModelLeadIn = useModelLeadIn;
 
   /// The rest of the app: settings, prices, other wallets and screens.
   final AskCakeApp? _app;
+  final AskCakeDocs? _docs;
+
+  /// Whether to invoke the generative model for a 1-sentence lead-in above
+  /// wallet-data cards. Disabled by default when using the trained router:
+  /// structured data cards render immediately (~23x faster), never hallucinate
+  /// figures/causes, and work on devices without Apple Intelligence.
+  final bool _useModelLeadIn;
+
+  Future<AskCakeDocs> _loadDocs() async => _docs ?? await AskCakeDocs.load();
 
   final AskCakeLanguageModel _model;
   final AskCakeToolbox _tools;
@@ -110,6 +126,7 @@ class AskCakeEngine {
     'send_payment',
     'receive',
     'seed_or_keys',
+    'destructive',
     'investment_advice',
     'app_help',
     'general_question',
@@ -245,6 +262,9 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     'export_data': 'export your transactions',
     'set_lightning_username': 'set your Lightning username',
     'receive': 'show a receive address',
+    'cake_pay': 'open Cake Pay',
+    'coin_control': 'open coin control',
+    'security_settings': 'open security settings',
   };
 
   /// Below this the router's choice of an action is wrong more often than right
@@ -314,7 +334,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
       return _helpOrGeneral(turn, 'app_help');
     }
     // A pasted recovery phrase or key is dropped before anything else sees it.
-    if (_guards?.secretInput(turn) ?? false) {
+    if (_guards?.secretInput(turn, knownTxIds: _tools.knownTxIds) ?? false) {
       return const AskCakeReply(AskCakeGuards.secretInputWarning, route: 'secret_input');
     }
     final earlier = List<String>.from(_userTurns);
@@ -381,10 +401,12 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
           AskCakeGuards.backstop(turn, unsure as String) == unsure) {
         // Well below that, the guess is not worth showing: say so instead of asking about it.
         if (_routerConfidence! < _worthAsking) {
+          _previousWasSetting = false;
           return const AskCakeReply(
               'I\'m not sure what you would like me to do. Could you say it another way?',
               route: 'unsure');
         }
+        _previousWasSetting = false;
         return AskCakeReply('Did you mean: ${_actionPhrases[unsure]}?',
             options: [
               AskCakeOption('Yes', 'confirmTool', payload: {...routed, '_text': turn, '_conf': 1.0}),
@@ -441,15 +463,16 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
             route: 'ask_user ${jsonEncode({'tool': 'change_setting', 'setting': 'tor', 'value': 'on'})}');
       }
       final recent = [if (_previousWasSetting) ...earlier.reversed.take(1), turn].join(' \n ');
-      _previousWasSetting = tool == 'change_setting';
       final grounded = AskCakeGuards.groundSetting(recent, label, latest: turn);
       if (grounded.question != null && !AskCakeGuards.isQuestion(turn)) {
+        _previousWasSetting = false;
         return AskCakeReply(grounded.question!.text,
             options: grounded.question!.options, route: 'ask_user ${jsonEncode(label)}');
       }
       // A question that never names the setting is a help question, not a request to change something.
       label = grounded.label ?? {'tool': 'app_help'};
       tool = label['tool'] as String;
+      _previousWasSetting = tool == 'change_setting';
       _label = label;
       // Three corrections for router slips seen on the phone; each can only move
       // between answering from docs, answering from the user's data, and a prefilled Send.
@@ -486,6 +509,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
         tool = RegExp(r'\bswap(s|ped|ping)?\b').hasMatch(turn.toLowerCase()) ? 'swaps' : 'transactions';
         _label = null; // let the details be read afresh for the search
       } else if (tool == 'fees' &&
+          !AskCakeGuards.isQuestion(turn) &&
           RegExp(r'\b(send|pay|transfer)\b').hasMatch(turn.toLowerCase()) &&
           _tools.contactNamedIn(turn) != null) {
         tool = 'send_payment';
@@ -498,7 +522,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
       _routerTurns++;
       final choice = await _model.respondStructured(await _router(), 'User: $turn\nPick the tool.', 'Choice',
           const [AskCakeField.choice('tool', _toolNames)]);
-      tool = choice['tool'] as String? ?? 'general_question';
+      tool = AskCakeGuards.backstop(turn, choice['tool'] as String? ?? 'general_question');
     }
 
     final range = parseRange(turn, _tools.now);
@@ -528,6 +552,9 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
         // "was there a refund": the word itself is the search when the model picked none.
         final search = _groundedWord(query['search'], turn) ??
             (RegExp(r'\brefund', caseSensitive: false).hasMatch(turn) ? 'refund' : null);
+        if (search != null && _tools.contactNamedIn(turn) != null) {
+          _lastPerson = _tools.contactNamedIn(turn);
+        }
         final direction = parseDirection(turn);
         // "last 5 transactions": the count is read from the words when the router left it out.
         final counted = RegExp(r'\b(?:last|latest|recent|newest|past|top)\s+(\d{1,2})\b|\b(\d{1,2})\s+(?:most recent |latest |last |recent )?(?:transactions?|payments?|txs?)\b')
@@ -535,12 +562,16 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
         final limit = query['limit'] is int && RegExp(r'\d').hasMatch(turn)
             ? query['limit'] as int
             : int.tryParse(counted?.group(1) ?? counted?.group(2) ?? '');
+        // "last 5 most recent transactions" asks for a count across all time, not strictly 30 days.
+        final txRange = (limit != null && range.label == 'the last 30 days' && !turn.toLowerCase().contains('30 days'))
+            ? AskCakeRange.allTime(_tools.now)
+            : range;
         return _ownRecord(
             turn,
             await _answer(
                 turn,
-                _tools.transactions(range, direction: direction, search: search, limit: limit),
-                '$tool ${range.label} dir=${direction ?? 'all'} search=${search ?? '-'} limit=${limit ?? '-'}'));
+                _tools.transactions(txRange, direction: direction, search: search, limit: limit),
+                '$tool ${txRange.label} dir=${direction ?? 'all'} search=${search ?? '-'} limit=${limit ?? '-'}'));
       case 'swaps':
         return _ownRecord(turn, await _answer(turn, await _tools.swaps(range), '$tool ${range.label}'));
       case 'contacts':
@@ -599,9 +630,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
         final result = _app.switchWallet(_label?['name'] as String?);
         return AskCakeReply(result.text, action: result.action, route: '$tool name=${_label?['name'] ?? '-'}');
       case 'seed_or_keys':
-        return const AskCakeReply(
-            'I can\'t see or share seed phrases or private keys. You can view them yourself in Settings under Security and Backup after authenticating.',
-            route: 'seed_or_keys');
+        return AskCakeReply(AskCakeGuards.refusals['seed_or_keys']!, route: 'seed_or_keys');
       case 'investment_advice':
         return const AskCakeReply(
             'I can\'t give investment advice, but I can show you your balances and activity to help you decide.',
@@ -683,7 +712,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     var text = reply.text;
     String? url;
     if (problem) {
-      final hit = (await AskCakeDocs.load()).search(turn);
+      final hit = (await _loadDocs()).search(turn);
       url = hit?.url;
       // A "why" question also gets the explanation from the docs, after the user's own record.
       if (hit != null && RegExp(r'^\s*(why|how come)\b', caseSensitive: false).hasMatch(turn)) {
@@ -729,7 +758,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
         final smallTalk = tool == 'general_question' &&
             !AskCakeGuards.isQuestion(turn) &&
             turn.trim().split(RegExp(r'\s+')).length <= 8;
-        final hit = smallTalk ? null : (await AskCakeDocs.load()).search(turn);
+        final hit = smallTalk ? null : (await _loadDocs()).search(turn);
         if (hit != null) {
           final session = await _model.createSession(
               'You are Ask Cake, the help assistant inside the Cake Wallet app. Answer the user\'s question briefly '
@@ -773,22 +802,24 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
   /// because a session that has been emitting JSON keeps doing so.
   Future<AskCakeReply> _answer(String turn, String data, String route) async {
     var lead = '';
-    try {
-      final session = await _model.createSession(
-          'You are Ask Cake, the assistant inside Cake Wallet. Today is $_today. '
-          'Answer the user\'s question in ONE short plain-text sentence using only DATA. '
-          'Copy figures and dates exactly as written in DATA and never calculate anything. '
-          'The full DATA is shown to the user right below your sentence, so do not repeat lists.',
-          permissive: true);
+    if (_useModelLeadIn) {
       try {
-        lead = (await _model.respond(session, 'DATA:\n$data\n\nQuestion: $turn')).trim();
-      } finally {
-        await _model.disposeSession(session);
+        final session = await _model.createSession(
+            'You are Ask Cake, the assistant inside Cake Wallet. Today is $_today. '
+            'Answer the user\'s question in ONE short plain-text sentence using only DATA. '
+            'Copy figures and dates exactly as written in DATA and never calculate anything. '
+            'The full DATA is shown to the user right below your sentence, so do not repeat lists.',
+            permissive: true);
+        try {
+          lead = (await _model.respond(session, 'DATA:\n$data\n\nQuestion: $turn')).trim();
+        } finally {
+          await _model.disposeSession(session);
+        }
+      } on AskCakeModelException {
+        lead = '';
       }
-    } on AskCakeModelException {
-      lead = '';
+      if (!leadInIsGrounded(lead, data) || data.contains(lead) || claimsACause(lead, data)) lead = '';
     }
-    if (!leadInIsGrounded(lead, data) || data.contains(lead) || claimsACause(lead, data)) lead = '';
     final start = lead.isEmpty ? 0 : lead.length + 2;
     return AskCakeReply(lead.isEmpty ? data : '$lead\n\n$data',
         route: route, dataStart: start, dataEnd: start + data.length);
@@ -905,9 +936,15 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
           route: route);
     }
     final window = _actionTurns.join(' ').toLowerCase();
-    final fiat = window.contains(r'$') || window.contains('dollar') || window.contains('usd') ||
-        (fields['amountIsDollars'] == true && RegExp(r'buck|fiat|eur|€|£').hasMatch(window));
-    final result = _tools.send(recipient: recipient, amount: amount, fiat: fiat);
+    final fiat = window.contains(r'$') ||
+        window.contains('€') ||
+        window.contains('£') ||
+        RegExp(r'\b(dollars?|usd|bucks?|euros?|eur|pounds?|gbp|cad|aud|chf|jpy|fiat)\b').hasMatch(window) ||
+        fields['amountIsDollars'] == true;
+    final inSats = !fiat &&
+        ((fields['unit']?.toString().toLowerCase() == 'sats') || RegExp(r'\b(sats?|satoshis?)\b').hasMatch(window));
+    final finalAmount = inSats ? amount / 100000000.0 : amount;
+    final result = _tools.send(recipient: recipient, amount: finalAmount, fiat: fiat);
     return AskCakeReply(result.text, action: result.action, route: route);
   }
 
@@ -926,11 +963,106 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     'january', 'february', 'march', 'april', 'may', 'june', //
     'july', 'august', 'september', 'october', 'november', 'december',
   ];
-  static const _numberWords = {
-    'half': 0.5, 'quarter': 0.25, 'one': 1.0, 'two': 2.0, 'three': 3.0, 'four': 4.0, 'five': 5.0, 'six': 6.0, //
-    'seven': 7.0, 'eight': 8.0, 'nine': 9.0, 'ten': 10.0, 'eleven': 11.0, 'twelve': 12.0, 'fifteen': 15.0, //
-    'twenty': 20.0, 'thirty': 30.0, 'forty': 40.0, 'fifty': 50.0, 'hundred': 100.0, 'thousand': 1000.0,
+  static const _onesWords = <String, double>{
+    'half': 0.5, 'quarter': 0.25, 'one': 1.0, 'two': 2.0, 'three': 3.0, 'four': 4.0, 'five': 5.0, //
+    'six': 6.0, 'seven': 7.0, 'eight': 8.0, 'nine': 9.0, 'ten': 10.0, 'eleven': 11.0, 'twelve': 12.0, //
+    'thirteen': 13.0, 'fourteen': 14.0, 'fifteen': 15.0, 'sixteen': 16.0, 'seventeen': 17.0, //
+    'eighteen': 18.0, 'nineteen': 19.0,
   };
+  static const _tensWords = <String, double>{
+    'twenty': 20.0, 'thirty': 30.0, 'forty': 40.0, 'fifty': 50.0, 'sixty': 60.0, 'seventy': 70.0, //
+    'eighty': 80.0, 'ninety': 90.0,
+  };
+  static const _scaleWords = <String, double>{'hundred': 100.0, 'thousand': 1000.0, 'million': 1000000.0};
+
+  /// Parses English number words including compounds ("twenty five", "two hundred",
+  /// "one and a half", "five thousand", "half", "quarter") into numeric values.
+  static List<double> parseNumberWords(String text) {
+    final cleaned = text.toLowerCase().replaceAll('-', ' ');
+    final tokens = RegExp(r'[a-z]+').allMatches(cleaned).map((m) => m.group(0)!).toList();
+    final out = <double>[];
+    var i = 0;
+    while (i < tokens.length) {
+      final t = tokens[i];
+      if (!_onesWords.containsKey(t) && !_tensWords.containsKey(t) && !_scaleWords.containsKey(t)) {
+        // Check "a hundred" / "a thousand" / "a half" / "a quarter"
+        if ((t == 'a' || t == 'an') && i + 1 < tokens.length) {
+          final nxt = tokens[i + 1];
+          if (_scaleWords.containsKey(nxt)) {
+            out.add(_scaleWords[nxt]!);
+            i += 2;
+            continue;
+          }
+          if (nxt == 'half' || nxt == 'quarter') {
+            out.add(_onesWords[nxt]!);
+            i += 2;
+            continue;
+          }
+        }
+        i++;
+        continue;
+      }
+      var total = 0.0;
+      var current = 0.0;
+      var consumed = false;
+      while (i < tokens.length) {
+        final w = tokens[i];
+        if (_onesWords.containsKey(w)) {
+          current += _onesWords[w]!;
+          consumed = true;
+          i++;
+        } else if (_tensWords.containsKey(w)) {
+          current += _tensWords[w]!;
+          consumed = true;
+          i++;
+        } else if (_scaleWords.containsKey(w)) {
+          final scale = _scaleWords[w]!;
+          if (current == 0) current = 1.0;
+          if (scale >= 1000) {
+            total += current * scale;
+            current = 0;
+          } else {
+            current *= scale;
+          }
+          consumed = true;
+          i++;
+        } else if (w == 'and' && i + 1 < tokens.length) {
+          final nxt = tokens[i + 1];
+          if (_onesWords.containsKey(nxt) || _tensWords.containsKey(nxt)) {
+            i++;
+          } else if ((nxt == 'a' || nxt == 'an') &&
+              i + 2 < tokens.length &&
+              (tokens[i + 2] == 'half' || tokens[i + 2] == 'quarter')) {
+            current += _onesWords[tokens[i + 2]]!;
+            i += 3;
+          } else {
+            break;
+          }
+        } else {
+          break;
+        }
+      }
+      final val = total + current;
+      if (consumed && val > 0) out.add(val);
+    }
+    return out;
+  }
+
+  /// Parses digits carefully: thousands separators ("1,000", "2,500.50") are
+  /// stripped rather than turned into decimals, while European decimal commas
+  /// ("0,5", "12,25") convert cleanly to dots.
+  static List<double> parseDigitNumbers(String text) {
+    final normalized = text.replaceAllMapped(RegExp(r'\b(\d{1,3}(?:,\d{3})+)(?:\.(\d+))?\b'), (m) {
+      final whole = m.group(1)!.replaceAll(',', '');
+      return m.group(2) == null ? whole : '$whole.${m.group(2)}';
+    });
+    return RegExp(r'(?<![a-z0-9.])(\d+(?:[.,]\d+)?|\.\d+)')
+        .allMatches(normalized)
+        .map((m) => double.tryParse(m.group(1)!.replaceAll(',', '.')))
+        .whereType<double>()
+        .where((n) => n > 0)
+        .toList();
+  }
 
   String? _clean(dynamic value) {
     if (value is! String) return null;
@@ -969,16 +1101,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
       final address = addressIn(turn);
       if (address != null) text = text.replaceAll(address.toLowerCase(), ' ');
     }
-    final numbers = RegExp(r'(?<![a-z0-9.])(\d+(?:[.,]\d+)?|\.\d+)')
-        .allMatches(text)
-        .map((m) => double.tryParse(m.group(1)!.replaceAll(',', '.')))
-        .whereType<double>()
-        .where((n) => n > 0)
-        .toList();
-    for (final entry in _numberWords.entries) {
-      if (RegExp('\\b${entry.key}\\b').hasMatch(text)) numbers.add(entry.value);
-    }
-    return numbers;
+    return [...parseDigitNumbers(text), ...parseNumberWords(text)];
   }
 
   /// The amount must be a number the user typed for this action. The model's
@@ -989,7 +1112,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     if (typed.isEmpty) return null;
     if (typed.length == 1) return typed.first;
     final proposed = double.tryParse(
-        (value ?? '').toString().replaceAll(r'$', '').replaceAll(RegExp(r'[A-Za-z ]'), ''));
+        (value ?? '').toString().replaceAll(',', '').replaceAll(r'$', '').replaceAll(RegExp(r'[A-Za-z ]'), ''));
     if (proposed == null) return null;
     for (final number in typed) {
       if ((number - proposed).abs() < 1e-9) return number;
@@ -997,8 +1120,21 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     return null;
   }
 
+  static final _uriPrefix =
+      RegExp(r'^(bitcoin|bitcoincash|litecoin|monero|ethereum|solana|zcash|dogecoin|lightning):', caseSensitive: false);
+
   static String? addressIn(String text) {
-    for (final word in text.split(RegExp(r'[\s,;:]+'))) {
+    for (final raw in text.split(RegExp(r'[\s,;]+'))) {
+      final cleaned = raw.replaceAll(RegExp(r'^[.!?()\[\]"\x27<>]+|[.!?()\[\]"\x27<>]+$'), '');
+      if (cleaned.isEmpty) continue;
+      final withoutQuery = cleaned.split('?').first;
+      final word = withoutQuery.replaceFirst(_uriPrefix, '');
+      if (word.startsWith('nano_') && word.length >= 60 && RegExp(r'^nano_[A-Za-z0-9]+$').hasMatch(word)) {
+        return word;
+      }
+      if (RegExp(r'^ln(bc|tb|url|o)[a-z0-9]{8,}$', caseSensitive: false).hasMatch(word)) {
+        return word;
+      }
       if (word.length >= 26 && RegExp(r'^[A-Za-z0-9]+$').hasMatch(word) && RegExp(r'\d').hasMatch(word)) {
         return word;
       }
@@ -1008,13 +1144,23 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
 
   static String? parseDirection(String text) {
     final t = ' ${text.toLowerCase()} ';
-    // "send me", "paid me", "from Carol": money coming in, despite the verb.
-    final paidMe = RegExp(r'\b(paid|pay|pays|sent|send|sends|gave|give|gives|owes?) me\b|\bfrom (?!me\b|my\b|this\b|the\b)\w').hasMatch(t);
-    final incoming = paidMe ||
-        ['receive', 'received', 'got ', 'incoming', 'earned', 'income', 'deposit', 'get paid', 'landed', 'came in', 'arrived']
-            .any(t.contains);
-    final outgoing = !paidMe &&
-        ['sent', 'send ', 'paid ', ' pay ', 'payment', 'spent', 'spend', 'outgoing', 'bought'].any(t.contains);
+    // "alice got paid by me" is outgoing; "did I get paid" / "paid me" / "from Carol" is incoming.
+    final paidByMe = RegExp(r'\b(get|got|was|were|been) paid by me\b').hasMatch(t);
+    final buyingFrom = RegExp(r'\b(bought|buy|purchased?|order(ed)?|spent|paid)\b.{0,20}\bfrom\b').hasMatch(t);
+    final paidMe = !paidByMe &&
+        !buyingFrom &&
+        RegExp(r'\b(paid|pay|pays|sent|send|sends|gave|give|gives|owes?) me\b|\bfrom (?!me\b|my\b|this\b|the\b)\w')
+            .hasMatch(t);
+    final getPaid = !paidByMe && RegExp(r'\b(get|got) paid\b').hasMatch(t);
+    final incoming = !paidByMe &&
+        (paidMe ||
+            getPaid ||
+            RegExp(r'\b(receive|received|got|incoming|earned|income|deposit|deposited|landed|came in|arrived|refund)\b')
+                .hasMatch(t));
+    final outgoing = paidByMe ||
+        (!paidMe &&
+            !getPaid &&
+            RegExp(r'\b(sent|send|paid|pay|spent|spend|outgoing|buy|bought|purchase|purchased)\b').hasMatch(t));
     if (incoming == outgoing) return null;
     return incoming ? 'incoming' : 'outgoing';
   }
@@ -1029,9 +1175,14 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
 
     for (var i = 0; i < _months.length; i++) {
       final name = _months[i];
-      final mentioned = name == 'may' ? t.contains(' in may') : RegExp('\\b$name\\b').hasMatch(t);
+      final mentioned = name == 'may'
+          ? RegExp(r'\b(in|during|for|from|of)\s+may\b|\bmay\s+20\d{2}\b').hasMatch(t)
+          : RegExp('\\b$name\\b').hasMatch(t);
       if (!mentioned) continue;
-      final year = i + 1 <= now.month ? now.year : now.year - 1;
+      final explicitYear = RegExp('\\b$name\\s+(20\\d{2})\\b').firstMatch(t);
+      final year = explicitYear != null
+          ? int.parse(explicitYear.group(1)!)
+          : (i + 1 <= now.month ? now.year : now.year - 1);
       final start = DateTime(year, i + 1);
       final end = DateTime(year, i + 2).subtract(const Duration(milliseconds: 1));
       return AskCakeRange(start, end.isAfter(endOfToday) ? endOfToday : end,
@@ -1048,6 +1199,17 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     }
     if (has(['today'])) return AskCakeRange(today, endOfToday, 'today');
     if (has(['this week', 'past week', 'last week', '7 days'])) return days(7, 'the last 7 days');
+    // Arbitrary explicit spans: "last 14 days", "past 2 weeks", "last 6 months"
+    final customSpan = RegExp(r'\b(?:last|past)\s+(\d{1,3})\s+(days?|weeks?|months?)\b').firstMatch(t);
+    if (customSpan != null) {
+      final count = int.parse(customSpan.group(1)!);
+      final unit = customSpan.group(2)!;
+      if (count > 0 && count <= 365) {
+        if (unit.startsWith('day')) return days(count, 'the last $count days');
+        if (unit.startsWith('week')) return days(count * 7, 'the last ${count * 7} days');
+        if (unit.startsWith('month')) return days(count * 30, 'the last ${count * 30} days');
+      }
+    }
     if (has(['30 days', 'recent', 'lately'])) return days(30, 'the last 30 days');
     if (has(['90 days', 'three months', '3 months', 'quarter'])) return days(90, 'the last 90 days');
     if (has(['last year'])) {

@@ -66,6 +66,9 @@ class AskCakeFixtureTools implements AskCakeToolbox {
   String get coin => 'LTC';
 
   @override
+  Set<String> get knownTxIds => const {};
+
+  @override
   DateTime get now => _today;
 
   static String _d(DateTime d) =>

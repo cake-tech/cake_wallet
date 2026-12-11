@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cake_wallet/ask_cake/ask_cake_model.dart';
 import 'package:flutter/services.dart';
 
 /// Byte-level BPE tokenizer for the bundled router model (SmolLM2 vocabulary).
@@ -39,8 +40,11 @@ class AskCakeRouterTokenizer {
     );
   }
 
-  static Future<AskCakeRouterTokenizer> load() async =>
-      AskCakeRouterTokenizer.fromJson(await rootBundle.loadString('assets/ask_cake/router_tokenizer.json'));
+  static Future<AskCakeRouterTokenizer>? _cached;
+
+  static Future<AskCakeRouterTokenizer> load() => _cached ??= rootBundle
+      .loadString('assets/ask_cake/router_tokenizer.json')
+      .then(AskCakeRouterTokenizer.fromJson);
 
   final List<String> _vocab;
   final Map<String, int> _special;
@@ -54,9 +58,28 @@ class AskCakeRouterTokenizer {
       r"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+",
       unicode: true);
 
+  int get startOfTurn => _special['<|im_start|>']!;
+
   int get endOfTurn => _special['<|im_end|>']!;
 
   int get endOfText => _special['<|endoftext|>']!;
+
+  /// Encodes a ChatML router prompt without allowing user-supplied text to
+  /// inject raw special control tokens such as `<|im_end|>`.
+  List<int> encodeChat(String coin, String prompt) {
+    final out = <int>[];
+    out.add(startOfTurn);
+    _encodePlain('system\nYou route messages in the Cake Wallet app. Wallet coin: $coin. Reply with JSON only.', out);
+    out.add(endOfTurn);
+    _encodePlain('\n', out);
+    out.add(startOfTurn);
+    _encodePlain('user\n$prompt', out);
+    out.add(endOfTurn);
+    _encodePlain('\n', out);
+    out.add(startOfTurn);
+    _encodePlain('assistant\n', out);
+    return out;
+  }
 
   List<int> encode(String text) {
     final out = <int>[];
@@ -159,13 +182,30 @@ String askCakeRouterPrompt(List<String> earlier, String? pendingTool, String mes
 }
 
 final _alphanumeric = RegExp(r'^[A-Za-z0-9]+$');
-final _lightning = RegExp(r'^ln(bc|tb|url)[a-z0-9]{8,}$', caseSensitive: false);
+final _lightning = RegExp(r'^ln(bc|tb|url|o)[a-z0-9]{8,}$', caseSensitive: false);
+final _uriSchemePrefix =
+    RegExp(r'^(bitcoin|bitcoincash|litecoin|monero|ethereum|solana|zcash|dogecoin|lightning):', caseSensitive: false);
 
-String askCakeMaskAddresses(String text) => text.split(' ').map((word) {
-      final core = word.replaceAll(RegExp(r'^[,.;:!?]+|[,.;:!?]+$'), '');
-      final isAddress = core.length >= 26 && _alphanumeric.hasMatch(core) && RegExp(r'\d').hasMatch(core);
-      return core.isNotEmpty && (isAddress || _lightning.hasMatch(core)) ? word.replaceAll(core, '[address]') : word;
-    }).join(' ');
+String _maskSingleToken(String token) {
+  // Handle key=value segments (e.g. UsageLog `to=bc1q...`) without confusing `?amount=0.1` query params.
+  final eq = token.indexOf('=');
+  final qm = token.indexOf('?');
+  if (eq > 0 && eq < token.length - 1 && (qm < 0 || eq < qm)) {
+    return '${token.substring(0, eq + 1)}${_maskSingleToken(token.substring(eq + 1))}';
+  }
+  final core = token.replaceAll(RegExp(r'^[,.;:!?()\[\]"\x27<>]+|[,.;:!?()\[\]"\x27<>]+$'), '');
+  if (core.isEmpty) return token;
+  final withoutQuery = core.split('?').first;
+  final bare = withoutQuery.replaceFirst(_uriSchemePrefix, '');
+  final isNano = bare.startsWith('nano_') && bare.length >= 60 && RegExp(r'^nano_[A-Za-z0-9]+$').hasMatch(bare);
+  final isAddress = bare.length >= 26 && _alphanumeric.hasMatch(bare) && RegExp(r'\d').hasMatch(bare);
+  if (isAddress || isNano || _lightning.hasMatch(bare)) {
+    return token.replaceFirst(core, '[address]');
+  }
+  return token;
+}
+
+String askCakeMaskAddresses(String text) => text.replaceAllMapped(RegExp(r'\S+'), (m) => _maskSingleToken(m.group(0)!));
 
 String askCakeRouterChat(String coin, String prompt) =>
     '<|im_start|>system\nYou route messages in the Cake Wallet app. Wallet coin: $coin. Reply with JSON only.<|im_end|>\n'
@@ -180,6 +220,9 @@ class CoreMlAskCakeRouter implements AskCakeRouter {
 
   /// Milliseconds the last model load took, for the developer screens.
   int? lastLoadMs;
+
+  /// Context window length reported by the loaded Core ML model (192 or 256).
+  int _seqLen = 192;
 
   /// Whether the last request ran on the Neural Engine copy (the CPU copy answers until it is ready).
   bool usingNeuralEngine = false;
@@ -204,6 +247,8 @@ class CoreMlAskCakeRouter implements AskCakeRouter {
           await _channel.invokeMapMethod<String, dynamic>('routerLoad', {if (path != null) 'path': path}) ?? {};
       if (info['loaded'] != true) return info['reason'] as String? ?? 'unavailable';
       lastLoadMs = info['loadMs'] as int?;
+      final seqLen = info['seqLen'];
+      if (seqLen is int && seqLen >= 64) _seqLen = seqLen;
       _tokenizer ??= await AskCakeRouterTokenizer.load();
       _loaded = true;
       return null;
@@ -212,6 +257,43 @@ class CoreMlAskCakeRouter implements AskCakeRouter {
     } on PlatformException catch (e) {
       return e.code;
     }
+  }
+
+  /// Maximum prompt token length before trimming earlier turns / user text,
+  /// leaving at least 40 tokens of headroom for the JSON response inside N=192.
+  static const int maxPromptTokens = 152;
+
+  /// Encodes the router prompt safely within [budget] tokens by dropping the
+  /// oldest `[earlier]` turns first, then truncating the prompt if still over.
+  static List<int> encodeWithinBudget(
+    AskCakeRouterTokenizer tokenizer, {
+    required String coin,
+    required List<String> earlier,
+    required String message,
+    String? pendingTool,
+    int budget = maxPromptTokens,
+  }) {
+    final trimmed = List<String>.from(earlier.length > 3 ? earlier.sublist(earlier.length - 3) : earlier);
+    var ids = tokenizer.encodeChat(coin, askCakeRouterPrompt(trimmed, pendingTool, message));
+    while (ids.length > budget && trimmed.isNotEmpty) {
+      trimmed.removeAt(0);
+      ids = tokenizer.encodeChat(coin, askCakeRouterPrompt(trimmed, pendingTool, message));
+    }
+    if (ids.length > budget) {
+      // Trim only the user message content, preserving system + framing tokens.
+      final words = message.split(RegExp(r'\s+'));
+      var keep = words.length;
+      while (ids.length > budget && keep > 4) {
+        keep = (keep * 3) ~/ 4;
+        ids = tokenizer.encodeChat(coin, askCakeRouterPrompt(const [], pendingTool, words.take(keep).join(' ')));
+      }
+      if (ids.length > budget) {
+        final safeMsg = message.length > 200 ? message.substring(0, 200) : message;
+        ids = tokenizer.encodeChat(coin, askCakeRouterPrompt(const [], pendingTool, safeMsg));
+        if (ids.length > budget) ids = ids.sublist(0, budget);
+      }
+    }
+    return ids;
   }
 
   @override
@@ -223,15 +305,29 @@ class CoreMlAskCakeRouter implements AskCakeRouter {
   }) async {
     final tokenizer = _tokenizer!;
     final dart = Stopwatch()..start();
-    final ids = tokenizer.encode(askCakeRouterChat(coin, askCakeRouterPrompt(earlier, pendingTool, message)));
+    final ids = encodeWithinBudget(
+      tokenizer,
+      coin: coin,
+      earlier: earlier,
+      message: message,
+      pendingTool: pendingTool,
+      budget: _seqLen - 40,
+    );
     dart.stop();
     final model = Stopwatch()..start();
-    final output = await _channel.invokeMapMethod<String, dynamic>('routerGenerate', {
-          'ids': ids,
-          'stops': [tokenizer.endOfTurn, tokenizer.endOfText],
-          'maxNew': 80,
-        }) ??
-        const {};
+    Map<String, dynamic> output;
+    try {
+      output = await _channel.invokeMapMethod<String, dynamic>('routerGenerate', {
+            'ids': ids,
+            'stops': [tokenizer.endOfTurn, tokenizer.endOfText],
+            'maxNew': 80,
+          }) ??
+          const {};
+    } on PlatformException catch (e) {
+      throw AskCakeModelException(e.code, e.message);
+    } on MissingPluginException {
+      throw AskCakeModelException('unavailable', 'unsupportedPlatform');
+    }
     model.stop();
     dart.start();
     final generated = (output['ids'] as List? ?? const []).cast<int>();
@@ -248,15 +344,26 @@ class CoreMlAskCakeRouter implements AskCakeRouter {
   }
 
   /// How sure the model was of the capability it named: the lowest probability
-  /// it gave any token up to the end of the tool name. Null when the model
-  /// file does not report probabilities.
+  /// it gave any token of the tool name itself. Excludes the closing quote when
+  /// BPE merges it with following punctuation (`","` vs `"}`), because that
+  /// token measures optional-slot uncertainty rather than tool certainty.
   static double? toolConfidence(AskCakeRouterTokenizer tokenizer, List<int> ids, List<num> probabilities) {
     if (probabilities.length < ids.length || ids.isEmpty) return null;
     final named = RegExp(r'^\s*\{"tool":\s*"[a-z_]+"');
     var lowest = 1.0;
+    var previous = 1.0;
     for (var i = 0; i < ids.length; i++) {
-      if (probabilities[i] < lowest) lowest = probabilities[i].toDouble();
-      if (named.hasMatch(tokenizer.decode(ids.sublist(0, i + 1)))) return lowest;
+      final p = probabilities[i].toDouble();
+      final decoded = tokenizer.decode(ids.sublist(0, i + 1));
+      if (named.hasMatch(decoded)) {
+        final piece = tokenizer.decode([ids[i]]);
+        if (piece.contains('","') || piece.contains('"}') || piece.trim() == '"') {
+          return previous;
+        }
+        return p < lowest ? p : lowest;
+      }
+      if (p < lowest) lowest = p;
+      previous = lowest;
     }
     return lowest;
   }

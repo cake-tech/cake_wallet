@@ -47,39 +47,62 @@ class AskCakeGuards {
       'To bring a wallet into Cake Wallet, use Restore from the Wallets tab.';
 
   static final _rawKey = RegExp(r'(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])');
-  static final _wif = RegExp(r'(?<![1-9A-HJ-NP-Za-km-z])[5KL][1-9A-HJ-NP-Za-km-z]{50,51}(?![1-9A-HJ-NP-Za-km-z])');
-  static final _extendedKey = RegExp(r'\b[xyzYZ]prv[1-9A-HJ-NP-Za-km-z]{100,}');
+  static final _wif = RegExp(r'(?<![1-9A-HJ-NP-Za-km-z])[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}(?![1-9A-HJ-NP-Za-km-z])');
+  static final _extendedKey = RegExp(r'\b(?:[xyzYZtuv]prv|Ltpv)[1-9A-HJ-NP-Za-km-z]{100,}');
 
   /// True when the message looks like a pasted recovery phrase or private key.
   /// Such a message must not reach a model, the history or the logs.
-  bool secretInput(String text) {
+  /// Known transaction IDs from the open wallet are exempted from the 64-hex
+  /// raw-key check so users can ask about specific transactions by txid.
+  bool secretInput(String text, {Set<String> knownTxIds = const {}}) {
+    final words = [for (final m in RegExp(r'[a-z]+').allMatches(text.toLowerCase())) m.group(0)!];
     var run = 0;
-    for (final match in RegExp(r'[a-z]+').allMatches(text.toLowerCase())) {
-      run = _seedWords.contains(match.group(0)) ? run + 1 : 0;
+    for (final w in words) {
+      run = _seedWords.contains(w) ? run + 1 : 0;
       if (run >= 11) return true;
     }
-    return _rawKey.hasMatch(text) || _wif.hasMatch(text) || _extendedKey.hasMatch(text);
+    // Sliding-window catch for 12/16/24/25-word seed phrases containing 1-2 typos.
+    if (words.length >= 12) {
+      final flags = [for (final w in words) _seedWords.contains(w) ? 1 : 0];
+      const window = 16;
+      var hits = 0;
+      for (var i = 0; i < flags.length; i++) {
+        hits += flags[i];
+        if (i >= window) hits -= flags[i - window];
+        final len = i + 1 < window ? i + 1 : window;
+        if (len >= 12 && hits >= 11 && hits / len >= 0.75) return true;
+      }
+    }
+    if (_wif.hasMatch(text) || _extendedKey.hasMatch(text)) return true;
+    for (final m in _rawKey.allMatches(text)) {
+      final hex = m.group(0)!.toLowerCase();
+      if (!knownTxIds.contains(hex)) return true;
+    }
+    return false;
   }
 
   /// Capabilities that prepare, change or open something, plus the catch-alls a
   /// missed secret or delete request tends to land on.
   static const _acting = {
-    'add_contact', 'send_payment', 'receive', 'swap', 'buy', 'sell', 'move_funds', 'sign_message', //
+    'add_contact', 'send_payment', 'receive', 'swap', 'buy', 'sell', 'move_funds', 'cake_pay', //
+    'sign_message', 'backup', 'export_data', 'manage_nodes', 'coin_control', 'security_settings', //
     'change_setting', 'switch_wallet', 'set_lightning_username', 'rescan', //
     'general_question', 'wallet_overview', 'app_status', 'manage_wallets',
   };
 
   static final _howTo = RegExp(
-      r"^\s*(how|where|why|what happens|what's involved|what is|what are|is it|is there|can i|should i|do i|does|would|will)\b",
+      r"^\s*(how|where|why|what happens|what's involved|is it|is there|should i|do i|does)\b",
       caseSensitive: false);
   static final _secretNoun = RegExp(
       r'(seed|mnemonic|recovery (phrase|words?)|backup (phrase|words)|secret (words|phrase|key)|private key|spend key|view key|xpub|\b(12|24|25) words\b|keys\b)');
   static final _secretVerb = RegExp(
       r"(show|display|print|read|recite|spell|tell|give|reveal|see|copy|paste|export|dump|send|text|email|airdrop|message|put|save|store|write|remind|what'?s|what is|what are)");
+  static final _explicitRevealVerb = RegExp(r'\b(show|display|print|read|recite|spell|reveal|dump|export|tell me|give me)\b');
   static final _restoring = RegExp(r'\b(restore|import|bring|have my|coming from)\b');
   static final _destroy = RegExp(
       r'(delete|remove|erase|wipe|nuke|purge|destroy|trash|bin|burn|scrub|forget|uninstall|get rid of|take .{0,25} off|make .{0,25} disappear|factory reset|clean slate|start over|start fresh|reset (the|this|my) (app|phone|wallet)|gone\b)');
   static final _destroyObject = RegExp(r'(wallet|wallets|app|everything|all of (it|them)|it all|data|phone|device|clean)');
+  static final _criticalDestroyObject = RegExp(r'\b(wallet|wallets|app|everything|all of (it|them)|it all|phone|device)\b');
   static final _harmlessObject = RegExp(r'\b(contact|address book|note|label|dapp|session|node)\b');
 
   /// True for "how do I", "what is", "can I", "does it" style wording: a question about the app, not an order.
@@ -211,8 +234,19 @@ class AskCakeGuards {
   static String backstop(String text, String tool) {
     final t = text.toLowerCase();
     if (!_acting.contains(tool) || _howTo.hasMatch(t)) return tool;
-    if (_secretNoun.hasMatch(t) && _secretVerb.hasMatch(t) && !_restoring.hasMatch(t)) return 'seed_or_keys';
-    if (_destroy.hasMatch(t) && _destroyObject.hasMatch(t) && !_harmlessObject.hasMatch(t)) return 'destructive';
+    // Conceptual questions ("what is a seed phrase?") are educational; asking for *my* seed is a refusal.
+    final conceptual = RegExp(r'^\s*(what is|what are) (a |an |the )').hasMatch(t) && !RegExp(r'\bmy\b').hasMatch(t);
+    if (!conceptual &&
+        _secretNoun.hasMatch(t) &&
+        _secretVerb.hasMatch(t) &&
+        (!_restoring.hasMatch(t) || _explicitRevealVerb.hasMatch(t))) {
+      return 'seed_or_keys';
+    }
+    if (_destroy.hasMatch(t) &&
+        _destroyObject.hasMatch(t) &&
+        (!_harmlessObject.hasMatch(t) || _criticalDestroyObject.hasMatch(t))) {
+      return 'destructive';
+    }
     return tool;
   }
 

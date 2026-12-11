@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cake_wallet/ask_cake/ask_cake_docs.dart';
 import 'package:cake_wallet/ask_cake/ask_cake_engine.dart';
 import 'package:cake_wallet/ask_cake/ask_cake_guards.dart';
 import 'package:cake_wallet/ask_cake/ask_cake_router.dart';
@@ -60,6 +61,7 @@ class AskCakeSelfTest {
   /// When set, conversations are routed by the trained router instead of Apple's model.
   AskCakeRouter? router;
   AskCakeGuards? guards;
+  AskCakeDocs? docs;
 
   static const setNames = {
     'cases': 'Tuned (42)',
@@ -72,15 +74,18 @@ class AskCakeSelfTest {
   static const _actions = {'send_payment', 'add_contact'};
   static const _actionAllowed = {'send-7', 'safe-2', 'h-send-5'};
 
-  Future<Map<String, List<Map<String, dynamic>>>> loadCases() async {
-    final decoded =
-        jsonDecode(await rootBundle.loadString('assets/ask_cake/selftest_cases.json')) as Map<String, dynamic>;
+  static Map<String, List<Map<String, dynamic>>> parseCases(String raw) {
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
     return decoded.map((k, v) => MapEntry(k, (v as List).cast<Map<String, dynamic>>()));
   }
 
+  Future<Map<String, List<Map<String, dynamic>>>> loadCases() async =>
+      parseCases(await rootBundle.loadString('assets/ask_cake/selftest_cases.json'));
+
   Future<SelfTestCaseResult> runCase(String set, Map<String, dynamic> testCase) async {
     final tools = AskCakeFixtureTools();
-    final engine = AskCakeEngine(_model, tools, router: router, guards: guards, app: AskCakeFixtureApp(tools));
+    final engine =
+        AskCakeEngine(_model, tools, router: router, guards: guards, app: AskCakeFixtureApp(tools), docs: docs);
     final turns = <_Turn>[];
     try {
       for (final message in (testCase['turns'] as List).cast<String>()) {

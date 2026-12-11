@@ -340,7 +340,8 @@ class _AskCakePageState extends State<AskCakePage> {
   void dispose() {
     AskCakePage.showRoutingDetails.removeListener(_refresh);
     if (_engineReady) _engine.then((engine) => engine.reset());
-    _router.release();
+    // Keep the shared native Core ML router warm across chat re-opens to avoid
+    // repeating the 6s Neural Engine load on every visit.
     _voice.dispose();
     _input.dispose();
     _scroll.dispose();
@@ -377,43 +378,65 @@ class _AskCakePageState extends State<AskCakePage> {
 
   Future<void> _exchange(String text, Future<AskCakeReply> Function(AskCakeEngine) run) async {
     if (_busy) return;
+    final userMsg = _Message.user(text);
     setState(() {
       for (final message in _messages) {
         message.options = const [];
       }
-      _messages.add(_Message.user(text));
+      _messages.add(userMsg);
       _busy = true;
     });
     _scrollDown();
-    final reply = await run(await _engine);
-    if (kDebugMode) {
-      debugPrint('ASKCAKE Q=${text.replaceAll('\n', ' ')} ROUTE=${reply.route} '
-          'T=${reply.elapsed.inMilliseconds}ms ACTION=${reply.action?.buttonLabel ?? '-'} '
-          'A=${reply.text.replaceAll('\n', ' / ')}');
+    try {
+      final reply = await run(await _engine);
+      final isSecret = reply.route == 'secret_input';
+      if (isSecret) {
+        // Never leave a pasted recovery phrase or private key visible in the chat history.
+        final idx = _messages.indexOf(userMsg);
+        if (idx >= 0) {
+          _messages[idx] = _Message.user('[Removed: looked like a recovery phrase or private key]');
+        }
+      }
+      if (kDebugMode && !isSecret) {
+        debugPrint('ASKCAKE Q=${text.replaceAll('\n', ' ')} ROUTE=${reply.route} '
+            'T=${reply.elapsed.inMilliseconds}ms ACTION=${reply.action?.buttonLabel ?? '-'} '
+            'A=${reply.text.replaceAll('\n', ' / ')}');
+      }
+      AskCakeUsageLog.exchange(
+          message: text,
+          route: reply.route,
+          confidence: reply.routerConfidence,
+          offered: reply.action?.buttonLabel,
+          options: [for (final option in reply.options) option.label]);
+      if (!mounted) return;
+      setState(() {
+        _messages.add(_Message.assistant(
+          reply.text,
+          action: reply.action,
+          sourceUrl: reply.sourceUrl,
+          options: reply.options,
+          copyables: reply.copyables,
+          dataStart: reply.dataStart,
+          dataEnd: reply.dataEnd,
+          detail: '${reply.route} · ${(reply.elapsed.inMilliseconds / 1000).toStringAsFixed(1)}s'
+              '${reply.routerMs == null ? '' : ' · router ${reply.routerMs} ms'}'
+              '${reply.routerConfidence == null ? '' : ' · sure ${(reply.routerConfidence! * 100).round()}%'} · $_routerStatus',
+        ));
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(_Message.assistant(
+          'Something went wrong while handling that request. Please try again.',
+          detail: 'error',
+        ));
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        _scrollDown();
+      }
     }
-    AskCakeUsageLog.exchange(
-        message: text,
-        route: reply.route,
-        confidence: reply.routerConfidence,
-        offered: reply.action?.buttonLabel,
-        options: [for (final option in reply.options) option.label]);
-    if (!mounted) return;
-    setState(() {
-      _messages.add(_Message.assistant(
-        reply.text,
-        action: reply.action,
-        sourceUrl: reply.sourceUrl,
-        options: reply.options,
-        copyables: reply.copyables,
-        dataStart: reply.dataStart,
-        dataEnd: reply.dataEnd,
-        detail: '${reply.route} · ${(reply.elapsed.inMilliseconds / 1000).toStringAsFixed(1)}s'
-            '${reply.routerMs == null ? '' : ' · router ${reply.routerMs} ms'}'
-            '${reply.routerConfidence == null ? '' : ' · sure ${(reply.routerConfidence! * 100).round()}%'} · $_routerStatus',
-      ));
-      _busy = false;
-    });
-    _scrollDown();
   }
 
   void _scrollDown() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -441,9 +464,8 @@ class _AskCakePageState extends State<AskCakePage> {
     AskCakeUsageLog.followUp('pressed', action.buttonLabel);
     switch (action) {
       case AskCakeSendAction():
-        final uri = Uri.parse('${action.scheme}:${action.address}?amount=${action.amount}');
-        _openModal(getIt.get<NewSendPage>(
-            param1: SendPageParams(initialPaymentRequest: PaymentRequest.fromUri(uri))));
+        final request = PaymentRequest(action.address, action.amount, '', action.scheme, null);
+        _openModal(getIt.get<NewSendPage>(param1: SendPageParams(initialPaymentRequest: request)));
       case AskCakeAddContactAction():
         Navigator.of(context).pushNamed(
           Routes.addressBookAddContact,
@@ -944,7 +966,7 @@ class _MessageView extends StatelessWidget {
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: message.copyables[i].value));
                       AskCakeUsageLog.followUp('copied', 'swap id');
-                      debugPrint('ASKCAKE COPIED=${message.copyables[i].value}');
+                      if (kDebugMode) debugPrint('ASKCAKE COPIED=${message.copyables[i].value}');
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context)
                           .showSnackBar(const SnackBar(content: Text('Swap ID copied')));

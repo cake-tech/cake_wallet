@@ -213,6 +213,10 @@ abstract class AskCakeToolbox {
 
   DateTime get now;
 
+  /// Lowercased transaction IDs in the open wallet, so pasting a known txid
+  /// is not mistaken for a raw 32-byte private key.
+  Set<String> get knownTxIds => const {};
+
   Future<String> walletOverview();
 
   String activitySummary(AskCakeRange range);
@@ -254,6 +258,21 @@ class AskCakeTools implements AskCakeToolbox {
 
   @override
   String get coin => _appStore.wallet?.currency.title ?? '';
+
+  @override
+  Set<String> get knownTxIds {
+    final wallet = _appStore.wallet;
+    if (wallet == null) return const {};
+    try {
+      final all = (wallet.transactionHistory.transactions.values as Iterable).cast<TransactionInfo>();
+      return {
+        for (final tx in all)
+          if (tx.txHash.isNotEmpty) tx.txHash.toLowerCase().replaceFirst(RegExp(r'^0x'), ''),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
 
   double? get _price {
     final wallet = _appStore.wallet;
@@ -399,9 +418,14 @@ class AskCakeTools implements AskCakeToolbox {
 
   @override
   Future<String> swaps(AskCakeRange range) async {
+    final walletId = _appStore.wallet?.id;
     final trades = (await Trade.getAll())
-        .where((trade) => trade.createdAt != null && range.contains(trade.createdAt!))
-        .toList();
+        .where((trade) =>
+            trade.createdAt != null &&
+            range.contains(trade.createdAt!) &&
+            (walletId == null || trade.walletId == null || trade.walletId!.isEmpty || trade.walletId == walletId))
+        .toList()
+      ..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
     if (trades.isEmpty) return 'No swaps for ${range.describe}.';
     const doneStates = {'complete', 'completed', 'finished', 'traded', 'settled', 'success'};
     const failedStates = {'failed', 'expired', 'refunded', 'refund', 'timed_out', 'overdue'};

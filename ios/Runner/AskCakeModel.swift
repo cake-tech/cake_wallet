@@ -8,7 +8,7 @@ import Flutter
 import FoundationModels
 #endif
 
-#if canImport(Speech)
+#if canImport(Speech) && os(iOS)
 import AVFoundation
 import Speech
 #endif
@@ -186,9 +186,17 @@ final class AskCakeModel {
                 if #available(iOS 18.0, *) { AskCakeRouterModel.shared.unload() }
                 result(nil)
             case "benchStart":
+                #if DEBUG
                 if #available(iOS 18.0, *) { result(AskCakeBench.shared.start()) } else { result(false) }
+                #else
+                result(false)
+                #endif
             case "benchStatus":
+                #if DEBUG
                 if #available(iOS 18.0, *) { result(AskCakeBench.shared.snapshot()) } else { result(["running": false, "status": "needs iOS 18", "lines": []]) }
+                #else
+                result(["running": false, "status": "unavailable", "lines": []])
+                #endif
             default:
                 result(FlutterMethodNotImplemented)
             }
@@ -237,6 +245,9 @@ final class AskCakeModel {
 #if canImport(CoreML)
 import CoreML
 #endif
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Developer-only router benchmark. Reads models, pre-tokenised test inputs and a job list from
 /// Documents/askcake_bench (copied there with devicectl), runs each job and writes one result file per job.
@@ -268,7 +279,7 @@ final class AskCakeBench {
         lock.unlock()
         Task.detached(priority: .userInitiated) {
             await self.runAll()
-            self.lock.lock(); self.running = false; self.status = "done"; self.lock.unlock()
+            self.lock.withLock { self.running = false; self.status = "done" }
         }
         return true
     }
@@ -400,7 +411,7 @@ final class AskCakeBench {
         for (index, c) in cases.prefix(limit).enumerated() {
             let started = Date()
             var row: [String: Any] = ["k": c["k"] as? String ?? ""]
-            var label: [String: Any] = [:]
+            var parsed: [String: Any] = [:]
             do {
                 let session = try AskCakeModel.shared.createSession(instructions: instructions)
                 defer { AskCakeModel.shared.disposeSession(session) }
@@ -409,17 +420,17 @@ final class AskCakeBench {
                     let raw = try await AskCakeModel.shared.respond(sessionId: session, prompt: "User: \(turn)\nPick the capability.", schema: choice)
                     tool = ((try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any])?["tool"] as? String ?? ""
                 }
-                label["tool"] = tool
+                parsed["tool"] = tool
                 if let schema = slotSchemas[tool], c["need_slots"] as? Bool == true {
                     let raw = try await AskCakeModel.shared.respond(sessionId: session, prompt: "Fill in the inputs from what the user wrote. Leave out anything they did not give.", schema: schema)
-                    if let slots = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] { for (k, v) in slots { label[k] = v } }
+                    if let slots = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] { for (k, v) in slots { parsed[k] = v } }
                 }
             } catch let error as AskCakeModel.ModelError {
                 row["error"] = error.code
             } catch {
                 row["error"] = "generation"
             }
-            row["label"] = label
+            row["label"] = parsed
             row["ms"] = Date().timeIntervalSince(started) * 1000
             results.append(row)
             if index % 4 == 0 { set("\(label): \(index + 1)/\(min(limit, cases.count))") }
@@ -440,33 +451,63 @@ final class AskCakeBench {
 final class AskCakeRouterModel {
     static let shared = AskCakeRouterModel()
     static let packageName = "smollm2-135m-p8"
-    static let length = 192
 
     #if canImport(CoreML)
     private var model: MLModel?
+    private var isStateful = false
+    private var seqLen = 192
     #endif
     private var generation = 0
     private var fastReady = false
     private let lock = NSLock()
 
+    private init() {
+        #if canImport(UIKit)
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.unload()
+        }
+        #endif
+    }
+
     func unload() {
         #if canImport(CoreML)
-        lock.lock(); model = nil; generation += 1; fastReady = false; lock.unlock()
+        lock.lock(); model = nil; generation += 1; fastReady = false; isStateful = false; lock.unlock()
         #endif
     }
 
     /// Whether the Neural Engine copy has taken over from the CPU copy.
     var isFast: Bool { lock.lock(); defer { lock.unlock() }; return fastReady }
 
+    private static func inspect(_ loaded: MLModel) -> (stateful: Bool, seqLen: Int) {
+        let desc = loaded.modelDescription
+        let stateful = !desc.stateDescriptionsByName.isEmpty
+        if stateful,
+           let maskShape = desc.inputDescriptionsByName["causalMask"]?.multiArrayConstraint?.shape,
+           maskShape.count >= 4, maskShape[3].intValue > 1 {
+            return (true, maskShape[3].intValue)
+        }
+        if let idShape = desc.inputDescriptionsByName["ids"]?.multiArrayConstraint?.shape,
+           idShape.count >= 2, idShape[1].intValue > 1 {
+            return (false, idShape[1].intValue)
+        }
+        return (stateful, stateful ? 256 : 192)
+    }
+
     func load(path: String?) async -> [String: Any] {
         #if canImport(CoreML)
-        lock.lock(); let existing = model; lock.unlock()
-        if existing != nil { return ["loaded": true, "loadMs": 0, "cached": true] }
+        let (existing, curLen, curState) = lock.withLock { (model, seqLen, isStateful) }
+        if existing != nil { return ["loaded": true, "loadMs": 0, "cached": true, "seqLen": curLen, "stateful": curState] }
         let fm = FileManager.default
         let package = path.map { URL(fileURLWithPath: $0) } ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("askcake_bench/\(Self.packageName).mlpackage")
+        guard fm.fileExists(atPath: package.path) else { return ["loaded": false, "reason": "modelMissing"] }
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("askcake")
-        let compiled = support.appendingPathComponent("\(Self.packageName).mlmodelc")
+        let cacheTag = "\(package.deletingLastPathComponent().lastPathComponent)-\(package.deletingPathExtension().lastPathComponent)"
+        let compiled = support.appendingPathComponent("\(cacheTag).mlmodelc")
         let started = Date()
         var compiledNow = false
         do {
@@ -481,22 +522,38 @@ final class AskCakeRouterModel {
                 guard fm.fileExists(atPath: package.path) else { return ["loaded": false, "reason": "modelMissing"] }
                 let temporary = try await MLModel.compileModel(at: package)
                 try fm.createDirectory(at: support, withIntermediateDirectories: true)
-                try fm.moveItem(at: temporary, to: compiled)
+                if !fm.fileExists(atPath: compiled.path) {
+                    try fm.moveItem(at: temporary, to: compiled)
+                } else {
+                    try? fm.removeItem(at: temporary)
+                }
                 compiledNow = true
             }
             let quick = MLModelConfiguration()
             quick.computeUnits = .cpuOnly
             let loaded = try MLModel(contentsOf: compiled, configuration: quick)
-            lock.lock(); model = loaded; generation += 1; let mine = generation; lock.unlock()
+            let meta = Self.inspect(loaded)
+            let mine = lock.withLock { () -> Int in
+                model = loaded; isStateful = meta.stateful; seqLen = meta.seqLen
+                generation += 1
+                return generation
+            }
             Task.detached(priority: .utility) { [weak self] in
                 let full = MLModelConfiguration()
-                full.computeUnits = .all
+                // Pin stateful KV-cache models to cpuAndNeuralEngine (avoids slow GPU scheduling on Apple Silicon).
+                full.computeUnits = meta.stateful ? .cpuAndNeuralEngine : .all
                 guard let fast = try? MLModel(contentsOf: compiled, configuration: full), let self else { return }
-                self.lock.lock()
-                if self.generation == mine { self.model = fast; self.fastReady = true }
-                self.lock.unlock()
+                self.lock.withLock {
+                    if self.generation == mine { self.model = fast; self.fastReady = true }
+                }
             }
-            return ["loaded": true, "loadMs": Int(Date().timeIntervalSince(started) * 1000), "compiled": compiledNow]
+            return [
+                "loaded": true,
+                "loadMs": Int(Date().timeIntervalSince(started) * 1000),
+                "compiled": compiledNow,
+                "seqLen": meta.seqLen,
+                "stateful": meta.stateful,
+            ]
         } catch {
             return ["loaded": false, "reason": "loadFailed", "detail": String(describing: error).prefix(200).description]
         }
@@ -508,25 +565,66 @@ final class AskCakeRouterModel {
     /// The generated token ids and, when the model reports it, the probability it gave each one.
     func generate(ids: [Int], stops: Set<Int>, maxNew: Int) async throws -> [String: Any] {
         #if canImport(CoreML)
-        lock.lock(); let loaded = model; lock.unlock()
-        guard let loaded, !ids.isEmpty, ids.count < Self.length else { throw AskCakeModel.ModelError(code: "router", message: "not loaded or prompt too long") }
-        let n = Self.length
-        let input = try MLMultiArray(shape: [1, NSNumber(value: n)], dataType: .int32)
-        let position = try MLMultiArray(shape: [1], dataType: .int32)
-        let pointer = input.dataPointer.bindMemory(to: Int32.self, capacity: n)
-        for i in 0..<n { pointer[i] = i < ids.count ? Int32(ids[i]) : 0 }
-        var count = ids.count
+        let (loaded, stateful, n) = lock.withLock { (model, isStateful, seqLen) }
+        guard let loaded, !ids.isEmpty, ids.count < n else {
+            throw AskCakeModel.ModelError(code: "router", message: "not loaded or prompt too long")
+        }
         var generated: [Int] = []
         var confidence: [Double] = []
-        while generated.count < maxNew && count < n {
-            position[0] = NSNumber(value: Int32(count - 1))
-            let output = try await loaded.prediction(from: MLDictionaryFeatureProvider(dictionary: [
-                "ids": MLFeatureValue(multiArray: input), "pos": MLFeatureValue(multiArray: position),
-            ]))
-            let next = Int(output.featureValue(for: "next")!.multiArrayValue![0].int32Value)
-            if stops.contains(next) { break }
-            if let conf = output.featureValue(for: "conf")?.multiArrayValue { confidence.append(conf[0].doubleValue) }
-            generated.append(next); pointer[count] = Int32(next); count += 1
+
+        if !stateful {
+            let input = try MLMultiArray(shape: [1, NSNumber(value: n)], dataType: .int32)
+            let position = try MLMultiArray(shape: [1], dataType: .int32)
+            let pointer = input.dataPointer.bindMemory(to: Int32.self, capacity: n)
+            for i in 0..<n { pointer[i] = i < ids.count ? Int32(ids[i]) : 0 }
+            var count = ids.count
+            while generated.count < maxNew && count < n {
+                position[0] = NSNumber(value: Int32(count - 1))
+                let output = try await loaded.prediction(from: MLDictionaryFeatureProvider(dictionary: [
+                    "ids": MLFeatureValue(multiArray: input), "pos": MLFeatureValue(multiArray: position),
+                ]))
+                let next = Int(output.featureValue(for: "next")!.multiArrayValue![0].int32Value)
+                if stops.contains(next) { break }
+                if let conf = output.featureValue(for: "conf")?.multiArrayValue { confidence.append(conf[0].doubleValue) }
+                generated.append(next); pointer[count] = Int32(next); count += 1
+            }
+        } else {
+            let state = loaded.makeState()
+            func step(_ tokens: [Int], pastLen: Int) async throws -> (Int, Double) {
+                let q = tokens.count
+                let arr = try MLMultiArray(shape: [1, NSNumber(value: q)], dataType: .int32)
+                let ptr = arr.dataPointer.bindMemory(to: Int32.self, capacity: q)
+                for i in 0..<q { ptr[i] = Int32(tokens[i]) }
+                let mask = try MLMultiArray(shape: [1, 1, NSNumber(value: q), NSNumber(value: n)], dataType: .float16)
+                let mptr = mask.dataPointer.bindMemory(to: Float16.self, capacity: q * n)
+                for r in 0..<q {
+                    let cutoff = pastLen + r
+                    let rowBase = r * n
+                    for c in 0..<n {
+                        mptr[rowBase + c] = (c <= cutoff) ? Float16(0.0) : Float16(-1e4)
+                    }
+                }
+                let pos = try MLMultiArray(shape: [1], dataType: .int32)
+                pos[0] = NSNumber(value: Int32(pastLen))
+                let out = try await loaded.prediction(from: MLDictionaryFeatureProvider(dictionary: [
+                    "inputIds": MLFeatureValue(multiArray: arr),
+                    "causalMask": MLFeatureValue(multiArray: mask),
+                    "pos": MLFeatureValue(multiArray: pos),
+                ]), using: state)
+                let next = Int(out.featureValue(for: "next")!.multiArrayValue![0].int32Value)
+                let conf = out.featureValue(for: "conf")?.multiArrayValue?[0].doubleValue ?? 1.0
+                return (next, conf)
+            }
+            var (next, conf) = try await step(ids, pastLen: 0)
+            var pastLen = ids.count
+            while generated.count < maxNew && pastLen < n {
+                if stops.contains(next) { break }
+                generated.append(next)
+                confidence.append(conf)
+                if generated.count >= maxNew || pastLen + 1 >= n { break }
+                (next, conf) = try await step([next], pastLen: pastLen)
+                pastLen += 1
+            }
         }
         return ["ids": generated, "conf": confidence, "fast": isFast]
         #else
@@ -543,17 +641,18 @@ final class AskCakeRouterModel {
 final class AskCakeSpeech {
     static let shared = AskCakeSpeech()
 
-    #if canImport(Speech)
+    #if canImport(Speech) && os(iOS)
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var silence: Timer?
     private var onEnd: ((String?) -> Void)?
+    private var sessionGen = 0
     #endif
 
     func start(onText: @escaping (String, Bool) -> Void, onEnd: @escaping (String?) -> Void,
                completion: @escaping (String?) -> Void) {
-        #if canImport(Speech)
+        #if canImport(Speech) && os(iOS)
         SFSpeechRecognizer.requestAuthorization { status in
             guard status == .authorized else { return completion("speechDenied") }
             AVAudioSession.sharedInstance().requestRecordPermission { allowed in
@@ -566,10 +665,11 @@ final class AskCakeSpeech {
         #endif
     }
 
-    #if canImport(Speech)
+    #if canImport(Speech) && os(iOS)
     /// Returns nil once listening, or the reason it could not start.
     private func begin(onText: @escaping (String, Bool) -> Void, onEnd: @escaping (String?) -> Void) -> String? {
         finish(reason: nil, notify: false)
+        sessionGen += 1
         guard let recognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
               recognizer.isAvailable else { return "recognizerUnavailable" }
         guard recognizer.supportsOnDeviceRecognition else { return "onDeviceUnavailable" }
@@ -583,7 +683,12 @@ final class AskCakeSpeech {
             self.request = request
             self.onEnd = onEnd
             let input = engine.inputNode
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
+            let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0 && format.channelCount > 0 else {
+                finish(reason: nil, notify: false)
+                return "audioFailed"
+            }
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 request.append(buffer)
             }
             engine.prepare()
@@ -626,13 +731,17 @@ final class AskCakeSpeech {
     #endif
 
     func stop() {
-        #if canImport(Speech)
+        #if canImport(Speech) && os(iOS)
         // Let the recogniser deliver what it has: stop feeding audio and wait for its final result.
         silence?.invalidate(); silence = nil
         guard engine.isRunning else { return finish(reason: nil, notify: true) }
+        let mine = sessionGen
         engine.stop(); engine.inputNode.removeTap(onBus: 0)
         request?.endAudio()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.finish(reason: nil, notify: true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.sessionGen == mine else { return }
+            self.finish(reason: nil, notify: true)
+        }
         #endif
     }
 }

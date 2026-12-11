@@ -64,7 +64,7 @@ class _AskCakeSelfTestPageState extends State<AskCakeSelfTestPage> {
 
   @override
   void dispose() {
-    _router.release();
+    // Do not call _router.release(): AskCakeRouterModel.shared is shared with AskCakePage.
     _cancel = true;
     WakelockPlus.disable();
     super.dispose();

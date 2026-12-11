@@ -259,8 +259,13 @@ class AskCakeAppActions implements AskCakeApp {
     if (problem != null) return AskCakeToolResult(problem);
     final screen = _screenFor(setting, value);
     if (screen != null) {
+      final isPrivacyDowngrade = const {'tor', 'fiat_api', 'swap_api', 'auto_generate_addresses', 'prevent_screenshots'}
+          .contains(setting);
+      final reason = isPrivacyDowngrade
+          ? 'that change lowers privacy or protection, so I only open it for you.'
+          : 'you can adjust that directly on the settings screen.';
       return AskCakeToolResult(
-          'To $description, use the settings screen: that change lowers privacy or protection, so I only open it for you.',
+          'To $description, use the settings screen: $reason',
           action: AskCakeOpenRouteAction(screen, 'Open that setting'));
     }
     if (_resolve(setting, value) == null) {
@@ -311,9 +316,13 @@ class AskCakeAppActions implements AskCakeApp {
         final code = _fiatNames[v] ?? v.toUpperCase();
         return FiatCurrency.tryDeserialize(raw: code);
       case 'language':
+        if (v.length < 2) return null;
         for (final entry in LanguageService.list.entries) {
           final name = entry.value.toLowerCase();
-          if (entry.key == v || name == v || name.contains(v) || v.contains(entry.key == 'en' ? 'english' : name)) {
+          if (entry.key == v ||
+              name == v ||
+              (v.length >= 4 && RegExp('\\b${RegExp.escape(v)}\\b').hasMatch(name)) ||
+              RegExp('\\b${RegExp.escape(entry.key == 'en' ? 'english' : name)}\\b').hasMatch(v)) {
             return entry.key;
           }
         }
@@ -442,7 +451,10 @@ class AskCakeAppActions implements AskCakeApp {
     final current = _appStore.wallet?.name;
     final named = [
       for (final w in _wallets ?? const <WalletInfo>[])
-        if (w.name != current && text.contains(w.name.toLowerCase())) w.name
+        if (w.name != current &&
+            w.name.trim().length >= 3 &&
+            RegExp('\\b${RegExp.escape(w.name.trim().toLowerCase())}\\b').hasMatch(text))
+          w.name
     ];
     return named.length == 1 ? named.single : null;
   }
