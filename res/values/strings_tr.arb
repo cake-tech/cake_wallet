@@ -644,7 +644,6 @@
   "lightning_address_desc": "Anında, düşük ücretli ödemeler",
   "lightning_deposit_desc": "Lightning'e yatırdığınızda, bu cüzdandaki zincir üstü Bitcoin'inizi Lightning hesabınıza takas etmiş olursunuz.",
   "lightning_deposit_disclaimer": "Yeni Lightning bakiyesi, Bitcoin işlemi tamamen onaylanana kadar kullanılamayacak.",
-  "lightning_external_disclaimer": "Fonları gönderene kadar bu sayfayı kapatmayın; aksi takdirde yatırma işlemi devam etmez.",
   "lightning_memo_not_accepted": "Alıcı memo kabul etmiyor",
   "lightning_memo_too_long": "Alıcı en fazla ${limit} karakterlik memoları kabul ediyor",
   "lightning_mode": "Yıldırım modu",

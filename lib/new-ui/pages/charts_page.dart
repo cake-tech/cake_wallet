@@ -92,6 +92,7 @@ class ChartsPage extends StatelessWidget implements PageOpenListener {
                 ),
                 SliverToBoxAdapter(
                   child: SafeArea(
+                    minimum: EdgeInsets.only(top: _minimumTopPadding(context)),
                     child: Column(
                       spacing: 24,
                       children: [
@@ -123,4 +124,9 @@ class ChartsPage extends StatelessWidget implements PageOpenListener {
           );
         },
       );
+
+  double _minimumTopPadding(BuildContext context) =>
+      defaultTargetPlatform == TargetPlatform.iOS && MediaQuery.viewPaddingOf(context).top < 12
+      ? 24
+      : 0;
 }

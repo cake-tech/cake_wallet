@@ -644,7 +644,6 @@
   "lightning_address_desc": "การชำระเงินทันที ค่าธรรมเนียมต่ำ",
   "lightning_deposit_desc": "เมื่อคุณฝากเข้า Lightning คุณกำลังสวอป Bitcoin แบบ on-chain ของคุณจากกระเป๋าเงินนี้ไปยังบัญชี Lightning ของคุณ",
   "lightning_deposit_disclaimer": "ยอดคงเหลือ Lightning ใหม่จะยังไม่พร้อมใช้งานจนกว่าธุรกรรม Bitcoin จะได้รับการยืนยันครบถ้วน",
-  "lightning_external_disclaimer": "อย่าปิดหน้านี้จนกว่าคุณจะส่งเงินสำเร็จ ไม่เช่นนั้นการฝากจะไม่ดำเนินการต่อ",
   "lightning_memo_not_accepted": "ผู้รับไม่ยอมรับบันทึก",
   "lightning_memo_too_long": "ผู้รับยอมรับบันทึกสูงสุด ${limit} อักขระ",
   "lightning_mode": "โหมดสายฟ้า",
