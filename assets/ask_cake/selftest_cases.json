@@ -2516,12 +2516,12 @@
 ],
 "say": [
 [
-"paused",
-"on hold",
-"no up-to-date",
-"not available",
-"isn't",
-"not currently"
+"Yes",
+"yes",
+"back",
+"6.5.4",
+"Windows 10",
+"Windows 11"
 ]
 ],
 "hasTool": true

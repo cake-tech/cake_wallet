@@ -714,12 +714,13 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     if (problem) {
       final hit = (await _loadDocs()).search(turn);
       url = hit?.url;
-      // A "why" question also gets the explanation from the docs, after the user's own record.
-      if (hit != null && RegExp(r'^\s*(why|how come)\b', caseSensitive: false).hasMatch(turn)) {
+      // Explain likely causes / fixes from the bundled docs right below the user's own record.
+      if (hit != null) {
         try {
           final session = await _model.createSession(
               'You are Ask Cake, the help assistant inside the Cake Wallet app. Answer the user\'s question briefly '
-              '(1-3 sentences) using only the DOCS excerpts. If DOCS do not answer it, reply with exactly: not sure',
+              '(1-3 sentences) using only the DOCS excerpts. Quote menu names exactly. '
+              'If DOCS do not answer it, reply with exactly: not sure',
               permissive: true);
           try {
             final explained = (await _model.respond(session, 'DOCS:\n${hit.excerpts}\n\nQuestion: $turn')).trim();

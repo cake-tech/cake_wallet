@@ -251,6 +251,25 @@ void main() {
       expect(AskCakeEngine.parseDirection('how much did I spend on coffee'), 'outgoing');
     });
 
+    test('problem reports on own-data routes attach troubleshooting docs explanation (help-14)', () async {
+      final model = _StubModel();
+      final tools = AskCakeFixtureTools();
+      final engine = AskCakeEngine(
+        model,
+        tools,
+        router: _FakeRouter((_, __, ___, ____) async => {'tool': 'wallet_overview', '_conf': 0.99}),
+        guards: guards,
+        app: AskCakeFixtureApp(tools),
+        docs: docs,
+      );
+      final reply = await engine.ask('my MWEB balance is missing after restoring litecoin');
+      expect(reply.route, 'wallet_overview +help');
+      expect(reply.text, contains('3.48215'));
+      expect(reply.text, contains('Docs summary answer.'));
+      expect(reply.sourceUrl, contains('litecoin'));
+      expect(model.respondCalls, 1);
+    });
+
     test('parseRange supports explicit spans and "for May" / explicit year', () {
       final now = DateTime(2026, 11, 18);
       expect(AskCakeEngine.parseRange('last 14 days', now).label, 'the last 14 days');

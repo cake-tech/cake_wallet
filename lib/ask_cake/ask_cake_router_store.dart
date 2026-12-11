@@ -19,7 +19,7 @@ class AskCakeRouterFile {
 
 /// Where the trained router model lives on this device, and how it gets there.
 ///
-/// The model (about 195 MB) is too large to ship inside the app, so it is
+/// The model (about 262 MB) is too large to ship inside the app, so it is
 /// fetched once, after the user agrees, from [baseUrl] and kept in Application
 /// Support. Every file is checked against a hash compiled into the app before
 /// it is used: the model decides which screen a request opens, so a tampered
@@ -40,17 +40,17 @@ class AskCakeRouterStore {
   static const _onionBaseUrl = String.fromEnvironment('ASK_CAKE_ROUTER_ONION_URL',
       defaultValue: 'http://6vlnam7ypu5acwgffryjgclxrdf7jbmuyawbhu6hyidjnzzasgdlk7yd.onion/ask-cake/router/');
 
-  static const packageName = 'smollm2-360m-int4b32';
+  static const packageName = 'smollm2-360m-anekv-p6';
 
   /// Changes whenever the model does, so an app update fetches the new one.
-  static const version = 'r10';
+  static const version = 'r11';
 
   static const files = [
-    AskCakeRouterFile('Manifest.json', 'd8180377b7d8fdcb47901f24ba2bf43701940601c6618bfcab101522c6aabb8c', 617),
+    AskCakeRouterFile('Manifest.json', '2bd3c69268eac38c1ecdd3468ecbb826f9d9ec51fdc216b6d08b19d5cd80c665', 617),
     AskCakeRouterFile('Data/com.apple.CoreML/model.mlmodel',
-        '7e3aacdcb14c4757405171fa1fb21f68e8b59ebe928b9024c5e91605e041cbe2', 973193),
+        '718ee1d0a922e92701801d554291bef42266aee3e652f2286bcdba9e7bbfdf10', 1287524),
     AskCakeRouterFile('Data/com.apple.CoreML/weights/weight.bin',
-        '1e4cb8ffb03d1f2acceccfff89d1dfe8681e391f90ce7612c61c95d5f7437f57', 203753472),
+        '0d39ce1aa07aec31323900e607794077a2370645d5aaebb1af30f93db7eeed53', 273082560),
   ];
 
   final String baseUrl;
@@ -179,9 +179,13 @@ class AskCakeRouterStore {
   Future<void> _removeOlderVersions(Directory current) async {
     final root = current.parent;
     if (!root.existsSync()) return;
+    final currentName = current.uri.pathSegments.where((s) => s.isNotEmpty).last;
     for (final entry in root.listSync()) {
       final name = entry.uri.pathSegments.where((s) => s.isNotEmpty).last;
-      if (entry is Directory && name.startsWith('router-') && entry.path != current.path) {
+      if (entry is Directory &&
+          name.startsWith('router-') &&
+          name != currentName &&
+          !name.startsWith('$currentName-')) {
         await entry.delete(recursive: true);
       }
     }

@@ -112,7 +112,9 @@ class _AskCakeSelfTestPageState extends State<AskCakeSelfTestPage> {
     final a = _availability;
     final lines = <String>[
       'Ask Cake self-test | model: ${a?.modelName ?? '?'} | context: ${a?.contextSize ?? '?'}',
-      _useRouter ? 'routing: trained SmolLM2-135M | ${_router.stats}' : 'routing: Apple model',
+      _useRouter
+          ? 'routing: trained ${AskCakeRouterStore.packageName} (${AskCakeRouterStore.version}) | ${_router.stats}'
+          : 'routing: Apple model',
     ];
     for (final s in _summaries) {
       lines.add('${s.name}: ${s.passed}/${s.total} | mean ${s.meanSeconds.toStringAsFixed(1)}s '

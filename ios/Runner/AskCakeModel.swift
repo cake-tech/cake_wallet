@@ -439,21 +439,23 @@ final class AskCakeBench {
     }
 }
 
-/// The fine-tuned router model (SmolLM2-135M, Core ML). The model package is downloaded by the app on
+/// The fine-tuned router model (SmolLM2-360M, Core ML). The model package is downloaded by the app on
 /// first use (or copied into Documents/askcake_bench by a developer); it is compiled once and the
 /// compiled copy is kept in Application Support.
-/// The model has a fixed input length and no key-value cache: every new token is one full pass.
+/// Supports Multifunction ANE-native KV-cache (`prefill` [1, N] + `decode` [1, 1] with zero-copy KV
+/// handoff), legacy stateless [1, N], and stateful `MLState` packages.
 ///
-/// Loading for the Neural Engine takes several seconds on every launch, so the model is first loaded
+/// Loading for the Neural Engine takes a few seconds on first launch, so the model is first loaded
 /// for the CPU, which is quick, and used as is; the Neural Engine copy loads in the background and
 /// takes over when it is ready.
 @available(iOS 18.0, *)
 final class AskCakeRouterModel {
     static let shared = AskCakeRouterModel()
-    static let packageName = "smollm2-360m-int4b32"
+    static let packageName = "smollm2-360m-anekv-p6"
 
     #if canImport(CoreML)
     private var model: MLModel?
+    private var decodeModel: MLModel?
     private var isStateful = false
     private var seqLen = 192
     #endif
@@ -475,7 +477,7 @@ final class AskCakeRouterModel {
 
     func unload() {
         #if canImport(CoreML)
-        lock.lock(); model = nil; generation += 1; fastReady = false; isStateful = false; lock.unlock()
+        lock.lock(); model = nil; decodeModel = nil; generation += 1; fastReady = false; isStateful = false; lock.unlock()
         #endif
     }
 
@@ -497,10 +499,28 @@ final class AskCakeRouterModel {
         return (stateful, stateful ? 256 : 192)
     }
 
+    private static func loadPair(compiled: URL, units: MLComputeUnits) throws -> (primary: MLModel, decode: MLModel?) {
+        let prefillCfg = MLModelConfiguration()
+        prefillCfg.computeUnits = units
+        prefillCfg.functionName = "prefill"
+        let decodeCfg = MLModelConfiguration()
+        decodeCfg.computeUnits = units
+        decodeCfg.functionName = "decode"
+        if let pre = try? MLModel(contentsOf: compiled, configuration: prefillCfg),
+           let dec = try? MLModel(contentsOf: compiled, configuration: decodeCfg) {
+            return (pre, dec)
+        }
+        let cfg = MLModelConfiguration()
+        cfg.computeUnits = units
+        return (try MLModel(contentsOf: compiled, configuration: cfg), nil)
+    }
+
     func load(path: String?) async -> [String: Any] {
         #if canImport(CoreML)
-        let (existing, curLen, curState) = lock.withLock { (model, seqLen, isStateful) }
-        if existing != nil { return ["loaded": true, "loadMs": 0, "cached": true, "seqLen": curLen, "stateful": curState] }
+        let (existing, existingDec, curLen, curState) = lock.withLock { (model, decodeModel, seqLen, isStateful) }
+        if existing != nil {
+            return ["loaded": true, "loadMs": 0, "cached": true, "seqLen": curLen, "stateful": curState, "multifunction": existingDec != nil]
+        }
         let fm = FileManager.default
         let package = path.map { URL(fileURLWithPath: $0) } ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("askcake_bench/\(Self.packageName).mlpackage")
@@ -529,22 +549,25 @@ final class AskCakeRouterModel {
                 }
                 compiledNow = true
             }
-            let quick = MLModelConfiguration()
-            quick.computeUnits = .cpuOnly
-            let loaded = try MLModel(contentsOf: compiled, configuration: quick)
-            let meta = Self.inspect(loaded)
+            let quickPair = try Self.loadPair(compiled: compiled, units: .cpuOnly)
+            let meta = Self.inspect(quickPair.primary)
+            let isMulti = quickPair.decode != nil
             let mine = lock.withLock { () -> Int in
-                model = loaded; isStateful = meta.stateful; seqLen = meta.seqLen
+                model = quickPair.primary; decodeModel = quickPair.decode
+                isStateful = meta.stateful; seqLen = meta.seqLen
                 generation += 1
                 return generation
             }
-            Task.detached(priority: .utility) { [weak self] in
-                let full = MLModelConfiguration()
-                // Pin stateful KV-cache models to cpuAndNeuralEngine (avoids slow GPU scheduling on Apple Silicon).
-                full.computeUnits = meta.stateful ? .cpuAndNeuralEngine : .all
-                guard let fast = try? MLModel(contentsOf: compiled, configuration: full), let self else { return }
+            Task.detached(priority: .medium) { [weak self] in
+                // Pin KV-cache models to cpuAndNeuralEngine so prefill & decode execute directly on ANE.
+                let fastUnits: MLComputeUnits = (isMulti || meta.stateful) ? .cpuAndNeuralEngine : .all
+                guard let fastPair = try? Self.loadPair(compiled: compiled, units: fastUnits), let self else { return }
                 self.lock.withLock {
-                    if self.generation == mine { self.model = fast; self.fastReady = true }
+                    if self.generation == mine {
+                        self.model = fastPair.primary
+                        self.decodeModel = fastPair.decode
+                        self.fastReady = true
+                    }
                 }
             }
             return [
@@ -553,6 +576,7 @@ final class AskCakeRouterModel {
                 "compiled": compiledNow,
                 "seqLen": meta.seqLen,
                 "stateful": meta.stateful,
+                "multifunction": isMulti,
             ]
         } catch {
             return ["loaded": false, "reason": "loadFailed", "detail": String(describing: error).prefix(200).description]
@@ -565,14 +589,72 @@ final class AskCakeRouterModel {
     /// The generated token ids and, when the model reports it, the probability it gave each one.
     func generate(ids: [Int], stops: Set<Int>, maxNew: Int) async throws -> [String: Any] {
         #if canImport(CoreML)
-        let (loaded, stateful, n) = lock.withLock { (model, isStateful, seqLen) }
+        let (loaded, loadedDecode, stateful, n) = lock.withLock { (model, decodeModel, isStateful, seqLen) }
         guard let loaded, !ids.isEmpty, ids.count < n else {
             throw AskCakeModel.ModelError(code: "router", message: "not loaded or prompt too long")
         }
         var generated: [Int] = []
         var confidence: [Double] = []
 
-        if !stateful {
+        if let decode = loadedDecode {
+            // Multifunction ANE-native KV-cache: single prefill [1, N] + zero-copy [1, 1] decode passes.
+            let prefillIds = try MLMultiArray(shape: [1, NSNumber(value: n)], dataType: .int32)
+            let prefillPos = try MLMultiArray(shape: [1], dataType: .int32)
+            let pPtr = prefillIds.dataPointer.bindMemory(to: Int32.self, capacity: n)
+            for i in 0..<n { pPtr[i] = i < ids.count ? Int32(ids[i]) : 0 }
+            prefillPos[0] = NSNumber(value: Int32(ids.count - 1))
+            let preOut = try await loaded.prediction(from: MLDictionaryFeatureProvider(dictionary: [
+                "ids": MLFeatureValue(multiArray: prefillIds),
+                "pos": MLFeatureValue(multiArray: prefillPos),
+            ]))
+            var next = Int(preOut.featureValue(for: "next")!.multiArrayValue![0].int32Value)
+            var conf = preOut.featureValue(for: "conf")?.multiArrayValue?[0].doubleValue ?? 1.0
+            var kVal = preOut.featureValue(for: "kOut")!
+            var vVal = preOut.featureValue(for: "vOut")!
+            var pastLen = ids.count
+
+            let tokArr = try MLMultiArray(shape: [1, 1], dataType: .int32)
+            let tokPtr = tokArr.dataPointer.bindMemory(to: Int32.self, capacity: 1)
+            let dPos = try MLMultiArray(shape: [1], dataType: .int32)
+            let dPosPtr = dPos.dataPointer.bindMemory(to: Int32.self, capacity: 1)
+            let cMask = try MLMultiArray(shape: [1, 1, 1, NSNumber(value: n)], dataType: .float16)
+            let cMaskPtr = cMask.dataPointer.bindMemory(to: Float16.self, capacity: n)
+            let uMask = try MLMultiArray(shape: [1, 1, NSNumber(value: n), 1], dataType: .float16)
+            let uMaskPtr = uMask.dataPointer.bindMemory(to: Float16.self, capacity: n)
+            for i in 0..<n {
+                cMaskPtr[i] = (i < pastLen) ? Float16(0.0) : Float16(-1e4)
+                uMaskPtr[i] = Float16(0.0)
+            }
+            var prevUpdateIdx = -1
+
+            while generated.count < maxNew && pastLen < n {
+                if stops.contains(next) { break }
+                generated.append(next)
+                confidence.append(conf)
+                if generated.count >= maxNew || pastLen + 1 >= n { break }
+
+                tokPtr[0] = Int32(next)
+                dPosPtr[0] = Int32(pastLen)
+                cMaskPtr[pastLen] = Float16(0.0)
+                if prevUpdateIdx >= 0 { uMaskPtr[prevUpdateIdx] = Float16(0.0) }
+                uMaskPtr[pastLen] = Float16(1.0)
+                prevUpdateIdx = pastLen
+
+                let decOut = try await decode.prediction(from: MLDictionaryFeatureProvider(dictionary: [
+                    "inputIds": MLFeatureValue(multiArray: tokArr),
+                    "causalMask": MLFeatureValue(multiArray: cMask),
+                    "pos": MLFeatureValue(multiArray: dPos),
+                    "updateMask": MLFeatureValue(multiArray: uMask),
+                    "kCache": kVal,
+                    "vCache": vVal,
+                ]))
+                next = Int(decOut.featureValue(for: "next")!.multiArrayValue![0].int32Value)
+                conf = decOut.featureValue(for: "conf")?.multiArrayValue?[0].doubleValue ?? 1.0
+                kVal = decOut.featureValue(for: "kOut")!
+                vVal = decOut.featureValue(for: "vOut")!
+                pastLen += 1
+            }
+        } else if !stateful {
             let input = try MLMultiArray(shape: [1, NSNumber(value: n)], dataType: .int32)
             let position = try MLMultiArray(shape: [1], dataType: .int32)
             let pointer = input.dataPointer.bindMemory(to: Int32.self, capacity: n)
