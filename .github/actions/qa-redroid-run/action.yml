@@ -116,21 +116,28 @@ runs:
               "DEVICE_NOT_FOUND",
               "ANDROID_A11Y_HELPER_UNAVAILABLE",
             ]);
-            const INFRA_MSG_RE = /Android snapshot helper failed|Android accessibility capture remained incomplete|can\x27t find service:\s*(?:package|activity|window|settings)|service\s+(?:package|activity):?\s+not found|StorageCipher\.encrypt|NullPointerException[\s\S]*flutter_secure_storage|flutter_secure_storage[\s\S]*NullPointerException|adb.*offline|device offline/i;
+            const TEXT_ELIGIBLE_CODES = new Set(["", "TEST_ERROR", "APP_UNREACHABLE"]);
+            const INFRA_MSG_RE = /Android snapshot helper failed|Android accessibility capture remained incomplete|can\x27t find service:\s*(?:package|activity|window|settings)|service\s+(?:package|activity):?\s+not found|StorageCipher\.encrypt|PlatformException[^\n]*flutter_secure_storage[^\n]*NullPointerException|adb:?\s+device\s+offline|error:\s+device\s+offline/i;
             const TIER2_RE = /Tier-2 (?:iOS simulator|device) log assertion failed/i;
             const reasons = [];
             for (const r of failed) {
               const attempts = Array.isArray(r.attempts) ? r.attempts : [];
-              const err = (attempts.at(-1) || {}).error || r.error || {};
-              const code = String(err.code || "").trim().toUpperCase();
-              const msg = String(err.message || "");
-              if (TIER2_RE.test(msg)) process.exit(1);
-              if (INFRA_CODES.has(code)) {
-                reasons.push(code);
-              } else if (code !== "ASSERTION_FAILED" && INFRA_MSG_RE.test(msg)) {
-                reasons.push("REDROID_INFRA_TEXT");
-              } else {
-                process.exit(1);
+              const errs = attempts.map((a) => a && a.error).filter(Boolean);
+              if (errs.length === 0 && r.error) errs.push(r.error);
+              if (errs.length === 0) process.exit(1);
+              // Every failed attempt must be pure Redroid infra — if any earlier attempt
+              // recorded a real assertion, Tier-2 log error, or app crash, do NOT retry.
+              for (const err of errs) {
+                const code = String(err.code || "").trim().toUpperCase();
+                const msg = String(err.message || "");
+                if (TIER2_RE.test(msg)) process.exit(1);
+                if (INFRA_CODES.has(code)) {
+                  reasons.push(code);
+                } else if (TEXT_ELIGIBLE_CODES.has(code) && INFRA_MSG_RE.test(msg)) {
+                  reasons.push("REDROID_INFRA_TEXT");
+                } else {
+                  process.exit(1);
+                }
               }
             }
             console.log([...new Set(reasons)].join(","));
@@ -148,11 +155,12 @@ runs:
           if [ "$attempt" -gt 1 ]; then
             if [ -n "$SERIAL" ]; then
               adb disconnect "$SERIAL" </dev/null >/dev/null 2>&1 || true
-              PORT="${SERIAL##*:}"
-              if [[ "$PORT" =~ ^[0-9]+$ ]]; then
-                "${DOCKER[@]}" rm -f "redroid-qa-${PORT}" >/dev/null 2>&1 || true
-              fi
             fi
+            PORT="${SERIAL##*:}"
+            if [[ ! "$PORT" =~ ^[0-9]+$ ]]; then
+              PORT="5555"
+            fi
+            "${DOCKER[@]}" rm -f "redroid-qa-${PORT}" >/dev/null 2>&1 || true
             rm -rf cake-qa/.e2e cake-qa/artifacts/shadow
           fi
 
