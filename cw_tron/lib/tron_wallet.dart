@@ -8,9 +8,11 @@ import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cw_core/history_fetch_schedule.dart";
 import 'package:cw_core/node.dart';
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
+import "package:cw_core/periodic_updates.dart";
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_priority.dart';
@@ -40,7 +42,7 @@ class TronWallet = TronWalletBase with _$TronWallet;
 
 abstract class TronWalletBase
     extends WalletBase<TronBalance, TronTransactionHistory, TronTransactionInfo>
-    with Store, WalletKeysFile {
+    with Store, WalletKeysFile, PeriodicUpdates {
   TronWalletBase({
     required WalletInfo walletInfo,
     required DerivationInfo derivationInfo,
@@ -84,9 +86,12 @@ abstract class TronWalletBase
 
   late final TronClient _client;
 
-  Timer? _transactionsUpdateTimer;
+  @override
+  final historyFetchSchedule =
+      HistoryFetchSchedule(firstRefreshInterval: const Duration(minutes: 1));
 
-  bool _isTimerUpdatingHistory = false;
+  @override
+  Duration get updateInterval => const Duration(seconds: 30);
 
   /// TRC20 symbol and decimals by contract address; they never change on-chain.
   final Map<String, CryptoCurrency> _trc20Currencies = {};
@@ -244,7 +249,7 @@ abstract class TronWalletBase
   Future<void> changePassword(String password) => throw UnimplementedError("changePassword");
 
   @override
-  Future<void> close({bool shouldCleanup = false}) async => _transactionsUpdateTimer?.cancel();
+  Future<void> close({bool shouldCleanup = false}) async => stopUpdateTimer();
 
   @action
   @override
@@ -258,8 +263,7 @@ abstract class TronWalletBase
         throw ConnectionException("${walletInfo.type.name.toUpperCase()} Node connection failed");
       }
 
-      _getEstimatedFees();
-      _setTransactionUpdateTimer();
+      startUpdateTimer();
 
       syncStatus = ConnectedSyncStatus();
     } catch (e) {
@@ -310,15 +314,12 @@ abstract class TronWalletBase
         syncStatus = FailedSyncStatus();
         return;
       }
+
+      unawaited(_getEstimatedFees());
+
       await _updateBalance();
 
-      // History is best-effort: a TronGrid or parsing failure must not fail the sync.
-      try {
-        await fetchTransactions();
-        fetchTrc20ExcludedTransactions();
-      } catch (e) {
-        printV("Failed to fetch the Tron transaction history: $e");
-      }
+      unawaited(updateTransactionsHistory());
 
       syncStatus = SyncedSyncStatus();
     } catch (e) {
@@ -381,10 +382,26 @@ abstract class TronWalletBase
 
   @override
   Future<void> updateTransactionsHistory() async {
-    await Future.wait([
-      fetchTransactions(),
-      fetchTrc20ExcludedTransactions(),
-    ]);
+    if (historyFetchSchedule.isFetching) {
+      return;
+    }
+
+    historyFetchSchedule.onFetchStarted(balance);
+    bool isComplete = true;
+
+    Future<void> fetchPart(Future<void> request) async {
+      try {
+        await request;
+      } catch (e) {
+        printV("Error fetching transactions: $e");
+        isComplete = false;
+      }
+    }
+
+    await fetchPart(fetchTransactions());
+    await fetchPart(fetchTrc20ExcludedTransactions());
+
+    historyFetchSchedule.onFetchFinished(isComplete: isComplete);
   }
 
   Future<bool> checkIfScanProviderIsEnabled() async {
@@ -598,8 +615,13 @@ abstract class TronWalletBase
   }
 
   Future<TronBalance> _fetchTronBalance() async {
-    final balance = await _client.getBalance(_tronPublicKey.toAddress());
-    return TronBalance(Money(balance, CryptoCurrency.trx));
+    try {
+      final amount = await _client.getBalance(_tronPublicKey.toAddress());
+      return TronBalance(Money(amount, CryptoCurrency.trx));
+    } catch (e) {
+      printV("Failed to fetch the TRX balance: $e");
+      return balance[currency]!;
+    }
   }
 
   Future<void> _fetchTronTokenBalances() async {
@@ -610,11 +632,15 @@ abstract class TronWalletBase
             _tronAddress,
             token.contractAddress,
             currency: token,
+            throwOnError: true,
           );
         } else {
           balance.remove(token);
         }
-      } catch (_) {}
+      } catch (e) {
+        printV("Failed to fetch the ${token.symbol} balance: $e");
+        balance[token] ??= TronBalance(Money.zero(token));
+      }
     }
   }
 
@@ -625,7 +651,7 @@ abstract class TronWalletBase
   Future<bool> checkNodeHealth() async {
     try {
       // Check native balance
-      await _client.getBalance(_tronPublicKey.toAddress(), throwOnError: true);
+      await _client.getBalance(_tronPublicKey.toAddress());
 
       // Check USDT token balance
       final usdtContractAddress = DefaultTronTokens().usdt.contractAddress;
@@ -681,6 +707,7 @@ abstract class TronWalletBase
 
     balance.remove(token);
     await _removeTokenTransactionsInHistory(token);
+    unawaited(updateTransactionsHistory());
     _updateBalance();
   }
 
@@ -692,31 +719,6 @@ abstract class TronWalletBase
 
   Future<TronToken?> getTronToken(String contractAddress) async =>
       await _client.getTronToken(contractAddress, _tronAddress);
-
-  void _setTransactionUpdateTimer() {
-    if (_transactionsUpdateTimer?.isActive ?? false) {
-      _transactionsUpdateTimer!.cancel();
-    }
-
-    _transactionsUpdateTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
-      _updateBalance();
-
-      // A history update can outlast the period; don't stack another one on top of it.
-      if (_isTimerUpdatingHistory) {
-        return;
-      }
-
-      _isTimerUpdatingHistory = true;
-      try {
-        await fetchTransactions();
-        await fetchTrc20ExcludedTransactions();
-      } catch (e) {
-        printV("Failed to update the Tron transaction history: $e");
-      } finally {
-        _isTimerUpdatingHistory = false;
-      }
-    });
-  }
 
   @override
   Future<String> signMessage(String message, {String? address}) async {
@@ -735,9 +737,8 @@ abstract class TronWalletBase
 
   void updateScanProviderUsageState(bool isEnabled) {
     if (isEnabled) {
-      fetchTransactions();
-      fetchTrc20ExcludedTransactions();
-      _setTransactionUpdateTimer();
+      unawaited(updateTransactionsHistory());
+      startUpdateTimer();
     }
   }
 

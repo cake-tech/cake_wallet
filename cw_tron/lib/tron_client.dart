@@ -31,73 +31,48 @@ class TronClient {
 
   static const _historyRequestTimeout = Duration(seconds: 30);
 
-  Future<List<TronTransactionModel>> fetchTransactions(String address,
-      {String? contractAddress}) async {
-    try {
-      final response = await client.get(
-        Uri.https(
-          "api.trongrid.io",
-          "/v1/accounts/$address/transactions",
-          {
-            "only_confirmed": "true",
-            "limit": "200",
-          },
-        ),
-        headers: {
-          'Content-Type': 'application/json',
-          'TRON-PRO-API-KEY': secrets.tronGridApiKey,
-        },
-      ).timeout(_historyRequestTimeout);
-      final jsonResponse = json.decode(response.body) as Map<String, dynamic>;
+  Future<List<TronTransactionModel>> fetchTransactions(String address) async {
+    final rows = await _fetchHistoryRows("/v1/accounts/$address/transactions");
 
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300 &&
-          jsonResponse['status'] != false) {
-        return (jsonResponse['data'] as List).map((e) {
-          return TronTransactionModel.fromJson(e as Map<String, dynamic>);
-        }).toList();
-      }
-
-      return [];
-    } catch (e, s) {
-      log('Error getting tx: ${e.toString()}\n ${s.toString()}');
-      return [];
-    }
+    return rows.map(TronTransactionModel.fromJson).toList();
   }
 
   Future<List<TronTRC20TransactionModel>> fetchTrc20ExcludedTransactions(String address) async {
-    try {
-      final response = await client.get(
-        Uri.https(
-          "api.trongrid.io",
-          "/v1/accounts/$address/transactions/trc20",
-          {
-            "only_confirmed": "true",
-            "limit": "200",
-          },
-        ),
-        headers: {
-          'Content-Type': 'application/json',
-          'TRON-PRO-API-KEY': secrets.tronGridApiKey,
+    final rows = await _fetchHistoryRows("/v1/accounts/$address/transactions/trc20");
+
+    return rows
+        .where((row) => row["type"] == "Transfer")
+        .map(TronTRC20TransactionModel.fromJson)
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchHistoryRows(String path) async {
+    final response = await client.get(
+      Uri.https(
+        "api.trongrid.io",
+        path,
+        {
+          "only_confirmed": "true",
+          "limit": "200",
         },
-      ).timeout(_historyRequestTimeout);
-      final jsonResponse = json.decode(response.body) as Map<String, dynamic>;
+      ),
+      headers: {
+        "Content-Type": "application/json",
+        "TRON-PRO-API-KEY": secrets.tronGridApiKey,
+      },
+    ).timeout(_historyRequestTimeout);
 
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300 &&
-          jsonResponse['status'] != false) {
-        return (jsonResponse["data"] as List<dynamic>)
-            .cast<Map<String, dynamic>>()
-            .where((e) => e["type"] == "Transfer")
-            .map(TronTRC20TransactionModel.fromJson)
-            .toList();
-      }
-
-      return [];
-    } catch (e, s) {
-      log('Error getting trc20 tx: ${e.toString()}\n ${s.toString()}');
-      return [];
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ServerResponseException("TronGrid history failed: ${response.statusCode}");
     }
+
+    final jsonResponse = json.decode(response.body) as Map<String, dynamic>;
+
+    if (jsonResponse["status"] == false) {
+      throw const ServerResponseException("TronGrid history failed");
+    }
+
+    return (jsonResponse["data"] as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
   bool connect(Node node) {
@@ -111,17 +86,10 @@ class TronClient {
     }
   }
 
-  Future<BigInt> getBalance(TronAddress address, {bool throwOnError = false}) async {
-    try {
-      final accountDetails = await _provider!.request(TronRequestGetAccount(address: address));
+  Future<BigInt> getBalance(TronAddress address) async {
+    final accountDetails = await _provider!.request(TronRequestGetAccount(address: address));
 
-      return accountDetails?.balance ?? BigInt.zero;
-    } catch (_) {
-      if (throwOnError) {
-        rethrow;
-      }
-      return BigInt.zero;
-    }
+    return accountDetails?.balance ?? BigInt.zero;
   }
 
   Future<TronFeeEstimate> getFeeEstimate(
@@ -480,6 +448,10 @@ class TronClient {
           params: [ownerAddress],
         ),
       );
+
+      if (!request.isSuccess) {
+        throw ServerResponseException("Tron balance request failed: ${request.respose}");
+      }
 
       final outputResult = request.outputResult?.first as BigInt? ?? BigInt.zero;
 
