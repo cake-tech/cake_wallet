@@ -718,12 +718,13 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
       if (hit != null) {
         try {
           final session = await _model.createSession(
-              'You are Ask Cake, the help assistant inside the Cake Wallet app. Answer the user\'s question briefly '
-              '(1-3 sentences) using only the DOCS excerpts. Quote menu names exactly. '
-              'If DOCS do not answer it, reply with exactly: not sure',
+              'You are Ask Cake, the help assistant inside the Cake Wallet app. The user reported an issue with their '
+              'wallet. Explain the likely cause and what to check briefly (1-3 sentences) using only the DOCS excerpts. '
+              'Quote menu and setting names exactly. Do not claim to see their funds. '
+              'If DOCS have nothing relevant, reply with exactly: not sure',
               permissive: true);
           try {
-            final explained = (await _model.respond(session, 'DOCS:\n${hit.excerpts}\n\nQuestion: $turn')).trim();
+            final explained = (await _model.respond(session, 'DOCS:\n${hit.excerpts}\n\nUser issue: $turn')).trim();
             if (!RegExp(r"^\W*(i'?m |i am )?not sure", caseSensitive: false).hasMatch(explained)) {
               text += '\n\n$explained';
             }
@@ -763,7 +764,8 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
         if (hit != null) {
           final session = await _model.createSession(
               'You are Ask Cake, the help assistant inside the Cake Wallet app. Answer the user\'s question briefly '
-              '(1-4 sentences or short steps) using only the DOCS excerpts. Quote menu names exactly. '
+              '(1-4 sentences or short steps) using only the DOCS excerpts. Quote menu names exactly, and include the '
+              'primary method first when DOCS list more than one option. '
               'If DOCS do not answer the question, say you are not sure and point to the linked page.',
               permissive: true);
           String text;

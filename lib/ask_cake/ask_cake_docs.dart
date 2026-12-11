@@ -247,9 +247,10 @@ class AskCakeDocs {
       if (picked.length == count) break;
     }
     final top = picked.first;
-    // Lead with the page's own introduction when the best passage is a sub-section.
+    // Put the highest-scoring passage first so small on-device models see the exact
+    // answer immediately, followed by the page's introduction when it adds context.
     final intro = _chunks.where((c) => c['u'] == top['u'] && c['s'] == '').firstOrNull;
-    final ordered = [if (intro != null && !identical(intro, top)) intro, ...picked];
+    final ordered = [top, if (intro != null && !identical(intro, top)) intro, ...picked.skip(1)];
 
     final parts = <String>[];
     final used = <String>{};

@@ -150,9 +150,10 @@ final class AskCakeModel {
                     DispatchQueue.main.async { result(outcome) }
                 }
             case "routerLoad":
-                Task {
+                let loadPath = args["path"] as? String
+                Task.detached(priority: .userInitiated) {
                     var info: [String: Any] = ["loaded": false, "reason": "osTooOld"]
-                    if #available(iOS 18.0, *) { info = await AskCakeRouterModel.shared.load(path: args["path"] as? String) }
+                    if #available(iOS 18.0, *) { info = await AskCakeRouterModel.shared.load(path: loadPath) }
                     DispatchQueue.main.async { result(info) }
                 }
             case "routerGenerate":
@@ -499,20 +500,24 @@ final class AskCakeRouterModel {
         return (stateful, stateful ? 256 : 192)
     }
 
-    private static func loadPair(compiled: URL, units: MLComputeUnits) throws -> (primary: MLModel, decode: MLModel?) {
+    private static func loadMultifunction(compiled: URL, units: MLComputeUnits) async -> (primary: MLModel, decode: MLModel)? {
         let prefillCfg = MLModelConfiguration()
         prefillCfg.computeUnits = units
         prefillCfg.functionName = "prefill"
         let decodeCfg = MLModelConfiguration()
         decodeCfg.computeUnits = units
         decodeCfg.functionName = "decode"
-        if let pre = try? MLModel(contentsOf: compiled, configuration: prefillCfg),
-           let dec = try? MLModel(contentsOf: compiled, configuration: decodeCfg) {
-            return (pre, dec)
+        guard let pre = try? await MLModel.load(contentsOf: compiled, configuration: prefillCfg),
+              let dec = try? await MLModel.load(contentsOf: compiled, configuration: decodeCfg) else {
+            return nil
         }
+        return (pre, dec)
+    }
+
+    private static func loadSingle(compiled: URL, units: MLComputeUnits) async throws -> MLModel {
         let cfg = MLModelConfiguration()
         cfg.computeUnits = units
-        return (try MLModel(contentsOf: compiled, configuration: cfg), nil)
+        return try await MLModel.load(contentsOf: compiled, configuration: cfg)
     }
 
     func load(path: String?) async -> [String: Any] {
@@ -549,23 +554,51 @@ final class AskCakeRouterModel {
                 }
                 compiledNow = true
             }
-            let quickPair = try Self.loadPair(compiled: compiled, units: .cpuOnly)
-            let meta = Self.inspect(quickPair.primary)
-            let isMulti = quickPair.decode != nil
+            // Multifunction ANE KV-cache packages (prefill + decode) load directly onto the
+            // Neural Engine: Core ML's CPU BNNS kernel mis-evaluates grouped 6-bit LUTs, and
+            // loading directly avoids double RAM usage and returns in ~220 ms once cached.
+            let multiUnits: MLComputeUnits = {
+                #if targetEnvironment(simulator)
+                return .all
+                #else
+                return .cpuAndNeuralEngine
+                #endif
+            }()
+            if let multiPair = await Self.loadMultifunction(compiled: compiled, units: multiUnits) {
+                let meta = Self.inspect(multiPair.primary)
+                lock.withLock {
+                    model = multiPair.primary; decodeModel = multiPair.decode
+                    isStateful = meta.stateful; seqLen = meta.seqLen
+                    fastReady = true
+                    generation += 1
+                }
+                return [
+                    "loaded": true,
+                    "loadMs": Int(Date().timeIntervalSince(started) * 1000),
+                    "compiled": compiledNow,
+                    "seqLen": meta.seqLen,
+                    "stateful": meta.stateful,
+                    "multifunction": true,
+                ]
+            }
+
+            // Legacy single-function packages (stateless or MLState): quick CPU warm-start,
+            // then swap in the fast Neural Engine copy in the background.
+            let quick = try await Self.loadSingle(compiled: compiled, units: .cpuOnly)
+            let meta = Self.inspect(quick)
             let mine = lock.withLock { () -> Int in
-                model = quickPair.primary; decodeModel = quickPair.decode
+                model = quick; decodeModel = nil
                 isStateful = meta.stateful; seqLen = meta.seqLen
                 generation += 1
                 return generation
             }
             Task.detached(priority: .medium) { [weak self] in
-                // Pin KV-cache models to cpuAndNeuralEngine so prefill & decode execute directly on ANE.
-                let fastUnits: MLComputeUnits = (isMulti || meta.stateful) ? .cpuAndNeuralEngine : .all
-                guard let fastPair = try? Self.loadPair(compiled: compiled, units: fastUnits), let self else { return }
+                let fastUnits: MLComputeUnits = meta.stateful ? .cpuAndNeuralEngine : .all
+                guard let fast = try? await Self.loadSingle(compiled: compiled, units: fastUnits), let self else { return }
                 self.lock.withLock {
                     if self.generation == mine {
-                        self.model = fastPair.primary
-                        self.decodeModel = fastPair.decode
+                        self.model = fast
+                        self.decodeModel = nil
                         self.fastReady = true
                     }
                 }
@@ -576,7 +609,7 @@ final class AskCakeRouterModel {
                 "compiled": compiledNow,
                 "seqLen": meta.seqLen,
                 "stateful": meta.stateful,
-                "multifunction": isMulti,
+                "multifunction": false,
             ]
         } catch {
             return ["loaded": false, "reason": "loadFailed", "detail": String(describing: error).prefix(200).description]
