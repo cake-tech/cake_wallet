@@ -63,7 +63,7 @@ class SolanaNFTAssetModel implements NFTAsset {
             ? Contract.fromJson(json["contract"] as Map<String, dynamic>)
             : null,
         isOwned: json["isOwned"] as bool?,
-        traits: NFTTrait.listFromJson(json["attributes"] as List<dynamic>?, typeKey: "traitType"),
+        traits: NFTTrait.listFromJson(json["attributes"], typeKey: "traitType"),
       );
 
   @override

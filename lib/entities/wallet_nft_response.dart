@@ -96,7 +96,7 @@ class NormalizedMetadata {
       name: sanitizeNFTText(json["name"] as String?),
       description: sanitizeNFTText(json["description"] as String?),
       image: json["image"] as String?,
-      traits: NFTTrait.listFromJson(json["attributes"] as List<dynamic>?, typeKey: "trait_type"),
+      traits: NFTTrait.listFromJson(json["attributes"], typeKey: "trait_type"),
     );
   }
 
