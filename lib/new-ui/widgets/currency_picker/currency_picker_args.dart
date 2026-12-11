@@ -1,4 +1,6 @@
+import "package:cake_wallet/core/wallet_network.dart";
 import "package:cake_wallet/evm/evm.dart";
+import "package:cake_wallet/reactions/wallet_connect.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/currency_groups.dart";
@@ -7,38 +9,44 @@ import "package:cw_core/spl_token.dart";
 import "package:cw_core/tron_token.dart";
 import "package:cw_core/wallet_type.dart";
 
-const _externalChains = {
-  "ALGO": (name: "Algorand", icon: "algorand"),
-  "APT": (name: "Aptos", icon: "aptos"),
-  "ARC": (name: "Arc", icon: "arc"),
-  "AVAXC": (name: "Avalanche", icon: "avax"),
-  "CELO": (name: "Celo", icon: "celo"),
-  "KAIA": (name: "Kaia", icon: "kaia"),
-  "MON": (name: "Monad", icon: "monad"),
-  "NEAR": (name: "NEAR", icon: "near"),
-  "OP": (name: "OP", icon: "optimism"),
-  "PLASMA": (name: "Plasma", icon: "plasma"),
-  "SUI": (name: "Sui", icon: "sui"),
-  "TON": (name: "TON", icon: "ton"),
-  "XLAYER": (name: "X Layer", icon: "xlayer"),
-  "XLM": (name: "Stellar", icon: "stellar"),
-  "XRP": (name: "XRP Ledger", icon: "xrp"),
+const _externalChains = <String, ({String name, String icon, int? chainId})>{
+  "ALGO": (name: "Algorand", icon: "algorand", chainId: null),
+  "APT": (name: "Aptos", icon: "aptos", chainId: null),
+  "ARC": (name: "Arc", icon: "arc", chainId: 5042),
+  "AVAXC": (name: "Avalanche", icon: "avax", chainId: 43114),
+  "CELO": (name: "Celo", icon: "celo", chainId: null),
+  "KAIA": (name: "Kaia", icon: "kaia", chainId: null),
+  "MON": (name: "Monad", icon: "monad", chainId: 143),
+  "NEAR": (name: "NEAR", icon: "near", chainId: null),
+  "OP": (name: "OP", icon: "optimism", chainId: 10),
+  "PLASMA": (name: "Plasma", icon: "plasma", chainId: 9745),
+  "SUI": (name: "Sui", icon: "sui", chainId: null),
+  "TON": (name: "TON", icon: "ton", chainId: null),
+  "XLAYER": (name: "X Layer", icon: "xlayer", chainId: 196),
+  "XLM": (name: "Stellar", icon: "stellar", chainId: null),
+  "XRP": (name: "XRP Ledger", icon: "xrp", chainId: null),
 };
 
 String chainNameForCurrency(CryptoCurrency c) {
   if (c == CryptoCurrency.btcln) {
     return "Lightning";
   }
-  final wt = cryptoCurrencyOrTokenToWalletType(c);
-  return wt != null
-      ? walletTypeToString(wt)
-      : (_externalChains[c.network]?.name ?? c.tag ?? c.fullName ?? c.title);
+  final network = WalletNetwork.tryFromCurrency(c);
+  if (network == null) {
+    return _externalChains[c.network]?.name ?? c.tag ?? c.fullName ?? c.title;
+  }
+
+  return network.type == WalletType.evm
+      ? networkDisplayName(network.type, network.chainId)
+      : walletTypeToString(network.type);
 }
 
 String? externalChainIconPath(CryptoCurrency c) {
   final icon = _externalChains[c.network]?.icon;
   return icon == null ? null : "assets/new-ui/crypto_full_icons/$icon.svg";
 }
+
+int? externalChainId(CryptoCurrency c) => _externalChains[c.network]?.chainId;
 
 String assetNameForCurrency(CryptoCurrency c) => c == CryptoCurrency.btcln
     ? (CryptoCurrency.btc.fullName ?? CryptoCurrency.btc.title)
@@ -182,12 +190,13 @@ class CurrencyPickerArgs {
     this.useSingleNetworkLayout = false,
     this.walletName,
     this.otherAssets,
+    this.hiddenNetworks = const {},
   });
 
   final CryptoCurrency? selected;
   final List<CryptoCurrency> items;
-  final WalletType? filterByNetwork;
-  final WalletType? currentNetwork;
+  final WalletNetwork? filterByNetwork;
+  final WalletNetwork? currentNetwork;
   final bool showStablesHeader;
   final void Function(CryptoCurrency) onSelected;
   final String Function(CryptoCurrency) symbolResolver;
@@ -196,4 +205,5 @@ class CurrencyPickerArgs {
   final bool useSingleNetworkLayout;
   final String? walletName;
   final CurrencyPickerArgs? otherAssets;
+  final Set<WalletType> hiddenNetworks;
 }

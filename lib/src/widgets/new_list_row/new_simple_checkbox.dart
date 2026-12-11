@@ -5,11 +5,13 @@ class NewSimpleCheckbox extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.checkIconSize = 20,
     this.semanticLabel,
   });
 
   final bool value;
   final ValueChanged<bool> onChanged;
+  final double checkIconSize;
   final String? semanticLabel;
 
   @override
@@ -37,7 +39,7 @@ class NewSimpleCheckbox extends StatelessWidget {
             ? Icon(
                 Icons.check,
                 color: Theme.of(context).colorScheme.onPrimary,
-                size: 20,
+                size: checkIconSize,
               )
             : const SizedBox.shrink(),
       ),

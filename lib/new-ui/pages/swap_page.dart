@@ -209,7 +209,7 @@ class _NewSwapPageState extends State<NewSwapPage> {
                                     SwapAmountBox(
                                       isReceiverCard: true,
                                       bloc: widget.bloc,
-                                      network: widget.fromSend?.targetWalletType,
+                                      network: widget.fromSend?.targetNetwork,
                                     ),
                                     const SizedBox(height: 24),
                                     SwapMemoInput(bloc: widget.bloc),

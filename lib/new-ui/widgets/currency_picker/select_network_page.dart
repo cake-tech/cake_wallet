@@ -1,3 +1,4 @@
+import "package:cake_wallet/core/wallet_network.dart";
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/widgets/animated_dropdown.dart";
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart';
@@ -6,10 +7,10 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
-import 'package:cw_core/wallet_type.dart';
+import "package:cw_core/evm_network.dart";
 import 'package:flutter/material.dart';
 
-typedef _Network = ({CryptoCurrency variant, WalletType? walletType});
+typedef _Network = ({CryptoCurrency variant, WalletNetwork? network});
 
 class SelectNetworkPage extends StatelessWidget {
   const SelectNetworkPage({
@@ -27,28 +28,31 @@ class SelectNetworkPage extends StatelessWidget {
   final String? assetIconPath;
   final List<CryptoCurrency> variants;
   final void Function(CryptoCurrency) onSelected;
-  final WalletType? currentNetwork;
+  final WalletNetwork? currentNetwork;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final networks = [
       for (final variant in variants)
-        (variant: variant, walletType: cryptoCurrencyOrTokenToWalletType(variant)),
+        (variant: variant, network: WalletNetwork.tryFromCurrency(variant)),
     ];
-    bool isCurrent(_Network n) => currentNetwork != null && n.walletType == currentNetwork;
+    bool isCurrent(_Network n) => currentNetwork != null && n.network == currentNetwork;
     final nativeNetworks = [
       ...networks.where(isCurrent),
-      ...networks.where((n) => n.walletType != null && !isCurrent(n)),
+      ...networks.where((n) => n.network != null && !isCurrent(n)),
     ];
-    final nonNativeNetworks = networks.where((n) => n.walletType == null).toList(growable: false);
+    final listedChainIds = nativeNetworks.map((n) => n.network?.chainId).nonNulls.toSet();
+    final nonNativeNetworks = networks
+        .where((n) => n.network == null && !listedChainIds.contains(externalChainId(n.variant)))
+        .toList(growable: false);
 
     Widget networkList(List<_Network> group) => CurrencyPickerListContainer(
           rows: [
             for (final network in group)
               _NetworkRow(
                 variant: network.variant,
-                walletType: network.walletType,
+                network: network.network,
                 isCurrent: isCurrent(network),
                 onTap: () => onSelected(network.variant),
               ),
@@ -133,24 +137,25 @@ class SelectNetworkPage extends StatelessWidget {
 class _NetworkRow extends StatelessWidget {
   const _NetworkRow({
     required this.variant,
-    required this.walletType,
+    required this.network,
     required this.isCurrent,
     required this.onTap,
   });
 
   final CryptoCurrency variant;
-  final WalletType? walletType;
+  final WalletNetwork? network;
   final bool isCurrent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final wt = walletType;
-    final networkIconPath = wt != null
-        ? getCryptoCurrencyIconForWalletListItem(wt)
+    final network = this.network;
+    final networkIconPath = network != null
+        ? getCryptoCurrencyIconForWalletListItem(network.type, chainId: network.chainId)
         : externalChainIconPath(variant) ?? variant.iconPath;
     final networkName = chainNameForCurrency(variant);
+    final addedNetwork = AddedNetworkCurrency.tryFromChainId(network?.chainId);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -166,6 +171,9 @@ class _NetworkRow extends StatelessWidget {
                     width: 28,
                     height: 28,
                     fit: BoxFit.cover,
+                    isRoundedSquare: addedNetwork != null,
+                    isOutlined: addedNetwork != null,
+                    fallbackName: addedNetwork?.networkName,
                   ),
                 ),
                 const SizedBox(width: 12),

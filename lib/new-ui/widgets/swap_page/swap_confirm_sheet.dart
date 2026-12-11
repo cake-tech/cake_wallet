@@ -1,4 +1,5 @@
 import "package:cake_wallet/core/utilities.dart";
+import "package:cake_wallet/core/wallet_network.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/generated/i18n.dart";
@@ -14,12 +15,13 @@ import "package:cake_wallet/new-ui/widgets/swap_page/swap_modal_header.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_send_external_modal.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/screens/connect_device/connect_device_page.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/utils/list_extension.dart";
 import "package:cake_wallet/view_model/send/send_view_model_state.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/evm_network.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
@@ -97,6 +99,8 @@ class SwapTransactionDetails extends StatelessWidget {
       _ => state.usableProviders.first,
     };
     final tradeId = state is SwapStateWithTrade ? state.trade.id : "...";
+    final depositNetwork = AddedNetworkCurrency.tryWithNetworkIcon(state.depositAmount.currency);
+    final payoutNetwork = AddedNetworkCurrency.tryWithNetworkIcon(state.payoutAmount.currency);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -105,8 +109,9 @@ class SwapTransactionDetails extends StatelessWidget {
           testId: "swap_confirm_sheet_top_bar",
           title: "",
           leadingWidget: SwapModalHeader(
-              fromIconPath: state.depositAmount.currency.iconPath ?? "",
-              toIconPath: state.payoutAmount.currency.iconPath ?? ""),
+            from: state.depositAmount.currency,
+            to: state.payoutAmount.currency,
+          ),
           trailingIcon: const Icon(Icons.close),
           trailingSemanticLabel: S.of(context).close,
           onTrailingPressed: Navigator.of(context).maybePop,
@@ -126,6 +131,16 @@ class SwapTransactionDetails extends StatelessWidget {
                         keyValue: "send value",
                         label: state.depositAmount.currency.fullName ?? "",
                         iconPath: state.depositAmount.currency.iconPath ?? "",
+                        leadingWidget: depositNetwork == null
+                            ? null
+                            : CakeImageWidget(
+                                imageUrl: depositNetwork.iconPath,
+                                width: 24,
+                                height: 24,
+                                isRoundedSquare: true,
+                                isOutlined: true,
+                                fallbackName: depositNetwork.networkName,
+                              ),
                         badgeIconPath: _resolveChainBadgePath(state.depositAmount.currency),
                         trailingText: state.depositAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
@@ -154,6 +169,16 @@ class SwapTransactionDetails extends StatelessWidget {
                         keyValue: "receive value",
                         label: state.payoutAmount.currency.fullName ?? "",
                         iconPath: state.payoutAmount.currency.iconPath ?? "",
+                        leadingWidget: payoutNetwork == null
+                            ? null
+                            : CakeImageWidget(
+                                imageUrl: payoutNetwork.iconPath,
+                                width: 24,
+                                height: 24,
+                                isRoundedSquare: true,
+                                isOutlined: true,
+                                fallbackName: payoutNetwork.networkName,
+                              ),
                         badgeIconPath: _resolveChainBadgePath(state.payoutAmount.currency),
                         trailingText: state.payoutAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
@@ -238,8 +263,17 @@ class SwapTransactionDetails extends StatelessWidget {
 }
 
 String? _resolveChainBadgePath(CryptoCurrency currency) {
+  if (currency is AddedNetworkCurrency) {
+    return currency.usesNetworkIcon ? null : currency.chainIconPath;
+  }
+
   try {
     if (currency.chainIconPath != null) return currency.chainIconPath;
+
+    final network = WalletNetwork.tryFromCurrency(currency);
+    if (network != null && network.type == WalletType.evm) {
+      return network.nativeCurrency.chainIconPath;
+    }
 
     final tag = currency.tag;
     if (tag != null && tag.isNotEmpty) {
@@ -247,9 +281,8 @@ String? _resolveChainBadgePath(CryptoCurrency currency) {
       if (byTag.chainIconPath != null) return byTag.chainIconPath;
     }
 
-    final walletType = cryptoCurrencyOrTokenToWalletType(currency);
-    if (walletType != null) {
-      return walletTypeToCryptoCurrency(walletType).chainIconPath;
+    if (network != null) {
+      return network.nativeCurrency.chainIconPath;
     }
   } catch (_) {}
   return null;

@@ -18,6 +18,7 @@ class FiatAmountBar extends StatelessWidget {
     this.textColor,
     this.allAmountColor,
     this.allAmountTextColor,
+    this.hasFiatValue = true,
   });
 
   final bool fiatInputMode;
@@ -32,43 +33,50 @@ class FiatAmountBar extends StatelessWidget {
   final Color? allAmountColor;
   final Color? allAmountTextColor;
 
+  final bool hasFiatValue;
+
   @override
   Widget build(BuildContext context) => Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [
-                ModernButton.svg(
-                  backgroundColor: foregroundElementColor,
-                  size: 28,
-                  svgPath: "assets/new-ui/switch.svg",
-                  iconSize: 18,
-                  onPressed: onSwitchButtonPressed,
-                  semanticLabel: S.of(context).switch_input_currency,
-                ),
-                // Announced as the converted value only: the switch button next to it already
-                // exposes the same action, so this must not become a second control.
-                Flexible(
-                  child: GestureDetector(
-                    onTap: onSwitchButtonPressed,
-                    excludeFromSemantics: true,
-                    child: MoneyText(
-                      fiatInputMode ? cryptoAmount : fiatAmount,
-                      fractionalDigits: fiatInputMode ? 6 : fiatAmount.currency.decimals,
-                      trimZeros: fiatInputMode,
-                      isHiddenAmount: false,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: textColor ?? Theme.of(context).colorScheme.onSurface),
+          if (hasFiatValue || fiatInputMode)
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  ModernButton.svg(
+                    backgroundColor: foregroundElementColor,
+                    size: 28,
+                    svgPath: "assets/new-ui/switch.svg",
+                    iconSize: 18,
+                    onPressed: onSwitchButtonPressed,
+                    semanticLabel: S.of(context).switch_input_currency,
+                  ),
+                  // Announced as the converted value only: the switch button next to it already
+                  // exposes the same action, so this must not become a second control.
+                  Flexible(
+                    child: GestureDetector(
+                      onTap: onSwitchButtonPressed,
+                      excludeFromSemantics: true,
+                      child: MoneyText(
+                        fiatInputMode ? cryptoAmount : fiatAmount,
+                        fractionalDigits: fiatInputMode ? 6 : fiatAmount.currency.decimals,
+                        trimZeros: fiatInputMode,
+                        isHiddenAmount: false,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: textColor ?? Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            )
+          else
+            const SizedBox.shrink(),
           if (allAmount != null)
             Row(
               spacing: 8,

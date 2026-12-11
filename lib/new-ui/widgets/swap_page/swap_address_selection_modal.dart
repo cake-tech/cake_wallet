@@ -11,6 +11,7 @@ import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/evm_network.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -125,7 +126,10 @@ class _SwapAddressSelectionModalState extends State<SwapAddressSelectionModal> {
                               final item = items[index];
 
                               final String currencyIconPath =
-                              getCryptoCurrencyIconForWalletListItem(item.type);
+                                  getCryptoCurrencyIconForWalletListItem(
+                                item.type,
+                                chainId: item.chainId,
+                              );
 
                               if (!widget.isSelectingReceiver) {
                                 return Padding(
@@ -286,6 +290,7 @@ class _SwapAddressSelectionModalRowState extends State<SwapAddressSelectionModal
 
   @override
   Widget build(BuildContext context) {
+    final addedNetwork = AddedNetworkCurrency.tryFromChainId(widget.wallet.chainId);
     return Container(
       decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
@@ -313,7 +318,14 @@ class _SwapAddressSelectionModalRowState extends State<SwapAddressSelectionModal
                     Row(
                       spacing: 12,
                       children: [
-                        CakeImageWidget(imageUrl: widget.iconPath, width: 24, height: 24),
+                        CakeImageWidget(
+                          imageUrl: widget.iconPath,
+                          width: 24,
+                          height: 24,
+                          isRoundedSquare: addedNetwork != null,
+                          isOutlined: addedNetwork != null,
+                          fallbackName: addedNetwork?.networkName,
+                        ),
                         Text(widget.wallet.name)
                       ],
                     ),

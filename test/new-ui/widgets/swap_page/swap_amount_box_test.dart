@@ -85,6 +85,8 @@ Future<double> _allLabelScaleAfterMax(
   when(() => bloc.stream).thenAnswer((_) => states.stream);
   when(() => bloc.spendingBalance).thenReturn(balance);
   when(() => bloc.fiat).thenReturn(FiatCurrency.usd);
+  registerFallbackValue(usdt);
+  when(() => bloc.hasFiatPrice(any())).thenReturn(true);
   final moneySettings = _FakeMoneySettingsCubit();
   addTearDown(moneySettings.close);
 

@@ -18,6 +18,7 @@ import "package:cake_wallet/utils/token_utilities.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/pending_transaction.dart";
@@ -135,6 +136,10 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   ExchangeProviderDescription get description => ExchangeProviderDescription.swapsXyz;
+
+  // Added networks are matched by chain ID on Swaps.xyz's own chain list
+  @override
+  bool supportsCurrencyNetwork(CryptoCurrency currency) => true;
 
   @override
   Future<ExchangeLimits> fetchLimits({
@@ -608,6 +613,12 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
   }
 
   String _getTokenAddress({required CryptoCurrency currency, required SwapsXyzChain chain}) {
+    if (EvmNativeCurrencies.isAddedNetworkCurrency(currency)) {
+      return currency is Erc20Token
+          ? currency.contractAddress
+          : "0x0000000000000000000000000000000000000000";
+    }
+
     // Polygon also lists POL as an ERC-20, which needs an approval
     if (_evmNatives.contains(currency)) {
       return "0x0000000000000000000000000000000000000000";
@@ -658,6 +669,15 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
   }
 
   SwapsXyzChain _findChainByCurrency(CryptoCurrency cur, List<SwapsXyzChain> chains) {
+    final addedNetworkChainId = EvmNativeCurrencies.getAddedNetworkChainId(cur);
+    if (addedNetworkChainId != null) {
+      // Only evm entries, alt-vm ones like Cronos key the native coin by a special address
+      return chains.firstWhere(
+        (c) => c.chainId == addedNetworkChainId && c.vmId == SwapsXyzVmId.evm,
+        orElse: () => throw Exception("Swaps.xyz does not support ${cur.title} on this network"),
+      );
+    }
+
     final network = _normalizeCakeNetwork(cur.tag ?? cur.title);
     return chains.firstWhere(
       (c) => c.name.toUpperCase() == network,

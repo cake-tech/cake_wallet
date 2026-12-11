@@ -36,6 +36,7 @@ void main() {
     when(() => viewModel.transactionAmount).thenReturn("0.001 BTC");
     when(() => viewModel.transactionCopyAmount).thenReturn("0.001");
     when(() => viewModel.explorerDescription).thenReturn("View on explorer");
+    when(() => viewModel.hasExplorer).thenReturn(true);
     when(() => viewModel.canReplaceByFee).thenReturn(false);
     when(() => viewModel.rawTransaction).thenReturn(null);
 

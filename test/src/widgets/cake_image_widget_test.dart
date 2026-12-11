@@ -11,6 +11,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:path/path.dart" as p;
+import "package:vector_graphics/vector_graphics.dart";
 
 import "../../utils/semantics_helpers.dart";
 import "../../utils/testing_network_image_cache.dart";
@@ -213,6 +214,89 @@ void main() {
 
       expect(find.byIcon(Icons.error_outline), findsOne);
       expect(File(cachedPath(url)).existsSync(), isFalse);
+    });
+
+    testWidgets("a failed load shows the fallback letter instead of the error placeholder",
+        (tester) async {
+      const url = "https://example.com/coins/missing.png";
+      useCache(404, []);
+
+      await _pump(
+        tester,
+        const CakeImageWidget(imageUrl: url, width: 24, height: 24, fallbackName: " ink"),
+      );
+      await _settle(tester, () => fetches == 1);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+
+      expect(fetches, 1);
+      expect(find.text("I"), findsOneWidget);
+      expect(find.byIcon(Icons.error_outline), findsNothing);
+    });
+
+    testWidgets("asset paths load from the bundle, never through the network cache", (tester) async {
+      useCache(200, _png);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Column(
+            children: [
+              CakeImageWidget(imageUrl: "assets/new-ui/crypto_full_icons/base.svg", width: 24),
+              CakeImageWidget(imageUrl: "assets/images/ada_icon.png", width: 24),
+            ],
+          ),
+        ),
+      );
+
+      final svg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+      expect(
+        svg.bytesLoader,
+        isA<AssetBytesLoader>().having(
+          (loader) => loader.assetName,
+          "assetName",
+          "assets/new-ui/crypto_full_icons/base.svg.vec",
+        ),
+      );
+
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, isA<AssetImage>());
+
+      expect(fetches, 0);
+    });
+  });
+
+  group("network icon frame", () {
+    testWidgets("isOutlined draws a border over the image, and none is drawn by default",
+        (tester) async {
+      BoxDecoration? findOutline(WidgetTester tester) => tester
+          .widgetList<Container>(find.byType(Container))
+          .map((container) => container.foregroundDecoration)
+          .whereType<BoxDecoration>()
+          .firstOrNull;
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: CakeImageWidget(imageUrl: "assets/new-ui/crypto_full_icons/base.svg", width: 48),
+        ),
+      );
+      expect(findOutline(tester), isNull);
+      expect(find.byType(ClipRRect), findsNothing);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: CakeImageWidget(
+            imageUrl: "assets/new-ui/crypto_full_icons/base.svg",
+            width: 48,
+            isRoundedSquare: true,
+            isOutlined: true,
+          ),
+        ),
+      );
+      final outline = findOutline(tester)!;
+      final onSurface = Theme.of(tester.element(find.byType(CakeImageWidget))).colorScheme.onSurface;
+      expect(outline.border, Border.all(color: onSurface, width: 2));
+      expect(outline.borderRadius, BorderRadius.circular(14));
+      expect(find.byType(ClipRRect), findsOneWidget);
     });
   });
 }

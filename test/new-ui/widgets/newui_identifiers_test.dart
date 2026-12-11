@@ -6,6 +6,7 @@ import "package:cake_wallet/new-ui/widgets/confirm_swiper.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_bottom_buttons.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_amount_input.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
+import "package:cake_wallet/view_model/settings/connection_sync_view_model.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
@@ -21,6 +22,8 @@ import "../../utils/semantics_helpers.dart";
 class _MockDashboardViewModel extends Mock implements DashboardViewModel {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockConnectionSyncViewModel extends Mock implements ConnectionSyncViewModel {}
 
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
@@ -47,7 +50,13 @@ void main() {
     when(() => wallet.name).thenReturn("Main");
 
     await tester.pumpWidget(
-      wrap(SettingsMainPage(dashboardViewModel: dashboardViewModel, authService: _MockAuthService())),
+      wrap(
+        SettingsMainPage(
+          dashboardViewModel: dashboardViewModel,
+          connectionSyncViewModel: _MockConnectionSyncViewModel(),
+          authService: _MockAuthService(),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 

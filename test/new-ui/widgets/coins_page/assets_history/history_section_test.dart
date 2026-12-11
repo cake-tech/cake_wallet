@@ -71,6 +71,7 @@ void main() {
     final wallet = _MockWallet();
     when(() => wallet.type).thenReturn(WalletType.monero);
     when(() => wallet.currency).thenReturn(CryptoCurrency.xmr);
+    when(() => wallet.hasCompleteHistory).thenReturn(true);
 
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.languageCode).thenReturn("en");
@@ -85,6 +86,7 @@ void main() {
 
     dashboardViewModel = _MockDashboardViewModel();
     when(() => dashboardViewModel.wallet).thenReturn(wallet);
+    when(() => dashboardViewModel.chainIconPath).thenReturn("");
     when(() => dashboardViewModel.getTransactionType(any())).thenReturn("");
     when(() => dashboardViewModel.historyNote(any())).thenReturn("");
   });

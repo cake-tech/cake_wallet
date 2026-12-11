@@ -65,7 +65,7 @@ class _TokenImageWidgetState extends State<TokenImageWidget> {
 
     final shape = await _analyzeShape(url);
     _shapeCache[url] = shape;
-    if (mounted) {
+    if (mounted && widget.imageUrl == url) {
       setState(() => _shape = shape);
     }
   }

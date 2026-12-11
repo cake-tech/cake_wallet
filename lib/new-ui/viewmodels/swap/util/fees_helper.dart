@@ -40,6 +40,7 @@ class FeesHelper {
       case WalletType.polygon:
       case WalletType.base:
       case WalletType.bsc:
+      case WalletType.evm:
         return priority == evm!.getEVMTransactionPrioritySlow();
       case WalletType.bitcoinCash:
         return priority == bitcoinCash!.getBitcoinCashTransactionPrioritySlow();
@@ -92,11 +93,8 @@ class FeesHelper {
       case WalletType.polygon:
       case WalletType.base:
       case WalletType.bsc:
-        _appStore.settingsStore.setPriority(
-          wallet.type,
-          evm!.getDefaultTransactionPriority(),
-          chainId: wallet.chainId,
-        );
+      case WalletType.evm:
+        _appStore.settingsStore.setPriority(wallet.type, evm!.getDefaultTransactionPriority());
         break;
       case WalletType.bitcoinCash:
         _appStore.settingsStore.setPriority(

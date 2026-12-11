@@ -1,0 +1,101 @@
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/pages/wallet_network/network_page_scaffold.dart";
+import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/new-ui/widgets/wallet_network/evm_networks_explainer_sheet.dart";
+import "package:cake_wallet/new-ui/widgets/wallet_network/popular_networks_strip.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/theme_extension.dart";
+import "package:flutter/material.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
+
+class AddEvmNetworksDisclaimerPage extends StatelessWidget {
+  const AddEvmNetworksDisclaimerPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final bodyStyle = textTheme.bodySmall?.copyWith(letterSpacing: -0.06);
+    final buttonLabelStyle = textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.07,
+    );
+
+    return NetworkPageScaffold(
+      title: S.of(context).add_evm_networks,
+      onBack: () => Navigator.of(context).pop(false),
+      body: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          controller: ModalScrollController.of(context),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 48),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const CakeImageWidget(
+                    imageUrl: "assets/new-ui/evm_network.svg",
+                    width: 100,
+                    height: 83.119,
+                  ),
+                  const SizedBox(height: 32),
+                  Text(
+                    S.of(context).evm_networks_disclaimer_opt_in,
+                    textAlign: TextAlign.center,
+                    style: bodyStyle?.copyWith(color: colors.onSurface),
+                  ),
+                  const SizedBox(height: 32),
+                  const PopularNetworksStrip(),
+                  const SizedBox(height: 24),
+                  const AboutEvmNetworksLink(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      bottom: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+        child: Column(
+          spacing: 24,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                S.of(context).evm_networks_disclaimer_notice,
+                textAlign: TextAlign.center,
+                style: bodyStyle?.copyWith(color: context.customColors.warningOutlineColor),
+              ),
+            ),
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: NewPrimaryButton(
+                    key: const ValueKey("add_evm_networks_disclaimer_cancel_button_key"),
+                    onPressed: () => Navigator.of(context).pop(false),
+                    text: S.of(context).cancel,
+                    color: colors.surfaceContainer,
+                    textColor: colors.primary,
+                    labelStyle: buttonLabelStyle,
+                  ),
+                ),
+                Expanded(
+                  child: NewPrimaryButton(
+                    key: const ValueKey("add_evm_networks_disclaimer_continue_button_key"),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    text: S.of(context).continue_text,
+                    color: colors.primary,
+                    textColor: colors.onPrimary,
+                    labelStyle: buttonLabelStyle,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,3 +1,4 @@
+import "package:cake_wallet/core/wallet_network.dart";
 import "package:cake_wallet/entities/qr_scanner.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
@@ -16,8 +17,9 @@ import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/utils/permission_handler.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency.dart";
-import "package:cw_core/wallet_type.dart";
+import "package:cw_core/evm_network.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -32,7 +34,7 @@ class SwapAmountBox extends StatefulWidget {
   final String title;
   final bool isReceiverCard;
   final SwapBloc bloc;
-  final WalletType? network;
+  final WalletNetwork? network;
 
   @override
   State<SwapAmountBox> createState() => SwapAmountBoxState();
@@ -86,6 +88,10 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
         style: const TextStyle(fontSize: 28),
       );
       final Currency inputCurrency = _fiatInputMode ? widget.bloc.fiat : amount.currency;
+      final addedNetwork = AddedNetworkCurrency.tryWithNetworkIcon(amount.currency);
+      // A native shown with its network's logo already says the network, so it gets no badge
+      final chainIconPath = addedNetwork != null ? null : amount.currency.chainIconPath;
+      final isGlyphBadge = CryptoCurrency.isGlyphChainBadge(chainIconPath ?? "");
       return Column(
         spacing: 12,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,19 +243,25 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                     imageUrl: amount.currency.iconPath ?? "",
                                     width: 28,
                                     height: 28,
+                                    isRoundedSquare: addedNetwork != null,
+                                    isOutlined: addedNetwork != null,
+                                    fallbackName: addedNetwork?.networkName,
                                   ),
                                   const SizedBox(width: 10),
                                   Text(amount.currency.symbol, textAlign: TextAlign.center),
-                                  if (amount.currency.chainIconPath != null) ...[
+                                  if (chainIconPath != null) ...[
                                     const SizedBox(width: 4),
                                     CakeImageWidget(
-                                      imageUrl: amount.currency.chainIconPath,
+                                      imageUrl: chainIconPath,
                                       width: 12,
                                       height: 12,
-                                      colorFilter: ColorFilter.mode(
-                                        Theme.of(context).colorScheme.onSurfaceVariant,
-                                        BlendMode.srcIn,
-                                      ),
+                                      isRoundedSquare: !isGlyphBadge,
+                                      colorFilter: isGlyphBadge
+                                          ? ColorFilter.mode(
+                                              Theme.of(context).colorScheme.onSurfaceVariant,
+                                              BlendMode.srcIn,
+                                            )
+                                          : null,
                                     ),
                                     const SizedBox(width: 6),
                                   ] else
@@ -290,6 +302,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                     foregroundElementColor: Theme.of(context).colorScheme.surfaceContainerHigh,
                     textColor: Theme.of(context).colorScheme.onSurfaceVariant,
                     fiatInputMode: _fiatInputMode,
+                    hasFiatValue: widget.bloc.hasFiatPrice(amount.currency),
                     onSwitchButtonPressed: () => setState(() => _fiatInputMode = !_fiatInputMode),
                     allAmount: widget.isReceiverCard || state.isExternalSend
                         ? null
@@ -426,13 +439,14 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
 
   void _presentCurrencyPicker() {
     if (widget.bloc.state case final SwapStateWithInputs s) {
-      final walletNetwork =
-          cryptoCurrencyOrTokenToWalletType(widget.bloc.wallet.currency) ?? widget.bloc.wallet.type;
+      final walletNetwork = WalletNetwork.tryFromCurrency(widget.bloc.wallet.currency) ??
+          WalletNetwork(widget.bloc.wallet.type, widget.bloc.wallet.chainId);
       if (!widget.isReceiverCard) {
         final otherAssets = CurrencyPickerArgs(
           items: widget.bloc.currencyStore.depositCurrencies,
           selected: s.depositAmount.currency,
           currentNetwork: walletNetwork,
+          hiddenNetworks: widget.bloc.hiddenNetworks,
           recentsSource: RecentsSource.trades,
           onSelected: (currency) =>
               widget.bloc.add(DepositCurrencyChanged(currency, selectSource: true)),
@@ -449,7 +463,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
 
       final currencies = widget.bloc.currencyStore.receiveCurrencies
           .where(
-            (c) => widget.network == null || cryptoCurrencyOrTokenToWalletType(c) == widget.network,
+            (c) => widget.network == null || widget.network!.isCurrencyNetwork(c),
           )
           .toList();
       if (currencies.length <= 1) {
@@ -461,6 +475,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
           items: currencies,
           selected: s.payoutAmount.currency,
           currentNetwork: walletNetwork,
+          hiddenNetworks: widget.bloc.hiddenNetworks,
           recentsSource: RecentsSource.trades,
           onSelected: (currency) => widget.bloc.add(PayoutCurrencyChanged(currency)),
           symbolResolver: (curr) => curr.symbol,

@@ -47,7 +47,7 @@ class _ListItemToggleWidgetState extends State<ListItemToggleWidget> {
         testId: widget.testId,
         isFirstInSection: widget.isFirstInSection,
         isLastInSection: widget.isLastInSection,
-        iconPath: widget.iconPath,
+        hasLeading: widget.iconPath != null,
         onTap: () {
           widget.onChanged(!widget.value);
         },
