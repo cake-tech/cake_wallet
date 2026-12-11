@@ -712,7 +712,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
     var text = reply.text;
     String? url;
     if (problem) {
-      final hit = (await _loadDocs()).search(turn);
+      final hit = (await _loadDocs()).search(turn, leadWithIntro: false);
       url = hit?.url;
       // Explain likely causes / fixes from the bundled docs right below the user's own record.
       if (hit != null) {
@@ -725,7 +725,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
               permissive: true);
           try {
             final explained = (await _model.respond(session, 'DOCS:\n${hit.excerpts}\n\nUser issue: $turn')).trim();
-            if (!RegExp(r"^\W*(i'?m |i am )?not sure", caseSensitive: false).hasMatch(explained)) {
+            if (!RegExp(r"^\W*(i['’]?m |i am )?not sure", caseSensitive: false).hasMatch(explained)) {
               text += '\n\n$explained';
             }
           } finally {
@@ -764,8 +764,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
         if (hit != null) {
           final session = await _model.createSession(
               'You are Ask Cake, the help assistant inside the Cake Wallet app. Answer the user\'s question briefly '
-              '(1-4 sentences or short steps) using only the DOCS excerpts. Quote menu names exactly, and include the '
-              'primary method first when DOCS list more than one option. '
+              '(1-4 sentences or short steps) using only the DOCS excerpts. Quote menu names exactly. '
               'If DOCS do not answer the question, say you are not sure and point to the linked page.',
               permissive: true);
           String text;
@@ -775,7 +774,7 @@ Examples: "Add Grace to my contacts" -> add_contact. "save this address as Tom" 
             await _model.disposeSession(session);
           }
           // A help question keeps the docs answer and its link either way.
-          final unsure = RegExp(r"^\W*(i'?m |i am )?not sure", caseSensitive: false).hasMatch(text);
+          final unsure = RegExp(r"^\W*(i['’]?m |i am )?not sure", caseSensitive: false).hasMatch(text);
           if (tool == 'app_help' || !unsure) {
             return AskCakeReply(text,
                 route: '$tool docs',

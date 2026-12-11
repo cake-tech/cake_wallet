@@ -34,6 +34,10 @@ class _FakeRouter implements AskCakeRouter {
 }
 
 class _StubModel implements AskCakeLanguageModel {
+  _StubModel({this.docsReply = 'Docs summary answer.', this.generalReply = 'General answer.'});
+
+  final String docsReply;
+  final String generalReply;
   int respondCalls = 0;
 
   @override
@@ -49,8 +53,8 @@ class _StubModel implements AskCakeLanguageModel {
   @override
   Future<String> respond(String sessionId, String prompt) async {
     respondCalls++;
-    if (prompt.startsWith('DOCS:\n')) return 'Docs summary answer.';
-    return 'General answer.';
+    if (prompt.startsWith('DOCS:\n')) return docsReply;
+    return generalReply;
   }
 
   @override
@@ -268,6 +272,26 @@ void main() {
       expect(reply.text, contains('Docs summary answer.'));
       expect(reply.sourceUrl, contains('litecoin'));
       expect(model.respondCalls, 1);
+    });
+
+    test('general_question falls back to general knowledge on curly-apostrophe "I’m not sure"', () async {
+      final model = _StubModel(
+        docsReply: 'I\u2019m not sure. See the Privacy settings page.',
+        generalReply: 'A block explorer lets you inspect public transactions on a blockchain.',
+      );
+      final tools = AskCakeFixtureTools();
+      final engine = AskCakeEngine(
+        model,
+        tools,
+        router: _FakeRouter((_, __, ___, ____) async => {'tool': 'general_question', '_conf': 0.99}),
+        guards: guards,
+        app: AskCakeFixtureApp(tools),
+        docs: docs,
+      );
+      final reply = await engine.ask('what is a block explorer');
+      expect(reply.route, 'general_question general');
+      expect(reply.text, contains('block explorer'));
+      expect(model.respondCalls, 2);
     });
 
     test('parseRange supports explicit spans and "for May" / explicit year', () {

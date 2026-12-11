@@ -169,7 +169,9 @@ class AskCakeDocs {
   }
 
   /// Best passages for [query], or null when the docs have nothing relevant.
-  AskCakeDocsHit? search(String query, {int count = 3}) {
+  /// When [leadWithIntro] is true (default), the page introduction precedes a
+  /// matching sub-section so overview facts (coin lists, block times) stay visible.
+  AskCakeDocsHit? search(String query, {int count = 3, bool leadWithIntro = true}) {
     const k1 = 1.4;
     const b = 0.6;
     final normQuery = _normalise(query);
@@ -247,10 +249,10 @@ class AskCakeDocs {
       if (picked.length == count) break;
     }
     final top = picked.first;
-    // Put the highest-scoring passage first so small on-device models see the exact
-    // answer immediately, followed by the page's introduction when it adds context.
     final intro = _chunks.where((c) => c['u'] == top['u'] && c['s'] == '').firstOrNull;
-    final ordered = [top, if (intro != null && !identical(intro, top)) intro, ...picked.skip(1)];
+    final ordered = leadWithIntro
+        ? [if (intro != null && !identical(intro, top)) intro, ...picked]
+        : [top, if (intro != null && !identical(intro, top)) intro, ...picked.skip(1)];
 
     final parts = <String>[];
     final used = <String>{};
