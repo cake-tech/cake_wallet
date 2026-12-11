@@ -5,8 +5,8 @@
 # macOS VM that reaches the internet and nothing else, deleted when the job ends.
 #   build  builds this ref's simulator app with the 13 per-coin API keys the PR
 #          test builds already embed; no MAIN_SECRETS_FILE, no environment.
-#   e2e    installs that app and runs the suite with the qa secrets. It never
-#          checks out or builds this repository's code.
+#   e2e    installs that app and runs the suite with the qa secrets. It only
+#          sparse-checks-out .github/actions (never this repository's app code).
 name: E2E (iOS)
 
 on:
