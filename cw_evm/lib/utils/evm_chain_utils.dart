@@ -37,6 +37,9 @@ class EVMChainUtils {
       _ => null,
     };
 
+  // Tempo has no coin of its own and takes fees from the token being sent
+  static bool hasNativeCoin(int chainId) => chainId != 4217;
+
   static bool hasPriorityFee(int chainId) => switch (chainId) {
         42161 => false, // Arbitrum doesn't use priority fees
         4663 => false, // Robinhood Chain (Arbitrum Orbit) doesn't use priority fees

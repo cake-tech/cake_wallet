@@ -48,6 +48,39 @@ class PopularEvmTokens {
 
   static const _tetherSymbols = {"USDT", "USDT0"};
 
+  static const _bundledTokens = {
+    4217: [
+      PopularEvmToken(
+        name: "PathUSD",
+        symbol: "pathUSD",
+        contractAddress: "0x20c0000000000000000000000000000000000000",
+        decimals: 6,
+        logoUrl: "https://assets.coingecko.com/coins/images/102172558/large/pathusd.png",
+      ),
+      PopularEvmToken(
+        name: "Bridged USDC (Stargate)",
+        symbol: "USDC.e",
+        contractAddress: "0x20c000000000000000000000b9537d11c60e8b50",
+        decimals: 6,
+        logoUrl: "https://assets.coingecko.com/coins/images/69316/large/usdc.jpg",
+      ),
+      PopularEvmToken(
+        name: "USDT0",
+        symbol: "USDT0",
+        contractAddress: "0x20c00000000000000000000014f22ca97301eb73",
+        decimals: 6,
+        logoUrl: "https://assets.coingecko.com/coins/images/53705/large/usdt0.jpg",
+      ),
+      PopularEvmToken(
+        name: "OpenUSD",
+        symbol: "OUSD",
+        contractAddress: "0x20c0000000000000000000006a37da5c996874be",
+        decimals: 6,
+        logoUrl: "https://assets.coingecko.com/coins/images/102174264/large/open_standard.png",
+      ),
+    ],
+  };
+
   static final _attemptedWalletIds = <String>{};
 
   static Future<void> addToWallet(WalletBase wallet, SharedPreferences prefs) async {
@@ -61,7 +94,8 @@ class PopularEvmTokens {
       return;
     }
 
-    final chainTokens = await _fetchCoinGeckoTokens(chainId);
+    final bundledTokens = _bundledTokens[chainId];
+    final chainTokens = bundledTokens ?? await _fetchCoinGeckoTokens(chainId);
     if (chainTokens == null) {
       return;
     }
@@ -72,13 +106,13 @@ class PopularEvmTokens {
         .toSet();
 
     bool hasFailures = false;
-    for (final token in pick(chainTokens, wallet.currency.title)) {
+    for (final token in bundledTokens ?? pick(chainTokens, wallet.currency.title)) {
       if (walletContracts.contains(token.contractAddress.toLowerCase())) {
         continue;
       }
 
       try {
-        await _addToken(wallet, chainId, token);
+        await _addToken(wallet, chainId, token, isBundled: bundledTokens != null);
       } catch (e) {
         printV("Adding popular token ${token.symbol} on chain $chainId failed: $e");
         hasFailures = true;
@@ -120,7 +154,12 @@ class PopularEvmTokens {
     return matches.length == 1 ? matches.single : null;
   }
 
-  static Future<void> _addToken(WalletBase wallet, int chainId, PopularEvmToken token) async {
+  static Future<void> _addToken(
+    WalletBase wallet,
+    int chainId,
+    PopularEvmToken token, {
+    required bool isBundled,
+  }) async {
     final onChain = await evm!.getErc20Token(wallet, token.contractAddress);
     if (onChain == null) {
       throw Exception("${token.symbol} could not be read from the chain");
@@ -131,10 +170,12 @@ class PopularEvmTokens {
       return;
     }
 
-    final checks = [
-      await Erc20TokenChecks.moralisScamCheck(token.contractAddress, chainId),
-      await Erc20TokenChecks.contractVerificationCheck(token.contractAddress, chainId),
-    ];
+    final checks = isBundled
+        ? [TokenCheckResult.safe]
+        : [
+            await Erc20TokenChecks.moralisScamCheck(token.contractAddress, chainId),
+            await Erc20TokenChecks.contractVerificationCheck(token.contractAddress, chainId),
+          ];
     if (checks.contains(TokenCheckResult.risky)) {
       return;
     }

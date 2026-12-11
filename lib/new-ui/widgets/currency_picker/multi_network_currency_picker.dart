@@ -50,7 +50,13 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
       if (network == null) continue;
       counts[network] = (counts[network] ?? 0) + 1;
     }
-    return counts.entries.where((e) => e.value >= 2).map((e) => e.key).toList(growable: false);
+    final networks = counts.entries.where((e) => e.value >= 2).map((e) => e.key);
+    bool isHidden(WalletNetwork network) => widget.args.hiddenNetworks.contains(network.type);
+
+    return [
+      ...networks.where((network) => !isHidden(network)),
+      ...networks.where(isHidden),
+    ];
   }
 
   // Added networks have no wallet type of their own, their natives come from the registry

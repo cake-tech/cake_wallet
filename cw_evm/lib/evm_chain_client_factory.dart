@@ -7,6 +7,7 @@ import "package:cw_evm/history/blockscout_history_provider.dart";
 import "package:cw_evm/history/etherscan_history_provider.dart";
 import "package:cw_evm/history/evm_history_provider.dart";
 import "package:cw_evm/history/moralis_history_provider.dart";
+import "package:cw_evm/history/tempo_history_provider.dart";
 
 class EVMChainClientFactory {
   static final EvmChainRegistry _registry = EvmChainRegistry();
@@ -43,6 +44,7 @@ class EVMChainClientFactory {
   static final List<EvmHistoryProvider> _historyProviders = [
     EtherscanHistoryProvider(apiKey: secrets.etherScanApiKey),
     BlockscoutHistoryProvider(),
+    TempoHistoryProvider(),
     MoralisHistoryProvider(apiKey: secrets.moralisApiKey),
   ];
 }

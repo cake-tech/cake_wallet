@@ -454,6 +454,7 @@ Future<void> main() async {
         9745,
         57073,
         196,
+        4217,
         25,
       ]);
       expect(entries.every((entry) => entry.iconUrl!.startsWith("assets/")), isTrue);

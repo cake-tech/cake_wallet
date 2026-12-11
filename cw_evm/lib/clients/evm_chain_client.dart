@@ -125,11 +125,11 @@ class EVMChainClient {
   }
 
   Future<EtherAmount> getBalance(EthereumAddress address) async {
-    try {
-      return await _client!.getBalance(address);
-    } catch (_) {
-      rethrow;
-    }
+    final balance = await _client!.getBalance(address);
+
+    // This is a workaround for Tempo, its node answers every address with the same made-up balance
+    // TODO: Remove this once Tempo fixes their node
+    return EVMChainUtils.hasNativeCoin(chainId) ? balance : EtherAmount.zero();
   }
 
   Future<int> getGasUnitPrice() async {

@@ -75,19 +75,6 @@ class DisplaySettingsPage extends StatelessWidget {
                 },
               ),
             ),
-            if (!isMoneroOnly)
-              NewListSections(
-                sections: {
-                  "networks": [
-                    ListItemRegularRow(
-                      keyValue: "display_settings_show_networks",
-                      label: S.of(context).show_networks,
-                      leadingWidget: const _NetworksIcon(),
-                      onTap: () => Navigator.of(context).pushNamed(Routes.manageBuiltinNetworks),
-                    ),
-                  ],
-                },
-              ),
             if (responsiveLayoutUtil.shouldRenderMobileUI && DeviceInfo.instance.isMobile)
               _SettingsGroup(
                 title: S.of(context).theme,
@@ -139,6 +126,19 @@ class DisplaySettingsPage extends StatelessWidget {
                 },
               ),
             ),
+            if (!isMoneroOnly)
+              NewListSections(
+                sections: {
+                  "networks": [
+                    ListItemRegularRow(
+                      keyValue: "display_settings_show_networks",
+                      label: S.of(context).show_networks,
+                      leadingWidget: const _NetworksIcon(),
+                      onTap: () => Navigator.of(context).pushNamed(Routes.manageBuiltinNetworks),
+                    ),
+                  ],
+                },
+              ),
             _SettingsGroup(
               title: S.of(context).transaction_history,
               child: NewListSections(

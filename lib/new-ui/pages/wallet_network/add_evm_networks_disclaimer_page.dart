@@ -6,6 +6,7 @@ import "package:cake_wallet/new-ui/widgets/wallet_network/popular_networks_strip
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:flutter/material.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class AddEvmNetworksDisclaimerPage extends StatelessWidget {
   const AddEvmNetworksDisclaimerPage({super.key});
@@ -25,6 +26,7 @@ class AddEvmNetworksDisclaimerPage extends StatelessWidget {
       onBack: () => Navigator.of(context).pop(false),
       body: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
+          controller: ModalScrollController.of(context),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Padding(

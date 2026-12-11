@@ -119,6 +119,8 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   FiatCurrency get fiat => _appStore.settingsStore.fiatCurrency;
 
+  Set<WalletType> get hiddenNetworks => _appStore.settingsStore.hiddenBuiltinNetworks;
+
   bool hasFiatPrice(CryptoCurrency currency) => _amountFactory.hasFiatPrice(currency);
 
   @override

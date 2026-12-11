@@ -26,7 +26,7 @@ class ManageEvmNetworksState {
   const ManageEvmNetworksState({
     required this.manualNetworks,
     required this.popularNetworks,
-    required this.alphabeticalNetworks,
+    required this.allNetworks,
     required this.chainListStatus,
     required this.query,
     required this.togglingChainIds,
@@ -34,7 +34,7 @@ class ManageEvmNetworksState {
 
   final List<EvmNetwork> manualNetworks;
   final List<EvmNetwork> popularNetworks;
-  final List<EvmNetwork> alphabeticalNetworks;
+  final List<EvmNetwork> allNetworks;
   final ChainListStatus chainListStatus;
   final String query;
 
@@ -43,14 +43,14 @@ class ManageEvmNetworksState {
   ManageEvmNetworksState copyWith({
     List<EvmNetwork>? manualNetworks,
     List<EvmNetwork>? popularNetworks,
-    List<EvmNetwork>? alphabeticalNetworks,
+    List<EvmNetwork>? allNetworks,
     ChainListStatus? chainListStatus,
     String? query,
     Set<int>? togglingChainIds,
   }) => ManageEvmNetworksState(
     manualNetworks: manualNetworks ?? this.manualNetworks,
     popularNetworks: popularNetworks ?? this.popularNetworks,
-    alphabeticalNetworks: alphabeticalNetworks ?? this.alphabeticalNetworks,
+    allNetworks: allNetworks ?? this.allNetworks,
     chainListStatus: chainListStatus ?? this.chainListStatus,
     query: query ?? this.query,
     togglingChainIds: togglingChainIds ?? this.togglingChainIds,
@@ -76,5 +76,5 @@ class ManageEvmNetworksState {
       query.trim().isNotEmpty &&
       matchingSearch(manualNetworks).isEmpty &&
       matchingSearch(popularNetworks).isEmpty &&
-      matchingSearch(alphabeticalNetworks).isEmpty;
+      matchingSearch(allNetworks).isEmpty;
 }

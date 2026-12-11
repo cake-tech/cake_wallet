@@ -972,7 +972,9 @@ abstract class EVMChainWalletBase
       }
 
       // check the fees on the base currency
-      if (estimatedFeesForTransaction > balance[currency]!.available) {
+      final paysFeeInNativeCoin =
+          EVMChainUtils.hasNativeCoin(selectedChainId) || transactionCurrency is! Erc20Token;
+      if (paysFeeInNativeCoin && estimatedFeesForTransaction > balance[currency]!.available) {
         throw EVMChainTransactionFeesException.fromCurrency(currency.title);
       }
 
@@ -1040,7 +1042,7 @@ abstract class EVMChainWalletBase
       requiredNative += valueWei;
     }
 
-    if (requiredNative > nativeBal) {
+    if (EVMChainUtils.hasNativeCoin(selectedChainId) && requiredNative > nativeBal) {
       throw TransactionGenerationException("Not enough ${currency.title} to cover value and fees.");
     }
 

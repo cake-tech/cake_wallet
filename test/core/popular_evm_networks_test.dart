@@ -23,7 +23,7 @@ void main() {
 
   group("popular.json", () {
     test(
-      "parses through the service into the nine Popular networks in their listed order",
+      "parses through the service into the ten Popular networks in their listed order",
       () async {
         final entries = await ChainListService().loadPopularNetworks();
 
@@ -36,6 +36,7 @@ void main() {
           9745,
           57073,
           196,
+          4217,
           25,
         ]);
       },

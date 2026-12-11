@@ -1,6 +1,7 @@
 import "dart:convert";
 import "dart:io";
 
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:cw_core/utils/tor/disabled.dart";
 import "package:cw_evm/history/moralis_history_provider.dart";
@@ -144,36 +145,41 @@ void main() {
       expect(transactions, isEmpty);
     });
 
-    test("a non-2xx answer gives no transactions even with rows in it", () async {
+    test("a non-2xx answer throws even with rows in it", () async {
       statusCode = 401;
       body = jsonEncode({
         "result": [transactionRow(hash: "0xsent", value: "9")],
       });
 
-      final transactions =
-          await MoralisHistoryProvider(apiKey: apiKey).transactions(baseChainId, wallet);
-
-      expect(transactions, isEmpty);
+      await expectLater(
+        MoralisHistoryProvider(apiKey: apiKey).transactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
     });
 
-    test("a body that is not JSON gives no transactions instead of throwing", () async {
+    test("a body that is not JSON throws a server response error", () async {
       body = "<html>502 Bad Gateway</html>";
 
-      final transactions =
-          await MoralisHistoryProvider(apiKey: apiKey).transactions(baseChainId, wallet);
-
-      expect(transactions, isEmpty);
+      await expectLater(
+        MoralisHistoryProvider(apiKey: apiKey).transactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
     });
 
-    test("a JSON body that is not an object, or a result that is not a list, gives nothing",
-        () async {
+    test("a JSON body that is not an object, or a result that is not a list, throws", () async {
       final provider = MoralisHistoryProvider(apiKey: apiKey);
 
       body = jsonEncode([transactionRow(hash: "0xsent", value: "9")]);
-      expect(await provider.transactions(baseChainId, wallet), isEmpty);
+      await expectLater(
+        provider.transactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
 
       body = jsonEncode({"result": "Invalid address"});
-      expect(await provider.transactions(baseChainId, wallet), isEmpty);
+      await expectLater(
+        provider.transactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
+      );
     });
 
     test("a row missing its timestamp is skipped and the other rows are kept", () async {
@@ -354,12 +360,12 @@ void main() {
       expect(internals.first.tokenSymbol, "ETH");
     });
 
-    test("a malformed answer gives no internal transactions", () async {
+    test("a malformed answer throws instead of giving no internal transactions", () async {
       body = "not json";
 
-      expect(
-        await MoralisHistoryProvider(apiKey: apiKey).internalTransactions(baseChainId, wallet),
-        isEmpty,
+      await expectLater(
+        MoralisHistoryProvider(apiKey: apiKey).internalTransactions(baseChainId, wallet),
+        throwsA(isA<ServerResponseException>()),
       );
     });
 

@@ -12,6 +12,7 @@ import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class NetworkDetailsPage extends StatelessWidget {
   const NetworkDetailsPage({required this.bloc, super.key});
@@ -61,6 +62,7 @@ class _NetworkDetailsBodyState extends State<_NetworkDetailsBody> {
               : S.of(context).network_details,
           body: SingleChildScrollView(
             key: const ValueKey("network_details_scrollable_key"),
+            controller: ModalScrollController.of(context),
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
             child: _NetworkDetailsForm(state: state, controllers: _controllers),
           ),

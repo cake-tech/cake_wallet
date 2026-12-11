@@ -596,7 +596,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     }
 
     if (type == WalletType.evm) {
-      return wallet.currency.iconPath ?? getQrImage(type);
+      return wallet.currency.chainIconPath ?? "";
     }
 
     return getQrImage(type);

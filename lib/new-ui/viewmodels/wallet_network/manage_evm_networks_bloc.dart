@@ -19,7 +19,7 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
         const ManageEvmNetworksState(
           manualNetworks: [],
           popularNetworks: [],
-          alphabeticalNetworks: [],
+          allNetworks: [],
           chainListStatus: ChainListFetching(),
           query: "",
           togglingChainIds: {},
@@ -106,12 +106,13 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
 
     emit(state.copyWith(togglingChainIds: {...state.togglingChainIds, network.chainId}));
 
-    if (event.shouldEnable) {
+    final isPopular = !network.isManual && _popularEntries.containsKey(network.chainId);
+    if (event.shouldEnable && !isPopular) {
       emitPresentation(EnableConfirmationRequested(network));
       return;
     }
 
-    add(_NetworkToggled(network, shouldEnable: false));
+    add(_NetworkToggled(network, shouldEnable: event.shouldEnable));
   }
 
   void _onEnableConfirmationAnswered(
@@ -192,7 +193,7 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
   }) => state.copyWith(
     manualNetworks: _manualNetworks(),
     popularNetworks: _popularNetworks(),
-    alphabeticalNetworks: _alphabeticalNetworks(),
+    allNetworks: _allNetworks(),
     chainListStatus: chainListStatus,
     togglingChainIds: togglingChainIds,
   );
@@ -212,27 +213,28 @@ class ManageEvmNetworksBloc extends Bloc<ManageEvmNetworksEvent, ManageEvmNetwor
         .toList();
   }
 
-  List<EvmNetwork> _alphabeticalNetworks() {
+  List<EvmNetwork> _allNetworks() {
     if (_chainListEntries.isEmpty) {
       return const [];
     }
 
-    final savedIds = _savedNetworks.map((network) => network.chainId).toSet();
-    final networks = [
-      for (final network in _chainListNetworks)
-        if (!_popularEntries.containsKey(network.chainId) &&
-            !savedIds.contains(network.chainId) &&
-            !_isBuiltinChain(network.chainId))
-          network,
-      for (final network in _savedNetworks)
-        if (!network.isManual && !_popularEntries.containsKey(network.chainId)) network,
-    ];
+    final savedByChainId = {for (final network in _savedNetworks) network.chainId: network};
+    final networks =
+        [
+          for (final network in _chainListNetworks) savedByChainId[network.chainId] ?? network,
+          for (final network in _savedNetworks)
+            if (!_chainListEntries.containsKey(network.chainId)) network,
+        ].where(
+          (network) =>
+              !network.isManual &&
+              !_popularEntries.containsKey(network.chainId) &&
+              !_isBuiltinChain(network.chainId),
+        );
 
-    return networks..sort(
-      (a, b) => a.isEnabled != b.isEnabled
-          ? (a.isEnabled ? -1 : 1)
-          : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-    );
+    return [
+      ...networks.where((network) => network.isEnabled),
+      ...networks.where((network) => !network.isEnabled),
+    ];
   }
 
   List<String> _rpcCandidates(EvmNetwork network) {

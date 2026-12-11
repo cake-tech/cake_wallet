@@ -42,7 +42,10 @@ class SelectNetworkPage extends StatelessWidget {
       ...networks.where(isCurrent),
       ...networks.where((n) => n.network != null && !isCurrent(n)),
     ];
-    final nonNativeNetworks = networks.where((n) => n.network == null).toList(growable: false);
+    final listedChainIds = nativeNetworks.map((n) => n.network?.chainId).nonNulls.toSet();
+    final nonNativeNetworks = networks
+        .where((n) => n.network == null && !listedChainIds.contains(externalChainId(n.variant)))
+        .toList(growable: false);
 
     Widget networkList(List<_Network> group) => CurrencyPickerListContainer(
           rows: [

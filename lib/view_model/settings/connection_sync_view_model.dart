@@ -238,16 +238,12 @@ abstract class ConnectionSyncViewModelBase with Store {
   @computed
   bool get canUseTronGrid => _wallet.type == WalletType.tron;
 
-  List<ChainInfo> get addedNetworks => _settingsStore.evmNetworks.values
-      .where((chain) => chain.isAdded)
-      .toList();
+  bool get canUseEvmScan => _wallet.type == WalletType.evm;
 
-  bool canUseEvmScan(int chainId) => _wallet.type == WalletType.evm && _wallet.chainId == chainId;
+  bool get useEvmScan => _settingsStore.evmScanUsage[_wallet.chainId] ?? true;
 
-  bool useEvmScan(int chainId) => _settingsStore.evmScanUsage[chainId] ?? true;
-
-  void setUseEvmScan(int chainId, bool value) {
-    _settingsStore.setEvmScanUsage(chainId, value);
+  void setUseEvmScan(bool value) {
+    _settingsStore.setEvmScanUsage(_wallet.chainId!, value);
     evm!.updateScanProviderUsageState(_wallet, value);
   }
 

@@ -9,9 +9,11 @@ import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
+import "package:cake_wallet/view_model/settings/connection_sync_view_model.dart";
 import "package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/store/settings_store.dart";
+import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/wallet_types.g.dart";
 import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance.dart";
@@ -78,6 +80,7 @@ void main() {
     when(() => dashboardViewModel.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.displayAmountsInSatoshi)
         .thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.useMempoolFeeAPI).thenReturn(true);
 
     when(() => dashboardViewModel.balanceViewModel).thenReturn(balanceViewModel);
     when(() => dashboardViewModel.isMultiAccountsEnabled).thenReturn(true);
@@ -89,6 +92,7 @@ void main() {
     when(() => dashboardViewModel.hasWalletConnect).thenReturn(false);
     when(() => wallet.hasAccountsSupport).thenReturn(false);
     when(() => wallet.hasCoinControl).thenReturn(false);
+    when(() => wallet.hasRescan).thenReturn(false);
     when(() => wallet.name).thenReturn("My Cake Wallet");
     when(() => wallet.hardwareWalletType).thenReturn(null);
   });
@@ -99,6 +103,7 @@ void main() {
         supportedLocales: S.delegate.supportedLocales,
         home: NewSettingsPage(
           dashboardViewModel: dashboardViewModel,
+          connectionSyncViewModel: ConnectionSyncViewModel(settingsStore, wallet),
           authService: authService,
         ),
       );
@@ -210,6 +215,9 @@ void main() {
 
   testWidgets("wallet settings title and rows follow the active Bitcoin capabilities",
       (tester) async {
+    // The mempool fee switch reads the theme from getIt
+    getIt.registerSingleton(ThemeStore());
+    addTearDown(() => getIt.unregister<ThemeStore>());
     when(() => wallet.type).thenReturn(WalletType.bitcoin);
     when(() => wallet.hasCoinControl).thenReturn(true);
     when(() => dashboardViewModel.hasLightning).thenReturn(true);

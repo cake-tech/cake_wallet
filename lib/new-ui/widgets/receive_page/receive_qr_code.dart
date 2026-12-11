@@ -6,6 +6,7 @@ import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/themes/core/theme_store.dart';
 import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart';
 import 'package:cw_core/crypto_currency.dart';
+import "package:cw_core/evm_network.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 
@@ -99,19 +100,30 @@ class ReceiveQrCode extends StatelessWidget {
                             child: ClipRRect(
                                 borderRadius: BorderRadius.circular(20),
                                 child: Observer(
-                                    builder: (_) => QrImage(
-                                          data: addressListViewModel.uri.toString(),
-                                          size: resolvedSize,
-                                          semanticsLabel: S.of(context).qr_code_receive_address,
-                                          embeddedImagePath:
-                                              addressListViewModel.tokenCurrency != null
-                                                  ? addressListViewModel.tokenCurrency ==
-                                                          CryptoCurrency.btcln
-                                                      ? addressListViewModel.qrImage
-                                                      : addressListViewModel
-                                                          .tokenCurrency!.iconPath
-                                                  : addressListViewModel.qrImage,
-                                        ))),
+                                    builder: (_) {
+                                      final addedNetwork = addressListViewModel.tokenCurrency ==
+                                              null
+                                          ? AddedNetworkCurrency.of(
+                                              addressListViewModel.wallet.currency,
+                                            )
+                                          : null;
+
+                                      return QrImage(
+                                        data: addressListViewModel.uri.toString(),
+                                        size: resolvedSize,
+                                        semanticsLabel: S.of(context).qr_code_receive_address,
+                                        isEmbeddedImageRoundedSquare: addedNetwork != null,
+                                        embeddedImageFallbackName: addedNetwork?.networkName,
+                                        embeddedImagePath:
+                                            addressListViewModel.tokenCurrency != null
+                                                ? addressListViewModel.tokenCurrency ==
+                                                        CryptoCurrency.btcln
+                                                    ? addressListViewModel.qrImage
+                                                    : addressListViewModel
+                                                        .tokenCurrency!.iconPath
+                                                : addressListViewModel.qrImage,
+                                      );
+                                    })),
                           ),
                         ),
                       ),

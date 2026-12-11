@@ -152,6 +152,25 @@
     "icon": "assets/new-ui/network_icons/xlayer.svg"
   },
   {
+    "chainId": 4217,
+    "name": "Tempo",
+    "shortName": "tempo",
+    "symbol": "USD",
+    "decimals": 18,
+    "rpc": [
+      {
+        "url": "https://rpc.tempo.xyz",
+        "tracking": null
+      },
+      {
+        "url": "https://tempo-mainnet.drpc.org",
+        "tracking": null
+      }
+    ],
+    "explorer": "https://explore.tempo.xyz",
+    "icon": "assets/new-ui/network_icons/tempo.svg"
+  },
+  {
     "chainId": 25,
     "name": "Cronos",
     "shortName": "cro",

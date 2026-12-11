@@ -23,6 +23,7 @@ import "package:cw_core/evm_network.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:intl/intl.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class ManageEvmNetworksPage extends StatelessWidget {
   const ManageEvmNetworksPage({required this.bloc, super.key});
@@ -265,10 +266,11 @@ class _NetworkList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allNetworks = state.matchingSearch(state.alphabeticalNetworks);
+    final allNetworks = state.matchingSearch(state.allNetworks);
 
     return CustomScrollView(
       key: const ValueKey("manage_evm_networks_scrollable_key"),
+      controller: ModalScrollController.of(context),
       slivers: [
         SliverToBoxAdapter(
           child: _ListHeader(
@@ -516,7 +518,7 @@ class _ListFooter extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (state.chainListStatus is ChainListFetching && state.alphabeticalNetworks.isEmpty)
+          if (state.chainListStatus is ChainListFetching && state.allNetworks.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(child: CircularProgressIndicator()),

@@ -446,6 +446,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
           items: widget.bloc.currencyStore.depositCurrencies,
           selected: s.depositAmount.currency,
           currentNetwork: walletNetwork,
+          hiddenNetworks: widget.bloc.hiddenNetworks,
           recentsSource: RecentsSource.trades,
           onSelected: (currency) =>
               widget.bloc.add(DepositCurrencyChanged(currency, selectSource: true)),
@@ -474,6 +475,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
           items: currencies,
           selected: s.payoutAmount.currency,
           currentNetwork: walletNetwork,
+          hiddenNetworks: widget.bloc.hiddenNetworks,
           recentsSource: RecentsSource.trades,
           onSelected: (currency) => widget.bloc.add(PayoutCurrencyChanged(currency)),
           symbolResolver: (curr) => curr.symbol,

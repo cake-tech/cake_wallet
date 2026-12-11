@@ -10,6 +10,7 @@ import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class ManageBuiltinNetworksPage extends StatelessWidget {
   const ManageBuiltinNetworksPage({required this.cubit, super.key});
@@ -41,6 +42,7 @@ class ManageBuiltinNetworksPage extends StatelessWidget {
               child: BlocBuilder<ManageBuiltinNetworksCubit, ManageBuiltinNetworksState>(
                 builder: (context, state) => SingleChildScrollView(
                   key: const ValueKey("manage_builtin_networks_scrollable_key"),
+                  controller: ModalScrollController.of(context),
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
                   child: Column(
                     children: [
