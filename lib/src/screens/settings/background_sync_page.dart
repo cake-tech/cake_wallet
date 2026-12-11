@@ -21,8 +21,10 @@ class BackgroundSyncPage extends BasePage {
 
   @override
   Widget body(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(top: 10),
+    return SafeArea(
+      top: false,
+      bottom: false,
+      minimum: const EdgeInsets.only(top: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

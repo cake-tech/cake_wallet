@@ -644,7 +644,6 @@
   "lightning_address_desc": "Pagamentos instantâneos com taxas baixas",
   "lightning_deposit_desc": "Ao depositar no Lightning, você está trocando o seu Bitcoin on-chain desta carteira pela sua conta Lightning.",
   "lightning_deposit_disclaimer": "O novo saldo da Lightning não estará disponível até que a transação de Bitcoin seja totalmente confirmada.",
-  "lightning_external_disclaimer": "Não feche esta página até enviar os fundos; caso contrário, o depósito não será concluído.",
   "lightning_memo_not_accepted": "O destinatário não aceita um memo",
   "lightning_memo_too_long": "O destinatário aceita memos com até ${limit} caracteres",
   "lightning_mode": "Modo relâmpago",
