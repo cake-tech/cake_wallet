@@ -5,10 +5,11 @@ import "package:cw_core/evm_network.dart";
 import 'package:flutter/material.dart';
 
 class SwapModalHeader extends StatelessWidget {
-  const SwapModalHeader({super.key, required this.from, required this.to});
+  const SwapModalHeader({super.key, required this.from, required this.to, this.title});
 
   final CryptoCurrency from;
   final CryptoCurrency to;
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +48,7 @@ class SwapModalHeader extends StatelessWidget {
           ),
         ),
         Text(
-          S.of(context).swap,
+          title ?? S.of(context).swap,
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
         )
       ],

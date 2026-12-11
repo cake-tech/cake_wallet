@@ -452,7 +452,8 @@ jobs:
             fi
           else
             title=$(printf '%s' "$PR_TITLE" | tr '\n\r' ' ' | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
-            text=$(printf ':x: Build failed for PR <%s|#%s>: %s' "$PR_URL" "$PR_NUMBER" "$title")
+            branch=$(printf '%s' "$BRANCH_NAME" | tr '\n\r' ' ' | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
+            text=$(printf ':x: Build failed for PR <%s|#%s> (`%s`): %s' "$PR_URL" "$PR_NUMBER" "$branch" "$title")
           fi
 
           response=$(curl -sS -X POST https://slack.com/api/chat.postMessage \

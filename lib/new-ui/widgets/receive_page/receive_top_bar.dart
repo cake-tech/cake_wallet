@@ -105,66 +105,70 @@ class ModalTopBar extends StatelessWidget {
           ),
       ],
     );
-    return Padding(
-      padding: padding ?? EdgeInsets.all(18),
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Positioned(
-            top: hasBottomText ? -4 : 6,
-            left: titleLeadingWidget == null ? null : buttonSize + 8,
-            right: titleLeadingWidget == null ? null : buttonSize + 8,
-            child: Row(
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: Padding(
+        padding: padding ?? EdgeInsets.all(18),
+        child: Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            Positioned(
+              top: hasBottomText ? -4 : 6,
+              left: titleLeadingWidget == null ? null : buttonSize + 8,
+              right: titleLeadingWidget == null ? null : buttonSize + 8,
+              child: Row(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 4,
+                children: [
+                  if (titleLeadingWidget == null) titleContent else Expanded(child: titleContent),
+                  if (subtitle != null && subtitle!.isNotEmpty)
+                    Text(subtitle!,
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineMedium
+                            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
+                ],
+              ),
+            ),
+            Row(
               mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 4,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                if (titleLeadingWidget == null) titleContent else Expanded(child: titleContent),
-                if (subtitle != null && subtitle!.isNotEmpty)
-                  Text(subtitle!,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
-                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
+                if (leadingIcon != null || leadingWidget != null)
+                  leadingIcon != null
+                      ? ModernButton(
+                          key: ValueKey(leadingIcon.hashCode),
+                          size: buttonSize,
+                          onPressed: onLeadingPressed,
+                          icon: leadingIcon!,
+                          semanticLabel: leadingSemanticLabel,
+                          testId: "${baseTestId}_leading_key",
+                          iconColor: Theme.of(context).colorScheme.onSurfaceVariant)
+                      : leadingWidget!
+                else
+                  Container(width: buttonSize),
+                if (trailingIcon != null || trailingWidget != null)
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: trailingIcon != null
+                        ? ModernButton(
+                            key: ValueKey(trailingIcon.hashCode),
+                            size: buttonSize,
+                            onPressed: onTrailingPressed,
+                            icon: trailingIcon!,
+                            semanticLabel: trailingSemanticLabel,
+                            testId: "${baseTestId}_trailing_key",
+                          )
+                        : trailingWidget!,
+                  )
+                else
+                  Container(width: buttonSize),
               ],
             ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (leadingIcon != null || leadingWidget != null)
-                leadingIcon != null
-                    ? ModernButton(
-                        key: ValueKey(leadingIcon.hashCode),
-                        size: buttonSize,
-                        onPressed: onLeadingPressed,
-                        icon: leadingIcon!,
-                        semanticLabel: leadingSemanticLabel,
-                        testId: "${baseTestId}_leading_key",
-                        iconColor: Theme.of(context).colorScheme.onSurfaceVariant)
-                    : leadingWidget!
-              else
-                Container(width: buttonSize),
-              if (trailingIcon != null || trailingWidget != null)
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: trailingIcon != null
-                      ? ModernButton(
-                          key: ValueKey(trailingIcon.hashCode),
-                          size: buttonSize,
-                          onPressed: onTrailingPressed,
-                          icon: trailingIcon!,
-                          semanticLabel: trailingSemanticLabel,
-                          testId: "${baseTestId}_trailing_key",
-                        )
-                      : trailingWidget!,
-                )
-              else
-                Container(width: buttonSize),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
