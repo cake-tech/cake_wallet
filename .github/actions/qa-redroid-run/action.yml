@@ -123,7 +123,7 @@ runs:
             for (const r of failed) {
               const attempts = Array.isArray(r.attempts) ? r.attempts : [];
               const errs = attempts.map((a) => a && a.error).filter(Boolean);
-              if (errs.length === 0 && r.error) errs.push(r.error);
+              if (r.error) errs.push(r.error);
               if (errs.length === 0) process.exit(1);
               // Every failed attempt must be pure Redroid infra — if any earlier attempt
               // recorded a real assertion, Tier-2 log error, or app crash, do NOT retry.
@@ -145,6 +145,7 @@ runs:
           ' "$1"
         }
 
+        BASE_PORT=5555
         SERIAL=""
         CW_PACKAGE=""
         BUILD_VERSION=""
@@ -156,16 +157,12 @@ runs:
             if [ -n "$SERIAL" ]; then
               adb disconnect "$SERIAL" </dev/null >/dev/null 2>&1 || true
             fi
-            PORT="${SERIAL##*:}"
-            if [[ ! "$PORT" =~ ^[0-9]+$ ]]; then
-              PORT="5555"
-            fi
-            "${DOCKER[@]}" rm -f "redroid-qa-${PORT}" >/dev/null 2>&1 || true
+            "${DOCKER[@]}" rm -f "redroid-qa-${BASE_PORT}" >/dev/null 2>&1 || true
             rm -rf cake-qa/.e2e cake-qa/artifacts/shadow
           fi
 
           boot_ok=1
-          SERIAL=$(/usr/local/bin/start-redroid.sh 1) || boot_ok=0
+          SERIAL=$(/usr/local/bin/start-redroid.sh 1 "$BASE_PORT") || boot_ok=0
           if [ "$boot_ok" -eq 1 ] && [ -z "$SERIAL" ]; then boot_ok=0; fi
           if [ "$boot_ok" -eq 1 ]; then
             while IFS= read -r pkg; do
