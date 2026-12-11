@@ -32,11 +32,11 @@ class NFTTrait {
   final String type;
   final String value;
 
-  // Creator-written: skip non-trait entries; a value can be a string, number or bool.
-  static List<NFTTrait> listFromJson(List<dynamic>? attributes, {required String typeKey}) {
+  static List<NFTTrait> listFromJson(Object? attributes, {required String typeKey}) {
     final traits = <NFTTrait>[];
 
-    for (final json in (attributes ?? const <dynamic>[]).whereType<Map<String, dynamic>>()) {
+    for (final json
+        in (attributes is List ? attributes : const []).whereType<Map<String, dynamic>>()) {
       final type = sanitizeNFTText(json[typeKey]?.toString());
       final value = sanitizeNFTText(json["value"]?.toString());
 
