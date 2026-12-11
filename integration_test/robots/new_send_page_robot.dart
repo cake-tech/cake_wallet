@@ -6,6 +6,7 @@ import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/fiat_amount_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
+import "package:cake_wallet/src/screens/contact/contact_list_page.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
@@ -94,11 +95,14 @@ class NewSendPageRobot extends BaseRobot {
   Future<void> pickContactFromAddressBook(String contactName) async {
     await tapByKey("send_page_address_book_button_key");
 
-    final tabs = find.byType(Tab);
+    final contactsTab = find.descendant(
+      of: find.byType(ContactListPage),
+      matching: find.byKey(const ValueKey("pill_segmented_control_1_key")),
+    );
 
-    await pumpUntilFound(tabs);
+    await pumpUntilFound(contactsTab);
 
-    await tester.tap(tabs.at(1));
+    await tester.tap(contactsTab);
 
     await settle();
 
