@@ -17,6 +17,7 @@ class SelectNetworkPage extends StatelessWidget {
     required this.assetName,
     required this.assetIconPath,
     required this.variants,
+    required this.onSelected,
     this.currentNetwork,
     super.key,
   });
@@ -25,6 +26,7 @@ class SelectNetworkPage extends StatelessWidget {
   final String assetName;
   final String? assetIconPath;
   final List<CryptoCurrency> variants;
+  final void Function(CryptoCurrency) onSelected;
   final WalletType? currentNetwork;
 
   @override
@@ -48,7 +50,7 @@ class SelectNetworkPage extends StatelessWidget {
                 variant: network.variant,
                 walletType: network.walletType,
                 isCurrent: isCurrent(network),
-                onTap: () => Navigator.of(context).pop(network.variant),
+                onTap: () => onSelected(network.variant),
               ),
           ],
         );

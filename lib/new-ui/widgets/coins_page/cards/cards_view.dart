@@ -1,23 +1,21 @@
-import 'dart:math';
-import 'package:cake_wallet/core/utilities.dart';
+import "dart:math";
+
+import "package:cake_wallet/core/utilities.dart";
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
+import "package:cake_wallet/utils/responsive_layout_util.dart";
+import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
+import "package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart";
 import "package:cw_core/amount/money.dart";
-import 'package:cw_core/balance_card_layout.dart';
-
-import 'package:cake_wallet/entities/balance_display_mode.dart';
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/utils/responsive_layout_util.dart';
-import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
-import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
-import 'package:cw_core/card_design.dart';
-import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/wallet_type.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_mobx/flutter_mobx.dart';
-import 'package:mobx/mobx.dart';
-
-import 'balance_card.dart';
+import "package:cw_core/balance_card_layout.dart";
+import "package:cw_core/card_design.dart";
+import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/wallet_type.dart";
+import "package:flutter/material.dart";
+import "package:flutter/services.dart";
+import "package:flutter_mobx/flutter_mobx.dart";
+import "package:mobx/mobx.dart";
 
 class CardsView extends StatefulWidget {
   const CardsView({
@@ -74,6 +72,11 @@ class _CardsViewState extends State<CardsView> {
       widget.lightningMode ||
           (widget.dashboardViewModel.wallet.type == WalletType.bitcoin &&
               !widget.dashboardViewModel.isMultiAccountsEnabled);
+
+  bool get _hideFiatBalance =>
+      !widget.dashboardViewModel.hasBalance &&
+      !widget.dashboardViewModel.balanceViewModel.showCombinedBalance &&
+      widget.dashboardViewModel.balanceViewModel.displayMode != BalanceDisplayMode.hiddenBalance;
 
   Widget _buildCard(int visualIndex, int realIndex, int numCards, double parentWidth,
       Map<int, int> order, bool compactMode, double overlapAmount) {
@@ -154,15 +157,13 @@ class _CardsViewState extends State<CardsView> {
               if (widget.dashboardViewModel.mwebEnabled && widget.dashboardViewModel.hasMweb) {
                 walletBalance = walletBalanceRecord?.combinedAvailableBalance ??
                     Money.zero(widget.dashboardViewModel.wallet.currency);
-                walletFiatBalance = walletBalanceRecord?.combinedFiatAvailableBalance ??
-                    Money.zero(widget.dashboardViewModel.settingsStore.fiatCurrency);
+                walletFiatBalance = walletBalanceRecord?.combinedFiatAvailableBalance;
               } else if (widget.dashboardViewModel.balanceViewModel.showCombinedBalance) {
                 walletFiatBalance = widget.dashboardViewModel.balanceViewModel.combinedFiatBalance;
               } else {
                 walletBalance = walletBalanceRecord?.raw.available ??
                     Money.zero(widget.dashboardViewModel.wallet.currency);
-                walletFiatBalance = walletBalanceRecord?.fiatAvailableBalanceRaw ??
-                    Money.zero(widget.dashboardViewModel.settingsStore.fiatCurrency);
+                walletFiatBalance = walletBalanceRecord?.fiatAvailableBalanceRaw;
               }
 
               // the card designs is empty if widget gets built before it loads.
@@ -196,7 +197,7 @@ class _CardsViewState extends State<CardsView> {
                 fiatCurrency: walletBalanceRecord?.fiatCurrency ??
                     widget.dashboardViewModel.settingsStore.fiatCurrency,
                 fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
-                fiatBalance: walletFiatBalance,
+                fiatBalance: _hideFiatBalance ? null : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,
                 onCustomizeTapped: _selectedIndex == visualIndex ? widget.onCustomizeTapped : null,
                 design: cardDesign,
@@ -252,9 +253,9 @@ class _CardsViewState extends State<CardsView> {
       final bool compactMode = numCards >= compactModeTreshold;
       final double overlapAmount = compactMode ? 5.0 : 46.0;
       for (int i = min(numCards - 1, maxCards); i >= 0; i--) {
-        int visualIndex = (_selectedIndex - i + numCards) % numCards;
+        final visualIndex = (_selectedIndex - i + numCards) % numCards;
 
-        int realIndex = order[visualIndex]!;
+        final realIndex = order[visualIndex]!;
 
         children.add(_buildCard(
             visualIndex, realIndex, numCards, parentWidth, order, compactMode, overlapAmount));
