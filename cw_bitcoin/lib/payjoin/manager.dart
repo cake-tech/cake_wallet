@@ -56,6 +56,8 @@ class PayjoinManager {
   /// waiting for a proposal, keyed by endpoint.
   final Map<String, ({String address, DateTime since})> _waitingReceivers = {};
   final Set<String> _creatingReceiverAddresses = {};
+  final Set<String> _resumingReceivers = {};
+  final Set<String> _resumingSenders = {};
 
   /// Half of a receiver session's 24-hour lifetime, so a request Receive
   /// shows again still has about 12 hours or more left.
@@ -702,6 +704,9 @@ class PayjoinManager {
     required String address,
     bool isTestnet = false,
   }) async {
+    if (_runningReceivers.containsKey(pjEndpoint) || !_resumingReceivers.add(pjEndpoint)) {
+      return;
+    }
     try {
       await _eventStore.ensureOpen();
 
@@ -716,10 +721,12 @@ class PayjoinManager {
         PayjoinReceiverPersister(_eventStore, pjEndpoint),
         address,
       );
-      await _driveReceiverToCompletion(worker, pjEndpoint);
+      unawaited(_driveReceiverToCompletion(worker, pjEndpoint));
     } catch (e) {
       _waitingReceivers.remove(pjEndpoint);
       writePayjoinLog("[ERROR] Receiver($pjEndpoint) $e");
+    } finally {
+      _resumingReceivers.remove(pjEndpoint);
     }
   }
 
@@ -756,25 +763,28 @@ class PayjoinManager {
   /// Idempotent: skips when a worker is already running for [endpoint], or
   /// when there are no events to replay.
   Future<void> _maybeResumeReceiverWorker(String endpoint, String? address) async {
-    if (_runningReceivers.containsKey(endpoint)) {
+    if (_runningReceivers.containsKey(endpoint) || !_resumingReceivers.add(endpoint)) {
       return;
     }
+    try {
+      final session = await _payjoinStorage.getReceiverSession(endpoint);
+      if (session == null) {
+        return;
+      }
 
-    final session = await _payjoinStorage.getReceiverSession(endpoint);
-    if (session == null) {
-      return;
+      await _eventStore.ensureOpen();
+      final persister = PayjoinReceiverPersister(_eventStore, endpoint);
+      if (persister.load().isEmpty) {
+        return;
+      }
+
+      final worker = _startReceiverWorker(endpoint, persister, address);
+      writePayjoinLog("Receiver($endpoint) resuming worker from event log");
+
+      unawaited(_driveReceiverToCompletion(worker, endpoint));
+    } finally {
+      _resumingReceivers.remove(endpoint);
     }
-
-    await _eventStore.ensureOpen();
-    final persister = PayjoinReceiverPersister(_eventStore, endpoint);
-    if (persister.load().isEmpty) {
-      return;
-    }
-
-    final worker = _startReceiverWorker(endpoint, persister, address);
-    writePayjoinLog("Receiver($endpoint) resuming worker from event log");
-
-    unawaited(_driveReceiverToCompletion(worker, endpoint));
   }
 
   /// Builds a receiver worker that continues [endpoint]'s session from its
@@ -802,14 +812,14 @@ class PayjoinManager {
       getMaxFeeRateSatPerVb: _receiverMaxFeeRateSatPerVb,
       directory: endpoint,
       persister: persister,
-      onProposalReceived: () {
+      onProposalReceived: () async {
         _waitingReceivers.remove(endpoint);
-        unawaited(_payjoinStorage.markReceiverSessionInProgress(endpoint));
+        await _payjoinStorage.markReceiverSessionInProgress(endpoint);
         // Sender's original PSBT is now in the event log.  Extract the
         // receiver's output amount so the dashboard displays a real value
         // instead of 0 during the processing window, and store the sender's
         // original PSBT so fallback broadcast is offered like the sender.
-        unawaited(_tryProcessOriginalPayloadFromEvents(endpoint));
+        await _tryProcessOriginalPayloadFromEvents(endpoint);
       },
     );
     _runningReceivers[endpoint] = worker;
@@ -950,35 +960,39 @@ class PayjoinManager {
   /// Idempotent: skips when a worker is already running for [endpoint], or
   /// when the session has no original PSBT / no events to replay.
   Future<void> _maybeResumeSenderWorker(String endpoint) async {
-    if (_runningSenders.containsKey(endpoint)) {
+    if (_runningSenders.containsKey(endpoint) || !_resumingSenders.add(endpoint)) {
       return;
     }
 
-    final session = await _payjoinStorage.getSenderSession(endpoint);
-    if (session == null) {
-      return;
-    }
-    final originalPsbt = session.originalPsbt;
-    if (originalPsbt == null || originalPsbt.isEmpty) {
-      return;
-    }
+    try {
+        final session = await _payjoinStorage.getSenderSession(endpoint);
+        if (session == null) {
+          return;
+        }
+        final originalPsbt = session.originalPsbt;
+        if (originalPsbt == null || originalPsbt.isEmpty) {
+          return;
+        }
 
-    await _eventStore.ensureOpen();
-    final persister = PayjoinSenderPersister(_eventStore, endpoint);
-    if (persister.load().isEmpty) {
-      return;
+        await _eventStore.ensureOpen();
+        final persister = PayjoinSenderPersister(_eventStore, endpoint);
+        if (persister.load().isEmpty) {
+          return;
+        }
+
+      final worker = PayjoinSenderWorker(
+        mailroomManager: _mailroomManager,
+        persister: persister,
+        directory: endpoint,
+      );
+      _runningSenders[endpoint] = worker;
+      writePayjoinLog("Sender($endpoint) resuming worker from event log");
+
+      // Drive in the background; replay path ignores the original PSBT.
+      unawaited(_driveSenderToCompletion(worker, endpoint));
+    } finally {
+      _resumingSenders.remove(endpoint);
     }
-
-    final worker = PayjoinSenderWorker(
-      mailroomManager: _mailroomManager,
-      persister: persister,
-      directory: endpoint,
-    );
-    _runningSenders[endpoint] = worker;
-    writePayjoinLog("Sender($endpoint) resuming worker from event log");
-
-    // Drive in the background; replay path ignores the original PSBT.
-    unawaited(_driveSenderToCompletion(worker, endpoint));
   }
 
   Future<void> _driveSenderToCompletion(
@@ -988,6 +1002,11 @@ class PayjoinManager {
     try {
       final proposalPsbt = await worker.resume();
       writePayjoinLog("Sender($endpoint) proposedPSBT len=${proposalPsbt.length}");
+
+      if (!identical(_runningSenders[endpoint], worker)) {
+        writePayjoinLog("Sender($endpoint) worker no longer active; not broadcasting");
+        return;
+      }
 
       final utxos = _wallet.getUtxoWithPrivateKeys();
       writePayjoinLog(
@@ -1273,12 +1292,14 @@ class PayjoinManager {
     }
     _runningReceivers.clear();
     _waitingReceivers.clear();
+    _resumingReceivers.clear();
   }
 
   void cancelSender(String pjUri) {
     final worker = _runningSenders.remove(pjUri);
     worker?.cancel();
     worker?.dispose();
+    _resumingSenders.remove(pjUri);
     // Explicit user action — mark directly instead of relying on the
     // worker's cancellation exception (which can't distinguish a user
     // cancel from an administrative shutdown, and never fires when no
@@ -1561,6 +1582,7 @@ class PayjoinManager {
       worker.dispose();
     }
     _runningSenders.clear();
+    _resumingSenders.clear();
     _logSubscription?.cancel();
     _logStreamController.close();
   }
