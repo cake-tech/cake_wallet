@@ -450,7 +450,7 @@ final class AskCakeBench {
 @available(iOS 18.0, *)
 final class AskCakeRouterModel {
     static let shared = AskCakeRouterModel()
-    static let packageName = "smollm2-135m-p8"
+    static let packageName = "smollm2-360m-int4b32"
 
     #if canImport(CoreML)
     private var model: MLModel?

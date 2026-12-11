@@ -19,7 +19,7 @@ class AskCakeRouterFile {
 
 /// Where the trained router model lives on this device, and how it gets there.
 ///
-/// The model (about 129 MB) is too large to ship inside the app, so it is
+/// The model (about 195 MB) is too large to ship inside the app, so it is
 /// fetched once, after the user agrees, from [baseUrl] and kept in Application
 /// Support. Every file is checked against a hash compiled into the app before
 /// it is used: the model decides which screen a request opens, so a tampered
@@ -40,17 +40,17 @@ class AskCakeRouterStore {
   static const _onionBaseUrl = String.fromEnvironment('ASK_CAKE_ROUTER_ONION_URL',
       defaultValue: 'http://6vlnam7ypu5acwgffryjgclxrdf7jbmuyawbhu6hyidjnzzasgdlk7yd.onion/ask-cake/router/');
 
-  static const packageName = 'smollm2-135m-p8';
+  static const packageName = 'smollm2-360m-int4b32';
 
   /// Changes whenever the model does, so an app update fetches the new one.
-  static const version = 'r9c';
+  static const version = 'r10';
 
   static const files = [
-    AskCakeRouterFile('Manifest.json', 'e022281fb6c212ff8b27d7b71736408f405081022232c830f2b390a3fccd66e1', 617),
+    AskCakeRouterFile('Manifest.json', 'd8180377b7d8fdcb47901f24ba2bf43701940601c6618bfcab101522c6aabb8c', 617),
     AskCakeRouterFile('Data/com.apple.CoreML/model.mlmodel',
-        '6eb6442abf229b1aecda72f9ccb41474a8324c5662b400da337a4808fc8b67b3', 571841),
+        '7e3aacdcb14c4757405171fa1fb21f68e8b59ebe928b9024c5e91605e041cbe2', 973193),
     AskCakeRouterFile('Data/com.apple.CoreML/weights/weight.bin',
-        '0449a2b56414c82bb92df8607ff46c826880e4b9d16e5f6b85906e4a2eb3e52d', 134855680),
+        '1e4cb8ffb03d1f2acceccfff89d1dfe8681e391f90ce7612c61c95d5f7437f57', 203753472),
   ];
 
   final String baseUrl;
