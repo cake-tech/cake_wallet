@@ -50,13 +50,12 @@ class _NFTListingPageState extends State<NFTListingPage> {
   }
 
   @override
-  Widget build(BuildContext context) => SliverToBoxAdapter(
-        child: Observer(
-          builder: (context) => Column(
-            children: [
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.only(left: 18, right: 18, bottom: 16),
+  Widget build(BuildContext context) => Observer(
+        builder: (context) => SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                 child: PrimaryButton(
                   text: S.current.import,
                   color: Theme.of(context).colorScheme.surfaceContainer,
@@ -68,19 +67,21 @@ class _NFTListingPageState extends State<NFTListingPage> {
                   ),
                 ),
               ),
-              if (widget.nftViewModel.isLoading)
-                Center(
+            ),
+            if (widget.nftViewModel.isLoading)
+              SliverToBoxAdapter(
+                child: Center(
                   child: CircularProgressIndicator(
                     backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                     valueColor: AlwaysStoppedAnimation<Color>(
                       Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                )
-              else
-                _buildNFTSections(context)
-            ],
-          ),
+                ),
+              )
+            else
+              _buildNFTSections(context)
+          ],
         ),
       );
 
@@ -95,76 +96,82 @@ class _NFTListingPageState extends State<NFTListingPage> {
     }
 
     if (visible.isEmpty && hidden.isEmpty) {
-      return Center(
-        child: Text(
-          S.current.noNFTYet,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+      return SliverToBoxAdapter(
+        child: Center(
+          child: Text(
+            S.current.noNFTYet,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+          ),
         ),
       );
     }
 
-    return Padding(
+    const gap = SliverToBoxAdapter(child: SizedBox(height: 25));
+
+    return SliverPadding(
       padding: const EdgeInsets.only(left: 18, right: 18, bottom: 64),
-      child: Column(
-        spacing: 25,
-        children: [
+      sliver: SliverMainAxisGroup(
+        slivers: [
           if (visible.isNotEmpty) _buildGrid(visible, isHidden: false),
+          if (visible.isNotEmpty && hidden.isNotEmpty) gap,
           if (hidden.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
-                NewPrimaryButton(
-                  onPressed: () => setState(() => _showHiddenNFTs = !_showHiddenNFTs),
-                  text: _showHiddenNFTs
-                      ? S.current.nft_hide_items_below
-                      : S.current.nft_show_hidden_items,
-                  color: _showHiddenNFTs ? colorScheme.primary : colorScheme.surfaceContainer,
-                  textColor: _showHiddenNFTs ? colorScheme.onPrimary : colorScheme.primary,
-                  image: _showHiddenNFTs
-                      ? null
-                      : CakeImageWidget(
-                          imageUrl: "assets/new-ui/warning.svg",
-                          width: 16,
-                          height: 16,
-                          color: colorScheme.primary,
-                        ),
-                ),
-                if (_showHiddenNFTs) ...[
-                  Text(
-                    S.current.nft_hidden_note,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [
+                  NewPrimaryButton(
+                    onPressed: () => setState(() => _showHiddenNFTs = !_showHiddenNFTs),
+                    text: _showHiddenNFTs
+                        ? S.current.nft_hide_items_below
+                        : S.current.nft_show_hidden_items,
+                    color: _showHiddenNFTs ? colorScheme.primary : colorScheme.surfaceContainer,
+                    textColor: _showHiddenNFTs ? colorScheme.onPrimary : colorScheme.primary,
+                    image: _showHiddenNFTs
+                        ? null
+                        : CakeImageWidget(
+                            imageUrl: "assets/new-ui/warning.svg",
+                            width: 16,
+                            height: 16,
+                            color: colorScheme.primary,
+                          ),
                   ),
-                  Text(
-                    S.current.nft_proceed_with_caution,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: context.customColors.warningOutlineColor,
+                  if (_showHiddenNFTs) ...[
+                    Text(
+                      S.current.nft_hidden_note,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                    Text(
+                      S.current.nft_proceed_with_caution,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: context.customColors.warningOutlineColor,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          if (hidden.isNotEmpty && _showHiddenNFTs) _buildGrid(hidden, isHidden: true),
+          if (hidden.isNotEmpty && _showHiddenNFTs) ...[
+            gap,
+            _buildGrid(hidden, isHidden: true),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildGrid(List<NFTAsset> nfts, {required bool isHidden}) => GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
+  Widget _buildGrid(List<NFTAsset> nfts, {required bool isHidden}) => SliverGrid.count(
         crossAxisCount: 2,
         mainAxisSpacing: 20,
         crossAxisSpacing: 20,
