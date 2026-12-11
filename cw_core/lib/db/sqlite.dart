@@ -305,7 +305,7 @@ ON WalletInfo (id);
       await db.execute('''
 CREATE TABLE BalanceCardStyleSettings (
   walletInfoId INTEGER,
-  accountIndex INTEGER DEFAULT -1,
+  accountIndex INTEGER DEFAULT 0,
   gradientIndex INTEGER DEFAULT -1,
   useSpecialDesign BOOLEAN DEFAULT FALSE,
   backgroundImagePath TEXT DEFAULT "",

@@ -399,10 +399,10 @@ abstract class DashboardViewModelBase with Store {
   bool get _hasAccountCards => wallet is AccountWallet;
 
   List<int> get cardAccountIndices {
-    if (!_hasAccountCards) {
-      return const [-1];
-    }
     final wallet = this.wallet;
+    if (!_hasAccountCards) {
+      return [wallet.currentAccountIndex];
+    }
     final accounts = wallet is AccountWallet ? wallet.walletAccounts : const <WalletAccount>[];
     return [
       if (accounts.isEmpty) 0 else ...accounts.map((account) => account.index),
@@ -414,15 +414,6 @@ abstract class DashboardViewModelBase with Store {
   Future<void> loadCardDesigns() async {
     final accountIndices = cardAccountIndices;
     final settings = await BalanceCardStyleSettings.getAll(wallet.walletInfo.internalId);
-    if (!_hasLightningCard && accountIndices.contains(0) &&
-        !settings.any((setting) => setting.accountIndex == 0)) {
-      final primarySettings = settings.where((setting) => setting.accountIndex == -1)
-          .firstOrNull?.copyWith(accountIndex: 0);
-      if (primarySettings != null) {
-        await primarySettings.insert();
-        settings.add(primarySettings);
-      }
-    }
     final layout = BalanceCardLayout.resolve(
       accountIndices: accountIndices.where((index) => index != -2).toList(),
       settings: settings,
@@ -454,7 +445,7 @@ abstract class DashboardViewModelBase with Store {
 
   int get currentCardAccountIndex {
     if (!_hasAccountCards) {
-      return -1;
+      return wallet.currentAccountIndex;
     }
     if (_hasLightningCard && lightningMode) {
       return -2;

@@ -97,9 +97,11 @@ abstract class EVMChainWalletBase
     int? initialChainId,
     int? initialAccountIndex,
     List<EVMChainAccount>? initialAccounts,
+    Set<int>? discoveredChainIds,
   })  : syncStatus = const NotConnectedSyncStatus(),
         selectedAccountIndex = initialAccountIndex ?? 0,
         _historyAccountIndex = initialAccountIndex ?? 0,
+        _discoveredChainIds = {...?discoveredChainIds},
         accounts = ObservableMap<int, EVMChainAccount>.of({
           for (final account in initialAccounts ?? const <EVMChainAccount>[]) account.index: account,
         }),
@@ -152,6 +154,8 @@ abstract class EVMChainWalletBase
   Node? _node;
 
   int _syncGeneration = 0;
+
+  final Set<int> _discoveredChainIds;
 
   bool _isStale(int generation) => generation != _syncGeneration;
 
@@ -921,27 +925,32 @@ abstract class EVMChainWalletBase
   @action
   @override
   Future<void> startSync() async {
+    final generation = _syncGeneration;
     try {
       syncStatus = AttemptingSyncStatus();
 
-      // Verify node health before attempting to sync
       final isHealthy = await checkNodeHealth();
+      if (_isStale(generation)) return;
       if (!isHealthy) {
         syncStatus = FailedSyncStatus();
         return;
       }
+
       await _updateBalance();
+      if (_isStale(generation)) return;
+
       await _discoverAccountsOnce();
+      if (_isStale(generation)) return;
 
       await Future.wait([
         _updateTransactions(),
-        _getEstimatedFees(
-          hasPriorityFee ? EVMChainTransactionPriority.medium : null,
-        ), // We're using medium priority for default estimation
+        _getEstimatedFees(hasPriorityFee ? EVMChainTransactionPriority.medium : null),
       ]);
+      if (_isStale(generation)) return;
 
       syncStatus = SyncedSyncStatus();
     } catch (e) {
+      if (_isStale(generation)) return;
       syncStatus = FailedSyncStatus();
     }
   }
@@ -1399,6 +1408,7 @@ abstract class EVMChainWalletBase
         'passphrase': passphrase,
         'selected_chain_id': selectedChainId,
         'accounts': [for (final account in accounts.values) account.toJson()],
+        "discovered_chain_ids": [..._discoveredChainIds],
       });
 
   Future<void> _updateBalance() async {
@@ -1408,10 +1418,7 @@ abstract class EVMChainWalletBase
 
     await _removeTokensFromOtherChains();
 
-    final tokens = [
-      for (final token in _erc20Tokens)
-        if (token.enabled && token.decimal <= _maxTokenDecimals) token,
-    ];
+    final tokens = _enabledTokens;
     final enabledTokenAddresses = {for (final token in tokens) token.contractAddress.toLowerCase()};
 
     final fetched = await _fetchAllAccountBalances(tokens);
@@ -1442,8 +1449,15 @@ abstract class EVMChainWalletBase
     await save();
   }
 
-  Future<Map<EVMBalanceKey, BigInt>> _fetchAllAccountBalances(List<Erc20Token> tokens) async {
-    final owners = [
+  List<Erc20Token> get _enabledTokens => [
+    for (final token in _erc20Tokens)
+      if (token.enabled && token.decimal <= _maxTokenDecimals) token,
+  ];
+
+  Future<Map<EVMBalanceKey, BigInt>> _fetchAllAccountBalances(
+      List<Erc20Token> tokens,
+      {List<String>? owners,}) async {
+    final addresses = owners ?? [
       for (final account in accounts.values)
         if (account.address.isNotEmpty) account.address,
     ];
@@ -1452,7 +1466,7 @@ abstract class EVMChainWalletBase
     if (web3Client != null && await _isMulticallAvailable(web3Client)) {
       try {
         return await EVMMulticallBalances(web3Client).fetch(
-          owners: owners,
+          owners: addresses,
           tokenContracts: [for (final token in tokens) token.contractAddress],
         );
       } catch (e) {
@@ -1460,7 +1474,7 @@ abstract class EVMChainWalletBase
       }
     }
 
-    return _fetchBalancesOneByOne(owners, tokens);
+    return _fetchBalancesOneByOne(addresses, tokens);
   }
 
   Future<bool> _isMulticallAvailable(Web3Client web3Client) async {
@@ -1716,12 +1730,6 @@ abstract class EVMChainWalletBase
       walletAddresses.address = account.address;
     });
 
-    _isTransactionUpdating = false;
-    _balanceSnapshotAtLastHistoryFetch = null;
-    _lastHistoryFetchTime = null;
-    _remainingHistoryFetchesAfterBalanceChange = 0;
-    _failedHistoryFetchesInARow = 0;
-
     await walletInfo.setSelectedAccount(accountIndex);
     await save();
 
@@ -1736,21 +1744,32 @@ abstract class EVMChainWalletBase
 
   Future<void> _discoverAccountsOnce() async {
     if (!supportsAccounts) return;
-    if ((walletInfo.accountDiscoveryLimit ?? 0) >= _accountDiscoveryGapLimit) return;
+
+    final chainId = selectedChainId;
+    if (_discoveredChainIds.contains(chainId)) return;
 
     try {
-      await discoverAccounts(gapLimit: _accountDiscoveryGapLimit);
-      await walletInfo.setAccountDiscoveryLimit(_accountDiscoveryGapLimit);
+      final discovered = await discoverAccounts(gapLimit: _accountDiscoveryGapLimit);
+      if (discovered == null || chainId != selectedChainId) return;
+
+      _discoveredChainIds.add(chainId);
+      await save();
     } catch (e) {
       printV('EVM account discovery failed: $e');
     }
   }
 
-  Future<List<EVMChainAccount>> discoverAccounts({int gapLimit = _accountDiscoveryGapLimit}) async {
+  Future<List<EVMChainAccount>?> discoverAccounts({
+    int gapLimit = _accountDiscoveryGapLimit,
+  }) async {
     if (!supportsAccounts) return const [];
 
     final web3Client = _client.getWeb3Client();
-    if (web3Client == null) return const [];
+    if (web3Client == null) return null;
+
+    final generation = _syncGeneration;
+    final chainId = selectedChainId;
+    final tokens = _enabledTokens;
 
     final startIndex = await _nextAccountIndex();
     final candidates = <EVMChainAccount>[];
@@ -1759,19 +1778,25 @@ abstract class EVMChainWalletBase
 
     for (var index = startIndex; emptyInARow < gapLimit; index++) {
       final key = await _deriveAccountKey(index);
+      final owner = key.address.hexEip55;
+
       final nonce = await web3Client.getTransactionCount(key.address);
-      final nativeBalance = (await _client.getBalance(key.address)).getInWei;
+      final fetched = await _fetchAllAccountBalances(tokens, owners: [owner]);
+      if (_isStale(generation)) return null;
+
+      final nativeBalance = fetched[(owner.toLowerCase(), null)] ?? BigInt.zero;
+      final hasTokens = fetched.entries.any((entry) => entry.key.$2 != null && entry.value > BigInt.zero);
 
       final account = EVMChainAccount(
         index: index,
-        address: key.address.hexEip55,
+        address: owner,
         credentials: key,
-        nativeBalanceByChainId: {selectedChainId: nativeBalance},
+        nativeBalanceByChainId: {chainId: nativeBalance},
       );
       account.balance[currency] = EVMChainERC20Balance(Money(nativeBalance, currency));
       candidates.add(account);
 
-      if (nonce > 0 || nativeBalance > BigInt.zero) {
+      if (nonce > 0 || nativeBalance > BigInt.zero || hasTokens) {
         lastUsedIndex = index;
         emptyInARow = 0;
       } else {
@@ -1921,6 +1946,9 @@ abstract class EVMChainWalletBase
     }
 
     final savedChainId = data?['selected_chain_id'] as int?;
+    final discoveredChainIds = {
+      for (final id in (data?['discovered_chain_ids'] as List?) ?? const []) id as int,
+    };
     final cachedAccounts = {
       for (final account in [
         for (final json in (data?['accounts'] as List?) ?? const [])
@@ -1978,6 +2006,7 @@ abstract class EVMChainWalletBase
       initialChainId: initialChainIdForWallet,
       initialAccountIndex: savedAccountIndex,
       initialAccounts: savedAccounts,
+      discoveredChainIds: discoveredChainIds,
     );
   }
 

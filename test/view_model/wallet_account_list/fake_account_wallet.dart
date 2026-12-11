@@ -82,6 +82,10 @@ class FakeAccountWallet extends Mock
   @override
   List<TransactionInfo> get currentAccountTransactions => [];
 
+  @override
+  Map<CryptoCurrency, Balance> balancesFor(WalletAccount<Balance> account) =>
+      {currency: account.balance};
+
   FakeWalletAccount account(int index) => _accounts.firstWhere((item) => item.index == index);
 
   @override
