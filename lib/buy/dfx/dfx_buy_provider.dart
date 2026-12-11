@@ -401,6 +401,8 @@ class DFXBuyProvider extends BuyProvider {
       return value.toDouble();
     } else if (value is double) {
       return value;
+    } else if (value is String) {
+      return double.tryParse(value);
     }
     return null;
   }
