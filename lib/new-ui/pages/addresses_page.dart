@@ -138,76 +138,84 @@ class _NewAddressesPageState extends State<NewAddressesPage> {
           Expanded(
             child: Stack(
               children: [
-                CustomScrollView(
-                  controller: ModalScrollController.of(context),
-                  slivers: [
-                    if (!widget.showHidden)
-                      SliverToBoxAdapter(
-                        child: Column(
-                          spacing: 16,
-                          children: [
-                            if (widget.dashboardViewModel.isMultiAccountsEnabled)
-                              Observer(
-                                  builder: (_) => AccountPreviewHeader(
-                                        dashboardViewModel: widget.dashboardViewModel,
-                                        design: design,
-                                      )),
-                            Text(
-                              S.of(context).long_press_edit_address,
-                              style: TextStyle(
-                                  fontSize: 10,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant),
-                            ),
-                            if(!widget.popOnSelection)
-                            ShowHiddenButton()
-                          ],
-                        ),
-                      ),
-                    SliverPadding(
-                      padding: EdgeInsets.only(bottom: 64),
-                      sliver: SliverList.separated(
-                        itemCount: filteredItems.length,
-                        itemBuilder: (context, index) {
-                          final item = filteredItems[index];
-                          if (item is WalletAddressListItem) {
-                            return Observer(
-                              builder: (_) => AddressRow(
-                                selected:
-                                    item.address == widget.addressListViewModel.address.address,
-                                first: (widget.showHidden || widget.popOnSelection) && index == 0,
-                                last: index == filteredItems.length - 1,
-                                item: item,
-                                onSelect: () {
-                                  if(widget.popOnSelection) {
-                                    Navigator.of(context).pop(item.address);
-                                  } else {
-                                    widget.addressListViewModel.setAddress(item);
-                                  }
-                                },
-                                onLabelChanged: updateItems,
-                                onAddressHidden: () async {
-                                  await widget.addressListViewModel.toggleHideAddress(item);
-                                  updateItems();
-                                },
-                                walletType: widget.addressListViewModel.type,
-                                hasBalance: widget.addressListViewModel.isBalanceAvailable,
-                                hasReceived: widget.addressListViewModel.isReceivedAvailable,
+                SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: CustomScrollView(
+                    controller: ModalScrollController.of(context),
+                    slivers: [
+                      if (!widget.showHidden)
+                        SliverToBoxAdapter(
+                          child: Column(
+                            spacing: 16,
+                            children: [
+                              if (widget.dashboardViewModel.isMultiAccountsEnabled)
+                                FractionallySizedBox(
+                                  widthFactor: 0.9,
+                                  child: Observer(
+                                    builder: (_) => AccountPreviewHeader(
+                                      dashboardViewModel: widget.dashboardViewModel,
+                                      design: design,
+                                    ),
+                                  ),
+                                ),
+                              Text(
+                                S.of(context).long_press_edit_address,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
-                            );
-                          }
-                          return SizedBox.shrink();
-                        },
-                        separatorBuilder: (_, __) => Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: Container(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                              if(!widget.popOnSelection)
+                              ShowHiddenButton()
+                            ],
+                          ),
+                        ),
+                      SliverPadding(
+                        padding: EdgeInsets.only(bottom: 64),
+                        sliver: SliverList.separated(
+                          itemCount: filteredItems.length,
+                          itemBuilder: (context, index) {
+                            final item = filteredItems[index];
+                            if (item is WalletAddressListItem) {
+                              return Observer(
+                                builder: (_) => AddressRow(
+                                  selected:
+                                      item.address == widget.addressListViewModel.address.address,
+                                  first: (widget.showHidden || widget.popOnSelection) && index == 0,
+                                  last: index == filteredItems.length - 1,
+                                  item: item,
+                                  onSelect: () {
+                                    if(widget.popOnSelection) {
+                                      Navigator.of(context).pop(item.address);
+                                    } else {
+                                      widget.addressListViewModel.setAddress(item);
+                                    }
+                                  },
+                                  onLabelChanged: updateItems,
+                                  onAddressHidden: () async {
+                                    await widget.addressListViewModel.toggleHideAddress(item);
+                                    updateItems();
+                                  },
+                                  walletType: widget.addressListViewModel.type,
+                                  hasBalance: widget.addressListViewModel.isBalanceAvailable,
+                                  hasReceived: widget.addressListViewModel.isReceivedAvailable,
+                                ),
+                              );
+                            }
+                            return SizedBox.shrink();
+                          },
+                          separatorBuilder: (_, __) => Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16),
+                            child: Container(
+                              height: 1,
+                              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    SliverToBoxAdapter(child: SizedBox(height: 72))
-                  ],
+                      SliverToBoxAdapter(child: SizedBox(height: 72))
+                    ],
+                  ),
                 ),
                 SafeArea(
                   child: Padding(
@@ -288,7 +296,6 @@ class AccountPreviewHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
       height: 64,
-      width: MediaQuery.of(context).size.width * 0.9,
       decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(16)),

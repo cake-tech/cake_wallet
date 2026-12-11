@@ -264,7 +264,7 @@ class _SendPage {
     _setUp(
       type: WalletType.bitcoin,
       funds: [CryptoCurrency.btc, CryptoCurrency.btcln],
-      syncStatus: const NotConnectedSyncStatus(),
+      syncStatus: SyncedSyncStatus(),
       isSoftwareWallet: isSoftwareWallet,
       coinType: coinType,
     );

@@ -7,6 +7,7 @@ import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
 import "package:cake_wallet/utils/exchange_provider_logger.dart";
 import "package:cake_wallet/utils/list_extension.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:meta/meta.dart";
 
@@ -23,6 +24,7 @@ class RateCubit extends Cubit<RateState> {
       List<ExchangeProviderDescription> providers,
       RateRequest request, {
         required bool isExternalSend,
+        bool isSwapAll = false,
       }) async {
     if(request.amount.isZero) {
       emit(RatesNotLoaded(request));
@@ -36,6 +38,9 @@ class RateCubit extends Cubit<RateState> {
     bool supportedForSwap(ExchangeProviderDescription provider) =>
         switch (_registry.getProvider(provider)) {
           TransactionCreationExchangeProvider() when isExternalSend => false,
+          TransactionRegistrationExchangeProvider()
+              when isSwapAll && request.depositCurrency == CryptoCurrency.btcln =>
+            false,
           final TransactionRegistrationExchangeProvider p when isExternalSend => p.supportsExternalSend,
           ExchangeProvider(supportsFixedRate: final s) => request is! FixedRateRequest || s,
         };
