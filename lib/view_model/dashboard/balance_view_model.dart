@@ -493,14 +493,16 @@ abstract class BalanceViewModelBase with Store {
   }
 
   @computed
-  String get combinedFiatBalance {
+  String get combinedFiatBalance => _combinedFiatBalanceOf(wallet.balance);
+
+  String _combinedFiatBalanceOf(Map<CryptoCurrency, Balance> balances) {
     if (displayMode == BalanceDisplayMode.hiddenBalance) {
       return "●●●●●";
     }
 
     double ret = 0.0;
-    for (final curr in wallet.balance.keys) {
-      final record = wallet.balance[curr]!;
+    for (final curr in balances.keys) {
+      final record = balances[curr]!;
       final available = record.available - (record.secondAvailable ?? Money.zero(curr));
       final price = fiatConversionStore.prices[curr] ?? 0;
       ret += double.tryParse(calculateFiatAmount(price: price, cryptoAmount: available.toString())
@@ -557,12 +559,14 @@ abstract class BalanceViewModelBase with Store {
     }
 
     final fiat = settingsStore.fiatCurrency.title;
-    final value = savedDisplayMode == BalanceDisplayMode.hiddenBalance
-        ? "●●●●●"
-        : calculateFiatAmount(
-            price: price,
-            cryptoAmount: account.balance.toString(),
-          ).withLocalSeperator(settingsStore.languageCode);
+    final value = switch (account.balances) {
+      final balances when isEVMCompatible => _combinedFiatBalanceOf(balances),
+      _ when savedDisplayMode == BalanceDisplayMode.hiddenBalance => "●●●●●",
+      _ => calculateFiatAmount(
+          price: price,
+          cryptoAmount: account.balance.toString(),
+        ).withLocalSeperator(settingsStore.languageCode),
+    };
     return "$value $fiat";
   }
 

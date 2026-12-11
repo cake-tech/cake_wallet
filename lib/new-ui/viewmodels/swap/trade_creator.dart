@@ -49,9 +49,7 @@ class TradeCreator {
       .copyWith(walletId: _appStore.wallet!.id, accountIndex: _accountIndexFor(trade))
       .save();
 
-  int _accountIndexFor(Trade trade) => switch (_appStore.wallet!.type) {
-    _ when trade.depositCurrency == CryptoCurrency.btcln => 0,
-        .monero || .bitcoin => _appStore.wallet!.currentAccountIndex,
-    _ => 0,
-  };
+  int _accountIndexFor(Trade trade) => trade.depositCurrency == CryptoCurrency.btcln
+      ? 0
+      : _appStore.wallet!.currentAccountIndex;
 }

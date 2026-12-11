@@ -78,7 +78,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 16,
+    version: 17,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -215,6 +215,9 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
       }
       if(oldVersion <= 15) {
         await migrateTradeTableToNewSchema(db);
+      }
+      if (oldVersion <= 16) {
+        await _migrateLegacyCardStylesToPrimaryAccount(db);
       }
     },
     onCreate: (Database db, int version) async {
@@ -474,6 +477,14 @@ Future<void> _migrateBitcoinCardStylesForAccounts(Database db) async {
         "WHERE accountIndex = -1 AND walletInfoId IN ($bitcoinWallets)",
     [btc],
   );
+}
+
+Future<void> _migrateLegacyCardStylesToPrimaryAccount(Database db) async {
+  await db.rawUpdate(
+    "UPDATE OR IGNORE BalanceCardStyleSettings SET accountIndex = 0, cardOrder = 0 "
+        "WHERE accountIndex = -1",
+  );
+  await db.delete("BalanceCardStyleSettings", where: "accountIndex = ?", whereArgs: [-1]);
 }
 
 Future<Map<String, dynamic>> dumpDb() async {

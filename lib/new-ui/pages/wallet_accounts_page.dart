@@ -82,7 +82,8 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
     super.initState();
     _accountsReaction = reaction(
       (_) => widget.accountListViewModel.accounts
-          .map((account) => "${account.id}:${account.label}:${account.balance}")
+          .map((account) =>
+              "${account.id}:${account.label}:${account.balance}:${widget.dashboardViewModel.balanceViewModel.accountFiatBalance(account)}")
           .join(","),
       (_) {
         if (mounted) unawaited(loadCards());
@@ -141,6 +142,8 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
     final unnamedAccount = S.of(context).unnamed_account;
     final resolvedCardWidth = cardWidth;
     final walletCurrency = widget.dashboardViewModel.wallet.currency;
+    final balanceViewModel = widget.dashboardViewModel.balanceViewModel;
+    final fiatFirst = balanceViewModel.showCombinedBalance && !balanceViewModel.isFiatDisabled;
     final styleSettings = await BalanceCardStyleSettings.getAll(_walletInfoId);
     final layout = BalanceCardLayout.resolve(
       accountIndices: accounts.map((account) => account.id).toList(),
@@ -159,6 +162,7 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
       final setting = layout.settingFor(accountIndex);
       final isFrontCard = position == layout.visible.length - 1;
       final accountLabel = account.label.trim().isEmpty ? unnamedAccount : account.label;
+      final accountFiatBalance = balanceViewModel.accountFiatBalance(account);
 
       newItems.add(
         AccountCustomizerListItem(
@@ -166,10 +170,11 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
             excludeAccountName: true,
             accountName: "${account.id + 1}. $accountLabel",
             accountBalance: account.balance,
-            fiatBalance:
-                widget.dashboardViewModel.balanceViewModel.accountFiatBalance(account) ?? "",
+            accountFiatBalance: fiatFirst ? accountFiatBalance : null,
+            fiatBalance: accountFiatBalance ?? "",
+            fiatFirst: fiatFirst,
             designSwitchDuration: Duration.zero,
-            assetName: _assetName,
+            assetName: fiatFirst ? "" : _assetName,
             capitalizeAssetName: _capitalizeAssetName,
             onCustomizeTapped: isFrontCard ? _openCardCustomizer : null,
             selected: isFrontCard,
@@ -386,7 +391,9 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
           balance: _items[i].card.balance,
           accountIndex: _items[i].card.accountIndex,
           accountBalance: _items[i].card.accountBalance,
+          accountFiatBalance: _items[i].card.accountFiatBalance,
           fiatBalance: _items[i].card.fiatBalance,
+          fiatFirst: _items[i].card.fiatFirst,
           assetName: _items[i].card.assetName,
           capitalizeAssetName: _items[i].card.capitalizeAssetName,
           designSwitchDuration: _items[i].card.designSwitchDuration,

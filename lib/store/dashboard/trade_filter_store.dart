@@ -251,11 +251,9 @@ abstract class TradeFilterStoreBase with Store {
         : _trades;
   }
 
-  bool isTradeInAccount(TradeListItem item, WalletBase wallet) => switch (wallet.type) {
-    _ when item.trade.accountIndex == -1 =>
-      item.trade.fromWalletAddress == null ||
-          wallet.walletAddresses.containsAddress(item.trade.fromWalletAddress!),
-        .monero || .bitcoin => item.trade.accountIndex == wallet.currentAccountIndex,
-    _ => true,
+  bool isTradeInAccount(TradeListItem item, WalletBase wallet) => switch (item.trade.accountIndex) {
+    -1 => item.trade.fromWalletAddress == null ||
+        wallet.walletAddresses.containsAddress(item.trade.fromWalletAddress!),
+    final index => index == wallet.currentAccountIndex,
   };
 }
