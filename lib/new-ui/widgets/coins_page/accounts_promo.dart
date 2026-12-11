@@ -1,4 +1,5 @@
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/reactions/wallet_connect.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cw_core/wallet_type.dart";
@@ -17,7 +18,8 @@ class AccountsPromo extends StatelessWidget {
   final String walletName;
   final VoidCallback onTap;
 
-  static bool supportsWallet(WalletType walletType) => walletType == WalletType.bitcoin;
+  static bool supportsWallet(WalletType walletType) =>
+      walletType == .bitcoin || isEVMCompatibleChain(walletType);
 
   @override
   Widget build(BuildContext context) => Observer(
