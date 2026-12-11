@@ -45,6 +45,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
   static const pillBorderRadius = 50.0;
 
   static const barHorizontalPadding = 6.0;
+  static const barBorderWidth = 0.5;
 
   static const barResizeDuration = Duration(milliseconds: 300);
   static const inactiveIconMoveDuration = Duration(milliseconds: 300);
@@ -108,13 +109,10 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
     return baseOffset + additionalSpacing;
   }
 
-  double calcBarWidth(double pillWidth, int visibleActionsLength) {
-    return (iconWidth + iconHorizontalPadding) * visibleActionsLength +
-        (pillWidth - iconWidth) +
-        barHorizontalPadding +
-        pillIconSpacing / double.infinity -
-        2;
-  }
+  double calcBarWidth(double pillWidth, int visibleActionsLength) =>
+      iconBoxWidth * (visibleActionsLength - 1) +
+      pillWidth +
+      (barHorizontalPadding + barBorderWidth) * 2;
 
   @override
   Widget build(BuildContext context) =>
@@ -162,7 +160,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                       borderRadius: BorderRadius.circular(barBorderRadius),
                       side: BorderSide(
                         color: theme.colorScheme.surfaceContainerHighest,
-                        width: 0.5,
+                        width: barBorderWidth,
                       ),
                     ),
                   ),

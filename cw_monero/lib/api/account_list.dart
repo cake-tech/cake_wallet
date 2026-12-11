@@ -12,6 +12,13 @@ bool get isViewOnly => int.tryParse(currentWallet!.secretSpendKey()) == 0;
 int _wlptrForW = 0;
 Wallet2WalletListener? _wlptr = null;
 
+void releaseWalletListener(int address) {
+  if (_wlptrForW == address) {
+    _wlptrForW = 0;
+    _wlptr = null;
+  }
+}
+
 Wallet2WalletListener? getWlptr() {
   if (currentWallet == null) return null;
   if (_wlptrForW == currentWallet!.ffiAddress()) {

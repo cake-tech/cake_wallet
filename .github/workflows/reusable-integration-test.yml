@@ -70,6 +70,8 @@ jobs:
         run: |
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL
@@ -221,7 +223,7 @@ jobs:
       - name: Build generated code
         run: |
           flutter --version
-          ./model_generator.sh
+          ./model_generator.sh -j 4
 
       - name: Generate KeyStore
         run: |

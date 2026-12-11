@@ -1,6 +1,7 @@
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
+import "package:cake_wallet/reactions/wallet_connect.dart";
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
@@ -56,6 +57,17 @@ abstract class DisplaySettingsViewModelBase with Store {
   bool get shouldShowNftsTab => _settingsStore.shouldShowNftsTab;
 
   @computed
+  bool get showTransactionNotesInHistory => _settingsStore.showTransactionNotesInHistory;
+
+  @computed
+  bool get showNftsTabSetting {
+    final wallet = _appStore.wallet;
+    return wallet != null && isNFTACtivatedChain(wallet.type, chainId: wallet.chainId);
+  }
+
+  bool get shouldShowCallScamWarning => _settingsStore.shouldShowCallScamWarning;
+
+  @computed
   MaterialThemeBase get currentTheme => _themeStore.currentTheme;
 
   @computed
@@ -75,6 +87,9 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @computed
   SyncStatusDisplayMode get syncStatusDisplayMode => _settingsStore.syncStatusDisplayMode;
+
+  @computed
+  bool get showSyncStatusDisplaySetting => _appStore.wallet?.hasBlockSync ?? false;
 
   @computed
   String get backgroundImage => _settingsStore.backgroundImage;
@@ -252,6 +267,13 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @action
   void setShouldShowNftsTab(bool value) => _settingsStore.shouldShowNftsTab = value;
+
+  @action
+  void setShowTransactionNotesInHistory(bool value) =>
+      _settingsStore.showTransactionNotesInHistory = value;
+
+  @action
+  void setShouldShowCallScamWarning(bool value) => _settingsStore.shouldShowCallScamWarning = value;
 
   @action
   void setShowAddressBookPopup(bool value) => _settingsStore.showAddressBookPopupEnabled = value;

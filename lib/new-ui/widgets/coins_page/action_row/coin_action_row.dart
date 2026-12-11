@@ -166,7 +166,7 @@ class CoinActionRow extends StatelessWidget {
       param1: SendPageParams(
         initialPaymentRequest: req,
         initialRawInput: rawInput,
-        unspentCoinType: unspentCoinType,
+        unspentCoinType: walletType == WalletType.bitcoin ? unspentCoinType : UnspentCoinType.any,
       ),
     );
 
