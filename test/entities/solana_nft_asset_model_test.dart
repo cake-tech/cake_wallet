@@ -28,7 +28,7 @@ void main() {
     test("routes an ipfs image through the gateway", () {
       expect(
         SolanaNFTAssetModel.fromJson(json()).imageOriginalUrl,
-        "https://ipfs.io/ipfs/QmAbC123",
+        "https://ipfs.cakelabs.com/ipfs/QmAbC123",
       );
     });
 
@@ -37,7 +37,7 @@ void main() {
 
       expect(asset.mint, "MintAddr");
       expect(asset.name, "DeGod");
-      expect(asset.imageOriginalUrl, "https://ipfs.io/ipfs/QmAbC123");
+      expect(asset.imageOriginalUrl, "https://ipfs.cakelabs.com/ipfs/QmAbC123");
     });
 
     test("sanitising is idempotent, so a value read back from storage stays stable", () {
@@ -107,16 +107,18 @@ void main() {
     test("routes an ipfs image through the same gateway as solana", () {
       expect(
         NFTAssetModel.fromJson(evmJson()).normalizedMetadata?.imageUrl,
-        "https://ipfs.io/ipfs/QmAbC",
+        "https://ipfs.cakelabs.com/ipfs/QmAbC",
       );
     });
 
-    test("leaves a plain gateway url alone instead of mangling it", () {
+    test("moves an image on another gateway to ours", () {
+      const cid = "QmPbxeGcXhYQQNgsC6a36dDyYUcHgMLnGKnF8pVFmGsvqi";
+
       expect(
-        NFTAssetModel.fromJson(evmJson(image: "https://example.com/ipfs/QmAbC"))
+        NFTAssetModel.fromJson(evmJson(image: "https://ipfs.io/ipfs/$cid"))
             .normalizedMetadata
             ?.imageUrl,
-        "https://example.com/ipfs/QmAbC",
+        "https://ipfs.cakelabs.com/ipfs/$cid",
       );
     });
 

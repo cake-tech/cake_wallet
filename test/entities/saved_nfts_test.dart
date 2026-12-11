@@ -204,7 +204,7 @@ Future<void> main() async {
 
       final stored = await saved.evmNFTs(wallet, otherChain);
 
-      expect(stored.first.normalizedMetadata?.imageUrl, "https://ipfs.io/ipfs/QmAbC");
+      expect(stored.first.normalizedMetadata?.imageUrl, "https://ipfs.cakelabs.com/ipfs/QmAbC");
     });
 
     test("tells two token ids of one contract apart", () async {

@@ -2,18 +2,24 @@ import "package:cw_core/utils/ipfs_url.dart";
 import "package:flutter_test/flutter_test.dart";
 
 void main() {
+  const cidV0 = "QmPbxeGcXhYQQNgsC6a36dDyYUcHgMLnGKnF8pVFmGsvqi";
+  const cidV1 = "bafybeic7547c3iml5hb5rfydtn2pu3iyu6eeazchsot243tjhbqde6srvm";
+
   group("tryNormalizeIpfsUrl", () {
     test("rewrites an ipfs uri to the gateway", () {
-      expect(tryNormalizeIpfsUrl("ipfs://QmAbC123"), "https://ipfs.io/ipfs/QmAbC123");
+      expect(tryNormalizeIpfsUrl("ipfs://QmAbC123"), "https://ipfs.cakelabs.com/ipfs/QmAbC123");
     });
 
     test("does not double the gateway path when the uri already says ipfs/", () {
-      expect(tryNormalizeIpfsUrl("ipfs://ipfs/QmAbC123"), "https://ipfs.io/ipfs/QmAbC123");
+      expect(
+        tryNormalizeIpfsUrl("ipfs://ipfs/QmAbC123"),
+        "https://ipfs.cakelabs.com/ipfs/QmAbC123",
+      );
     });
 
     test("matches the scheme whatever its case", () {
-      expect(tryNormalizeIpfsUrl("IPFS://QmAbC123"), "https://ipfs.io/ipfs/QmAbC123");
-      expect(tryNormalizeIpfsUrl("Ipfs://QmAbC123"), "https://ipfs.io/ipfs/QmAbC123");
+      expect(tryNormalizeIpfsUrl("IPFS://QmAbC123"), "https://ipfs.cakelabs.com/ipfs/QmAbC123");
+      expect(tryNormalizeIpfsUrl("Ipfs://QmAbC123"), "https://ipfs.cakelabs.com/ipfs/QmAbC123");
     });
 
     test("returns null for an ipfs uri with no cid, rather than a bare gateway url", () {
@@ -35,8 +41,46 @@ void main() {
     });
 
     test("is idempotent, so a value read back from storage stays stable", () {
-      final once = tryNormalizeIpfsUrl("ipfs://QmAbC123");
+      final once = tryNormalizeIpfsUrl("ipfs://$cidV0");
       expect(tryNormalizeIpfsUrl(once), once);
+    });
+
+    test("moves a path-style link on another gateway to ours, keeping the file path", () {
+      // Rows saved before the switch hold ipfs.io links and are normalized again when read.
+      expect(
+        tryNormalizeIpfsUrl("https://ipfs.io/ipfs/$cidV0"),
+        "https://ipfs.cakelabs.com/ipfs/$cidV0",
+      );
+      expect(
+        tryNormalizeIpfsUrl("https://nftstorage.link/ipfs/$cidV1/2437.png"),
+        "https://ipfs.cakelabs.com/ipfs/$cidV1/2437.png",
+      );
+    });
+
+    test("moves a subdomain-style link to ours, keeping the path and query as written", () {
+      expect(
+        tryNormalizeIpfsUrl("https://$cidV1.ipfs.nftstorage.link/7892.png?ext=png"),
+        "https://ipfs.cakelabs.com/ipfs/$cidV1/7892.png?ext=png",
+      );
+      expect(
+        tryNormalizeIpfsUrl("https://$cidV1.ipfs.dweb.link//104.jpg"),
+        "https://ipfs.cakelabs.com/ipfs/$cidV1//104.jpg",
+      );
+    });
+
+    test("leaves a site alone when what sits in the cid position is not a cid", () {
+      expect(
+        tryNormalizeIpfsUrl("https://example.com/ipfs/logo.png"),
+        "https://example.com/ipfs/logo.png",
+      );
+      expect(
+        tryNormalizeIpfsUrl("https://www.ipfs.tech/ipfs/QmAbC123"),
+        "https://www.ipfs.tech/ipfs/QmAbC123",
+      );
+      expect(
+        tryNormalizeIpfsUrl("https://cdn.example/ipfs/$cidV0.png"),
+        "https://cdn.example/ipfs/$cidV0.png",
+      );
     });
 
     test("drops any scheme that is not https", () {
