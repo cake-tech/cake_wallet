@@ -9,12 +9,14 @@ class NFTGridTile extends StatelessWidget {
   const NFTGridTile({
     required this.nft,
     required this.isHidden,
+    required this.isFlagged,
     required this.nftViewModel,
     super.key,
   });
 
   final NFTAsset nft;
   final bool isHidden;
+  final bool isFlagged;
   final NFTViewModel nftViewModel;
 
   @override
@@ -34,6 +36,7 @@ class NFTGridTile extends StatelessWidget {
             child: NFTImage(
               imageUrl: nft.imageUrl,
               isHidden: isHidden,
+              isFlagged: isFlagged,
               borderRadius: 24,
               badgeIconSize: 24,
             ),

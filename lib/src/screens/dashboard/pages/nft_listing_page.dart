@@ -181,7 +181,12 @@ class _NFTListingPageState extends State<NFTListingPage> {
         crossAxisSpacing: 20,
         children: [
           for (final nft in nfts)
-            NFTGridTile(nft: nft, isHidden: isHidden, nftViewModel: widget.nftViewModel),
+            NFTGridTile(
+              nft: nft,
+              isHidden: isHidden,
+              isFlagged: widget.nftViewModel.isFlagged(nft),
+              nftViewModel: widget.nftViewModel,
+            ),
         ],
       );
 }

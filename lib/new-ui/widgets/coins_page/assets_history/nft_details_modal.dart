@@ -12,6 +12,7 @@ import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
 import "package:cake_wallet/src/widgets/base_alert_dialog.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
+import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/nft_view_model.dart";
 import "package:flutter/material.dart";
@@ -50,6 +51,7 @@ class NFTDetailsModal extends StatelessWidget {
               final colorScheme = Theme.of(context).colorScheme;
               final bottomInset = MediaQuery.of(context).viewPadding.bottom;
               final isHidden = nftViewModel.isHidden(nft);
+              final isFlagged = nftViewModel.isFlagged(nft);
               final sendable = _sendable;
               final hasButtons = isHidden || sendable != null;
 
@@ -83,11 +85,16 @@ class NFTDetailsModal extends StatelessWidget {
                                   _buttonsBottomGap +
                                   (hasButtons ? _buttonsHeight + _buttonsBottomGap : 0),
                             ),
-                            child: _buildDetails(context, isHidden: isHidden),
+                            child: _buildDetails(context, isHidden: isHidden, isFlagged: isFlagged),
                           ),
                         ),
                         if (hasButtons)
-                          ..._buildPinnedButtons(context, isHidden: isHidden, sendable: sendable),
+                          ..._buildPinnedButtons(
+                            context,
+                            isHidden: isHidden,
+                            isFlagged: isFlagged,
+                            sendable: sendable,
+                          ),
                       ],
                     ),
                   ),
@@ -101,6 +108,7 @@ class NFTDetailsModal extends StatelessWidget {
   List<Widget> _buildPinnedButtons(
     BuildContext context, {
     required bool isHidden,
+    required bool isFlagged,
     required SolanaNFTAssetModel? sendable,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -134,8 +142,8 @@ class NFTDetailsModal extends StatelessWidget {
             if (isHidden)
               Expanded(
                 child: NewPrimaryButton(
-                  onPressed: () => _show(context),
-                  text: S.of(context).nft_show,
+                  onPressed: () => isFlagged ? _unflag(context) : _show(context),
+                  text: isFlagged ? S.of(context).nft_not_spam : S.of(context).nft_show,
                   color: colorScheme.primary,
                   textColor: colorScheme.onPrimary,
                 ),
@@ -147,6 +155,14 @@ class NFTDetailsModal extends StatelessWidget {
                   text: S.of(context).send,
                   color: isHidden ? colorScheme.surfaceContainer : colorScheme.primary,
                   textColor: isHidden ? colorScheme.primary : colorScheme.onPrimary,
+                  image: isFlagged
+                      ? CakeImageWidget(
+                          imageUrl: "assets/new-ui/warning.svg",
+                          width: 24,
+                          height: 24,
+                          color: colorScheme.primary,
+                        )
+                      : null,
                 ),
               ),
           ],
@@ -155,7 +171,7 @@ class NFTDetailsModal extends StatelessWidget {
     ];
   }
 
-  Widget _buildDetails(BuildContext context, {required bool isHidden}) {
+  Widget _buildDetails(BuildContext context, {required bool isHidden, required bool isFlagged}) {
     final colorScheme = Theme.of(context).colorScheme;
     final wallet = nftViewModel.appStore.wallet!;
     final nft = this.nft;
@@ -167,9 +183,20 @@ class NFTDetailsModal extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 24,
       children: [
-        NFTImage(imageUrl: nft.imageUrl, isHidden: isHidden, borderRadius: 12, badgeIconSize: 48),
-        if (name.isNotEmpty || description.isNotEmpty)
-          _buildNameAndDescription(context, name: name, description: description),
+        NFTImage(
+          imageUrl: nft.imageUrl,
+          isHidden: isHidden,
+          isFlagged: isFlagged,
+          borderRadius: 12,
+          badgeIconSize: 48,
+        ),
+        if (name.isNotEmpty || description.isNotEmpty || isFlagged)
+          _buildNameAndDescription(
+            context,
+            name: name,
+            description: description,
+            isFlagged: isFlagged,
+          ),
         NewListSections(
           sections: {
             "details": [
@@ -235,6 +262,7 @@ class NFTDetailsModal extends StatelessWidget {
     BuildContext context, {
     required String name,
     required String description,
+    required bool isFlagged,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -242,16 +270,32 @@ class NFTDetailsModal extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        if (name.isNotEmpty)
+        if (name.isNotEmpty || isFlagged)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              name,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurface,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                if (name.isNotEmpty)
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                if (isFlagged)
+                  Text(
+                    S.of(context).nft_marked_as_spam,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: context.customColors.warningOutlineColor,
+                    ),
+                  ),
+              ],
             ),
           ),
         if (description.isNotEmpty)
@@ -395,8 +439,61 @@ class NFTDetailsModal extends StatelessWidget {
     }
   }
 
+  Future<void> _unflag(BuildContext context) async {
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    final confirmed = await _confirm(
+      context,
+      title: S.of(context).nft_unflag_title,
+      content: Column(
+        spacing: 12,
+        children: [
+          Text(
+            S.of(context).nft_unflag_confirm,
+            textAlign: TextAlign.center,
+            style: textStyle?.copyWith(color: colorScheme.onSurface),
+          ),
+          Text(
+            S.of(context).nft_unflag_caution,
+            textAlign: TextAlign.center,
+            style: textStyle?.copyWith(color: context.customColors.warningOutlineColor),
+          ),
+        ],
+      ),
+      leftButtonText: S.of(context).cancel,
+      rightButtonText: S.of(context).continue_text,
+      leftButtonConfirms: false,
+    );
+
+    if (confirmed) {
+      await nftViewModel.setHidden(nft, hidden: false);
+    }
+  }
+
   Future<void> _send(BuildContext context, SolanaNFTAssetModel nft) async {
     final walletName = nftViewModel.currentWalletName!;
+
+    if (nftViewModel.isFlagged(nft)) {
+      final confirmed = await _confirm(
+        context,
+        title: S.of(context).nft_send_flagged_title,
+        content: Text(
+          S.of(context).nft_send_flagged_confirm,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.customColors.warningOutlineColor,
+              ),
+        ),
+        leftButtonText: S.of(context).cancel,
+        rightButtonText: S.of(context).continue_text,
+        leftButtonConfirms: false,
+      );
+
+      if (!confirmed || !context.mounted) {
+        return;
+      }
+    }
 
     final sent = await Navigator.of(context).pushNamed(
       Routes.nftSendPage,
