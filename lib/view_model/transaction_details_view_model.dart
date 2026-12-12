@@ -1,3 +1,5 @@
+import "dart:math";
+
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/address_validator.dart";
 import "package:cake_wallet/entities/priority_for_wallet_type.dart";
@@ -32,6 +34,10 @@ import "package:mobx/mobx.dart";
 import "package:url_launcher/url_launcher.dart";
 
 part "transaction_details_view_model.g.dart";
+
+int rbfRecommendedFeeRate(
+        {required int currentFee, required int vsize, required int priorityRate}) =>
+    max((currentFee / vsize).ceil() + 1, priorityRate);
 
 bool _trueFunc(_) => true;
 
@@ -303,8 +309,8 @@ abstract class TransactionDetailsViewModelBase with Store {
 
   String get note {
     final descriptionKey = "${transactionInfo.txHash}_${wallet.walletAddresses.primaryAddress}";
-    final description = transactionDescriptionBox.values
-      .firstWhereOrNull((val) => val.id == descriptionKey || val.id == transactionInfo.txHash,
+    final description = transactionDescriptionBox.values.firstWhereOrNull(
+      (val) => val.id == descriptionKey || val.id == transactionInfo.txHash,
     );
     return description?.transactionNote ?? "";
   }
@@ -536,11 +542,19 @@ abstract class TransactionDetailsViewModelBase with Store {
 
     if (transactionInfo.fee != null && rawTransaction.isNotEmpty) {
       final size = bitcoin!.getTransactionVSize(wallet, rawTransaction);
-      final recommendedRate = (transactionInfo.fee! / BigInt.from(size)) +
-          transactionInfo.fee!.copyWith(amount: BigInt.one);
+      final priorityRate = bitcoin!.getFeeRate(wallet, transactionPriority!);
+      final recommendedRate = rbfRecommendedFeeRate(
+        currentFee: transactionInfo.fee!.amount.toInt(),
+        vsize: size,
+        priorityRate: priorityRate,
+      );
+
+      if (recommendedRate > priorityRate) {
+        newFee = bitcoin!.feeAmountWithFeeRate(wallet, recommendedRate, inputsCount, outputsCount);
+      }
 
       rbfListItems.add(
-        StandartListItem(title: "New recommended fee rate", value: "$recommendedRate sat/byte"),
+        StandartListItem(title: "New recommended fee rate", value: "$recommendedRate sat/vB"),
       );
     }
 
