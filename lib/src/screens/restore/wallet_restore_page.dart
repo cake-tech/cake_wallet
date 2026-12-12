@@ -22,13 +22,13 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:mobx/mobx.dart';
 
 class WalletRestorePage extends BasePage {
-  WalletRestorePage(this.walletRestoreViewModel, this.seedSettingsViewModel)
+  WalletRestorePage(this.walletRestoreViewModel)
       : walletRestoreFromSeedFormKey = GlobalKey<WalletRestoreFromSeedFormState>(),
         walletRestoreFromKeysFormKey = GlobalKey<WalletRestoreFromKeysFormState>(),
         _blockHeightFocusNode = FocusNode();
 
   final WalletRestoreViewModel walletRestoreViewModel;
-  final SeedSettingsViewModel seedSettingsViewModel;
+  SeedSettingsViewModel get seedSettingsViewModel => walletRestoreViewModel.seedSettingsViewModel;
   final GlobalKey<WalletRestoreFromSeedFormState> walletRestoreFromSeedFormKey;
   final GlobalKey<WalletRestoreFromKeysFormState> walletRestoreFromKeysFormKey;
   final FocusNode _blockHeightFocusNode;
@@ -126,6 +126,7 @@ class WalletRestorePage extends BasePage {
                             'toggleTestnet': walletRestoreViewModel.toggleUseTestnet,
                             'zcashNetwork': walletRestoreViewModel.zcashNetwork,
                             'setZcashNetwork': walletRestoreViewModel.setZcashNetwork,
+                            'seedSettingsViewModel': seedSettingsViewModel,
                           },
                         );
                       },
@@ -190,7 +191,7 @@ class WalletRestorePage extends BasePage {
     String passphrase,
     BuildContext context,
   ) async {
-    walletRestoreViewModel.setEnteredPassphrase(passphrase);
+    walletRestoreViewModel.seedSettingsViewModel.setPassphrase(passphrase);
     await _confirmForm(context);
   }
 
@@ -207,7 +208,7 @@ class WalletRestorePage extends BasePage {
                 -1;
       }
 
-      credentials['passphrase'] = walletRestoreViewModel.restorePassphrase;
+      credentials['passphrase'] = seedSettingsViewModel.passphrase;
 
       credentials['name'] =
           walletRestoreFromSeedFormKey.currentState!.nameTextEditingController.text;
@@ -328,7 +329,6 @@ class WalletRestorePage extends BasePage {
       this.derivationInfo = dInfo;
 
       await walletRestoreViewModel.create(options: _credentials());
-      walletRestoreViewModel.setEnteredPassphrase(null);
       seedSettingsViewModel.setPassphrase(null);
     } catch (e) {
       _formProcessing = false;
