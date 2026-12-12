@@ -145,7 +145,7 @@ dependencies:
   flutter_daemon:
     git:
       url: https://github.com/MrCyjaneK/flutter_daemon
-      ref: c5c88188214f0c2773f238e612c9d8c661ec9880
+      ref: 0d730bffc061fa23e34bd4a4f77f9e3b6e8aecc0
   flutter_local_notifications: ^19.0.0
   ur:
     git:
@@ -380,3 +380,14 @@ msix_config:
   logo_path: assets/images/app_logo.png
   trim_logo: false
   capabilities: internetClient
+
+# keep in sync with cw_core pubspec.yaml
+hooks:
+  user_defines:
+    sqlite3:
+      source: source
+      path: ./scripts/sqlite/sqlite3.c
+      defines: # optional
+        default_options: false # optional, to disable default compile-time options used by package:sqlite3
+        defines:
+          - SQLITE_THREADSAFE=1

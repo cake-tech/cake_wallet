@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Cake Wallet
+Comment=A noncustodial multi-currency wallet
+Icon=cake_wallet
+Exec=/usr/share/cake_wallet/cake_wallet
+Categories=Office;Finance;
+X-Nemo-Application-Type=no-invoker
+
+[X-Sailjail]
+OrganizationName=com.cakewallet
+ApplicationName=cakewallet
+Permissions=FlutterDaemon;Internet;Secrets;Camera;Documents;Downloads;Pictures;RemovableMedia

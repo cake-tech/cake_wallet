@@ -597,31 +597,10 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
-  cw_bitcoin_cash:
-    dependency: "direct main"
-    description:
-      path: cw_bitcoin_cash
-      relative: true
-    source: path
-    version: "0.0.1"
   cw_core:
     dependency: "direct main"
     description:
       path: cw_core
-      relative: true
-    source: path
-    version: "0.0.1"
-  cw_decred:
-    dependency: "direct main"
-    description:
-      path: cw_decred
-      relative: true
-    source: path
-    version: "0.0.1"
-  cw_dogecoin:
-    dependency: "direct main"
-    description:
-      path: cw_dogecoin
       relative: true
     source: path
     version: "0.0.1"
@@ -674,20 +653,6 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
-  cw_zano:
-    dependency: "direct main"
-    description:
-      path: cw_zano
-      relative: true
-    source: path
-    version: "0.0.1"
-  cw_zcash:
-    dependency: "direct main"
-    description:
-      path: cw_zcash
-      relative: true
-    source: path
-    version: "1.0.0"
   dart_style:
     dependency: "direct overridden"
     description:
@@ -1134,8 +1099,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: c5c88188214f0c2773f238e612c9d8c661ec9880
-      resolved-ref: c5c88188214f0c2773f238e612c9d8c661ec9880
+      ref: "0d730bffc061fa23e34bd4a4f77f9e3b6e8aecc0"
+      resolved-ref: "0d730bffc061fa23e34bd4a4f77f9e3b6e8aecc0"
       url: "https://github.com/MrCyjaneK/flutter_daemon"
     source: git
     version: "0.0.1"
@@ -1339,7 +1304,7 @@ packages:
     source: git
     version: "2.11.1"
   flutter_secure_storage:
-    dependency: "direct main"
+    dependency: "direct overridden"
     description:
       path: flutter_secure_storage
       ref: ca897a08677edb443b366352dd7412735e098e7b
@@ -2725,6 +2690,13 @@ packages:
       url: "https://github.com/ReactiveX/rxdart"
     source: git
     version: "0.28.0"
+  sailfish_secrets:
+    dependency: "direct main"
+    description:
+      path: sailfish_secrets
+      relative: true
+    source: path
+    version: "0.0.1"
   searchable_listview:
     dependency: "direct overridden"
     description:
@@ -2968,8 +2940,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: sqflite
-      ref: "094cc31b82df7f9ba04f330f13b50e345f777079"
-      resolved-ref: "094cc31b82df7f9ba04f330f13b50e345f777079"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
     version: "2.4.2+1"
@@ -2977,8 +2949,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: sqflite_android
-      ref: "7e7159b59572e04024258417072428d1cffca1cc"
-      resolved-ref: "7e7159b59572e04024258417072428d1cffca1cc"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
     version: "2.4.2+3"
@@ -2995,8 +2967,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: sqflite_common_ffi
-      ref: "7482da6f456feb715eecdff8a6287bb30d01481f"
-      resolved-ref: "7482da6f456feb715eecdff8a6287bb30d01481f"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
     version: "2.4.0+3"
@@ -3004,8 +2976,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: sqflite_darwin
-      ref: e2d87c863f33e8981dfb589d4784ab14d8f5cc77
-      resolved-ref: e2d87c863f33e8981dfb589d4784ab14d8f5cc77
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
     version: "2.4.2"
@@ -3013,8 +2985,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: sqflite_platform_interface
-      ref: "03e86a1aa7f8ebea7c40d2b02248cadc7630c2f0"
-      resolved-ref: "03e86a1aa7f8ebea7c40d2b02248cadc7630c2f0"
+      ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
+      resolved-ref: "018def1518b3ce9efcb25bbf57809153e9252da7"
       url: "https://github.com/tekartik/sqflite"
     source: git
     version: "2.4.0"

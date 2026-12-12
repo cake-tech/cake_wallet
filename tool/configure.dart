@@ -39,6 +39,7 @@ Future<void> main(List<String> args) async {
   final hasZcash = args.contains('${prefix}zcash');
   final hasEVM = hasEthereum || hasPolygon || hasBase || hasArbitrum || hasBsc || hasRobinhood;
   final excludeFlutterSecureStorage = args.contains('${prefix}excludeFlutterSecureStorage');
+  final hasSailfishSecrets = args.contains('${prefix}sailfishSecrets');
 
   await generateBitcoin(hasBitcoin);
   await generateMonero(hasMonero);
@@ -61,7 +62,8 @@ Future<void> main(List<String> args) async {
     hasNano: hasNano,
     hasBanano: hasBanano,
     hasBitcoinCash: hasBitcoinCash,
-    hasFlutterSecureStorage: !excludeFlutterSecureStorage,
+    hasFlutterSecureStorage: !excludeFlutterSecureStorage && !hasSailfishSecrets,
+    hasSailfishSecrets: hasSailfishSecrets,
     hasPolygon: hasPolygon,
     hasSolana: hasSolana,
     hasTron: hasTron,
@@ -95,7 +97,10 @@ Future<void> main(List<String> args) async {
     hasRobinhood: hasRobinhood,
     hasZcash: hasZcash,
   );
-  await injectSecureStorage(!excludeFlutterSecureStorage);
+  await injectSecureStorage(
+    hasFlutterSecureStorage: !excludeFlutterSecureStorage && !hasSailfishSecrets,
+    hasSailfishSecrets: hasSailfishSecrets,
+  );
 }
 
 Future<void> generateBitcoin(bool hasImplementation) async {
@@ -1875,6 +1880,7 @@ Future<void> generatePubspec({
   required bool hasBanano,
   required bool hasBitcoinCash,
   required bool hasFlutterSecureStorage,
+  required bool hasSailfishSecrets,
   required bool hasPolygon,
   required bool hasSolana,
   required bool hasTron,
@@ -1906,6 +1912,10 @@ Future<void> generatePubspec({
       url: https://github.com/cake-tech/flutter_secure_storage.git
       path: flutter_secure_storage
       ref: ca897a08677edb443b366352dd7412735e098e7b
+  """;
+  const sailfishSecrets = """
+  sailfish_secrets:
+    path: ./sailfish_secrets
   """;
   const cwBitcoinCash = """
   cw_bitcoin_cash:
@@ -1995,6 +2005,10 @@ Future<void> generatePubspec({
 
   if (hasFlutterSecureStorage) {
     output += '\n$flutterSecureStorage\n';
+  }
+
+  if (hasSailfishSecrets) {
+    output += '\n$sailfishSecrets\n';
   }
 
   if (hasEthereum || hasPolygon || hasBase || hasArbitrum || hasBsc || hasRobinhood) {
@@ -2139,11 +2153,17 @@ Future<void> generateWalletTypes({
   await walletTypesFile.writeAsString(outputContent);
 }
 
-Future<void> injectSecureStorage(bool hasFlutterSecureStorage) async {
+Future<void> injectSecureStorage({
+  required bool hasFlutterSecureStorage,
+  required bool hasSailfishSecrets,
+}) async {
   const flutterSecureStorageHeader = """
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+""";
+  const sailfishSecretsHeader = """
+import 'package:sailfish_secrets/sailfish_secrets.dart';
 """;
   const abstractSecureStorage = """
 abstract class SecureStorage {
@@ -2202,6 +2222,34 @@ class DefaultSecureStorage extends SecureStorage {
     return await _secureStorage.readAll();
   }
  }""";
+  const sailfishSecureStorage = """
+class SailfishSecureStorage extends SecureStorage {
+  final SailfishSecrets _secrets = SailfishSecrets();
+
+  @override
+  Future<String?> read({required String key}) => _secrets.read(key);
+
+  @override
+  Future<void> write({required String key, required String? value}) async {
+    if (value == null) {
+      await _secrets.delete(key);
+      return;
+    }
+    await _secrets.write(key, value);
+  }
+
+  @override
+  Future<void> delete({required String key}) => _secrets.delete(key);
+
+  @override
+  Future<void> deleteAll() => _secrets.deleteAll();
+
+  @override
+  Future<String?> readNoIOptions({required String key}) => _secrets.read(key);
+
+  @override
+  Future<Map<String, String>> readAll() => _secrets.readAll();
+ }""";
   const fakeSecureStorage = """
 class FakeSecureStorage extends SecureStorage {
   @override
@@ -2218,21 +2266,26 @@ class FakeSecureStorage extends SecureStorage {
   Future<Map<String, String>> readAll() async => {};
  }""";
   final outputFile = File(secureStoragePath);
-  final header = hasFlutterSecureStorage
-      ? '${flutterSecureStorageHeader}\n\nfinal SecureStorage secureStorageShared = DefaultSecureStorage();\n'
-      : 'final SecureStorage secureStorageShared = FakeSecureStorage();\n';
+  final String header;
+  final String implementation;
+  if (hasSailfishSecrets) {
+    header =
+        '${sailfishSecretsHeader}\nfinal SecureStorage secureStorageShared = SailfishSecureStorage();\n';
+    implementation = sailfishSecureStorage;
+  } else if (hasFlutterSecureStorage) {
+    header =
+        '${flutterSecureStorageHeader}\n\nfinal SecureStorage secureStorageShared = DefaultSecureStorage();\n';
+    implementation = defaultSecureStorage;
+  } else {
+    header = 'final SecureStorage secureStorageShared = FakeSecureStorage();\n';
+    implementation = fakeSecureStorage;
+  }
   var output = '';
   if (outputFile.existsSync()) {
     await outputFile.delete();
   }
 
-  output += '${header}\n${abstractSecureStorage}\n\n';
-
-  if (hasFlutterSecureStorage) {
-    output += '${defaultSecureStorage}\n';
-  } else {
-    output += '${fakeSecureStorage}\n';
-  }
+  output += '${header}\n${abstractSecureStorage}\n\n${implementation}\n';
 
   await outputFile.writeAsString(output);
 }

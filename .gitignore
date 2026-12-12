@@ -234,3 +234,9 @@ scripts/reown_flutter
 android/.kotlin
 scripts/.cache
 pubspec.lock
+
+scripts/sqlite
+
+scripts/sfos
+
+*.rpm
