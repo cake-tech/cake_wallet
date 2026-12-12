@@ -280,6 +280,7 @@ jobs:
         uses: ./.github/actions/qa-llm-health
         with:
           glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          soft_fail: ${{ needs.resolve.outputs.suite == 'tests/generated/no-funds.e2e.ts' }}
 
       - name: Setup QA environment
         id: setup_qa
