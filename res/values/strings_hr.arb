@@ -769,7 +769,6 @@
   "nft_show_confirm": "Ova je stavka prethodno označena kao skrivena. Želite li nastaviti?",
   "nft_show_hidden_items": "Prikaži skrivene stavke",
   "nft_show_title": "Prikazati NFT?",
-  "nft_some_not_loaded": "Neki NFT-ovi se ne mogu učitati",
   "nft_unflag_caution": "Uklonite oznaku samo s pouzdanih NFT-ova koje prepoznajete",
   "nft_unflag_confirm": "Ovaj NFT bit će prikazan zajedno sa svim provjerenim NFT-ovima u vašem novčaniku.",
   "nft_unflag_title": "Ukloniti oznaku s NFT-a?",

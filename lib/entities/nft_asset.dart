@@ -12,6 +12,18 @@ abstract class NFTAsset {
   String? get collectionName;
 
   List<NFTTrait> get traits;
+
+  static String? previewUrlFromMedia(Map<String, dynamic>? media) {
+    if (media == null || media["status"] != "success") {
+      return null;
+    }
+
+    final previews =
+        (media["media_collection"] ?? media["mediaCollection"]) as Map<String, dynamic>?;
+    final high = previews?["high"] as Map<String, dynamic>?;
+
+    return high?["url"] as String?;
+  }
 }
 
 class NFTTrait {

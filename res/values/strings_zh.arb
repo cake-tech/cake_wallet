@@ -769,7 +769,6 @@
   "nft_show_confirm": "该项目之前被标记为隐藏。是否继续？",
   "nft_show_hidden_items": "显示隐藏的项目",
   "nft_show_title": "显示 NFT？",
-  "nft_some_not_loaded": "部分NFT无法加载",
   "nft_unflag_caution": "请仅对您认识且信任的 NFT 取消标记",
   "nft_unflag_confirm": "该 NFT 将与您钱包中所有经过验证的 NFT 一起显示。",
   "nft_unflag_title": "取消 NFT 的标记？",

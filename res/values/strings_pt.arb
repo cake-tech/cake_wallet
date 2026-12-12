@@ -770,7 +770,6 @@
   "nft_show_confirm": "Este item foi marcado anteriormente como oculto. Deseja continuar?",
   "nft_show_hidden_items": "Mostrar itens ocultos",
   "nft_show_title": "Mostrar o NFT?",
-  "nft_some_not_loaded": "Alguns NFTs não puderam ser carregados",
   "nft_unflag_caution": "Remova a marcação apenas de NFTs confiáveis que você reconhece",
   "nft_unflag_confirm": "Este NFT será exibido junto com todos os NFTs verificados da sua carteira.",
   "nft_unflag_title": "Remover a marcação do NFT?",

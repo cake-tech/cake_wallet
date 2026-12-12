@@ -770,7 +770,6 @@
   "nft_show_confirm": "このアイテムは以前、非表示に設定されました。続行しますか？",
   "nft_show_hidden_items": "非表示のアイテムを表示",
   "nft_show_title": "NFTを表示しますか？",
-  "nft_some_not_loaded": "一部のNFTを読み込めませんでした",
   "nft_unflag_caution": "見覚えのある信頼できるNFTのマークのみ解除してください",
   "nft_unflag_confirm": "このNFTは、ウォレット内のすべての認証済みNFTと一緒に表示されます。",
   "nft_unflag_title": "NFTのマークを解除しますか？",

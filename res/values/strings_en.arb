@@ -827,7 +827,6 @@
   "nft_show_confirm": "This item was previously marked to be hidden, do you want to proceed?",
   "nft_show_hidden_items": "Show Hidden Items",
   "nft_show_title": "Show NFT?",
-  "nft_some_not_loaded": "Some NFTs could not be loaded",
   "nft_unflag_caution": "Make sure you only unflag trusted NFTs you recognize",
   "nft_unflag_confirm": "This collectible will show alongside all whitelisted NFTs in your wallet.",
   "nft_unflag_title": "Unflag NFT?",

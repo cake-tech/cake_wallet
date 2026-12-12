@@ -38,7 +38,8 @@ abstract class NFTViewModelBase with Store {
         nftAssetByWalletModels = ObservableList(),
         solanaNftAssetModels = ObservableList(),
         _hiddenByIdentifier = ObservableMap(),
-        _flaggedIdentifiers = ObservableSet() {
+        _flaggedIdentifiers = ObservableSet(),
+        _descriptionByMint = ObservableMap() {
     if (isEVMCompatibleChain(appStore.wallet!.type)) {
       reaction((_) {
         final wallet = appStore.wallet;
@@ -71,9 +72,6 @@ abstract class NFTViewModelBase with Store {
   @observable
   bool isImportNFTLoading;
 
-  @observable
-  int unresolvedNFTCount = 0;
-
   ObservableList<NFTAssetModel> nftAssetByWalletModels;
 
   ObservableList<SolanaNFTAssetModel> solanaNftAssetModels;
@@ -81,6 +79,8 @@ abstract class NFTViewModelBase with Store {
   final ObservableMap<String, bool> _hiddenByIdentifier;
 
   final ObservableSet<String> _flaggedIdentifiers;
+
+  final ObservableMap<String, String?> _descriptionByMint;
 
   bool get isSolanaWallet => appStore.wallet?.type == WalletType.solana;
 
@@ -90,10 +90,12 @@ abstract class NFTViewModelBase with Store {
 
   bool isHidden(NFTAsset nft) => _hiddenByIdentifier[nft.identifier] ?? isFlagged(nft);
 
-  // A saved hide or show replaces the automatic flag.
+  // A saved hide or show replaces the automatic flag
   bool isFlagged(NFTAsset nft) =>
       !_hiddenByIdentifier.containsKey(nft.identifier) &&
       _flaggedIdentifiers.contains(nft.identifier);
+
+  String? descriptionOf(NFTAsset nft) => nft.description ?? _descriptionByMint[nft.identifier];
 
   @action
   void onWalletChanged() {
@@ -101,7 +103,6 @@ abstract class NFTViewModelBase with Store {
     solanaNftAssetModels.clear();
     _hiddenByIdentifier.clear();
     _flaggedIdentifiers.clear();
-    unresolvedNFTCount = 0;
     _nftErrorPopupShown = false;
     _fetchDebounce.run(getNFTAssetByWallet);
   }
@@ -176,8 +177,6 @@ abstract class NFTViewModelBase with Store {
     String chainName,
     int refreshId,
   ) async {
-    final saved = await _savedNFTs.evmNFTs(walletName, chainName);
-
     final assets = <NFTAssetModel>[];
     (Object, StackTrace)? indexerFailure;
     try {
@@ -199,6 +198,7 @@ abstract class NFTViewModelBase with Store {
       indexerFailure = (e, st);
     }
 
+    final saved = await _savedNFTs.evmNFTs(walletName, chainName);
     final hidden = await _savedVisibility(walletName, chainName);
 
     if (appStore.wallet?.walletInfo.address != walletAddress || refreshId != _currentRefreshId) {
@@ -235,28 +235,30 @@ abstract class NFTViewModelBase with Store {
     String chainName,
     int refreshId,
   ) async {
-    final importedAssets = await _savedNFTs.solanaNFTs(wallet.name);
-
-    var spamByIndexedMint = const <String, bool>{};
+    var indexedAssets = const <SolanaNFTAssetModel>[];
     (Object, StackTrace)? indexerFailure;
 
     try {
-      spamByIndexedMint = await _nftService.fetchSolanaMints(walletAddress, chainName);
+      indexedAssets = await _nftService.fetchSolanaAssets(walletAddress, chainName);
     } catch (e, st) {
       indexerFailure = (e, st);
     }
 
     final heldMints = await _fetchMintsHeldOnChain(wallet);
-    final failedMints = <String>{};
+    final importedAssets = await _savedNFTs.solanaNFTs(wallet.name);
+    final assets = indexedAssets.where((asset) => !importedAssets.containsKey(asset.mint)).toList();
 
-    final assets = await _loadAssetsForMints(
+    for (final asset in assets) {
+      asset.isOwned = heldMints?.contains(asset.mint);
+    }
+
+    final imported = await _loadImportedAssets(
       wallet: wallet,
       chainName: chainName,
-      mints: <String>{...spamByIndexedMint.keys, ...importedAssets.keys},
       heldMints: heldMints,
       importedAssets: importedAssets,
-      failedMints: failedMints,
     );
+    assets.addAll(imported);
 
     final hidden = await _savedVisibility(wallet.name, ImportedNFT.solanaChain);
 
@@ -264,17 +266,17 @@ abstract class NFTViewModelBase with Store {
       return;
     }
 
-    assets.addAll(
-      _assetsToKeepFromPreviousRefresh(walletAddress, assets, failedMints, indexerFailure != null),
-    );
+    if (indexerFailure != null && _loadedWalletAddress == walletAddress) {
+      assets.insertAll(
+        0,
+        solanaNftAssetModels.where((asset) => !importedAssets.containsKey(asset.mint)),
+      );
+    }
 
-    // carried over NFTs keep their last spam verdict
     final flagged = assets
+        .where((asset) => asset.possibleSpam && !importedAssets.containsKey(asset.mint))
         .map((asset) => asset.mint)
         .whereType<String>()
-        .where((mint) =>
-            !importedAssets.containsKey(mint) &&
-            (spamByIndexedMint[mint] ?? _flaggedIdentifiers.contains(mint)))
         .toSet();
 
     solanaNftAssetModels.clear();
@@ -285,11 +287,8 @@ abstract class NFTViewModelBase with Store {
     _flaggedIdentifiers.addAll(flagged);
     _loadedWalletAddress = walletAddress;
 
-    final shownMints = assets.map((asset) => asset.mint).toSet();
-    unresolvedNFTCount = failedMints.where((mint) => !shownMints.contains(mint)).length;
-
     if (heldMints != null) {
-      await _savedNFTs.refreshSolana(wallet.name, assets);
+      await _savedNFTs.refreshSolana(wallet.name, imported);
     }
 
     if (indexerFailure != null) {
@@ -306,67 +305,39 @@ abstract class NFTViewModelBase with Store {
     }
   }
 
-  Future<List<SolanaNFTAssetModel>> _loadAssetsForMints({
+  Future<List<SolanaNFTAssetModel>> _loadImportedAssets({
     required WalletBase wallet,
     required String chainName,
-    required Set<String> mints,
     required Set<String>? heldMints,
     required Map<String, SolanaNFTAssetModel> importedAssets,
-    required Set<String> failedMints,
   }) async {
     const batchSize = 5;
-    final ordered = mints.toList();
+    final entries = importedAssets.entries.toList();
     final assets = <SolanaNFTAssetModel>[];
 
-    for (var i = 0; i < ordered.length; i += batchSize) {
-      final described = await Future.wait(
-        ordered.skip(i).take(batchSize).map((mint) async {
-          try {
-            final asset = await getSolanaNFTDetails(wallet, mint, chainName);
-            asset.isOwned = heldMints?.contains(mint) ?? importedAssets[mint]?.isOwned;
-            return asset;
-          } catch (e) {
-            printV("Failed to load NFT $mint: ${e.toString()}");
-            failedMints.add(mint);
+    for (var i = 0; i < entries.length; i += batchSize) {
+      assets.addAll(
+        await Future.wait(
+          entries.skip(i).take(batchSize).map((entry) async {
+            final mint = entry.key;
+            final cached = entry.value;
+            SolanaNFTAssetModel asset;
 
-            final cached = importedAssets[mint];
-
-            if (cached != null && heldMints != null) {
-              cached.isOwned = heldMints.contains(mint);
+            try {
+              asset = await getSolanaNFTDetails(wallet, mint, chainName);
+            } catch (e) {
+              printV("Failed to load NFT $mint: ${e.toString()}");
+              asset = cached;
             }
 
-            return cached;
-          }
-        }),
+            asset.isOwned = heldMints?.contains(mint) ?? cached.isOwned;
+            return asset;
+          }),
+        ),
       );
-
-      assets.addAll(described.whereType<SolanaNFTAssetModel>());
     }
 
     return assets;
-  }
-
-  List<SolanaNFTAssetModel> _assetsToKeepFromPreviousRefresh(
-    String walletAddress,
-    List<SolanaNFTAssetModel> described,
-    Set<String> failedMints,
-    bool indexerFailed,
-  ) {
-    if (_loadedWalletAddress != walletAddress) {
-      return const [];
-    }
-
-    final describedMints = described.map((asset) => asset.mint).toSet();
-
-    return solanaNftAssetModels.where((asset) {
-      final mint = asset.mint;
-
-      if (mint == null || describedMints.contains(mint)) {
-        return false;
-      }
-
-      return indexerFailed || failedMints.contains(mint);
-    }).toList();
   }
 
   Future<SolanaNFTAssetModel> getSolanaNFTDetails(
@@ -412,6 +383,29 @@ abstract class NFTViewModelBase with Store {
       imageOriginalUrl: onChainData.imageUrl,
       metadataOriginalUrl: onChainData.metadataUri,
     );
+  }
+
+  Future<void> loadDescription(NFTAsset nft) async {
+    final mint = nft.identifier;
+
+    if (nft is! SolanaNFTAssetModel ||
+        nft.description != null ||
+        mint == null ||
+        _descriptionByMint.containsKey(mint)) {
+      return;
+    }
+
+    _descriptionByMint[mint] = null;
+
+    try {
+      final wallet = appStore.wallet!;
+      final chainName = getChainNameBasedOnWalletType(wallet.type, chainId: wallet.chainId);
+
+      _descriptionByMint[mint] = (await _nftService.fetchSolanaAsset(mint, chainName)).description;
+    } catch (e) {
+      _descriptionByMint.remove(mint);
+      printV("Loading the description of NFT $mint failed: ${e.toString()}");
+    }
   }
 
   // Read after the fetch, so a hide or show saved during it is not lost.

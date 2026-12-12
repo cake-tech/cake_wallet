@@ -813,7 +813,6 @@
   "nft_show_confirm": "Dieses Element wurde zuvor als ausgeblendet markiert. Möchten Sie fortfahren?",
   "nft_show_hidden_items": "Ausgeblendete Elemente anzeigen",
   "nft_show_title": "NFT anzeigen?",
-  "nft_some_not_loaded": "Einige NFTs konnten nicht geladen werden",
   "nft_unflag_caution": "Entfernen Sie die Markierung nur von vertrauenswürdigen NFTs, die Sie kennen",
   "nft_unflag_confirm": "Dieses NFT wird zusammen mit allen verifizierten NFTs in Ihrem Wallet angezeigt.",
   "nft_unflag_title": "Markierung vom NFT entfernen?",
