@@ -339,6 +339,25 @@ void main() {
 
       expect(decision, isA<AnyPayApplyToCurrentWallet>());
     });
+
+    test("a wallet-keys QR from another chain applies as plain input, not cross chain", () {
+      final keysQrs = [
+        Uri(scheme: "monero-wallet", queryParameters: {"seed": "abandon ability", "height": "1"}),
+        Uri(scheme: "polygon-wallet", queryParameters: {"seed": "abandon ability"}),
+      ];
+
+      for (final keysQr in keysQrs) {
+        final request = parse(keysQr.toString());
+        final decision = AnyPayRouter.route(
+          request,
+          snapshot(type: WalletType.bitcoin, wallets: [walletOf(WalletType.monero)]),
+          const NoTokenRequested(),
+        );
+
+        expect(decision, isA<AnyPayApplyToCurrentWallet>(), reason: "$keysQr");
+        expect(request.address, isEmpty, reason: "$keysQr");
+      }
+    });
   });
 
   group("requested evm chain", () {

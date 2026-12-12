@@ -68,6 +68,12 @@ void main() {
 
       expect(AnyPayParser.fromRaw(input).rawInput, input);
     });
+
+    test("a wallet-suffixed scheme changes only the scheme of the input", () {
+      final request = AnyPayParser.fromRaw("Ethereum-Wallet:$recipient?message=coffee for two");
+
+      expect(request.rawInput, "ethereum:$recipient?message=coffee for two");
+    });
   });
 
   group("payment request reconstruction", () {

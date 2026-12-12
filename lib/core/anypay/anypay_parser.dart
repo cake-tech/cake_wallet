@@ -19,13 +19,9 @@ class AnyPayParser {
   }
 
   static String _withCanonicalScheme(String input) {
-    final uri = Uri.tryParse(input);
-    if (uri == null) {
-      return input;
-    }
-
-    final scheme = PaymentRequest.canonicalScheme(uri.scheme);
-    return scheme == uri.scheme ? input : uri.replace(scheme: scheme).toString();
+    final scheme = Uri.tryParse(input)?.scheme ?? "";
+    final canonical = PaymentRequest.canonicalScheme(scheme);
+    return canonical == scheme ? input : canonical + input.substring(scheme.length);
   }
 
   static AnyPayRequest fromPaymentRequest(PaymentRequest request) {
