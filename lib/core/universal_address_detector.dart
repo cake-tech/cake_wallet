@@ -72,9 +72,6 @@ class UniversalAddressDetector {
       final uri = Uri.parse(input);
 
       final paymentRequest = PaymentRequest.fromUri(uri);
-      if (_isWalletKeysUri(uri, paymentRequest)) {
-        return AddressDetectionResult(address: input, isValid: false);
-      }
 
       final scheme = PaymentRequest.canonicalScheme(uri.scheme.toLowerCase());
       CryptoCurrency currency;
@@ -112,13 +109,6 @@ class UniversalAddressDetector {
       );
     }
   }
-
-  static const _walletKeyParams = {"seed", "hexSeed", "private_key"};
-
-  static bool _isWalletKeysUri(Uri uri, PaymentRequest request) =>
-      request.address.isEmpty &&
-      request.amount.isEmpty &&
-      uri.queryParameters.keys.any(_walletKeyParams.contains);
 
   /// Detect address from raw address patterns
   static AddressDetectionResult _detectFromRawAddress(String input) {

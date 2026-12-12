@@ -340,22 +340,32 @@ void main() {
       expect(decision, isA<AnyPayApplyToCurrentWallet>());
     });
 
-    test("a wallet-keys QR from another chain applies as plain input, not cross chain", () {
-      final keysQrs = [
+    test("a wallet link that carries keys fills in nothing, even with an address", () {
+      final walletLinks = [
         Uri(scheme: "monero-wallet", queryParameters: {"seed": "abandon ability", "height": "1"}),
         Uri(scheme: "polygon-wallet", queryParameters: {"seed": "abandon ability"}),
+        Uri(
+          scheme: "monero-wallet",
+          path: xmrAddress,
+          queryParameters: {"view_key": "afaf646edbff", "height": "12345"},
+        ),
+        Uri.parse("ethereum-wallet:$recipient@137?value=1e18&private_key=0x4c0883a6"),
       ];
 
-      for (final keysQr in keysQrs) {
-        final request = parse(keysQr.toString());
+      for (final walletLink in walletLinks) {
+        final request = parse(walletLink.toString());
         final decision = AnyPayRouter.route(
           request,
-          snapshot(type: WalletType.bitcoin, wallets: [walletOf(WalletType.monero)]),
+          snapshot(
+            type: WalletType.bitcoin,
+            wallets: [walletOf(WalletType.monero), walletOf(WalletType.polygon)],
+          ),
           const NoTokenRequested(),
         );
 
-        expect(decision, isA<AnyPayApplyToCurrentWallet>(), reason: "$keysQr");
-        expect(request.address, isEmpty, reason: "$keysQr");
+        expect(decision, isA<AnyPayEmptyInput>(), reason: "$walletLink");
+        expect(request.address, isEmpty, reason: "$walletLink");
+        expect(request.amount, isEmpty, reason: "$walletLink");
       }
     });
   });

@@ -74,6 +74,38 @@ void main() {
 
       expect(request.rawInput, "ethereum:$recipient?message=coffee for two");
     });
+
+    test("a wallet link that carries keys is read as empty input", () {
+      final walletLinks = [
+        "monero-wallet:?seed=abandon%20ability&height=1",
+        "nano-wallet:?hexSeed=4c0883a6",
+        "monero-wallet:467iotZU5tvG26k2xdZWkJ7gwATFVhfbuV3yDoWx5jHoPwxEi4f5BuJQwkP6GpCb1sZvUVB7nbSk"
+            "gEuW8NKrh9KKRRga5qz?spend_key=ab&view_key=cd&height=12345",
+        "ethereum-wallet:$recipient@137?value=1e18&private_key=0x4c0883a6",
+      ];
+
+      for (final walletLink in walletLinks) {
+        final request = AnyPayParser.fromRaw(walletLink);
+
+        expect(request.rawInput, isEmpty, reason: walletLink);
+        expect(request.address, isEmpty, reason: walletLink);
+        expect(request.amount, isEmpty, reason: walletLink);
+        expect(request.detection.isValid, false, reason: walletLink);
+      }
+    });
+
+    test("a payment link with a bare scheme stays a payment when it carries a seed", () {
+      const link = "ethereum:$recipient@137?seed=x";
+      final request = AnyPayParser.fromRaw(link);
+
+      expect(request.rawInput, link);
+      expect(request.address, recipient);
+      expect(request.detection.chainId, 137);
+    });
+
+    test("a wallet link whose parameters can't be decoded doesn't throw", () {
+      expect(() => AnyPayParser.fromRaw("monero-wallet:x?seed=%FF"), returnsNormally);
+    });
   });
 
   group("payment request reconstruction", () {

@@ -7,7 +7,7 @@ import "package:cw_core/payment_uris.dart";
 
 class AnyPayParser {
   static AnyPayRequest fromRaw(String input) {
-    final rawInput = _withCanonicalScheme(input);
+    final rawInput = _paymentInput(input);
     final paymentRequest = PaymentRequest.fromString(rawInput);
 
     return AnyPayRequest(
@@ -18,10 +18,28 @@ class AnyPayParser {
     );
   }
 
-  static String _withCanonicalScheme(String input) {
-    final scheme = Uri.tryParse(input)?.scheme ?? "";
-    final canonical = PaymentRequest.canonicalScheme(scheme);
-    return canonical == scheme ? input : canonical + input.substring(scheme.length);
+  static const _walletKeyParams = {"seed", "hexSeed", "private_key", "spend_key", "view_key"};
+
+  static String _paymentInput(String input) {
+    final uri = Uri.tryParse(input);
+    if (uri == null) {
+      return input;
+    }
+
+    final canonical = PaymentRequest.canonicalScheme(uri.scheme);
+    if (canonical == uri.scheme) {
+      return input;
+    }
+
+    return _carriesWalletKeys(uri) ? "" : canonical + input.substring(uri.scheme.length);
+  }
+
+  static bool _carriesWalletKeys(Uri uri) {
+    try {
+      return uri.queryParameters.keys.any(_walletKeyParams.contains);
+    } on FormatException {
+      return false;
+    }
   }
 
   static AnyPayRequest fromPaymentRequest(PaymentRequest request) {

@@ -312,20 +312,6 @@ void main() {
         expect(result.isValid, false);
         expect(result.errorMessage, 'Unable to detect valid cryptocurrency address');
       });
-
-      test("does not detect a wallet-keys QR as an address", () {
-        final keysQrs = [
-          Uri(scheme: "monero-wallet", queryParameters: {"seed": "abandon ability", "height": "1"}),
-          Uri(scheme: "ethereum-wallet", queryParameters: {"private_key": "0x4c0883a6"}),
-          Uri(scheme: "nano-wallet", queryParameters: {"hexSeed": "4c0883a6"}),
-        ];
-
-        for (final keysQr in keysQrs) {
-          final result = UniversalAddressDetector.detectAddress(keysQr.toString());
-
-          expect(result.isValid, false, reason: "$keysQr");
-        }
-      });
     });
 
     group("EVM chainId URI Detection", () {
@@ -371,19 +357,6 @@ void main() {
         expect(result.detectedWalletType, WalletType.ethereum);
         expect(result.chainId, 999999);
         expect(result.address, recipient);
-      });
-
-      test("still detects a payment URI that carries a seed parameter", () {
-        final withRecipient = UniversalAddressDetector.detectAddress(
-          "ethereum:$recipient@137?seed=x",
-        );
-        final amountOnly = UniversalAddressDetector.detectAddress("polygon:?amount=5&seed=x");
-
-        expect(withRecipient.isValid, true);
-        expect(withRecipient.chainId, 137);
-        expect(withRecipient.address, recipient);
-        expect(amountOnly.isValid, true);
-        expect(amountOnly.detectedWalletType, WalletType.polygon);
       });
     });
 
