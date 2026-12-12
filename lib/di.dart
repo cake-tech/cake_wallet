@@ -37,7 +37,7 @@ import 'package:cake_wallet/core/wallet_loading_service.dart';
 import 'package:cake_wallet/decred/decred.dart';
 import 'package:cake_wallet/entities/biometric_auth.dart';
 import 'package:cake_wallet/entities/bridge_transfer.dart';
-import 'package:cake_wallet/entities/contact.dart';
+import 'package:cake_wallet/core/contact_service.dart';
 import 'package:cake_wallet/entities/contact_record.dart';
 import 'package:cake_wallet/entities/exchange_api_mode.dart';
 import 'package:cake_wallet/entities/hardware_wallet/require_hardware_wallet_connection.dart';
@@ -53,6 +53,7 @@ import 'package:cake_wallet/exchange/trade.dart';
 import 'package:cake_wallet/haven/cw_haven.dart';
 import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/nano/nano.dart';
+import "package:cake_wallet/new-ui/model/address_book/contact_profile.dart";
 import 'package:cake_wallet/new-ui/model/charts/price_store.dart';
 import 'package:cake_wallet/new-ui/new_dashboard.dart';
 import 'package:cake_wallet/new-ui/pages/about_page.dart';
@@ -67,11 +68,18 @@ import 'package:cake_wallet/new-ui/pages/coin_control_page.dart';
 import 'package:cake_wallet/new-ui/pages/addresses_page.dart';
 import 'package:cake_wallet/new-ui/pages/home_page.dart';
 import 'package:cake_wallet/new-ui/pages/send_page.dart';
+import "package:cake_wallet/new-ui/services/address_network_service.dart";
+import "package:cake_wallet/new-ui/services/contact_lookup_service.dart";
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
 import 'package:cake_wallet/new-ui/pages/lightning_username_page.dart';
 import 'package:cake_wallet/new-ui/pages/receive_page.dart';
 import "package:cake_wallet/new-ui/pages/seed/pre_seed_page.dart";
 import "package:cake_wallet/new-ui/pages/seed/show_keys_disclaimer_page.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/address_lookup/address_lookup_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/all_contacts/all_contacts_cubit.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/contact_details/contact_details_cubit.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/contact_edit/contact_edit_cubit.dart";
+import "package:cake_wallet/new-ui/viewmodels/address_book/contacts/new_contact/contact_draft_cubit.dart";
 import 'package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart';
 import "package:cake_wallet/new-ui/services/transaction_service.dart";
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
@@ -305,7 +313,6 @@ final getIt = GetIt.instance;
 var _isSetupFinished = false;
 // late Box<Node> _nodeSource;
 // late Box<Node> _powNodeSource;
-late Box<Contact> _contactSource;
 late Box<Template> _templates;
 late Box<ExchangeTemplate> _exchangeTemplates;
 late Box<TransactionDescription> _transactionDescriptionBox;
@@ -314,7 +321,6 @@ late Box<UnspentCoinsInfo> _unspentCoinsInfoSource;
 late Box<PayjoinSession> _payjoinSessionSource;
 late Box<AnonpayInvoiceInfo> _anonpayInvoiceInfoSource;
 Future<void> setup({
-  required Box<Contact> contactSource,
   required Box<Template> templates,
   required Box<ExchangeTemplate> exchangeTemplates,
   required Box<TransactionDescription> transactionDescriptionBox,
@@ -325,7 +331,6 @@ Future<void> setup({
   required SecureStorage secureStorage,
   required GlobalKey<NavigatorState> navigatorKey,
 }) async {
-  _contactSource = contactSource;
   _templates = templates;
   _exchangeTemplates = exchangeTemplates;
   _transactionDescriptionBox = transactionDescriptionBox;
@@ -987,13 +992,14 @@ Future<void> setup({
   getIt.registerFactoryParam<AnimatedURPage, Map<String, String>, void>(
       (Map<String, String> urQr, _) => AnimatedURPage(getIt.get<AnimatedURModel>(), urQr: urQr));
 
-  getIt.registerFactoryParam<ContactViewModel, ContactRecord?, void>((ContactRecord? contact, _) =>
-      ContactViewModel(_contactSource, getIt.get<AppStore>(), getIt.get<AddressResolverService>(),
-          contact: contact));
+  getIt.registerLazySingleton<ContactService>(ContactService.new);
 
-  getIt.registerFactoryParam<ContactListViewModel, CryptoCurrency?, void>(
-      (CryptoCurrency? cur, _) =>
-          ContactListViewModel(_contactSource, walletList, cur, getIt.get<SettingsStore>()));
+  getIt.registerFactoryParam<ContactViewModel, ContactRecord?, void>((contact, _) =>
+      ContactViewModel(getIt.get<ContactService>(), getIt.get<AppStore>(),
+          getIt.get<AddressResolverService>(), contact: contact,),);
+
+  getIt.registerFactoryParam<ContactListViewModel, CryptoCurrency?, void>((cur, _) =>
+      ContactListViewModel(getIt.get<ContactService>(), cur, getIt.get<SettingsStore>(),),);
 
   getIt.registerFactoryParam<ContactListPage, CryptoCurrency?, bool?>(
       (CryptoCurrency? cur, bool? showAddContact) => ContactListPage(
@@ -1597,6 +1603,45 @@ Future<void> setup({
       bridgeViewModel: getIt.get<BridgeViewModel>(),
       bridgeHistoryViewModel: getIt.get<BridgeHistoryViewModel>(),
       initialToken: initialToken,
+    ),
+  );
+
+  //-- New Contact Flow
+
+  getIt.registerLazySingleton<AddressNetworkService>(AddressNetworkService.new);
+
+  getIt.registerLazySingleton<ContactLookupService>(
+        () => ContactLookupService(
+      networkService: getIt.get<AddressNetworkService>(),
+      resolver: getIt.get<AddressResolverService>(),
+      appStore: getIt.get<AppStore>(),
+    ),
+  );
+
+  getIt.registerFactory<AddressLookupBloc>(
+        () => AddressLookupBloc(getIt.get<ContactLookupService>()),
+  );
+
+  getIt.registerFactory<ContactDraftCubit>(
+        () => ContactDraftCubit(getIt.get<ContactService>()),
+  );
+
+  getIt.registerFactory<AllContactsCubit>(
+          () => AllContactsCubit(getIt.get<ContactService>()));
+
+  getIt.registerFactoryParam<ContactDetailsCubit, ContactProfile, void>(
+        (profile, _) => ContactDetailsCubit(
+      profile,
+      getIt.get<ContactService>(),
+      getIt.get<ContactLookupService>(),
+    ),
+  );
+
+  getIt.registerFactoryParam<ContactEditCubit, ContactProfile, void>(
+        (profile, _) => ContactEditCubit(
+      profile,
+      getIt.get<ContactService>(),
+      getIt.get<AddressNetworkService>(),
     ),
   );
 
