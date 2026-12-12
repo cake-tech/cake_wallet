@@ -9,6 +9,10 @@ inputs:
   glm_api_key:
     description: "LLM router API key"
     required: true
+  soft_fail:
+    description: "Warn and continue instead of failing pre-flight when the router is unreachable (for deterministic 0-LLM suites)"
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -18,18 +22,54 @@ runs:
       env:
         GLM_BASE_URL: ${{ inputs.glm_base_url }}
         GLM_API_KEY: ${{ inputs.glm_api_key }}
+        SOFT_FAIL: ${{ inputs.soft_fail }}
       run: |
         set -euo pipefail
-        [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
-        STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
-          -H "Authorization: Bearer $GLM_API_KEY" \
-          "$GLM_BASE_URL/models" || echo "000")
-        if [ "$STATUS" != "200" ]; then
-          echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
-          head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+        if [[ ! "$SOFT_FAIL" =~ ^(true|false)$ ]]; then
+          echo "::error::Invalid soft_fail='$SOFT_FAIL' (expected true or false)"
           exit 1
         fi
-        python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
-          echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
-          exit 1
-        }
+        [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
+
+        STATUS="000"
+        MODELS_OK=0
+        for attempt in 1 2 3 4; do
+          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 \
+            -H "Authorization: Bearer $GLM_API_KEY" \
+            "$GLM_BASE_URL/models" || echo "000")
+          if [ "$STATUS" = "200" ]; then
+            if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" 2>/dev/null; then
+              MODELS_OK=1
+              break
+            fi
+          fi
+          # Retry transient transport / 429 / 5xx blips (~24s total backoff); fail fast on 4xx auth/config errors.
+          case "$STATUS" in
+            000|429|500|502|503|504|200)
+              if [ "$attempt" -lt 4 ]; then
+                echo "LLM router health probe attempt ${attempt}/4 returned HTTP ${STATUS}; retrying in 8s..."
+                sleep 8
+              fi
+              ;;
+            *)
+              break
+              ;;
+          esac
+        done
+
+        if [ "$MODELS_OK" -eq 1 ]; then
+          exit 0
+        fi
+
+        if [ "$STATUS" = "200" ]; then
+          MSG="LLM router returned no available models at $GLM_BASE_URL/models"
+        else
+          MSG="LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
+        fi
+        head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
+        if [ "$SOFT_FAIL" = "true" ]; then
+          echo "::warning::${MSG}; continuing deterministic suite without LLM fallback (soft_fail=true)"
+          exit 0
+        fi
+        echo "::error::${MSG}"
+        exit 1
