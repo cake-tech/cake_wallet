@@ -859,7 +859,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       output.setCryptoAmount(trade.depositAmount.toString());
     } else {
       output.setSendAll(
-          (await _amountFactory.getSwapAllAmount(trade.depositCurrency)).cryptoAmount.toString());
+          (await _amountFactory.getSwapAllAmount(trade.depositCurrency)).cryptoAmount);
     }
     output.address = trade.fundingAddress;
     return _transactionService.createTransaction([output], coinTypeToSpendFrom: .nonMweb);

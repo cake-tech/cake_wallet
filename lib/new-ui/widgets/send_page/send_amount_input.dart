@@ -1,9 +1,11 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/decimal_input_formatter.dart";
 import "package:cake_wallet/utils/test_id.dart";
+import "package:cw_core/currency.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
@@ -20,7 +22,7 @@ class NewSendAmountInput extends StatefulWidget {
     this.validator,
   });
 
-  final String currency;
+  final Currency currency;
   final String currencyIconPath;
   final bool hasPicker;
   final int maxDecimals;
@@ -125,8 +127,8 @@ class _NewSendAmountInputState extends State<NewSendAmountInput> {
                         container: true,
                         button: widget.hasPicker ? true : null,
                         enabled: widget.hasPicker ? true : null,
-                        label: widget.hasPicker ? S.of(context).select_asset : widget.currency,
-                        value: widget.hasPicker ? widget.currency : null,
+                        label: widget.hasPicker ? S.of(context).select_asset : widget.currency.symbol,
+                        value: widget.hasPicker ? widget.currency.symbol : null,
                         onTap: widget.hasPicker ? widget.onPickerClicked : null,
                         excludeSemantics: true,
                         child: GestureDetector(
@@ -155,7 +157,7 @@ class _NewSendAmountInputState extends State<NewSendAmountInput> {
                                       imageUrl: widget.currencyIconPath,
                                       size: 24,
                                     ),
-                                  Text(widget.currency),
+                                  CurrencySymbolText(widget.currency),
                                   if (widget.hasPicker)
                                     CakeImageWidget(
                                       imageUrl: "assets/new-ui/chooser.svg",

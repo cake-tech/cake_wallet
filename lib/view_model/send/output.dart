@@ -2,11 +2,9 @@ import 'dart:math' show min;
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/address_resolver/address_sources.dart';
 import 'package:cake_wallet/core/address_resolver/parsed_address.dart';
-import 'package:cake_wallet/decred/decred.dart';
-import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
-import 'package:cake_wallet/entities/calculate_fiat_amount_raw.dart';
 import 'package:cake_wallet/entities/contact_base.dart';
+import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
@@ -41,7 +39,6 @@ abstract class OutputBase with Store {
       : key = UniqueKey(),
         sendAll = false,
         cryptoAmount = '',
-        cryptoFullBalance = '',
         fiatAmount = '',
         address = '',
         note = '',
@@ -60,8 +57,6 @@ abstract class OutputBase with Store {
 
   Key key;
 
-  bool get useSatoshi => _appStore.amountParsingProxy.useSatoshi(cryptoCurrencyHandler());
-
   @observable
   bool isFiatEntry = false;
 
@@ -78,7 +73,7 @@ abstract class OutputBase with Store {
   String get displayCryptoAmount => _appStore.amountParsingProxy.asDisplayString(cryptoAmountMoney);
 
   @observable
-  String cryptoFullBalance;
+  Money? cryptoFullBalance;
 
   @observable
   String address;
@@ -109,6 +104,8 @@ abstract class OutputBase with Store {
 
   @computed
   Money get cryptoAmountMoney {
+    if (sendAll && cryptoFullBalance != null) return cryptoFullBalance!;
+
     if (cryptoAmount.isEmpty) return Money.zero(cryptoCurrencyHandler());
 
     try {
@@ -221,23 +218,25 @@ abstract class OutputBase with Store {
   }
 
   @computed
-  String get estimatedFeeFiatAmount {
-    // forces mobx to rebuild the computed value
+  Money? get estimatedFeeFiatMoney {
+    // forces observers to rebuild with the sync status
     final _ = _wallet.syncStatus;
 
+    final currency = (isEVMCompatibleChain(_wallet.type) ||
+                [WalletType.solana, WalletType.tron].contains(_wallet.type)) ||
+            cryptoCurrencyHandler() == CryptoCurrency.btcln
+        ? _wallet.currency
+        : cryptoCurrencyHandler();
+    final price = _fiatConversationStore.prices[currency];
+    if (price == null) {
+      return null;
+    }
+
     try {
-      final currency = (isEVMCompatibleChain(_wallet.type) ||
-                  [WalletType.solana, WalletType.tron].contains(_wallet.type)) ||
-              cryptoCurrencyHandler() == CryptoCurrency.btcln
-          ? _wallet.currency
-          : cryptoCurrencyHandler();
-
-      final cryptoAmount = double.parse(estimatedFee.toString());
-
-      return calculateFiatAmountRaw(
-          price: _fiatConversationStore.prices[currency]!, cryptoAmount: cryptoAmount);
+      return fiatExchangeRate(estimatedFee.currency, price, _settingsStore.fiatCurrency)
+          .convert(estimatedFee);
     } catch (_) {
-      return '0.00';
+      return null;
     }
   }
 
@@ -253,9 +252,8 @@ abstract class OutputBase with Store {
   SettingsStore get _settingsStore => _appStore.settingsStore;
 
   @action
-  void setSendAll(String fullBalance) {
-    cryptoFullBalance =
-        _appStore.amountParsingProxy.getCanonicalCryptoAmount(fullBalance, cryptoCurrencyHandler());
+  void setSendAll(Money fullBalance) {
+    cryptoFullBalance = fullBalance;
     sendAll = true;
     _updateFiatAmount();
   }
@@ -270,6 +268,7 @@ abstract class OutputBase with Store {
   @action
   void reset() {
     sendAll = false;
+    cryptoFullBalance = null;
     cryptoAmount = '';
     fiatAmount = '';
     address = '';
@@ -315,8 +314,9 @@ abstract class OutputBase with Store {
   @action
   void _updateFiatAmount() {
     try {
-      var cryptoAmount_ =
-          sendAll ? cryptoFullBalance.replaceAll(",", ".") : cryptoAmount.replaceAll(',', '.');
+      final cryptoAmount_ = sendAll && cryptoFullBalance != null
+          ? cryptoFullBalance!.toString()
+          : cryptoAmount.replaceAll(",", ".");
 
       var cryptoCurrency = cryptoCurrencyHandler() == CryptoCurrency.btcln
           ? CryptoCurrency.btc
