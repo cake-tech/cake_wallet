@@ -25,7 +25,7 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
 
   CardCustomizerBloc(this._wallet, {this.lightningMode = false, this.displaySats = false, this.canHide = false})
       : super(CardCustomizerNotLoaded(
-            0, 0, [CardDesign.genericDefault], [], "", -1, displaySats, 0,),) {
+            0, 0, [CardDesign.genericDefault], [], "", 0, displaySats, 0,),) {
     on<_Init>(_init);
     on<CardDesignSelected>(_onDesignSelected);
     on<ColorSelected>(_onColorSelected);
@@ -162,7 +162,7 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
   ({String accountName, int accountIndex}) _resolveCurrentAccount() {
     final wallet = _wallet;
     if (wallet is! AccountWallet) {
-      return (accountName: "", accountIndex: -1);
+      return (accountName: "", accountIndex: wallet.currentAccountIndex);
     }
 
     final account = wallet.currentWalletAccount;

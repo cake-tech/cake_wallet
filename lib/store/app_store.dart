@@ -10,6 +10,7 @@ import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/store/wallet_list_store.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/utils/exception_handler.dart";
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
@@ -72,6 +73,7 @@ abstract class AppStoreBase with Store {
     } else if (previousWalletType != null && isWalletConnectCompatibleChain(previousWalletType)) {
       _queueWalletConnectAction(_disposeWalletConnect);
     }
+    _setupWalletConnectAccountReaction(wallet);
     unawaited(getIt.get<SharedPreferences>().setString(PreferencesKey.currentWalletName, wallet.name));
     unawaited(getIt
         .get<SharedPreferences>()
@@ -79,6 +81,29 @@ abstract class AppStoreBase with Store {
   }
 
   Future<void> _lastWalletConnectAction = Future.value();
+
+  ReactionDisposer? _walletConnectAccountDisposer;
+
+  void _setupWalletConnectAccountReaction(WalletBase wallet) {
+    _walletConnectAccountDisposer?.call();
+    _walletConnectAccountDisposer = null;
+
+    if (wallet is! AccountWallet ||
+        !wallet.hasAccountsSupport ||
+        !isEVMCompatibleChain(wallet.type) ||
+        !isWalletConnectCompatibleChain(wallet.type)) {
+      return;
+    }
+
+    _walletConnectAccountDisposer = reaction(
+      (_) => wallet.currentAccountIndex,
+      (_) {
+        if (!identical(this.wallet, wallet)) return;
+        getIt.get<WalletKitService>().resetConnectionsState();
+        _queueWalletConnectAction(_setupWalletConnect);
+      },
+    );
+  }
 
   void _queueWalletConnectAction(Future<void> Function() action) {
     _lastWalletConnectAction = _lastWalletConnectAction.then((_) => action());
