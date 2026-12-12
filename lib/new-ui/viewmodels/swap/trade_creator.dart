@@ -45,8 +45,12 @@ class TradeCreator {
     return null;
   }
 
-  Future<void> persistTrade(Trade trade) => trade
-      .copyWith(walletId: _appStore.wallet!.id, accountIndex: _accountIndexFor(trade))
+  Future<void> persistTrade(Trade trade, {required bool isExternal}) => trade
+      .copyWith(
+        walletId: _appStore.wallet!.id,
+        accountIndex: _accountIndexFor(trade),
+        isExternal: isExternal,
+      )
       .save();
 
   int _accountIndexFor(Trade trade) => switch (_appStore.wallet!.type) {

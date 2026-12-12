@@ -15,20 +15,7 @@ class SwapModalHeader extends StatelessWidget {
     return Row(
       spacing: 8,
       children: [
-        SizedBox(
-          height: 36,
-          width: 36,
-          child: Stack(
-            children: [
-              CakeImageWidget(imageUrl: fromIconPath, width: 24, height: 24),
-              Positioned(
-                top: 12,
-                left: 12,
-                child: CakeImageWidget(imageUrl: toIconPath, width: 24, height: 24),
-              ),
-            ],
-          ),
-        ),
+        SwapCoinIcons(fromIconPath: fromIconPath, toIconPath: toIconPath, size: 36),
         Text(
           title ?? S.of(context).swap,
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
@@ -36,4 +23,33 @@ class SwapModalHeader extends StatelessWidget {
       ],
     );
   }
+}
+
+class SwapCoinIcons extends StatelessWidget {
+  const SwapCoinIcons({
+    super.key,
+    required this.fromIconPath,
+    required this.toIconPath,
+    required this.size,
+  });
+
+  final String fromIconPath;
+  final String toIconPath;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: size,
+        width: size,
+        child: Stack(
+          children: [
+            CakeImageWidget(imageUrl: fromIconPath, width: size * 2 / 3, height: size * 2 / 3),
+            Positioned(
+              top: size / 3,
+              left: size / 3,
+              child: CakeImageWidget(imageUrl: toIconPath, width: size * 2 / 3, height: size * 2 / 3),
+            ),
+          ],
+        ),
+      );
 }
