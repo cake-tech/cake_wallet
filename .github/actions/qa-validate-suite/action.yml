@@ -1,0 +1,107 @@
+name: QA Validate Suite Inputs
+description: Validate no-funds and nightly QA test file inputs against a shared allow/deny policy
+
+inputs:
+  mode:
+    description: "single or list"
+    required: false
+    default: single
+  suites:
+    description: "Single test_file or comma-separated list of test files"
+    required: false
+    default: ""
+  default_suites:
+    description: "Fallback single file or comma-separated list when suites is empty"
+    required: false
+    default: tests/generated/no-funds.e2e.ts
+  allow_none:
+    description: "Allow literal 'none' in list mode to return an empty list"
+    required: false
+    default: "false"
+  label:
+    description: "Context label for error messages"
+    required: false
+    default: suite
+
+outputs:
+  test_file:
+    description: "Validated single test file path"
+    value: ${{ steps.validate.outputs.test_file }}
+  lane:
+    description: "Derived lane (no-funds or shadow) for single mode"
+    value: ${{ steps.validate.outputs.lane }}
+  suites_json:
+    description: "JSON array of {id, file} objects for list mode"
+    value: ${{ steps.validate.outputs.suites_json }}
+  expected_shards:
+    description: "JSON array of suite IDs for list mode"
+    value: ${{ steps.validate.outputs.expected_shards }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate suite paths
+      id: validate
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        RAW_SUITES: ${{ inputs.suites }}
+        DEFAULT_SUITES: ${{ inputs.default_suites }}
+        ALLOW_NONE: ${{ inputs.allow_none }}
+        LABEL: ${{ inputs.label }}
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json, os, re, sys
+
+        mode = os.environ.get("MODE", "single").strip().lower()
+        raw = os.environ.get("RAW_SUITES", "").strip()
+        defaults = os.environ.get("DEFAULT_SUITES", "").strip()
+        allow_none = os.environ.get("ALLOW_NONE", "false").strip().lower() == "true"
+        label = os.environ.get("LABEL", "suite").strip() or "suite"
+        denied_basenames = {"funds.e2e.ts", "swap-quote.e2e.ts"}
+
+        def validate_path(s: str) -> str:
+            if not re.fullmatch(r"tests/[a-zA-Z0-9._/-]+\.e2e\.ts", s):
+                print(f"::error::invalid {label}: {s}", file=sys.stderr)
+                sys.exit(1)
+            low = s.lower()
+            base = os.path.basename(low)
+            if ".." in low or "//" in low or "/./" in low or "/funds/" in low or "/funded/" in low or base in denied_basenames:
+                print(f"::error::disallowed {label} for no-funds qa lane: {s}", file=sys.stderr)
+                sys.exit(1)
+            return s
+
+        out_path = os.environ["GITHUB_OUTPUT"]
+        if mode == "single":
+            suite = validate_path(raw or defaults)
+            lane = "shadow" if suite.lower().startswith("tests/shadow/") else "no-funds"
+            with open(out_path, "a", encoding="utf-8") as f:
+                f.write(f"test_file={suite}\n")
+                f.write(f"lane={lane}\n")
+        elif mode == "list":
+            if allow_none and raw.lower() == "none":
+                items = []
+            else:
+                src = raw if raw else defaults
+                items = [s.strip() for s in src.split(",") if s.strip()]
+            seen = set()
+            entries = []
+            for item in items:
+                s = validate_path(item)
+                sid = re.sub(r"\.e2e\.ts$", "", os.path.basename(s))
+                sid = re.sub(r"[^A-Za-z0-9_-]+", "-", sid).strip("-") or "suite"
+                if sid in seen:
+                    continue
+                seen.add(sid)
+                entries.append({"id": sid, "file": s})
+            if not allow_none and not entries:
+                print(f"::error::no {label} entries selected", file=sys.stderr)
+                sys.exit(1)
+            with open(out_path, "a", encoding="utf-8") as f:
+                f.write(f"suites_json={json.dumps(entries)}\n")
+                f.write(f"expected_shards={json.dumps([x['id'] for x in entries])}\n")
+        else:
+            print(f"::error::invalid qa-validate-suite mode: {mode}", file=sys.stderr)
+            sys.exit(1)
+        PY
