@@ -3,8 +3,8 @@ import "dart:convert";
 import "dart:io";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
-import "package:cake_wallet/core/address_resolver/address_sources.dart";
 import "package:cake_wallet/core/address_resolver/address_resolver_service.dart";
+import "package:cake_wallet/core/address_resolver/address_sources.dart";
 import "package:cake_wallet/core/address_resolver/parsed_address.dart";
 import "package:cake_wallet/core/amount_parsing_proxy.dart";
 import "package:cake_wallet/core/anypay/anypay_models.dart";
@@ -1021,12 +1021,25 @@ void main() {
   group("Payment link pasted into the recipient field", () {
     late List<String> steps;
 
-    _SendPage linkPage(AnyPayDecision decision) {
+    const donation = ParsedAddress(
+      parsedAddressByCurrencyMap: {CryptoCurrency.btc: _onChainAddress},
+      addressSource: AddressSource.openAlias,
+      handle: "donate.example.com",
+    );
+
+    _SendPage linkPage(
+      AnyPayDecision decision, {
+      List<ParsedAddress> found = const [],
+      CryptoCurrency? switchesWalletTo,
+    }) {
       steps = [];
       final page = _SendPage.bitcoin(coinType: UnspentCoinType.nonMweb);
       when(() => page.anyPay.evaluateRawInput(any())).thenAnswer((invocation) async {
         final rawInput = invocation.positionalArguments.first as String;
         steps.add("read $rawInput");
+        if (switchesWalletTo != null) {
+          when(() => page.wallet.currency).thenReturn(switchesWalletTo);
+        }
         return AnyPayEvaluation(request: AnyPayParser.fromRaw(rawInput), decision: decision);
       });
       when(
@@ -1037,7 +1050,7 @@ void main() {
         ),
       ).thenAnswer((invocation) async {
         steps.add("look up ${invocation.namedArguments[#query]}");
-        return <ParsedAddress>[];
+        return found;
       });
       return page;
     }
@@ -1046,6 +1059,17 @@ void main() {
       _copyToClipboard(tester, link);
       await tester.tap(_addressPasteButton);
       await _settle(tester);
+    }
+
+    Future<Output> resolveDonation(WidgetTester tester, _SendPage page) async {
+      final output = page.viewModel.outputs.first;
+      runInAction(() {
+        output.address = "donate.example.com";
+        output.applyAddressLookupResult(donation);
+      });
+      tester.widget<TextField>(_addressField).controller!.text = _onChainAddress;
+      await _settle(tester);
+      return output;
     }
 
     testWidgets("reads the link before looking up the recipient it names", (tester) async {
@@ -1086,25 +1110,57 @@ void main() {
       const link = "bitcoin:$_onChainAddress?amount=0.0001";
       final page = linkPage(const AnyPayApplyToCurrentWallet());
       await page.pump(tester);
-      final output = page.viewModel.outputs.first;
-      runInAction(() {
-        output.address = "donate.example.com";
-        output.applyAddressLookupResult(
-          const ParsedAddress(
-            parsedAddressByCurrencyMap: {CryptoCurrency.btc: _onChainAddress},
-            addressSource: AddressSource.openAlias,
-            handle: "donate.example.com",
-          ),
-        );
-      });
-      tester.widget<TextField>(_addressField).controller!.text = _onChainAddress;
-      await _settle(tester);
+      final output = await resolveDonation(tester, page);
 
       await paste(tester, link);
 
       expect(steps, ["read $link"]);
       expect(output.extractedAddress, _onChainAddress);
       expect(tester.widget<TextField>(_addressField).controller!.text, _onChainAddress);
+    });
+
+    testWidgets("keeps the link's message after looking up its recipient", (tester) async {
+      const link = "bitcoin:donate.example.com?amount=0.0001&message=Rent";
+      final page = linkPage(const AnyPayApplyToCurrentWallet(), found: const [donation]);
+      await page.pump(tester);
+
+      await paste(tester, link);
+      await tester.tap(find.text(S.current.ok));
+      await _settle(tester);
+
+      final output = page.viewModel.outputs.first;
+      expect(steps, ["read $link", "look up donate.example.com"]);
+      expect(output.extractedAddress, _onChainAddress);
+      expect(output.note, "Rent");
+    });
+
+    testWidgets("looks up the recipient again when the link switches chain", (tester) async {
+      const link = "litecoin:donate.example.com?amount=0.5";
+      final page = linkPage(
+        const AnyPayApplyToCurrentWallet(fallbackCurrency: CryptoCurrency.ltc),
+        switchesWalletTo: CryptoCurrency.ltc,
+      );
+      when(() => page.balanceViewModel.mwebEnabled).thenReturn(false);
+      await page.pump(tester);
+      final output = await resolveDonation(tester, page);
+
+      await paste(tester, link);
+
+      expect(steps, ["read $link", "look up donate.example.com"]);
+      expect(output.isParsedAddress, isFalse);
+      expect(tester.widget<TextField>(_addressField).controller!.text, "donate.example.com");
+    });
+
+    testWidgets("keeps a resolved recipient when the link only picks a token", (tester) async {
+      const link = "bitcoin:donate.example.com?amount=0.0001";
+      final page = linkPage(const AnyPayApplyToCurrentWallet(token: CryptoCurrency.usdterc20));
+      await page.pump(tester);
+      final output = await resolveDonation(tester, page);
+
+      await paste(tester, link);
+
+      expect(steps, ["read $link"]);
+      expect(output.extractedAddress, _onChainAddress);
     });
   });
 }

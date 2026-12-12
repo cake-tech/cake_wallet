@@ -1116,12 +1116,14 @@ class _NewSendPageState extends State<NewSendPage> {
   }
 
   Future<void> _onURIScanned(Uri uri) async {
+    final currency = widget.sendViewModel.currency;
     final evaluation = await widget.anyPayService.evaluateRawInput(uri.toString());
     if (!mounted || await _handleIfOpenCryptoPay(evaluation.request.rawInput)) {
       return;
     }
 
-    if (evaluation.request.isHandle) {
+    final request = evaluation.request;
+    if (request.isHandle) {
       _addressControllers[_selectedOutput].text = uri.path;
     } else if (!await _handleEvaluation(evaluation)) {
       return;
@@ -1131,9 +1133,20 @@ class _NewSendPageState extends State<NewSendPage> {
       return;
     }
 
-    final output = widget.sendViewModel.outputs[_selectedOutput];
-    if (!output.isParsedAddress) {
-      await _resolveAddressForOutput(output);
+    final index = _selectedOutput;
+    final output = widget.sendViewModel.outputs[index];
+    if (output.isParsedAddress && widget.sendViewModel.currency != currency) {
+      output.resetParsedAddress();
+      output.address = _addressControllers[index].text;
+    }
+
+    if (output.isParsedAddress) {
+      return;
+    }
+
+    await _resolveAddressForOutput(output);
+    if (mounted && !request.isHandle) {
+      _applyNote(request.paymentRequest.note, index);
     }
   }
 
