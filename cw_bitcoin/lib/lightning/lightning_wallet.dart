@@ -69,35 +69,15 @@ class LightningWallet {
 
   bool get isInitialized => _eventStream != null;
 
-  void _subscribeToLogStream(File logFile) {
-    _logSubscription = _logStream?.listen((logEntry) {
-      try {
-        // Check if file exists before writing (optional, but safer)
-        if (!logFile.existsSync()) {
-          logFile.createSync(recursive: true);
-        }
-        final line = redactPaymentComments(logEntry.line);
-        logFile.writeAsStringSync(
-          "${DateTime.now().toUtc().toIso8601String()} [${logEntry.level}] $line\n",
-          mode: FileMode.append,
-        );
-      } catch (e) {
-        // Silently fail or use printV(e) so it doesn't crash the app
-        printV("Failed to write to log: $e");
-      }
-    }, onError: (e) {
-      try {
-        if (!logFile.existsSync()) {
-          logFile.createSync(recursive: true);
-        }
-        logFile.writeAsStringSync(
-          "${DateTime.now().toUtc().toIso8601String()} [ERROR] $e\n",
-          mode: FileMode.append,
-        );
-      } catch (err) {
-        printV("Failed to write error to log: $err");
-      }
-    });
+  void _subscribeToLogStream() {
+    _logSubscription = _logStream?.listen(
+      (logEntry) => printV(
+        "[${logEntry.level}] ${redactPaymentComments(logEntry.line)}",
+        file: "lightning.log",
+        level: LogLevel.debug,
+      ),
+      onError: (e) => printV(e, file: "lightning.log", level: LogLevel.error),
+    );
   }
 
   Future<bool> init(String appPath) async {
@@ -128,12 +108,7 @@ class LightningWallet {
       _eventStream ??= sdk.addEventListener().asBroadcastStream();
       _logStream ??= initLogging().asBroadcastStream();
 
-      try {
-        final logFile = File("$appPath/lightning.log")..createSync();
-        _subscribeToLogStream(logFile);
-      } catch (e) {
-        printV(e);
-      }
+      _subscribeToLogStream();
 
       await sdk.syncWallet(request: const SyncWalletRequest());
 

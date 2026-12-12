@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")"
 cd ..
 
-for i in cw_bitcoin cw_bitcoin_cash cw_core cw_decred cw_dogecoin cw_evm cw_monero cw_mweb cw_nano cw_solana cw_tron cw_zano cw_zcash lib;
+for i in cw_bitcoin cw_bitcoin_cash cw_core cw_decred cw_dogecoin cw_evm cw_monero cw_mweb cw_nano cw_printv cw_solana cw_tron cw_zano cw_zcash lib;
 do
     {
         # files modified after the lints got enabled and committed

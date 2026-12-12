@@ -235,6 +235,8 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     await initDb();
   }
   final appDir = await getAppDir();
+  printV.startSession("${appDir.path}/logs");
+  unawaited(printV.deleteOldSessions());
   CakeHive.init(appDir.path);
 
   if (!CakeHive.isAdapterRegistered(Contact.typeId)) {

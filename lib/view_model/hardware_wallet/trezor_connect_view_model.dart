@@ -410,7 +410,7 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
   final EncryptionFileUtils _encryptionFileUtils = encryptionFileUtilsFor(true);
   static const String _secureStorageKey = "com.cakewallet.trezor/thp_state";
 
-  static Future<String> get logFile async => "${(await getAppDir()).path}/trezor.log";
+  static Future<String> get logFile async => "trezor.log";
 
   static Future<String?> get _logFileOrNull async {
     try {

@@ -11,6 +11,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  cw_printv:
+    path: ../cw_printv
   http: ^1.1.0
   path_provider: ^2.1.5
   mobx: ^2.6.0
