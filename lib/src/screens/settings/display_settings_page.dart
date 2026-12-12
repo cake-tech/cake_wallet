@@ -1,13 +1,17 @@
 import 'package:cake_wallet/entities/language_service.dart';
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart';
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/viewmodels/app_icon/app_icon_bloc.dart";
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart';
 import "package:cake_wallet/new-ui/widgets/pill_segmented_control.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/routes.dart";
 import 'package:cake_wallet/src/screens/settings/widgets/settings_theme_choice.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
@@ -18,6 +22,7 @@ import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/settings/display_settings_view_model.dart';
 import 'package:flutter/material.dart';
+import "package:flutter_bloc/flutter_bloc.dart";
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -94,6 +99,21 @@ class DisplaySettingsPage extends StatelessWidget {
                       ),
                   ],
                 ),
+              ),
+            if (DeviceInfo.instance.isMobile)
+              NewListSections(
+                sections: {
+                  "app_icon": [
+                    ListItemRegularRow(
+                      keyValue: "display_settings_app_icon",
+                      label: S.of(context).app_icon,
+                      trailingWidget: const _AppIconTrailing(),
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pushNamed(Routes.appIconPage, arguments: context.read<AppIconBloc>()),
+                    ),
+                  ],
+                },
               ),
             _SettingsGroup(
               title: S.of(context).show_tabs,
@@ -293,4 +313,37 @@ class _SettingsGroup extends StatelessWidget {
       ],
     );
   }
+}
+
+class _AppIconTrailing extends StatelessWidget {
+  const _AppIconTrailing();
+
+  static const _iconSize = 24.0;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 12,
+    children: [
+      BlocBuilder<AppIconBloc, AppIconState>(
+        builder: (context, state) => switch (state) {
+          AppIconLoaded(:final current) when current != null => CakeImageWidget(
+            imageUrl: current.iconPath,
+            width: _iconSize,
+            height: _iconSize,
+            semanticsLabel: current.title,
+          ),
+          _ => const SizedBox.square(dimension: _iconSize),
+        },
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: CakeImageWidget(
+          imageUrl: "assets/new-ui/arrow_forward.svg",
+          height: 14,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    ],
+  );
 }

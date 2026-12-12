@@ -113,6 +113,22 @@ import flutter_daemon
 
                 case "is_on_phone_call":
                     result(self?.phoneCallStatus.isOnPhoneCall ?? false)
+
+                case "get_app_icon":
+                    result(UIApplication.shared.alternateIconName)
+
+                case "set_app_icon":
+                    let name = (call.arguments as? Dictionary<String, Any>)?["name"] as? String
+
+                    UIApplication.shared.setAlternateIconName(name) { error in
+                        DispatchQueue.main.async {
+                            if let error = error {
+                                result(FlutterError(code: "set_app_icon", message: error.localizedDescription, details: nil))
+                            } else {
+                                result(nil)
+                            }
+                        }
+                    }
                 default:
                     result(FlutterMethodNotImplemented)
                 }
