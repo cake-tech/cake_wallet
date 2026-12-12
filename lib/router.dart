@@ -42,7 +42,6 @@ import 'package:cake_wallet/src/screens/contact/contact_list_page.dart';
 import 'package:cake_wallet/src/screens/contact/contact_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/edit_token_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/home_settings_page.dart';
-import 'package:cake_wallet/src/screens/dashboard/pages/nft_details_page.dart';
 import "package:cake_wallet/src/screens/dashboard/pages/nft_send_page.dart";
 import 'package:cake_wallet/src/screens/dashboard/sign_page.dart';
 import 'package:cake_wallet/src/screens/dev/exchange_provider_logs_page.dart';
@@ -863,14 +862,6 @@ Route<dynamic> createRoute(RouteSettings settings) {
                 walletKitService: getIt.get<WalletKitService>(),
                 launchUri: settings.arguments as Uri?,
               ));
-
-    case Routes.nftDetailsPage:
-      return MaterialPageRoute<bool>(
-        builder: (_) => NFTDetailsPage(
-          arguments: settings.arguments as NFTDetailsPageArguments,
-          dashboardViewModel: getIt.get<DashboardViewModel>(),
-        ),
-      );
 
     case Routes.importNFTPage:
       return MaterialPageRoute<void>(

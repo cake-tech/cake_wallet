@@ -1,6 +1,7 @@
 import "dart:async";
 import 'dart:convert';
 
+import "package:cake_wallet/entities/nft_asset.dart";
 import "package:cake_wallet/entities/saved_nfts.dart";
 import 'package:cake_wallet/entities/solana_nft_asset_model.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -11,6 +12,8 @@ import 'package:cake_wallet/src/screens/wallet_connect/widgets/bottom_sheet/bott
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/utils/debounce.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cw_core/imported_nft.dart";
+import "package:cw_core/nft_visibility.dart";
 import "package:cw_core/utils/ipfs_url.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_base.dart";
@@ -42,7 +45,8 @@ abstract class NFTViewModelBase with Store {
       : isLoading = false,
         isImportNFTLoading = false,
         nftAssetByWalletModels = ObservableList(),
-        solanaNftAssetModels = ObservableList() {
+        solanaNftAssetModels = ObservableList(),
+        _hiddenByIdentifier = ObservableMap() {
     if (isEVMCompatibleChain(appStore.wallet!.type)) {
       reaction((_) {
         final wallet = appStore.wallet;
@@ -86,14 +90,21 @@ abstract class NFTViewModelBase with Store {
 
   ObservableList<SolanaNFTAssetModel> solanaNftAssetModels;
 
+  final ObservableMap<String, bool> _hiddenByIdentifier;
+
   bool get isSolanaWallet => appStore.wallet?.type == WalletType.solana;
 
   String? get currentWalletName => appStore.wallet?.name;
+
+  List<NFTAsset> get nfts => isSolanaWallet ? solanaNftAssetModels : nftAssetByWalletModels;
+
+  bool isHidden(NFTAsset nft) => _hiddenByIdentifier[nft.identifier] ?? false;
 
   @action
   void onWalletChanged() {
     nftAssetByWalletModels.clear();
     solanaNftAssetModels.clear();
+    _hiddenByIdentifier.clear();
     unresolvedNFTCount = 0;
     _nftErrorPopupShown = false;
     _fetchDebounce.run(getNFTAssetByWallet);
@@ -200,16 +211,19 @@ abstract class NFTViewModelBase with Store {
       indexerError = e;
     }
 
+    final hidden = await _savedVisibility(walletName, chainName);
+
     if (appStore.wallet?.walletInfo.address != walletAddress || refreshId != _currentRefreshId) {
       return;
     }
 
-    final listed = result.map(SavedNFTs.evmIdentifier).toSet();
+    final listed = result.map((asset) => asset.identifier).toSet();
 
     nftAssetByWalletModels.clear();
     nftAssetByWalletModels.addAll(result);
-    nftAssetByWalletModels
-        .addAll(saved.where((asset) => !listed.contains(SavedNFTs.evmIdentifier(asset))));
+    nftAssetByWalletModels.addAll(saved.where((asset) => !listed.contains(asset.identifier)));
+    _hiddenByIdentifier.clear();
+    _hiddenByIdentifier.addAll(hidden);
 
     if (indexerError != null) {
       throw indexerError;
@@ -245,6 +259,8 @@ abstract class NFTViewModelBase with Store {
       failedMints: failedMints,
     );
 
+    final hidden = await _savedVisibility(wallet.name, ImportedNFT.solanaChain);
+
     if (appStore.wallet?.walletInfo.address != walletAddress || refreshId != _currentRefreshId) {
       return;
     }
@@ -254,6 +270,8 @@ abstract class NFTViewModelBase with Store {
 
     solanaNftAssetModels.clear();
     solanaNftAssetModels.addAll(assets);
+    _hiddenByIdentifier.clear();
+    _hiddenByIdentifier.addAll(hidden);
     _loadedWalletAddress = walletAddress;
 
     final shownMints = assets.map((asset) => asset.mint).toSet();
@@ -424,12 +442,51 @@ abstract class NFTViewModelBase with Store {
     return SolanaNFTAssetModel.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
+  // Read after the fetch, so a hide or show saved during it is not lost.
+  Future<Map<String, bool>> _savedVisibility(String walletName, String chain) async => {
+        for (final row in await NFTVisibility.getAllForWallet(walletName, chain))
+          row.identifier: row.hidden,
+      };
+
+  @action
+  Future<void> setHidden(NFTAsset nft, {required bool hidden}) async {
+    final wallet = appStore.wallet!;
+    final identifier = nft.identifier!;
+
+    await NFTVisibility(
+      walletName: wallet.name,
+      chain: isSolanaWallet
+          ? ImportedNFT.solanaChain
+          : getChainNameBasedOnWalletType(wallet.type, chainId: wallet.chainId),
+      identifier: identifier,
+      hidden: hidden,
+    ).save();
+
+    _hiddenByIdentifier[identifier] = hidden;
+  }
+
+  List<Uri> externalLinks(NFTAsset nft) {
+    if (nft is! NFTAssetModel) {
+      return [Uri.https("solscan.io", "/token/${nft.identifier}")];
+    }
+
+    final chainId = appStore.wallet!.chainId!;
+    final item = "${nft.tokenAddress}/${nft.tokenId}";
+
+    return [
+      Uri.parse("${evm!.getExplorerUrlForChainId(chainId)}/nft/$item"),
+      if (chainId == 1) Uri.https("opensea.io", "/item/ethereum/$item"),
+    ];
+  }
+
   @action
   Future<void> onNFTSent(String walletName, String mint) async {
     await _savedNFTs.removeSolana(walletName, mint);
+    await NFTVisibility.deleteOne(walletName, ImportedNFT.solanaChain, mint);
 
     if (appStore.wallet?.name == walletName) {
       solanaNftAssetModels.removeWhere((asset) => asset.mint == mint);
+      _hiddenByIdentifier.remove(mint);
     }
   }
 
@@ -454,6 +511,10 @@ abstract class NFTViewModelBase with Store {
           headers: _moralisHeaders,
         )
         .timeout(_requestTimeout);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw NFTResponseException("Failed to fetch NFT metadata (${response.statusCode})", response.statusCode);
+    }
 
     final asset = NFTAssetModel.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
 
