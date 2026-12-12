@@ -980,8 +980,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: c414574bc5ac349450f601e7f72c7b9f31b4d087
-      resolved-ref: c414574bc5ac349450f601e7f72c7b9f31b4d087
+      ref: "5a4eb5cc393734c2f069f7cd29fdb3933988e90d"
+      resolved-ref: "5a4eb5cc393734c2f069f7cd29fdb3933988e90d"
       url: "https://github.com/cake-tech/flutter_file_picker.git"
     source: git
     version: "8.1.6"
@@ -3581,7 +3581,7 @@ packages:
       resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
-    version: "6.35.0"
+    version: "6.31.0"
 sdks:
   dart: ">=3.11.0 <4.0.0"
   flutter: ">=3.38.1"
