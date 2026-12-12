@@ -3,6 +3,7 @@ import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/view_model/wallet_account_list/account_list_item.dart";
+import "package:cw_core/amount/money.dart";
 import "package:flutter/material.dart";
 
 class ArchiveConfirmationContent extends StatelessWidget {
@@ -13,7 +14,7 @@ class ArchiveConfirmationContent extends StatelessWidget {
   });
 
   final AccountListItem account;
-  final String? fiatBalance;
+  final Money? fiatBalance;
   final bool isFunded;
 
   @override
@@ -126,7 +127,7 @@ class AccountFundsSummary extends StatelessWidget {
   });
 
   final AccountListItem account;
-  final String? fiatBalance;
+  final Money? fiatBalance;
   final Color borderColor;
 
   @override
@@ -158,8 +159,9 @@ class AccountFundsSummary extends StatelessWidget {
                   ),
                   if (fiatBalance != null) ...[
                     const SizedBox(height: 2),
-                    Text(
+                    MoneyText(
                       fiatBalance!,
+                      trimZeros: false,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
