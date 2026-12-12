@@ -10,6 +10,7 @@ import 'package:cake_wallet/src/screens/connect_device/connect_device_page.dart'
 import 'package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
+import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/utils/exception_handler.dart';
@@ -23,8 +24,9 @@ import 'package:mobx/mobx.dart';
 import 'package:rxdart/subjects.dart';
 
 ReactionDisposer? _onAuthenticationStateChange;
+ReactionDisposer? _onUnlock;
 
-dynamic loginError;
+final loginError = Observable<Object?>(null);
 StreamController<dynamic> authenticatedErrorStreamController = BehaviorSubject<dynamic>();
 
 void startAuthenticationStateChange(
@@ -37,6 +39,26 @@ void startAuthenticationStateChange(
     }
   });
 
+  _onUnlock ??= reaction(
+    (_) => (authenticationStore.isLocked, authenticationStore.state, getIt.get<AppStore>().wallet),
+    (_) async {
+      if (authenticationStore.isLocked ||
+          authenticationStore.state != AuthenticationState.installed) {
+        return;
+      }
+
+      if (getIt.get<AppStore>().wallet == null && !(await requireHardwareWalletConnection())) {
+        return;
+      }
+
+      if (!authenticationStore.isLocked &&
+          authenticationStore.state == AuthenticationState.installed) {
+        authenticationStore.allowed();
+      }
+    },
+    fireImmediately: true,
+  );
+
   _onAuthenticationStateChange ??= autorun((_) async {
     final state = authenticationStore.state;
 
@@ -44,7 +66,7 @@ void startAuthenticationStateChange(
       try {
         if (!(await requireHardwareWalletConnection())) await loadCurrentWallet();
       } catch (error, stack) {
-        loginError = error;
+        runInAction(() => loginError.value = error);
         await ExceptionHandler.resetLastPopupDate();
         await ExceptionHandler.onError(FlutterErrorDetails(exception: error, stack: stack));
       }

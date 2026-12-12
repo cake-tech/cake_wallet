@@ -17,6 +17,8 @@ class PinCodeWidget extends StatefulWidget {
     required this.onChangedPin,
     required this.hasLengthSwitcher,
     this.onChangedPinLength,
+    this.title,
+    this.titleColor,
   }) : super(key: key);
 
   final void Function(String pin, PinCodeState state) onFullPin;
@@ -24,6 +26,8 @@ class PinCodeWidget extends StatefulWidget {
   final void Function(int length)? onChangedPinLength;
   final bool hasLengthSwitcher;
   final int initialPinLength;
+  final String? title;
+  final Color? titleColor;
 
   @override
   State<StatefulWidget> createState() => PinCodeState();
@@ -158,13 +162,17 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
         child: Column(
           children: <Widget>[
             Spacer(flex: 2),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 20,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                widget.title ?? title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      fontSize: 20,
+                      color: widget.titleColor ?? Theme.of(context).colorScheme.onSurface,
+                    ),
+              ),
             ),
             Spacer(flex: 2),
             Semantics(

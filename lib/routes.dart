@@ -29,7 +29,7 @@ class Routes {
   static const auth = '/auth';
   static const newNode = '/new_node_list';
   static const newPowNode = '/new_pow_node_list';
-  static const login = '/login';
+  static const walletLoading = "/wallet_loading";
   static const splash = '/splash';
   static const nanoAccountCreation = '/nano_account_new';
   static const addressBook = '/address_book';
@@ -46,7 +46,6 @@ class Routes {
   static const settings = '/settings';
   static const desktop_settings_page = '/desktop_settings_page';
   static const empty_no_route = '/empty_no_route';
-  static const unlock = '/auth_not_closable';
   static const rescan = '/rescan';
   static const faq = '/faq';
   static const newWalletType = '/new_wallet_type';

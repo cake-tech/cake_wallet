@@ -5,13 +5,9 @@ import "package:app_links/app_links.dart";
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
-import 'package:cake_wallet/core/totp_request_details.dart';
 import 'package:cake_wallet/core/trade_monitor.dart';
 import 'package:cake_wallet/entities/qr_scanner.dart';
 import 'package:cake_wallet/reactions/wallet_utils.dart';
-import 'package:cake_wallet/routes.dart';
-import 'package:cake_wallet/src/screens/auth/auth_page.dart';
-import 'package:cake_wallet/src/screens/setup_2fa/setup_2fa_enter_code_page.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
 import 'package:cake_wallet/utils/device_info.dart';
@@ -57,35 +53,25 @@ class Root extends StatefulWidget {
 }
 
 class RootState extends State<Root> with WidgetsBindingObserver {
-  RootState()
-      : _isInactiveController = StreamController<bool>.broadcast(),
-        _isInactive = false,
-        _requestAuth = true,
-        _postFrameCallback = false;
-
-  Stream<bool> get isInactive => _isInactiveController.stream;
-  StreamController<bool> _isInactiveController;
-  bool _isInactive;
-  bool _postFrameCallback;
-  bool _requestAuth;
+  bool _isInactive = false;
 
   StreamSubscription<Uri?>? stream;
   ReactionDisposer? _walletReactionDisposer;
   ReactionDisposer? _deepLinksReactionDisposer;
+  ReactionDisposer? _unlockReactionDisposer;
 
   @override
   void initState() {
     WidgetsBinding.instance.addObserver(this);
-
-    widget.authService.requireAuth().then((value) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        setState(() => _requestAuth = value);
-      });
-    });
-    _isInactiveController = StreamController<bool>.broadcast();
-    _isInactive = false;
-    _postFrameCallback = false;
     super.initState();
+    _unlockReactionDisposer = reaction(
+      (_) => widget.authenticationStore.isLocked,
+      (isLocked) {
+        if (!isLocked) {
+          _setActive();
+        }
+      },
+    );
     if (DeviceInfo.instance.isMobile) {
       initUniLinks();
     }
@@ -93,9 +79,11 @@ class RootState extends State<Root> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     stream?.cancel();
     _walletReactionDisposer?.call();
     _deepLinksReactionDisposer?.call();
+    _unlockReactionDisposer?.call();
     super.dispose();
   }
 
@@ -117,7 +105,7 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     }
   }
 
-  void handleDeepLinking(Uri? uri) async {
+  void handleDeepLinking(Uri? uri) {
     if (uri == null || !mounted) return;
 
     widget.linkViewModel.currentLink = uri;
@@ -127,11 +115,8 @@ class RootState extends State<Root> with WidgetsBindingObserver {
       return;
     }
 
-    bool requireAuth = await widget.authService.requireAuth();
-
-    if (!requireAuth &&
-        (widget.authenticationStore.state == AuthenticationState.allowed ||
-            widget.authenticationStore.state == AuthenticationState.allowedCreate)) {
+    if (widget.authenticationStore.state == AuthenticationState.allowed ||
+        widget.authenticationStore.state == AuthenticationState.allowedCreate) {
       _navigateToDeepLinkScreen();
       return;
     }
@@ -166,13 +151,9 @@ class RootState extends State<Root> with WidgetsBindingObserver {
           return;
         }
 
-        if (!_isInactive &&
-            (widget.authenticationStore.state == AuthenticationState.allowed ||
-                widget.authenticationStore.state == AuthenticationState.allowedCreate)) {
-          setState(() {
-            _requestAuth = false;
-            _setInactive(true);
-          });
+        if (widget.authenticationStore.state == AuthenticationState.allowed ||
+            widget.authenticationStore.state == AuthenticationState.allowedCreate) {
+          _isInactive = true;
         }
 
         if (widget.appStore.wallet?.type == WalletType.bitcoin) {
@@ -183,16 +164,13 @@ class RootState extends State<Root> with WidgetsBindingObserver {
 
         break;
       case AppLifecycleState.resumed:
-        widget.authService.requireAuth().then((value) {
-          if (mounted) {
-            setState(() {
-              _requestAuth = value;
-              if (!value && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-                _setInactive(false);
-              }
-            });
+        if (_isInactive) {
+          if (widget.authService.requireAuth()) {
+            widget.authenticationStore.lock();
+          } else {
+            _setActive();
           }
-        });
+        }
         if (widget.appStore.wallet?.type == WalletType.bitcoin &&
             widget.appStore.settingsStore.usePayjoin) {
           bitcoin!.resumePayjoinSessions(widget.appStore.wallet!);
@@ -251,68 +229,14 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
-    // this only happens when the app has been in the background for some time
-    // this does NOT trigger when the app is started from the "closed" state!
-    if (_isInactive && !_postFrameCallback && _requestAuth) {
-      _postFrameCallback = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        widget.navigatorKey.currentState?.pushNamed(
-          Routes.unlock,
-          arguments: (bool isAuthenticatedSuccessfully, AuthPageState auth) {
-            if (!isAuthenticatedSuccessfully) {
-              return;
-            }
-            final useTotp = widget.appStore.settingsStore.useTOTP2FA;
-            final shouldUseTotp2FAToAccessWallets =
-                widget.appStore.settingsStore.shouldRequireTOTP2FAForAccessingWallet;
-            if (useTotp && shouldUseTotp2FAToAccessWallets) {
-              _reset();
-              auth.close(
-                route: Routes.totpAuthCodePage,
-                arguments: TotpAuthArgumentsModel(
-                  onTotpAuthenticationFinished:
-                      (bool isAuthenticatedSuccessfully, TotpAuthCodePageState totpAuth) {
-                    if (!isAuthenticatedSuccessfully) {
-                      return;
-                    }
-                    _reset();
-                    totpAuth.close(
-                      route: widget.linkViewModel.getRouteToGo(),
-                      arguments: widget.linkViewModel.getRouteArgs(),
-                    );
-                    widget.linkViewModel.currentLink = null;
-                  },
-                  isForSetup: false,
-                  isClosable: false,
-                ),
-              );
-            } else {
-              _reset();
-              auth.close(
-                route: widget.linkViewModel.getRouteToGo(),
-                arguments: widget.linkViewModel.getRouteArgs(),
-              );
-              widget.linkViewModel.currentLink = null;
-            }
-          },
-        );
-      });
-    }
+  Future<bool> didPopRoute() async => widget.authenticationStore.isLocked;
 
-    return WillPopScope(
-      onWillPop: () async => false,
-      child: widget.child,
-    );
-  }
+  @override
+  Widget build(BuildContext context) => widget.child;
 
-  void _reset() {
-    setState(() {
-      _postFrameCallback = false;
-      _setInactive(false);
-    });
+  void _setActive() {
+    _isInactive = false;
 
-    // Apply any missed theme changes after successful authentication
     if (widget.appStore.themeStore.themeMode == ThemeMode.system) {
       Future.delayed(Duration(milliseconds: 100), () {
         final systemTheme = widget.appStore.themeStore.getThemeFromSystem();
@@ -321,11 +245,6 @@ class RootState extends State<Root> with WidgetsBindingObserver {
         }
       });
     }
-  }
-
-  void _setInactive(bool value) {
-    _isInactive = value;
-    _isInactiveController.add(value);
   }
 
   void waitForWalletInstance(BuildContext context) {
