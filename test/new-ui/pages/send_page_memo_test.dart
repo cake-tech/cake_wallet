@@ -1095,8 +1095,8 @@ void main() {
       expect(tester.widget<TextField>(_addressField).controller!.text, "");
     });
 
-    testWidgets("looks up a handle in the link after reading the link", (tester) async {
-      const link = "bitcoin:alice@example.com?amount=0.0001";
+    testWidgets("fills in only the handle from a handle link, then looks it up", (tester) async {
+      const link = "litecoin:alice@example.com?amount=0.5&message=Rent";
       final page = linkPage(const AnyPayApplyToCurrentWallet());
       await page.pump(tester);
 
@@ -1104,6 +1104,8 @@ void main() {
 
       expect(steps, ["read $link", "look up alice@example.com"]);
       expect(tester.widget<TextField>(_addressField).controller!.text, "alice@example.com");
+      expect(tester.widget<TextField>(_amountField).controller!.text, isEmpty);
+      expect(page.viewModel.outputs.first.note, isEmpty);
     });
 
     testWidgets("doesn't look up a recipient it has already resolved", (tester) async {
@@ -1149,6 +1151,22 @@ void main() {
       expect(steps, ["read $link", "look up donate.example.com"]);
       expect(output.isParsedAddress, isFalse);
       expect(tester.widget<TextField>(_addressField).controller!.text, "donate.example.com");
+    });
+
+    testWidgets("looks up the address a link names after it switches chain", (tester) async {
+      const link = "litecoin:$_onChainAddress?amount=0.5";
+      final page = linkPage(
+        const AnyPayApplyToCurrentWallet(fallbackCurrency: CryptoCurrency.ltc),
+        switchesWalletTo: CryptoCurrency.ltc,
+      );
+      when(() => page.balanceViewModel.mwebEnabled).thenReturn(false);
+      await page.pump(tester);
+      final output = await resolveDonation(tester, page);
+
+      await paste(tester, link);
+
+      expect(steps, ["read $link", "look up $_onChainAddress"]);
+      expect(output.address, _onChainAddress);
     });
 
     testWidgets("keeps a resolved recipient when the link only picks a token", (tester) async {
