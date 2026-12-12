@@ -7,14 +7,39 @@ import "package:cw_core/payment_uris.dart";
 
 class AnyPayParser {
   static AnyPayRequest fromRaw(String input) {
-    final paymentRequest = PaymentRequest.fromString(input);
+    final rawInput = _paymentInput(input);
+    final paymentRequest = PaymentRequest.fromString(rawInput);
 
     return AnyPayRequest(
-      rawInput: input,
+      rawInput: rawInput,
       paymentRequest: paymentRequest,
-      detection: UniversalAddressDetector.detectAddress(input),
+      detection: UniversalAddressDetector.detectAddress(rawInput),
       chainBinding: _bindingFor(paymentRequest),
     );
+  }
+
+  static const _walletKeyParams = {"seed", "hexSeed", "private_key", "spend_key", "view_key"};
+
+  static String _paymentInput(String input) {
+    final uri = Uri.tryParse(input);
+    if (uri == null) {
+      return input;
+    }
+
+    final canonical = PaymentRequest.canonicalScheme(uri.scheme);
+    if (canonical == uri.scheme) {
+      return input;
+    }
+
+    return _carriesWalletKeys(uri) ? "" : canonical + input.substring(uri.scheme.length);
+  }
+
+  static bool _carriesWalletKeys(Uri uri) {
+    try {
+      return uri.queryParameters.keys.any(_walletKeyParams.contains);
+    } on FormatException {
+      return false;
+    }
   }
 
   static AnyPayRequest fromPaymentRequest(PaymentRequest request) {

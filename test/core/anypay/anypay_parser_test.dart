@@ -1,6 +1,7 @@
 import "package:cake_wallet/core/anypay/anypay_models.dart";
 import "package:cake_wallet/core/anypay/anypay_parser.dart";
 import "package:cake_wallet/utils/payment_request.dart";
+import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
 
 void main() {
@@ -45,6 +46,65 @@ void main() {
       final request = AnyPayParser.fromRaw("polygon:$recipient");
 
       expect((request.chainBinding as ExplicitEvmChain).chainId, 137);
+    });
+
+    test("a wallet-suffixed ethereum scheme is read as ethereum", () {
+      final request = AnyPayParser.fromRaw("ethereum-wallet:$recipient@137?value=1e18");
+
+      expect(request.rawInput, "ethereum:$recipient@137?value=1e18");
+      expect((request.chainBinding as ExplicitEvmChain).chainId, 137);
+      expect(request.detection.detectedWalletType, WalletType.polygon);
+    });
+
+    test("a wallet-suffixed evm chain scheme binds its chain explicitly", () {
+      final request = AnyPayParser.fromRaw("polygon-wallet:$recipient");
+
+      expect(request.rawInput, "polygon:$recipient");
+      expect((request.chainBinding as ExplicitEvmChain).chainId, 137);
+    });
+
+    test("input without a wallet-suffixed scheme is kept as given", () {
+      const input = "Ethereum:$recipient@1?value=1e18";
+
+      expect(AnyPayParser.fromRaw(input).rawInput, input);
+    });
+
+    test("a wallet-suffixed scheme changes only the scheme of the input", () {
+      final request = AnyPayParser.fromRaw("Ethereum-Wallet:$recipient?message=coffee for two");
+
+      expect(request.rawInput, "ethereum:$recipient?message=coffee for two");
+    });
+
+    test("a wallet link that carries keys is read as empty input", () {
+      final walletLinks = [
+        "monero-wallet:?seed=abandon%20ability&height=1",
+        "nano-wallet:?hexSeed=4c0883a6",
+        "monero-wallet:467iotZU5tvG26k2xdZWkJ7gwATFVhfbuV3yDoWx5jHoPwxEi4f5BuJQwkP6GpCb1sZvUVB7nbSk"
+            "gEuW8NKrh9KKRRga5qz?spend_key=ab&view_key=cd&height=12345",
+        "ethereum-wallet:$recipient@137?value=1e18&private_key=0x4c0883a6",
+      ];
+
+      for (final walletLink in walletLinks) {
+        final request = AnyPayParser.fromRaw(walletLink);
+
+        expect(request.rawInput, isEmpty, reason: walletLink);
+        expect(request.address, isEmpty, reason: walletLink);
+        expect(request.amount, isEmpty, reason: walletLink);
+        expect(request.detection.isValid, false, reason: walletLink);
+      }
+    });
+
+    test("a payment link with a bare scheme stays a payment when it carries a seed", () {
+      const link = "ethereum:$recipient@137?seed=x";
+      final request = AnyPayParser.fromRaw(link);
+
+      expect(request.rawInput, link);
+      expect(request.address, recipient);
+      expect(request.detection.chainId, 137);
+    });
+
+    test("a wallet link whose parameters can't be decoded doesn't throw", () {
+      expect(() => AnyPayParser.fromRaw("monero-wallet:x?seed=%FF"), returnsNormally);
     });
   });
 

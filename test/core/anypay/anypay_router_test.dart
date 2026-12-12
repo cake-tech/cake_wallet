@@ -88,6 +88,18 @@ void main() {
       expect(crossChain.hasCompatibleWallet, true);
     });
 
+    test("a wallet-suffixed ethereum request for another chain goes cross chain", () {
+      final decision = AnyPayRouter.route(
+        parse("ethereum-wallet:$recipient@8453?value=1e18"),
+        snapshot(chainId: 1, wallets: [walletOf(WalletType.base)]),
+        const NoTokenRequested(),
+      );
+
+      final crossChain = decision as AnyPayCrossChainPayment;
+      expect(crossChain.targetChainId, 8453);
+      expect(crossChain.targetWalletType, WalletType.base);
+    });
+
     test("cross chain with no wallet for the target offers no compatible wallet", () {
       final decision = AnyPayRouter.route(
         parse("ethereum:$recipient@8453?value=1e18"),
@@ -326,6 +338,35 @@ void main() {
       );
 
       expect(decision, isA<AnyPayApplyToCurrentWallet>());
+    });
+
+    test("a wallet link that carries keys fills in nothing, even with an address", () {
+      final walletLinks = [
+        Uri(scheme: "monero-wallet", queryParameters: {"seed": "abandon ability", "height": "1"}),
+        Uri(scheme: "polygon-wallet", queryParameters: {"seed": "abandon ability"}),
+        Uri(
+          scheme: "monero-wallet",
+          path: xmrAddress,
+          queryParameters: {"view_key": "afaf646edbff", "height": "12345"},
+        ),
+        Uri.parse("ethereum-wallet:$recipient@137?value=1e18&private_key=0x4c0883a6"),
+      ];
+
+      for (final walletLink in walletLinks) {
+        final request = parse(walletLink.toString());
+        final decision = AnyPayRouter.route(
+          request,
+          snapshot(
+            type: WalletType.bitcoin,
+            wallets: [walletOf(WalletType.monero), walletOf(WalletType.polygon)],
+          ),
+          const NoTokenRequested(),
+        );
+
+        expect(decision, isA<AnyPayEmptyInput>(), reason: "$walletLink");
+        expect(request.address, isEmpty, reason: "$walletLink");
+        expect(request.amount, isEmpty, reason: "$walletLink");
+      }
     });
   });
 

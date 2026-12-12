@@ -68,7 +68,7 @@ class PaymentRequest {
         amount = uri.queryParameters["tx_amount"] ?? uri.queryParameters["amount"] ?? "";
       }
       note = uri.queryParameters["tx_description"] ?? uri.queryParameters["message"] ?? "";
-      scheme = uri.scheme;
+      scheme = canonicalScheme(uri.scheme);
       callbackUrl = uri.queryParameters["callback"];
       callbackMessage = uri.queryParameters["callbackMessage"];
       walletType = uri.queryParameters["type"];
@@ -160,6 +160,10 @@ class PaymentRequest {
   final String? contractAddress;
   final int? chainId;
   final String? rawTokenAmount;
+
+  static final _walletSchemeSuffix = RegExp(r"-wallet$");
+
+  static String canonicalScheme(String scheme) => scheme.replaceFirst(_walletSchemeSuffix, "");
 
   String? resolveTokenAmount(CryptoCurrency token) {
     if (amount.isNotEmpty) {

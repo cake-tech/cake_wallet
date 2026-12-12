@@ -205,12 +205,11 @@ class _NewSendAddressInputState extends State<NewSendAddressInput> {
 
     try {
       final uri = Uri.parse(code);
-      // probably should remove this and let the `onURIScanned` handle it, but for now,
-      // will fix that it takes the token contract address
-      if (!uri.path.contains("/transfer")) {
+      if (widget.onURIScanned != null) {
+        widget.onURIScanned!(uri);
+      } else if (!uri.path.contains("/transfer")) {
         widget.addressController.text = uri.path;
       }
-      widget.onURIScanned?.call(uri);
     } catch (_) {
       widget.addressController.text = code;
     }
@@ -226,8 +225,11 @@ class _NewSendAddressInputState extends State<NewSendAddressInput> {
       if (address.contains("=")) {
         try {
           final uri = Uri.parse(address);
-          widget.addressController.text = uri.path;
-          widget.onURIScanned?.call(uri);
+          if (widget.onURIScanned != null) {
+            widget.onURIScanned!(uri);
+          } else {
+            widget.addressController.text = uri.path;
+          }
           return;
         } catch (_) {
           widget.addressController.text = address;

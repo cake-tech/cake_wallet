@@ -64,8 +64,7 @@ class AnyPayFlow {
   }) async {
     final request = evaluation.request;
 
-    if (!request.rawInput.toLowerCase().startsWith("ethereum:") &&
-        (request.rawInput.contains("@") || request.address.contains("@"))) {
+    if (request.isHandle) {
       return null;
     }
 
