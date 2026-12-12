@@ -1,5 +1,5 @@
-import 'package:cake_wallet/.secrets.g.dart' as secrets;
 import 'package:cake_wallet/generated/i18n.dart';
+import 'package:cake_wallet/src/screens/support_chat/chatwoot_api.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/view_model/settings/link_list_item.dart';
 import 'package:cake_wallet/view_model/settings/settings_list_item.dart';
@@ -111,14 +111,8 @@ abstract class SupportViewModelBase with Store {
 
   final docsUrl = 'https://docs.cakewallet.com';
 
-  String fetchUrl({String locale = "en", String authToken = ""}) {
-    var supportUrl =
-        "https://app.chatwoot.com/widget?website_token=${secrets.chatwootWebsiteToken}&locale=${locale}";
-
-    if (authToken.isNotEmpty) supportUrl += "&cw_conversation=$authToken";
-
-    return supportUrl;
-  }
+  String fetchUrl({String locale = "en", String authToken = ""}) =>
+      chatwootWidgetUrl(locale: locale, authToken: authToken).toString();
 
   String get appVersion =>
       "${isMoneroOnly ? "Monero.com" : "Cake Wallet"} - ${_appStore.settingsStore.appVersion}";
