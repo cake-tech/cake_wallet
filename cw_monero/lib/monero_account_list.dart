@@ -2,6 +2,7 @@ import 'package:cw_core/monero_amount_format.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_monero/api/wallet_manager.dart';
 import 'package:mobx/mobx.dart';
+import 'package:monero/src/wallet2.dart';
 import 'package:cw_core/account.dart';
 import 'package:cw_monero/api/account_list.dart' as account_list;
 import 'package:monero/src/monero.dart';
@@ -11,12 +12,14 @@ part 'monero_account_list.g.dart';
 class MoneroAccountList = MoneroAccountListBase with _$MoneroAccountList;
 
 abstract class MoneroAccountListBase with Store {
-  MoneroAccountListBase()
+  MoneroAccountListBase(this._w)
       : accounts = ObservableList<Account>(),
         _isRefreshing = false,
         _isUpdating = false {
     refresh();
   }
+
+  final Wallet2Wallet _w;
 
   @observable
   ObservableList<Account> accounts;
@@ -48,36 +51,36 @@ abstract class MoneroAccountListBase with Store {
   static Map<int, List<Account>> cachedAccounts = {};
 
   List<Account> getAll() {
-    final allAccounts = account_list.getAllAccount();
+    final allAccounts = account_list.getAllAccount(_w);
     final currentCount = allAccounts.length;
-    cachedAccounts[account_list.currentWallet!.ffiAddress()] ??= [];
+    cachedAccounts[_w.ffiAddress()] ??= [];
 
-    if (cachedAccounts[account_list.currentWallet!.ffiAddress()]!.length == currentCount) {
-      return cachedAccounts[account_list.currentWallet!.ffiAddress()]!;
+    if (cachedAccounts[_w.ffiAddress()]!.length == currentCount) {
+      return cachedAccounts[_w.ffiAddress()]!;
     }
 
-    cachedAccounts[account_list.currentWallet!.ffiAddress()] = allAccounts.map((accountRow) {
+    cachedAccounts[_w.ffiAddress()] = allAccounts.map((accountRow) {
       final balance = accountRow.getUnlockedBalance();
 
       return Account(
         id: accountRow.getRowId(),
         label: accountRow.getLabel(),
         balance:
-            moneroAmountToString(amount: account_list.currentWallet!.amountFromString(balance)),
+            moneroAmountToString(amount: _w.amountFromString(balance)),
       );
     }).toList();
 
-    return cachedAccounts[account_list.currentWallet!.ffiAddress()]!;
+    return cachedAccounts[_w.ffiAddress()]!;
   }
 
   void addAccount({required String label}) {
-    account_list.addAccount(label: label);
+    account_list.addAccount(_w, label: label);
     update();
   }
 
   void setLabelAccount({required int accountIndex, required String label}) {
-    account_list.setLabelForAccount(accountIndex: accountIndex, label: label);
-    cachedAccounts.remove(account_list.currentWallet!.ffiAddress());
+    account_list.setLabelForAccount(_w, accountIndex: accountIndex, label: label);
+    cachedAccounts.remove(_w.ffiAddress());
     update();
   }
 
@@ -88,7 +91,7 @@ abstract class MoneroAccountListBase with Store {
 
     try {
       _isRefreshing = true;
-      account_list.refreshAccounts();
+      account_list.refreshAccounts(_w);
       _isRefreshing = false;
     } catch (e) {
       _isRefreshing = false;

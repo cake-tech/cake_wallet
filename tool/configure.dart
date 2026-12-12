@@ -436,7 +436,7 @@ abstract class Monero {
   List<Unspent> getUnspents(Object wallet);
   Future<void> updateUnspents(Object wallet);
 
-  Future<int> getCurrentHeight();
+  Future<int> getCurrentHeight(Object wallet);
 
   Future<bool> commitTransactionUR(Object wallet, String ur);
 
@@ -468,7 +468,7 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   double formatterMoneroAmountToDouble({required int amount});
   int formatterMoneroParseAmount({required String amount});
   void monerocCheck();
-  bool isViewOnly();
+  bool isViewOnly(Object wallet);
   void onStartup();
   int getTransactionInfoAccountId(TransactionInfo tx);
   WalletService createMoneroWalletService(Box<UnspentCoinsInfo> unspentCoinSource);
@@ -483,7 +483,7 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   HardwareWalletService getTrezorHardwareWalletService(trezor.TrezorClient client);
   Future<void> syncTrezor(Object wallet);
   Map<String, List<int>> debugCallLength();
-  Map<String, dynamic> getWalletCacheDebug();
+  Map<String, dynamic> getWalletCacheDebug(Object wallet);
   Future<int> getNodeHeight(Object wallet);
   String getLegacySeed(Object wallet, String langName);
   bool isBackgroundSyncRunning(Object wallet);

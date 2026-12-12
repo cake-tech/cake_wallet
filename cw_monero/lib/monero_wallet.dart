@@ -24,7 +24,7 @@ import 'package:cw_core/utils/proxy_wrapper.dart';
 import "package:cw_core/wallet_account.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
-import 'package:cw_monero/api/account_list.dart';
+import 'package:cw_core/wallet_type.dart';
 import 'package:cw_monero/api/coins_info.dart';
 import 'package:cw_monero/api/monero_output.dart';
 import 'package:cw_monero/api/structs/pending_transaction.dart';
@@ -49,6 +49,7 @@ import 'package:hive/hive.dart';
 import 'package:ledger_flutter_plus/ledger_flutter_plus.dart';
 import 'package:mobx/mobx.dart';
 import 'package:monero/monero.dart' as monero;
+import 'package:monero/src/wallet2.dart';
 
 part 'monero_wallet.g.dart';
 
@@ -62,14 +63,15 @@ abstract class MoneroWalletBase
     extends WalletBase<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo>
     with Store, AccountWallet<MoneroBalance, MoneroTransactionHistory, MoneroTransactionInfo> {
   MoneroWalletBase(
+      this.walletPtr,
       {required WalletInfo walletInfo,
       required DerivationInfo derivationInfo,
       required Box<UnspentCoinsInfo> unspentCoinsInfo,
       required String password})
       : balance = ObservableMap<CryptoCurrency, MoneroBalance>.of({
           CryptoCurrency.xmr: MoneroBalance(
-            fullBalance: monero_wallet.getFullBalance(accountIndex: 0),
-            unlockedBalance: monero_wallet.getUnlockedBalance(accountIndex: 0),
+            fullBalance: monero_wallet.getFullBalance(walletPtr, accountIndex: 0),
+            unlockedBalance: monero_wallet.getUnlockedBalance(walletPtr, accountIndex: 0),
           )
         }),
         _isTransactionUpdating = false,
@@ -81,15 +83,15 @@ abstract class MoneroWalletBase
         this.unspentCoinsInfo = unspentCoinsInfo,
         super(walletInfo, derivationInfo) {
     transactionHistory = MoneroTransactionHistory();
-    walletAddresses = MoneroWalletAddresses(walletInfo, transactionHistory);
+    walletAddresses = MoneroWalletAddresses(walletPtr, walletInfo, transactionHistory);
 
     _onAccountChangeReaction = reaction((_) => walletAddresses.account, (Account? account) {
       if (account == null) return;
 
       balance = ObservableMap<CryptoCurrency, MoneroBalance>.of(<CryptoCurrency, MoneroBalance>{
         currency: MoneroBalance(
-            fullBalance: monero_wallet.getFullBalance(accountIndex: account.id),
-            unlockedBalance: monero_wallet.getUnlockedBalance(accountIndex: account.id))
+            fullBalance: monero_wallet.getFullBalance(walletPtr, accountIndex: account.id),
+            unlockedBalance: monero_wallet.getUnlockedBalance(walletPtr, accountIndex: account.id))
       });
       _updateSubAddress(isEnabledAutoGenerateSubaddress, account: account);
       unawaited(updateTransactions());
@@ -102,6 +104,10 @@ abstract class MoneroWalletBase
       _updateSubAddress(isEnabledAutoGenerateSubaddress, account: walletAddresses.account);
     });
   }
+
+  Wallet2Wallet walletPtr;
+
+  bool get isClosed => isWalletClosed(walletPtr);
 
   static const int _autoSaveInterval = 30;
 
@@ -199,32 +205,32 @@ abstract class MoneroWalletBase
   MoneroBalance _balanceForAccount(int index) => index == currentAccountIndex
       ? balance[currency]!
       : MoneroBalance(
-    fullBalance: monero_wallet.getFullBalance(accountIndex: index),
-    unlockedBalance: monero_wallet.getUnlockedBalance(accountIndex: index),
+    fullBalance: monero_wallet.getFullBalance(walletPtr, accountIndex: index),
+    unlockedBalance: monero_wallet.getUnlockedBalance(walletPtr, accountIndex: index),
   );
 
   @override
-  String get seed => monero_wallet.getSeed();
-  String seedLegacy(String? language) => monero_wallet.getSeedLegacy(language);
+  String get seed => monero_wallet.getSeed(walletPtr);
+  String seedLegacy(String? language) => monero_wallet.getSeedLegacy(walletPtr, language);
 
   @override
   String get password => _password;
 
   @override
-  String get passphrase => monero_wallet.getPassphrase();
+  String get passphrase => monero_wallet.getPassphrase(walletPtr);
 
   @override
   MoneroWalletKeys get keys => MoneroWalletKeys(
-      primaryAddress: monero_wallet.getAddress(accountIndex: 0, addressIndex: 0),
-      privateSpendKey: monero_wallet.getSecretSpendKey(),
-      privateViewKey: monero_wallet.getSecretViewKey(),
-      publicSpendKey: monero_wallet.getPublicSpendKey(),
-      publicViewKey: monero_wallet.getPublicViewKey(),
-      passphrase: monero_wallet.getPassphrase());
+      primaryAddress: monero_wallet.getAddress(walletPtr, accountIndex: 0, addressIndex: 0),
+      privateSpendKey: monero_wallet.getSecretSpendKey(walletPtr),
+      privateViewKey: monero_wallet.getSecretViewKey(walletPtr),
+      publicSpendKey: monero_wallet.getPublicSpendKey(walletPtr),
+      publicViewKey: monero_wallet.getPublicViewKey(walletPtr),
+      passphrase: monero_wallet.getPassphrase(walletPtr));
 
   int? get restoreHeight =>
       transactionHistory.transactions.values.firstOrNull?.height ??
-      currentWallet?.getRefreshFromBlockHeight();
+      walletPtr.getRefreshFromBlockHeight();
 
   monero_wallet.SyncListener? _listener;
   ReactionDisposer? _onAccountChangeReaction;
@@ -239,22 +245,23 @@ abstract class MoneroWalletBase
     await walletAddresses.init();
     balance = ObservableMap<CryptoCurrency, MoneroBalance>.of(<CryptoCurrency, MoneroBalance>{
       currency: MoneroBalance(
-          fullBalance: monero_wallet.getFullBalance(accountIndex: walletAddresses.account!.id),
+          fullBalance: monero_wallet.getFullBalance(walletPtr, accountIndex: walletAddresses.account!.id),
           unlockedBalance:
-              monero_wallet.getUnlockedBalance(accountIndex: walletAddresses.account!.id))
+              monero_wallet.getUnlockedBalance(walletPtr, accountIndex: walletAddresses.account!.id))
     });
     _setListeners();
     await updateTransactions();
 
     if (walletInfo.isRecovery) {
-      monero_wallet.setRecoveringFromSeed(isRecovery: walletInfo.isRecovery);
+      monero_wallet.setRecoveringFromSeed(walletPtr, isRecovery: walletInfo.isRecovery);
 
-      if (monero_wallet.getCurrentHeight() <= 1) {
-        monero_wallet.setRefreshFromBlockHeight(height: walletInfo.restoreHeight);
-        setupBackgroundSync(password, currentWallet!);
+      if (monero_wallet.getCurrentHeight(walletPtr) <= 1) {
+        monero_wallet.setRefreshFromBlockHeight(walletPtr, height: walletInfo.restoreHeight);
+        setupBackgroundSync(password, walletPtr);
       }
     }
 
+    _autoSaveTimer?.cancel();
     _autoSaveTimer =
         Timer.periodic(Duration(seconds: _autoSaveInterval), (_) async => await save());
     // update transaction details after restore
@@ -268,14 +275,14 @@ abstract class MoneroWalletBase
   Future<bool> checkNodeHealth() async {
     try {
       // Check if the wallet is currently connected to the daemon
-      final isConnected = await monero_wallet.isConnected();
+      final isConnected = await monero_wallet.isConnected(walletPtr);
 
       if (!isConnected) {
         return false; // It's not connected to daemon
       }
 
       // Check to get current node height to ensure daemon is responsive
-      final nodeHeight = await monero_wallet.getNodeHeight();
+      final nodeHeight = await monero_wallet.getNodeHeight(walletPtr);
       return nodeHeight > 0;
     } catch (e) {
       return false;
@@ -292,33 +299,17 @@ abstract class MoneroWalletBase
     if (isHardwareWallet) {
       disableLedgerExchange();
       final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-      if (openedWalletsByPath["$currentWalletDirPath/$name"] != null) {
-        printV("closing wallet");
-        final wmaddr = wmPtr.ffiAddress();
-        final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
-        openedWalletsByPath.remove("$currentWalletDirPath/$name");
-        monero_wallet.forgetWallet(waddr);
-        releaseWalletListener(waddr);
-        await monero_wallet.closeWalletSync(wmaddr, waddr);
-        printV("wallet closed");
-      }
+      await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
       return;
     }
 
-    if (!shouldCleanup) return;
+    if (!shouldCleanup) {
+      unawaited(monero_wallet.storeSync(walletPtr, force: true));
+      return;
+    }
 
     final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-    final opened = openedWalletsByPath["$currentWalletDirPath/$name"];
-    if (opened == null) return;
-
-    printV("closing wallet");
-    final wmaddr = wmPtr.ffiAddress();
-    final waddr = opened.ffiAddress();
-    openedWalletsByPath.remove("$currentWalletDirPath/$name");
-    monero_wallet.forgetWallet(waddr);
-    releaseWalletListener(waddr);
-    await monero_wallet.closeWalletSync(wmaddr, waddr);
-    printV("wallet closed");
+    await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
   }
 
   @override
@@ -333,7 +324,7 @@ abstract class MoneroWalletBase
     }
     try {
       syncStatus = ConnectingSyncStatus();
-      await monero_wallet.setupNodeSync(
+      await monero_wallet.setupNodeSync(walletPtr,
           address: node.uri.toString(),
           login: node.login,
           password: node.password,
@@ -342,7 +333,7 @@ abstract class MoneroWalletBase
           // FIXME: hardcoded value
           socksProxyAddress: socksProxy);
 
-      await monero_wallet.setTrustedDaemon(node.trusted);
+      await monero_wallet.setTrustedDaemon(walletPtr, node.trusted);
       syncStatus = ConnectedSyncStatus();
     } catch (e) {
       syncStatus = FailedSyncStatus();
@@ -359,10 +350,10 @@ abstract class MoneroWalletBase
     isBackgroundSyncRunning = true;
     await save();
 
-    currentWallet!.startBackgroundSync();
-    final status = currentWallet!.status();
+    walletPtr.startBackgroundSync();
+    final status = walletPtr.status();
     if (status != 0) {
-      final err = currentWallet!.errorString();
+      final err = walletPtr.errorString();
       isBackgroundSyncRunning = false;
       printV("startBackgroundSync: $err");
     }
@@ -378,9 +369,9 @@ abstract class MoneroWalletBase
   Future<void> stopSync() async {
     if (isBackgroundSyncRunning) {
       printV("Stopping background sync");
-      currentWallet!.store();
-      currentWallet!.stopBackgroundSync('');
-      currentWallet!.store();
+      walletPtr.store();
+      walletPtr.stopBackgroundSync('');
+      walletPtr.store();
       isBackgroundSyncRunning = false;
     }
     await save();
@@ -391,9 +382,9 @@ abstract class MoneroWalletBase
   Future<void> stopBackgroundSync(String password) async {
     if (isBackgroundSyncRunning) {
       printV("Stopping background sync");
-      currentWallet!.store();
-      currentWallet!.stopBackgroundSync(password);
-      currentWallet!.store();
+      walletPtr.store();
+      walletPtr.stopBackgroundSync(password);
+      walletPtr.store();
       isBackgroundSyncRunning = false;
     }
   }
@@ -420,7 +411,7 @@ abstract class MoneroWalletBase
 
     try {
       syncStatus = AttemptingSyncStatus();
-      monero_wallet.startRefresh();
+      monero_wallet.startRefresh(walletPtr);
       _setListeners();
     } catch (e) {
       syncStatus = FailedSyncStatus();
@@ -430,36 +421,36 @@ abstract class MoneroWalletBase
   }
 
   Future<bool> submitTransactionUR(String ur) async {
-    final retStatus = currentWallet!.submitTransactionUR(ur);
-    final status = currentWallet!.status();
+    final retStatus = walletPtr.submitTransactionUR(ur);
+    final status = walletPtr.status();
     if (status != 0) {
-      final err = currentWallet!.errorString();
+      final err = walletPtr.errorString();
       throw MoneroTransactionCreationException("unable to broadcast signed transaction: $err");
     }
     return retStatus;
   }
 
   bool importKeyImagesUR(String ur) {
-    final retStatus = currentWallet!.importKeyImagesUR(ur);
-    final status = currentWallet!.status();
+    final retStatus = walletPtr.importKeyImagesUR(ur);
+    final status = walletPtr.status();
     if (status != 0) {
-      final err = currentWallet!.errorString();
+      final err = walletPtr.errorString();
       throw KeyImageException("unable to import key images: $err");
     }
     return retStatus;
   }
 
   Map<String, String> exportOutputsUR() {
-    final str = currentWallet!.exportOutputsUR(all: false);
-    int status = currentWallet!.status();
+    final str = walletPtr.exportOutputsUR(all: false);
+    int status = walletPtr.status();
     if (status != 0) {
-      final err = currentWallet!.errorString();
+      final err = walletPtr.errorString();
       throw MoneroTransactionCreationException("unable to export outputs: $err");
     }
-    final strAll = currentWallet!.exportOutputsUR(all: true);
-    status = currentWallet!.status();
+    final strAll = walletPtr.exportOutputsUR(all: true);
+    status = walletPtr.status();
     if (status != 0) {
-      final err = currentWallet!.errorString();
+      final err = walletPtr.errorString();
       throw MoneroTransactionCreationException("unable to export outputs: $err");
     }
     return {
@@ -468,17 +459,17 @@ abstract class MoneroWalletBase
     };
   }
 
-  bool hasUnknownKeyImages() => currentWallet!.hasUnknownKeyImages();
+  bool hasUnknownKeyImages() => walletPtr.hasUnknownKeyImages();
 
   bool needExportOutputs(Money amount) {
-    if (int.tryParse(currentWallet!.secretSpendKey()) != 0) {
+    if (int.tryParse(walletPtr.secretSpendKey()) != 0) {
       return false;
     }
     // viewOnlyBalance - balance that we can spend
     // TODO(mrcyjanek): remove hasUnknownKeyImages when we cleanup coin control
-    return (currentWallet!.viewOnlyBalance(accountIndex: walletAddresses.account!.id) <
+    return (walletPtr.viewOnlyBalance(accountIndex: walletAddresses.account!.id) <
             amount.amount.toInt()) ||
-        currentWallet!.hasUnknownKeyImages();
+        walletPtr.hasUnknownKeyImages();
   }
 
   MoneroTrezorService? trezorService;
@@ -488,7 +479,7 @@ abstract class MoneroWalletBase
   Future<void> syncTrezor() async {
     if (trezorService == null) throw HardwareWalletNotConnectedException("Trezor not connected");
 
-    final ptr = Pointer<Void>.fromAddress(currentWallet!.ffiAddress());
+    final ptr = Pointer<Void>.fromAddress(walletPtr.ffiAddress());
     final tdis = monero.Wallet_exportTrezorTdis(ptr);
     final response = await _getTrezor().keyImageSync(tdis);
     final success = monero.Wallet_importTrezorEncryptedKeyImagesJson(ptr, response);
@@ -520,7 +511,7 @@ abstract class MoneroWalletBase
     final outputs = _credentials.outputs;
     final hasMultiDestination = outputs.length > 1;
     final unlockedBalance =
-        monero_wallet.getUnlockedBalance(accountIndex: walletAddresses.account!.id);
+        monero_wallet.getUnlockedBalance(walletPtr, accountIndex: walletAddresses.account!.id);
 
     PendingTransactionDescription pendingTransactionDescription;
 
@@ -555,7 +546,7 @@ abstract class MoneroWalletBase
         return MoneroOutput(address: outputAddress!, amount: output.cryptoAmount.toString());
       }).toList();
 
-      pendingTransactionDescription = await transaction_history.createTransactionMultDest(
+      pendingTransactionDescription = await transaction_history.createTransactionMultDest(walletPtr,
           outputs: moneroOutputs,
           priorityRaw: _credentials.priority.serialize(),
           accountIndex: walletAddresses.account!.id,
@@ -580,7 +571,7 @@ abstract class MoneroWalletBase
       // }
 
       if (inputs.isEmpty) MoneroTransactionCreationException('No inputs selected');
-      pendingTransactionDescription = await transaction_history.createTransactionSync(
+      pendingTransactionDescription = await transaction_history.createTransactionSync(walletPtr,
           address: address!,
           amount: amount,
           priorityRaw: _credentials.priority.serialize(),
@@ -621,6 +612,7 @@ abstract class MoneroWalletBase
 
   @override
   Future<void> save() async {
+    if (isClosed) return;
     await walletAddresses.updateUsedSubaddress();
 
     if (isEnabledAutoGenerateSubaddress) {
@@ -630,7 +622,7 @@ abstract class MoneroWalletBase
     }
 
     await walletAddresses.updateAddressesInBox();
-    await monero_wallet.store();
+    await monero_wallet.store(walletPtr);
     try {
       await backupWalletFiles(name);
     } catch (e) {
@@ -640,82 +632,14 @@ abstract class MoneroWalletBase
   }
 
   @override
-  Future<void> renameWalletFiles(String newWalletName) async {
-    final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-    if (openedWalletsByPath["$currentWalletDirPath/$name"] != null) {
-      // NOTE: this is realistically only required on windows.
-      // That's why we await it only on that platform - other platforms actually understand
-      // the concept of a file properly...
-      printV("closing wallet");
-      final wmaddr = wmPtr.ffiAddress();
-      final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
-      openedWalletsByPath.remove("$currentWalletDirPath/$name");
-      await monero_wallet.closeWalletSync(wmaddr, waddr);
-      printV("wallet closed");
-    }
-    try {
-      // -- rename the waller folder --
-      final currentWalletDir = Directory(await pathForWalletDir(name: name, type: type));
-      final newWalletDirPath = await pathForWalletDir(name: newWalletName, type: type);
-
-      // Create new directory if it doesn't exist
-      await Directory(newWalletDirPath).create(recursive: true);
-
-      // -- use new waller folder to copy files with old names still --
-      final currentWalletPath = currentWalletDir.path + '/$name';
-
-      final currentCacheFile = File(currentWalletPath);
-      final currentKeysFile = File('$currentWalletPath.keys');
-      final currentAddressListFile = File('$currentWalletPath.address.txt');
-      final backgroundSyncFile = File('$currentWalletPath.background');
-
-      if (currentCacheFile.existsSync()) {
-        await currentCacheFile.copy("${newWalletDirPath}/$newWalletName");
-      }
-      if (currentKeysFile.existsSync()) {
-        await currentKeysFile.copy("${newWalletDirPath}/$newWalletName.keys");
-      }
-      if (currentAddressListFile.existsSync()) {
-        await currentAddressListFile.copy("${newWalletDirPath}/$newWalletName.address.txt");
-      }
-      if (backgroundSyncFile.existsSync()) {
-        await backgroundSyncFile.copy("${newWalletDirPath}/$newWalletName.background");
-      }
-
-      await currentWalletDir.delete(recursive: true);
-
-      await backupWalletFiles(newWalletName);
-    } catch (e) {
-      final currentWalletPath = await pathForWallet(name: name, type: type);
-
-      final currentCacheFile = File(currentWalletPath);
-      final currentKeysFile = File('$currentWalletPath.keys');
-      final currentAddressListFile = File('$currentWalletPath.address.txt');
-
-      final newWalletPath = await pathForWallet(name: newWalletName, type: type);
-
-      // Copies current wallet files into new wallet name's dir and files
-      if (currentCacheFile.existsSync()) {
-        await currentCacheFile.copy(newWalletPath);
-      }
-      if (currentKeysFile.existsSync()) {
-        await currentKeysFile.copy('$newWalletPath.keys');
-      }
-      if (currentAddressListFile.existsSync()) {
-        await currentAddressListFile.copy('$newWalletPath.address.txt');
-      }
-
-      // Delete old name's dir and files
-      await Directory(currentWalletDirPath).delete(recursive: true);
-    }
-  }
+  Future<void> renameWalletFiles(String newWalletName) => renameMoneroWalletFiles(name, newWalletName);
 
   @override
-  Future<void> changePassword(String password) async => monero_wallet.setPasswordSync(password);
+  Future<void> changePassword(String password) async => monero_wallet.setPasswordSync(walletPtr, password);
 
-  Future<int> getNodeHeight() async => monero_wallet.getNodeHeight();
+  Future<int> getNodeHeight() async => monero_wallet.getNodeHeight(walletPtr);
 
-  Future<bool> isConnected() async => monero_wallet.isConnected();
+  Future<bool> isConnected() async => monero_wallet.isConnected(walletPtr);
 
   Future<void> setAsRecovered() async {
     walletInfo.isRecovery = false;
@@ -726,9 +650,9 @@ abstract class MoneroWalletBase
   Future<void> rescan({required int height}) async {
     walletInfo.restoreHeight = height;
     walletInfo.isRecovery = true;
-    monero_wallet.setRefreshFromBlockHeight(height: height);
-    setupBackgroundSync(password, currentWallet!);
-    monero_wallet.rescanBlockchainAsync();
+    monero_wallet.setRefreshFromBlockHeight(walletPtr, height: height);
+    setupBackgroundSync(password, walletPtr);
+    monero_wallet.rescanBlockchainAsync(walletPtr);
     await startSync();
     _askForUpdateBalance();
     walletAddresses.accountList.update();
@@ -746,14 +670,14 @@ abstract class MoneroWalletBase
 
   Future<void> _updateUnspent() async {
     try {
-      refreshCoins(walletAddresses.account!.id);
+      refreshCoins(walletPtr, walletAddresses.account!.id);
 
       // Collected separately, so nobody ever sees a half filled list
       final unspentCoins = <MoneroUnspent>[];
 
-      final coinCount = await countOfCoins();
+      final coinCount = await countOfCoins(walletPtr);
       for (var i = 0; i < coinCount; i++) {
-        final coin = await getCoin(i);
+        final coin = await getCoin(walletPtr, i);
         final coinSpent = coin.spent();
         if (coinSpent == false && coin.subaddrAccount() == walletAddresses.account!.id) {
           final unspent = await MoneroUnspent.fromUnspent(
@@ -768,7 +692,7 @@ abstract class MoneroWalletBase
           // TODO: double-check the logic here
           if (unspent.hash.isNotEmpty) {
             try {
-              final tx = await transaction_history.getTransaction(unspent.hash);
+              final tx = await transaction_history.getTransaction(walletPtr, unspent.hash);
               unspent.isChange = tx.isSpend == true;
             } catch (e) {
               // The transaction may not be in the (not yet refreshed) history, that must not
@@ -808,6 +732,17 @@ abstract class MoneroWalletBase
             usedInfoKeys.add(coinInfo.key);
 
             coin.isFrozen = coinInfo.isFrozen;
+            await getCoinByKeyImage(walletPtr, coin.keyImage!).then((coinId) async {
+              if (coinId == null) {
+                return;
+              }
+              if (coinInfo.isFrozen) {
+                await freezeCoin(walletPtr, coinId);
+              } else {
+                await thawCoin(walletPtr, coinId);
+              }
+            });
+
             coin.isSending = coinInfo.isSending;
             coin.note = coinInfo.note;
 
@@ -827,6 +762,7 @@ abstract class MoneroWalletBase
       _askForUpdateBalance();
     } catch (e, s) {
       printV(e.toString());
+      if (e is WalletClosedException) return;
       onError?.call(FlutterErrorDetails(
         exception: e,
         stack: s,
@@ -883,11 +819,11 @@ abstract class MoneroWalletBase
   }
 
   String getTransactionAddress(int accountIndex, int addressIndex) =>
-      monero_wallet.getAddress(accountIndex: accountIndex, addressIndex: addressIndex);
+      monero_wallet.getAddress(walletPtr, accountIndex: accountIndex, addressIndex: addressIndex);
 
   @override
   Future<Map<String, MoneroTransactionInfo>> fetchTransactions() async {
-    await transaction_history.refreshTransactions();
+    await transaction_history.refreshTransactions(walletPtr);
     final resp = (await _getAllTransactionsOfAccount(walletAddresses.account?.id))
         .fold<Map<String, MoneroTransactionInfo>>(<String, MoneroTransactionInfo>{},
             (Map<String, MoneroTransactionInfo> acc, MoneroTransactionInfo tx) {
@@ -925,10 +861,10 @@ abstract class MoneroWalletBase
   }
 
   String getSubaddressLabel(int accountIndex, int addressIndex) =>
-      monero_wallet.getSubaddressLabel(accountIndex, addressIndex);
+      monero_wallet.getSubaddressLabel(walletPtr, accountIndex, addressIndex);
 
   Future<List<MoneroTransactionInfo>> _getAllTransactionsOfAccount(int? accountIndex) async =>
-      (await transaction_history.getAllTransactions())
+      (await transaction_history.getAllTransactions(walletPtr))
           .map(
             (row) => MoneroTransactionInfo(
               row.hash,
@@ -952,14 +888,14 @@ abstract class MoneroWalletBase
 
   void _setListeners() {
     _listener?.stop();
-    _listener = monero_wallet.setListeners(_onNewBlock, _onNewTransaction);
+    _listener = monero_wallet.setListeners(walletPtr, _onNewBlock, _onNewTransaction);
   }
 
   /// Asserts the current height to be above [MIN_RESTORE_HEIGHT]
   void _assertInitialHeight() {
     if (walletInfo.isRecovery) return;
 
-    final height = monero_wallet.getCurrentHeight();
+    final height = monero_wallet.getCurrentHeight(walletPtr);
 
     // the restore height is probably correct, so we do nothing:
     if (height > MIN_RESTORE_HEIGHT) return;
@@ -978,7 +914,7 @@ abstract class MoneroWalletBase
       if (height <= 0) {
         throw MoneroWalletException("height is <= 0");
       }
-      monero_wallet.setRefreshFromBlockHeight(height: height);
+      monero_wallet.setRefreshFromBlockHeight(walletPtr,height: height);
     } catch (_) {
       if (tryNum <= 3) {
         printV("Failed to set height from date, retrying... $tryNum");
@@ -989,8 +925,8 @@ abstract class MoneroWalletBase
       }
     }
 
-    monero_wallet.setRecoveringFromSeed(isRecovery: true);
-    setupBackgroundSync(password, currentWallet!);
+    monero_wallet.setRecoveringFromSeed(walletPtr,isRecovery: true);
+    setupBackgroundSync(password, walletPtr);
   }
 
   int _getHeightDistance(DateTime date) {
@@ -1002,7 +938,7 @@ abstract class MoneroWalletBase
   }
 
   int _getHeightByDate(DateTime date) {
-    final nodeHeight = monero_wallet.getNodeHeightSync();
+    final nodeHeight = monero_wallet.getNodeHeightSync(walletPtr);
     final heightDistance = _getHeightDistance(date);
 
     if (nodeHeight <= 0) {
@@ -1014,8 +950,9 @@ abstract class MoneroWalletBase
   }
 
   void _askForUpdateBalance() {
+    if (isClosed) return;
     final unlockedBalance = _getUnlockedBalance();
-    final fullBalance = monero_wallet.getFullBalance(accountIndex: walletAddresses.account!.id);
+    final fullBalance = monero_wallet.getFullBalance(walletPtr, accountIndex: walletAddresses.account!.id);
     final frozenBalance = _getFrozenBalance();
     if (balance[currency]!.fullBalance != fullBalance ||
         balance[currency]!.available != unlockedBalance ||
@@ -1026,7 +963,7 @@ abstract class MoneroWalletBase
   }
 
   Money _getUnlockedBalance() =>
-      monero_wallet.getUnlockedBalance(accountIndex: walletAddresses.account!.id);
+      monero_wallet.getUnlockedBalance(walletPtr, accountIndex: walletAddresses.account!.id);
 
   Money _getFrozenBalance() {
     var frozenBalance = 0;
@@ -1042,14 +979,17 @@ abstract class MoneroWalletBase
   void _onNewBlock(int height, int blocksLeft, double ptc) async {
     printV("onNewBlock: $height, $blocksLeft, $ptc");
     try {
+      if (isClosed) return;
       if (walletInfo.isRecovery) {
         await updateTransactions();
+        if (isClosed) return;
         _askForUpdateBalance();
         walletAddresses.accountList.update();
       }
 
       if (blocksLeft < 100) {
         await updateTransactions();
+        if (isClosed) return;
         _askForUpdateBalance();
         walletAddresses.accountList.update();
         syncStatus = SyncedSyncStatus();
@@ -1072,6 +1012,7 @@ abstract class MoneroWalletBase
 
   void _onNewTransaction() async {
     try {
+      if (isClosed) return;
       await updateTransactions();
       _askForUpdateBalance();
       await Future<void>.delayed(Duration(seconds: 1));
@@ -1097,17 +1038,81 @@ abstract class MoneroWalletBase
   @override
   Future<String> signMessage(String message, {String? address}) async {
     final useAddress = address ?? "";
-    return monero_wallet.signMessage(message, address: useAddress);
+    return monero_wallet.signMessage(walletPtr, message, address: useAddress);
   }
 
   @override
   Future<bool> verifyMessage(String message, String signature, {String? address = null}) async {
     if (address == null) return false;
 
-    return monero_wallet.verifyMessage(message, address, signature);
+    return monero_wallet.verifyMessage(walletPtr, message, address, signature);
   }
 
   Future<void> setLedgerConnection(LedgerConnection connection) async {
     await enableLedgerExchange(connection);
+  }
+}
+
+Future<void> renameMoneroWalletFiles(String name, String newWalletName) async {
+  const type = WalletType.monero;
+  final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
+  // NOTE: this is realistically only required on windows.
+  // That's why we await it only on that platform - other platforms actually understand
+  // the concept of a file properly...
+  await monero_wallet.closeWalletSync("$currentWalletDirPath/$name");
+  try {
+    // -- rename the waller folder --
+    final currentWalletDir = Directory(await pathForWalletDir(name: name, type: type));
+    final newWalletDirPath = await pathForWalletDir(name: newWalletName, type: type);
+
+    // Create new directory if it doesn't exist
+    await Directory(newWalletDirPath).create(recursive: true);
+
+    // -- use new waller folder to copy files with old names still --
+    final currentWalletPath = currentWalletDir.path + '/$name';
+
+    final currentCacheFile = File(currentWalletPath);
+    final currentKeysFile = File('$currentWalletPath.keys');
+    final currentAddressListFile = File('$currentWalletPath.address.txt');
+    final backgroundSyncFile = File('$currentWalletPath.background');
+
+    if (currentCacheFile.existsSync()) {
+      await currentCacheFile.copy("${newWalletDirPath}/$newWalletName");
+    }
+    if (currentKeysFile.existsSync()) {
+      await currentKeysFile.copy("${newWalletDirPath}/$newWalletName.keys");
+    }
+    if (currentAddressListFile.existsSync()) {
+      await currentAddressListFile.copy("${newWalletDirPath}/$newWalletName.address.txt");
+    }
+    if (backgroundSyncFile.existsSync()) {
+      await backgroundSyncFile.copy("${newWalletDirPath}/$newWalletName.background");
+    }
+
+    await currentWalletDir.delete(recursive: true);
+
+    await backupWalletFiles(newWalletName);
+  } catch (e) {
+    final currentWalletPath = await pathForWallet(name: name, type: type);
+
+    final currentCacheFile = File(currentWalletPath);
+    final currentKeysFile = File('$currentWalletPath.keys');
+    final currentAddressListFile = File('$currentWalletPath.address.txt');
+
+    final newWalletPath = await pathForWallet(name: newWalletName, type: type);
+
+    // Copies current wallet files into new wallet name's dir and files
+    if (currentCacheFile.existsSync()) {
+      await currentCacheFile.copy(newWalletPath);
+    }
+    if (currentKeysFile.existsSync()) {
+      await currentKeysFile.copy('$newWalletPath.keys');
+    }
+    if (currentAddressListFile.existsSync()) {
+      await currentAddressListFile.copy('$newWalletPath.address.txt');
+    }
+
+    // Delete old name's dir and files
+    await Directory(currentWalletDirPath).delete(recursive: true);
   }
 }

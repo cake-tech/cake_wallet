@@ -337,8 +337,8 @@ class CWMonero extends Monero {
   }
 
   @override
-  Future<int> getCurrentHeight() async {
-    return monero_wallet_api.getCurrentHeight();
+  Future<int> getCurrentHeight(Object wallet) async {
+    return monero_wallet_api.getCurrentHeight((wallet as MoneroWallet).walletPtr);
   }
 
   @override
@@ -413,13 +413,14 @@ class CWMonero extends Monero {
     return moneroWallet.syncTrezor();
   }
 
-  bool isViewOnly() => isViewOnlyBySpendKey(null);
+  bool isViewOnly(Object wallet) => isViewOnlyBySpendKey((wallet as MoneroWallet).walletPtr);
 
   @override
   Map<String, List<int>> debugCallLength() => monero_wallet_api.debugCallLength();
 
   @override
-  Map<String, dynamic> getWalletCacheDebug() => monero_wallet_api.getWalletCacheDebug();
+  Map<String, dynamic> getWalletCacheDebug(Object wallet) =>
+      monero_wallet_api.getWalletCacheDebug((wallet as MoneroWallet).walletPtr);
 
   @override
   Future<Money> getSendingBalance(WalletBase wallet) async {

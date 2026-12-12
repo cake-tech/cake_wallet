@@ -265,7 +265,7 @@ abstract class WalletKeysViewModelBase with Store {
 
   Future<int?> _currentHeight() async {
     if (_wallet.type == WalletType.monero) {
-      return await monero!.getCurrentHeight();
+      return await monero!.getCurrentHeight(_wallet);
     }
     if (_wallet.type == WalletType.wownero) {
       return await wownero!.getCurrentHeight();

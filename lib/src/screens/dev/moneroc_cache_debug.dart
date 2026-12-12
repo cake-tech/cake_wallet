@@ -42,7 +42,7 @@ class _MoneroCacheDebugState extends State<MoneroCacheDebug> {
   };
 
   late Map<String, dynamic> walletCache = switch (wallet) {
-    DebuggableWallets.monero => monero!.getWalletCacheDebug(),
+    DebuggableWallets.monero => monero!.getWalletCacheDebug(dashboardViewModel.wallet),
   };
 
   @override

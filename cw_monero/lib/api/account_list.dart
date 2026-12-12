@@ -1,73 +1,52 @@
 import 'dart:async';
 
-import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_monero/api/wallet.dart';
+import 'package:cw_monero/api/wallet_manager.dart';
 import 'package:cw_monero/monero_account_list.dart';
 import 'package:monero/src/wallet2.dart';
-import 'package:monero/src/monero.dart';
 
-Wallet2Wallet? currentWallet = null;
-bool get isViewOnly => int.tryParse(currentWallet!.secretSpendKey()) == 0;
+bool isViewOnly(Wallet2Wallet w) => int.tryParse(ensureOpen(w).secretSpendKey()) == 0;
 
-int _wlptrForW = 0;
-Wallet2WalletListener? _wlptr = null;
+Map<int, Wallet2WalletListener> _wlptrs = {};
+
 
 void releaseWalletListener(int address) {
-  if (_wlptrForW == address) {
-    _wlptrForW = 0;
-    _wlptr = null;
-  }
+  _wlptrs.remove(address);
 }
 
-Wallet2WalletListener? getWlptr() {
-  if (currentWallet == null) return null;
-  if (_wlptrForW == currentWallet!.ffiAddress()) {
-    return _wlptr;
-  } else {
-    _wlptrForW = currentWallet!.ffiAddress();
-    _wlptr = currentWallet!.getWalletListener();
-    return _wlptr;
+Wallet2WalletListener? getWlptr(Wallet2Wallet w) {
+  if (isWalletClosed(w)) {
+    return null;
   }
+  if (_wlptrs[w.ffiAddress()] == null) {
+    _wlptrs[w.ffiAddress()] = w.getWalletListener();
+  }
+
+  return _wlptrs[w.ffiAddress()];
 }
 
-Wallet2SubaddressAccount? subaddressAccount;
+Wallet2SubaddressAccount refreshAccounts(Wallet2Wallet w) => ensureOpen(w).subaddressAccount()..refresh();
 
-bool isUpdating = false;
-
-void refreshAccounts() {
-  try {
-    isUpdating = true;
-    subaddressAccount = currentWallet?.subaddressAccount();
-    subaddressAccount?.refresh();
-    isUpdating = false;
-  } catch (e) {
-    isUpdating = false;
-    rethrow;
-  }
-}
-
-List<Wallet2SubaddressAccountRow> getAllAccount() {
+List<Wallet2SubaddressAccountRow> getAllAccount(Wallet2Wallet w) {
   // final size = monero.Wallet_numSubaddressAccounts(wptr!);
-  refreshAccounts();
-  int size = subaddressAccount!.getAll_size();
+  final subaddressAccount = refreshAccounts(w);
+  int size = subaddressAccount.getAll_size();
   if (size == 0) {
-    currentWallet!.addSubaddressAccount();
-    currentWallet!.status();
+    w.addSubaddressAccount();
+    w.status();
     return [];
   }
-  return List.generate(size, (index) {
-    return subaddressAccount!.getAll_byIndex(index);
-  });
+  return List.generate(size, subaddressAccount.getAll_byIndex);
 }
 
-void addAccount({required String label}) {
-  currentWallet!.addSubaddressAccount(label: label);
-  unawaited(store());
+void addAccount(Wallet2Wallet w, {required String label}) {
+  ensureOpen(w).addSubaddressAccount(label: label);
+  unawaited(store(w));
 }
 
-void setLabelForAccount({required int accountIndex, required String label}) {
-  subaddressAccount!.setLabel(accountIndex: accountIndex, label: label);
-  MoneroAccountListBase.cachedAccounts[currentWallet!.ffiAddress()] = [];
-  refreshAccounts();
-  unawaited(store());
+void setLabelForAccount(Wallet2Wallet w, {required int accountIndex, required String label}) {
+  ensureOpen(w).subaddressAccount().setLabel(accountIndex: accountIndex, label: label);
+  MoneroAccountListBase.cachedAccounts[w.ffiAddress()] = [];
+  refreshAccounts(w);
+  unawaited(store(w));
 }
