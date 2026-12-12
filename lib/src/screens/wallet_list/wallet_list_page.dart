@@ -383,10 +383,10 @@ class WalletListBodyState extends State<WalletListBody> {
                           color: Theme.of(context).colorScheme.onSecondaryContainer,
                         ),
                         key: ValueKey('wallet_list_page_restore_wallet_button_key'),
-                        onPressed: () {
+                        onPressed: () async {
                           if (widget
                               .walletListViewModel.shouldRequireTOTP2FAForCreatingNewWallets) {
-                            widget.authService.authenticateAction(
+                            await widget.authService.authenticateAction(
                               context,
                               route: Routes.restoreOptions,
                               arguments: false,
@@ -394,9 +394,10 @@ class WalletListBodyState extends State<WalletListBody> {
                                   .walletListViewModel.shouldRequireTOTP2FAForCreatingNewWallets,
                             );
                           } else {
-                            Navigator.of(context)
+                            await Navigator.of(context)
                                 .pushNamed(Routes.restoreOptions, arguments: false);
                           }
+                          await widget.walletListViewModel.updateList();
                         },
                         text: S.of(context).wallet_list_restore_wallet,
                         color: Theme.of(context).colorScheme.surfaceContainer,
