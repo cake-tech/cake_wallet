@@ -1094,6 +1094,7 @@
   "select_backup_file": "Sélectionner le fichier de sauvegarde",
   "select_buy_provider_notice": "Sélectionnez un prestataire d'achat ci-dessus. Vous pouvez ignorer cet écran en définissant votre prestataire d'achat par défaut dans les paramètres de l'application.",
   "select_compatible_wallet": "Sélectionnez l'un de vos portefeuilles compatibles",
+  "select_csv_destination": "Choisissez où enregistrer le fichier CSV.",
   "select_destination": "Veuillez sélectionner l’emplacement du fichier de sauvegarde.",
   "select_fiat_currency_title": "Sélectionnez la devise",
   "select_hw_account_below": "Veuillez sélectionner ci-dessous le compte à restaurer :",

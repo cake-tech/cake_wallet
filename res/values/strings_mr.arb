@@ -1134,6 +1134,7 @@
   "select_backup_file": "बॅकअप फाइल निवडा",
   "select_buy_provider_notice": "वर खरेदी प्रदाता निवडा. तुम्ही अॅप सेटिंग्जमध्ये तुमचा डीफॉल्ट खरेदी प्रदाता सेट करून ही स्क्रीन वगळू शकता.",
   "select_compatible_wallet": "तुमच्या सुसंगत वॉलेटपैकी एक निवडा",
+  "select_csv_destination": "CSV फाइल कुठे सेव्ह करायची ते निवडा.",
   "select_destination": "कृपया बॅकअप फाइलसाठी गंतव्य स्थान निवडा.",
   "select_fiat_currency_title": "चलन निवडा",
   "select_hw_account_below": "कृपया खालीलपैकी कोणते खाते पुनर्संचयित करायचे ते निवडा:",

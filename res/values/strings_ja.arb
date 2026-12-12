@@ -1095,6 +1095,7 @@
   "select_backup_file": "バックアップファイルを選択",
   "select_buy_provider_notice": "上の購入プロバイダーを選択してください。アプリ設定でデフォルトの購入プロバイダーを設定すると、この画面をスキップできます。",
   "select_compatible_wallet": "互換性のあるウォレットのいずれかを選択してください",
+  "select_csv_destination": "CSVファイルの保存先を選択してください。",
   "select_destination": "バックアップファイルの保存先を選択してください。",
   "select_fiat_currency_title": "通貨の選択",
   "select_hw_account_below": "以下から復元するアカウントを選択してください：",

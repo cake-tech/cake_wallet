@@ -287,7 +287,7 @@ class CsvExportService {
       builder: (dialogContext) {
         return AlertWithTwoActions(
           alertTitle: S.current.export_csv,
-          alertContent: S.current.select_destination,
+          alertContent: S.current.select_csv_destination,
           rightButtonText: S.current.save_to_downloads,
           leftButtonText: S.current.share,
           actionRightButton: () async {

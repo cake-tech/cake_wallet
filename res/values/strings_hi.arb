@@ -1144,6 +1144,7 @@
   "select_backup_file": "बैकअप फ़ाइल चुनें",
   "select_buy_provider_notice": "ऊपर किसी खरीद प्रदाता का चयन करें। आप ऐप सेटिंग्स में अपना डिफ़ॉल्ट खरीद प्रदाता सेट करके इस स्क्रीन को छोड़ सकते हैं।",
   "select_compatible_wallet": "अपने संगत वॉलेट में से एक का चयन करें",
+  "select_csv_destination": "चुनें कि CSV फ़ाइल को कहाँ सहेजना है।",
   "select_destination": "कृपया बैकअप फ़ाइल के लिए गंतव्य चुनें।",
   "select_fiat_currency_title": "मुद्रा चुनें",
   "select_hw_account_below": "कृपया नीचे पुनर्स्थापित करने के लिए खाता चुनें:",
