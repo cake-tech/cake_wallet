@@ -39,6 +39,8 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
   static const sixPinLength = 6;
   static const fourPinLength = 4;
   static const _mobileKeyAspectRatio = 1.1;
+  static const _keyHorizontalMargin = 10.0;
+  static const _minKeypadWidth = 3 * (kMinInteractiveDimension + 2 * _keyHorizontalMargin);
   final _gridViewKey = GlobalKey();
   final _key = GlobalKey<ScaffoldState>();
   late final FocusNode _focusNode;
@@ -60,6 +62,9 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
     _aspectRatio = 0;
     _focusNode = FocusNode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
       _focusNode.requestFocus();
       _afterLayout();
     });
@@ -107,9 +112,20 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
   double get _keyAspectRatio =>
       DeviceInfo.instance.isDesktop ? _aspectRatio : _mobileKeyAspectRatio;
 
-  double _keypadMaxWidth(BoxConstraints constraints) {
+  double _keypadWidthToFitFourRows(BoxConstraints constraints) {
     final keyHeightToFitFourRows = constraints.maxHeight / 4;
-    return min(constraints.maxWidth, keyHeightToFitFourRows * _keyAspectRatio * 3);
+    return keyHeightToFitFourRows * _keyAspectRatio * 3;
+  }
+
+  double _keypadMaxWidth(BoxConstraints constraints) =>
+      min(constraints.maxWidth, max(_keypadWidthToFitFourRows(constraints), _minKeypadWidth));
+
+  double _keypadChildAspectRatio(BoxConstraints constraints) {
+    final width = _keypadMaxWidth(constraints);
+    if (width <= _keypadWidthToFitFourRows(constraints)) {
+      return _keyAspectRatio;
+    }
+    return width / 3 / (constraints.maxHeight / 4);
   }
 
   void changeProcessText(String text) {
@@ -228,11 +244,11 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
                                 child: GridView.count(
                                   shrinkWrap: true,
                                   crossAxisCount: 3,
-                                  childAspectRatio: _keyAspectRatio,
+                                  childAspectRatio: _keypadChildAspectRatio(constraints),
                                   physics: const NeverScrollableScrollPhysics(),
                                   children: List.generate(12, (index) {
-                                    const double marginRight = 10;
-                                    const double marginLeft = 10;
+                                    const marginRight = _keyHorizontalMargin;
+                                    const marginLeft = _keyHorizontalMargin;
 
                                     if (index == 9) {
                                       // Empty container
