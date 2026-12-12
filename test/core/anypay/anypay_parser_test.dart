@@ -1,6 +1,7 @@
 import "package:cake_wallet/core/anypay/anypay_models.dart";
 import "package:cake_wallet/core/anypay/anypay_parser.dart";
 import "package:cake_wallet/utils/payment_request.dart";
+import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
 
 void main() {
@@ -45,6 +46,27 @@ void main() {
       final request = AnyPayParser.fromRaw("polygon:$recipient");
 
       expect((request.chainBinding as ExplicitEvmChain).chainId, 137);
+    });
+
+    test("a wallet-suffixed ethereum scheme is read as ethereum", () {
+      final request = AnyPayParser.fromRaw("ethereum-wallet:$recipient@137?value=1e18");
+
+      expect(request.rawInput, "ethereum:$recipient@137?value=1e18");
+      expect((request.chainBinding as ExplicitEvmChain).chainId, 137);
+      expect(request.detection.detectedWalletType, WalletType.polygon);
+    });
+
+    test("a wallet-suffixed evm chain scheme binds its chain explicitly", () {
+      final request = AnyPayParser.fromRaw("polygon-wallet:$recipient");
+
+      expect(request.rawInput, "polygon:$recipient");
+      expect((request.chainBinding as ExplicitEvmChain).chainId, 137);
+    });
+
+    test("input without a wallet-suffixed scheme is kept as given", () {
+      const input = "Ethereum:$recipient@1?value=1e18";
+
+      expect(AnyPayParser.fromRaw(input).rawInput, input);
     });
   });
 

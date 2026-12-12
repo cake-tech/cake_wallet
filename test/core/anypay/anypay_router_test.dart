@@ -88,6 +88,18 @@ void main() {
       expect(crossChain.hasCompatibleWallet, true);
     });
 
+    test("a wallet-suffixed ethereum request for another chain goes cross chain", () {
+      final decision = AnyPayRouter.route(
+        parse("ethereum-wallet:$recipient@8453?value=1e18"),
+        snapshot(chainId: 1, wallets: [walletOf(WalletType.base)]),
+        const NoTokenRequested(),
+      );
+
+      final crossChain = decision as AnyPayCrossChainPayment;
+      expect(crossChain.targetChainId, 8453);
+      expect(crossChain.targetWalletType, WalletType.base);
+    });
+
     test("cross chain with no wallet for the target offers no compatible wallet", () {
       final decision = AnyPayRouter.route(
         parse("ethereum:$recipient@8453?value=1e18"),

@@ -106,6 +106,25 @@ void main() {
     expect(resolved.amountOverride, "1");
   });
 
+  test("a wallet-suffixed ethereum token request resolves its token", () async {
+    final resolver = AnyPayResolver(
+      tokenLookup: _FakeTokenLookup(
+        onFindToken: ({required walletType, required address}) async =>
+            walletType == WalletType.ethereum ? usdt : null,
+      ),
+    );
+
+    final resolution = await resolver.resolve(
+      parse("ethereum-wallet:$usdtEthContract/transfer?address=$recipient&uint256=1000000"),
+      snapshot(chainId: 1),
+    );
+
+    final resolved = resolution as TokenResolved;
+    expect(resolved.token, usdt);
+    expect(resolved.chainId, 1);
+    expect(resolved.amountOverride, "1");
+  });
+
   test("an unknown token on an explicit chain is not swept to other chains", () async {
     bool sweepCalled = false;
     final resolver = AnyPayResolver(

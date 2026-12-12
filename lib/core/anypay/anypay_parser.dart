@@ -7,14 +7,25 @@ import "package:cw_core/payment_uris.dart";
 
 class AnyPayParser {
   static AnyPayRequest fromRaw(String input) {
-    final paymentRequest = PaymentRequest.fromString(input);
+    final rawInput = _withCanonicalScheme(input);
+    final paymentRequest = PaymentRequest.fromString(rawInput);
 
     return AnyPayRequest(
-      rawInput: input,
+      rawInput: rawInput,
       paymentRequest: paymentRequest,
-      detection: UniversalAddressDetector.detectAddress(input),
+      detection: UniversalAddressDetector.detectAddress(rawInput),
       chainBinding: _bindingFor(paymentRequest),
     );
+  }
+
+  static String _withCanonicalScheme(String input) {
+    final uri = Uri.tryParse(input);
+    if (uri == null) {
+      return input;
+    }
+
+    final scheme = PaymentRequest.canonicalScheme(uri.scheme);
+    return scheme == uri.scheme ? input : uri.replace(scheme: scheme).toString();
   }
 
   static AnyPayRequest fromPaymentRequest(PaymentRequest request) {
