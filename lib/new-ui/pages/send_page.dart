@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:cake_wallet/di.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cake_wallet/core/address_resolver/parsed_address.dart";
 import "package:cake_wallet/core/address_validator.dart";
 import "package:cake_wallet/core/anypay/anypay_models.dart";
@@ -230,6 +232,8 @@ class _NewSendPageState extends State<NewSendPage> {
       walletSwitcherViewModel: widget.walletSwitcherViewModel,
     );
     _addInputControllers();
+
+    _disposers.add(widget.sendViewModel.trackSendAllAmount());
 
     _disposers.add(
       reaction((_) => widget.sendViewModel.outputs[_selectedOutput].sendAll, (all) {
@@ -581,7 +585,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                             onSwitchButtonPressed: _onFiatSwitchPressed,
                                             fiatAmount: output.fiatAmountMoney,
                                             cryptoAmount: output.cryptoAmountMoney,
-                                            allAmount: widget.sendViewModel.availableBalance,
+                                            allAmount: widget.sendViewModel.sendAllAmount,
                                             onAllButtonPressed: () async {
                                               output.setSendAll(
                                                 await widget.sendViewModel.sendingBalance,
@@ -643,19 +647,30 @@ class _NewSendPageState extends State<NewSendPage> {
                                                   keyValue: "",
                                                   testId: "send_page_coin_control_row_key",
                                                   label: S.of(context).coin_control,
-                                                  onTap: () {
-                                                    showCupertinoModalBottomSheet(
+                                                  onTap: () async {
+                                                    final page = getIt.get<NewCoinControlPage>(
+                                                      param1: CoinControlPageArgs(
+                                                        canEdit: true,
+                                                        coinTypeToSpendFrom: widget
+                                                            .sendViewModel.coinTypeToSpendFrom,
+                                                        initialSelection: widget
+                                                            .sendViewModel.coinSelection,
+                                                      ),
+                                                    );
+                                                    final selection =
+                                                        await showCupertinoModalBottomSheet<
+                                                            CoinSelection?>(
                                                       enableDrag: false,
                                                       useRootNavigator: true,
                                                       isDismissible: false,
                                                       context: context,
-                                                      builder: (context) => NewCoinControlPage(
-                                                        unspentCoinsListViewModel: widget
-                                                            .sendViewModel
-                                                            .unspentCoinsListViewModel,
-                                                        canEdit: true,
-                                                      ),
+                                                      builder: (_) =>page
                                                     );
+
+                                                    if (selection != null) {
+                                                      widget.sendViewModel
+                                                          .applyCoinSelection(selection);
+                                                    }
                                                   },
                                                 ),
                                             ],
