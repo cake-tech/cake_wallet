@@ -15,7 +15,6 @@ import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
-import 'package:cake_wallet/utils/share_util.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/settings/other_settings_view_model.dart';
 import 'package:cw_core/wallet_info.dart';
@@ -158,26 +157,11 @@ class OtherSettingsPage extends BasePage {
                         }),
                 ],
                 "logging": [
-                  if (_otherSettingsViewModel.isTrezorWallet)
-                    ListItemRegularRow(
-                      keyValue: "export_trezor_logs",
-                      label: S.of(context).export_trezor_logs,
-                      onTap: () => onExportTrezorLog(context),
-                    ),
-                  if (_otherSettingsViewModel.walletType == WalletType.bitcoin) ...[
-                    if (_otherSettingsViewModel.hasLightning)
-                      ListItemRegularRow(
-                        keyValue: "export_lightning_logs",
-                        label: S.of(context).export_lightning_logs,
-                        onTap: () => onExportLNLog(context),
-                      ),
-                    if (_otherSettingsViewModel.hasPayjoin)
-                      ListItemRegularRow(
-                        keyValue: "export_payjoin_logs",
-                        label: S.of(context).export_payjoin_logs,
-                        onTap: () => onExportPJLog(context),
-                      ),
-                  ],
+                  ListItemRegularRow(
+                    keyValue: "export_logs",
+                    label: S.of(context).export_logs,
+                    onTap: () => Navigator.of(context).pushNamed(Routes.logFilesPage),
+                  ),
                 ],
                 "image_cache": [
                   ListItemRegularRow(
@@ -278,6 +262,12 @@ class OtherSettingsPage extends BasePage {
                               final dbDebugMarker = await sqliteDebugMarkerFile();
                               dbDebugMarker.create();
                             }),
+                  ListItemRegularRow(
+                      keyValue: "[dev] oopsie..",
+                      label: "[dev] oopsie...",
+                      onTap: ()  {
+                        throw Exception("oopsie!");
+                      }),
                       ]
               })),
     );
@@ -298,30 +288,6 @@ class OtherSettingsPage extends BasePage {
 
     if (confirmed == true) {
       await _otherSettingsViewModel.clearImageCache();
-    }
-  }
-
-  Future<void> onExportLNLog(BuildContext context) async {
-    final file = await _otherSettingsViewModel.getLightningLog();
-
-    if (file != null && context.mounted) {
-      await ShareUtil.shareFile(filePath: file.path, fileName: "Lightning.log", context: context);
-    }
-  }
-
-  Future<void> onExportPJLog(BuildContext context) async {
-    final file = await _otherSettingsViewModel.getPayjoinLog();
-
-    if (file != null && context.mounted) {
-      await ShareUtil.shareFile(filePath: file.path, fileName: "Payjoin.log", context: context);
-    }
-  }
-
-  Future<void> onExportTrezorLog(BuildContext context) async {
-    final file = await _otherSettingsViewModel.getTrezorLog();
-
-    if (file != null && context.mounted) {
-      await ShareUtil.shareFile(filePath: file.path, fileName: "Trezor.log", context: context);
     }
   }
 }

@@ -1,5 +1,3 @@
-import "dart:io";
-
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
 import "package:cake_wallet/entities/priority_for_wallet_type.dart";
@@ -14,7 +12,6 @@ import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
 import "package:cw_core/transaction_priority.dart";
-import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
@@ -201,29 +198,6 @@ abstract class OtherSettingsViewModelBase with Store {
       return bitcoin!.getMaxCustomFeeRate(_wallet);
     }
     return null;
-  }
-
-  bool get hasPayjoin => _wallet.hasPayjoinSupport;
-
-  bool get isTrezorWallet => _wallet.hardwareWalletType == HardwareWalletType.trezor;
-
-  bool get hasLightning => _wallet.hasLightningSupport;
-
-  Future<File?> getLightningLog() async {
-    final logFile = File("${printV.logDirectory}/lightning.log");
-
-    return logFile.existsSync() ? logFile : null;
-  }
-
-  Future<File?> getPayjoinLog() async {
-    final logFile = File("${printV.logDirectory}/payjoin.log");
-
-    return logFile.existsSync() ? logFile : null;
-  }
-
-  Future<File?> getTrezorLog() async {
-    final logFile = File("${printV.logDirectory}/${await TrezorConnectViewModelBase.logFile}");
-    return logFile.existsSync() ? logFile : null;
   }
 
   String _formatByteSize(int bytes) {
