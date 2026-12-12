@@ -25,6 +25,7 @@ class SecretKey {
     SecretKey('simpleSwapApiKeyDesktop', () => ''),
     SecretKey('anypayToken', () => ''),
     SecretKey('onramperApiKey', () => ''),
+    SecretKey('onramperIdClientId', () => ''),
     SecretKey('ioniaClientId', () => ''),
     SecretKey('trocadorApiKey', () => ''),
     SecretKey('trocadorMoneroApiKey', () => ''),

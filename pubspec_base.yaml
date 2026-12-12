@@ -90,6 +90,7 @@ dependencies:
   flutter_bloc: ^9.1.0
   bloc_concurrency: ^0.3.0
   bloc_presentation: ^1.1.2+3
+  onramper_flutter: ^1.6.0
   sensitive_clipboard:
     git:
       url: https://github.com/cake-tech/sensitive_clipboard

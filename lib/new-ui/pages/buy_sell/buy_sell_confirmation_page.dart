@@ -2,14 +2,17 @@ import "package:cake_wallet/buy/payment_method.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_redirecting_page.dart";
+import "package:cake_wallet/new-ui/pages/onramper_headless_checkout.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
+import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
+import "package:onramper_flutter/onramper_flutter.dart";
 
 class BuySellConfirmationPage extends StatelessWidget {
   const BuySellConfirmationPage({required this.buySellViewModel, super.key});
@@ -152,11 +155,31 @@ class BuySellConfirmationPage extends StatelessWidget {
   String get _pageTitle =>
       "${buySellViewModel.mode == BuySellPageMode.buy ? S.current.buy : S.current.sell} ${buySellViewModel.cryptoCurrency.fullName ?? ""}";
 
-  void confirm(BuildContext context) {
+  Future<void> confirm(BuildContext context) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final headlessCheckoutArgs = buySellViewModel.headlessCheckoutArgs(
+      buttonStyle: CheckoutButtonStyle(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        borderRadius: 16,
+      ),
+    );
+
+    navigator.pop();
+
+    if (headlessCheckoutArgs != null) {
+      final exit = await navigator.pushNamed<OnramperHeadlessCheckoutExit>(
+        Routes.onramperHeadlessCheckout,
+        arguments: headlessCheckoutArgs,
+      );
+      if (exit != OnramperHeadlessCheckoutExit.webCheckoutRequested) {
+        return;
+      }
+    }
+
     final page = BuySellRedirectingPage(buySellViewModel: buySellViewModel);
-    Navigator.of(context, rootNavigator: true).pop();
-    Navigator.of(context, rootNavigator: true).push(
-      CupertinoPageRoute(
+    await navigator.push(
+      CupertinoPageRoute<void>(
         builder: (context) => Material(
           child: page,
         ),

@@ -64,6 +64,7 @@ class Routes {
   static const supportOtherLinks = '/support/other';
   static const orderDetails = '/order_details';
   static const buySellPage = '/buy_sell_page';
+  static const onramperHeadlessCheckout = "/onramper_headless_checkout";
   static const buyOptionsPage = '/buy_sell_options';
   static const paymentMethodOptionsPage = '/payment_method_options';
   static const buyWebView = '/buy_web_view';

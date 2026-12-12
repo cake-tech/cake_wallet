@@ -12,6 +12,8 @@ import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_amount_page.dart";
 import 'package:cake_wallet/new-ui/pages/coin_control_page.dart';
 import 'package:cake_wallet/new-ui/pages/addresses_page.dart';
 import 'package:cake_wallet/new-ui/pages/lightning_username_page.dart';
+import 'package:cake_wallet/new-ui/pages/onramper_headless_checkout.dart';
+import 'package:cake_wallet/new-ui/viewmodels/onramper_headless_checkout/onramper_headless_checkout_args.dart';
 import "package:cake_wallet/new-ui/pages/seed/pre_seed_page.dart";
 import "package:cake_wallet/new-ui/pages/seed/show_keys_disclaimer_page.dart";
 import "package:cake_wallet/new-ui/pages/receive_page.dart";
@@ -395,6 +397,14 @@ Route<dynamic> createRoute(RouteSettings settings) {
                 Navigator.of(context).pop(type),
             isCreate: false,
           ),
+        ),
+      );
+
+    case Routes.onramperHeadlessCheckout:
+      return handleRouteWithPlatformAwareness<OnramperHeadlessCheckoutExit>(
+        (context) => Material(
+          child: getIt.get<OnramperHeadlessCheckoutPage>(
+              param1: settings.arguments as OnramperHeadlessCheckoutArgs),
         ),
       );
 
