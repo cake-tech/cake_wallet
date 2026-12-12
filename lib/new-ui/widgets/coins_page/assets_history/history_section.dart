@@ -2,6 +2,7 @@ import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/anonpay_history_tile.dart';
+import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_history_action_row.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_order_tile.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_trade_tile.dart';
@@ -31,12 +32,14 @@ class HistorySection extends StatelessWidget {
       required this.dashboardViewModel,
       required this.short,
       required this.roundedTopSection,
-      required this.detailsAsPage});
+      required this.detailsAsPage,
+      this.onSeeAllPressed});
 
   final DashboardViewModel dashboardViewModel;
   final bool short;
   final bool roundedTopSection;
   final bool detailsAsPage;
+  final VoidCallback? onSeeAllPressed;
 
   /// A history row is a single button node: every text inside it (direction,
   /// date, amounts) merges into one label.
@@ -51,7 +54,7 @@ class HistorySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
-        padding: EdgeInsets.only(left: 16.0, right: 16, top: short && roundedTopSection ? 18 : 0),
+        padding: EdgeInsets.only(left: 16.0, right: 16, top: short && roundedTopSection ? 12 : 0),
         sliver: Observer(
           builder: (_) {
             final localeName = Localizations.localeOf(context).toString();
@@ -94,14 +97,25 @@ class HistorySection extends StatelessWidget {
                     padding: EdgeInsets.only(bottom: short ? 0 : 144),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        childCount: items.length,
+                        childCount: items.length + (onSeeAllPressed != null ? 1 : 0),
                         (context, index) => Observer(builder: (_) {
+                          if (index == items.length) {
+                            return AssetsHistoryActionRow(
+                              title: S.of(context).picker_see_all,
+                              onPressed: onSeeAllPressed!,
+                              shape: const RoundedSuperellipseBorder(
+                                borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+                              ),
+                            );
+                          }
+
                           final prevItem = index == 0 ? null : items[index - 1];
                           final topPadding = index == 0 ? 0.0 : 18.0;
                           final item = items[index];
                           final nextItem = index == items.length - 1 ? null : items[index + 1];
 
-                          final roundedBottom = (nextItem == null || nextItem is DateSectionItem);
+                          final roundedBottom = (nextItem == null && onSeeAllPressed == null) ||
+                              nextItem is DateSectionItem;
                           final roundedTop = roundedTopSection &&
                               (prevItem == null || prevItem is DateSectionItem);
 
