@@ -57,6 +57,7 @@ import 'package:cake_wallet/src/screens/dev/qr_tools_page.dart';
 import 'package:cake_wallet/src/screens/dev/secure_preferences_page.dart';
 import 'package:cake_wallet/src/screens/dev/shared_preferences_page.dart';
 import 'package:cake_wallet/src/screens/dev/socket_health_logs_page.dart';
+import 'package:cake_wallet/src/screens/dev/zcash_autoshield_debug_page.dart';
 import 'package:cake_wallet/src/screens/disclaimer/disclaimer_page.dart';
 import 'package:cake_wallet/src/screens/disclaimer/third_party_disclaimer_page.dart';
 import 'package:cake_wallet/src/screens/integrations/deuro/savings_page.dart';
@@ -924,6 +925,10 @@ Route<dynamic> createRoute(RouteSettings settings) {
     case Routes.devMoneroBackgroundSync:
       return MaterialPageRoute<void>(
         builder: (_) => getIt.get<DevMoneroBackgroundSyncPage>(),
+      );
+    case Routes.devZcashAutoshield:
+      return MaterialPageRoute<void>(
+        builder: (_) => getIt.get<DevZcashAutoshieldDebugPage>(),
       );
     case Routes.devSharedPreferences:
       return MaterialPageRoute<void>(

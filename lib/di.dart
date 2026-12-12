@@ -111,6 +111,7 @@ import 'package:cake_wallet/src/screens/dev/qr_tools_page.dart';
 import 'package:cake_wallet/src/screens/dev/secure_preferences_page.dart';
 import 'package:cake_wallet/src/screens/dev/shared_preferences_page.dart';
 import 'package:cake_wallet/src/screens/dev/socket_health_logs_page.dart';
+import 'package:cake_wallet/src/screens/dev/zcash_autoshield_debug_page.dart';
 import 'package:cake_wallet/src/screens/integrations/deuro/savings_page.dart';
 import 'package:cake_wallet/src/screens/nano/nano_change_rep_page.dart';
 import 'package:cake_wallet/src/screens/new_wallet/new_wallet_type_page.dart';
@@ -213,6 +214,7 @@ import 'package:cake_wallet/view_model/dev/monero_background_sync.dart';
 import 'package:cake_wallet/view_model/dev/secure_preferences.dart';
 import 'package:cake_wallet/view_model/dev/shared_preferences.dart';
 import 'package:cake_wallet/view_model/dev/socket_health_logs_view_model.dart';
+import 'package:cake_wallet/view_model/dev/zcash_autoshield_debug.dart';
 import 'package:cake_wallet/view_model/edit_backup_password_view_model.dart';
 import 'package:cake_wallet/view_model/hardware_wallet/bitbox_view_model.dart';
 import 'package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart';
@@ -968,6 +970,8 @@ Future<void> setup({
 
   getIt.registerFactory(() => DevMoneroBackgroundSync(getIt.get<AppStore>().wallet!));
 
+  getIt.registerFactory(() => DevZcashAutoshieldDebug(getIt.get<AppStore>().wallet!));
+
   getIt.registerFactory(() => DevSharedPreferences());
 
   getIt.registerFactory(() => DevSecurePreferences());
@@ -1523,6 +1527,8 @@ Future<void> setup({
           isNewWalletCreated: isNewWalletCreated));
 
   getIt.registerFactory(() => DevMoneroBackgroundSyncPage(getIt.get<DevMoneroBackgroundSync>()));
+
+  getIt.registerFactory(() => DevZcashAutoshieldDebugPage(getIt.get<DevZcashAutoshieldDebug>()));
 
   getIt.registerFactory(() => DevMoneroCallProfilerPage());
 

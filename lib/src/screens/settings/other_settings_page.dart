@@ -229,6 +229,12 @@ class OtherSettingsPage extends BasePage {
                               label: '[dev] xmr wallet cache debug',
                               onTap: () => Navigator.of(context)
                                   .pushNamed(Routes.devMoneroWalletCacheDebug)),
+                        if (_otherSettingsViewModel.walletType == WalletType.zcash)
+                          ListItemRegularRow(
+                              keyValue: '[dev] zcash autoshield',
+                              label: '[dev] zcash autoshield',
+                              onTap: () =>
+                                  Navigator.of(context).pushNamed(Routes.devZcashAutoshield)),
                         ListItemRegularRow(
                             keyValue: '[dev] shared preferences',
                             label: '[dev] shared preferences',

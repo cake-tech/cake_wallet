@@ -1847,6 +1847,11 @@ abstract class Zcash {
   Future<void> commitZcashPcztUR(Object wallet, String ur);
   ZcashAccountsQr? decodeZcashAccountsQr(String code);
   Future<PendingTransaction?> createShieldingTransaction(WalletBase wallet);
+  Future<List<String>> debugAutoShield(
+    WalletBase wallet, {
+    required bool execute,
+    required bool runAutoShield,
+  });
 }
   """;
 
