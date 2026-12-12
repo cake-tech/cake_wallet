@@ -141,6 +141,11 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
+      - name: Build scanqr
+        run: |
+          set -euo pipefail
+          ./scripts/ios/build_scanqr.sh
+
       - name: Add Rust iOS target
         run: |
           rustup target add aarch64-apple-ios

@@ -249,9 +249,10 @@ reown_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.reown $REPO_RO
 monero_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.monero $REPO_ROOT/scripts/prepare_moneroc.sh $REPO_ROOT/scripts/android/build_monero_all.sh)
 mwebd_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.mwebd $REPO_ROOT/pubspec_overrides.yaml $(find $REPO_ROOT/cw_mweb/go -type f | sort))
 zcash_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.zcash $REPO_ROOT/scripts/prepare_zcash.sh $REPO_ROOT/scripts/android/build_zcash.sh)
+scanqr_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.scanqr $REPO_ROOT/scripts/prepare_scanqr.sh $REPO_ROOT/scripts/android/build_scanqr.sh)
 torch_assembled_extra > /tmp/cw_torch_assembled_extra
 decred_ver=$(tinysha $GIT_CREDENTIAL_HELPER $SCRIPT_DIR/Dockerfile.torch $SCRIPT_DIR/Dockerfile.decred $REPO_ROOT/scripts/android/build_decred.sh $REPO_ROOT/cw_decred/pubspec.yaml $REPO_ROOT/pubspec_overrides.yaml /tmp/cw_torch_assembled_extra)
-echo $base_ver $torch_ver $reown_ver $monero_ver $mwebd_ver $zcash_ver $decred_ver "$(torch_assembled_extra)" "$(monero_assembled_extra)" > /tmp/docker_build_versions
+echo $base_ver $torch_ver $reown_ver $monero_ver $mwebd_ver $zcash_ver $decred_ver $scanqr_ver "$(torch_assembled_extra)" "$(monero_assembled_extra)" > /tmp/docker_build_versions
 final_ver=$(tinysha /tmp/docker_build_versions)
 
 extract_final() {
@@ -336,6 +337,10 @@ build_decred() {
     --build-arg TORCH_IMAGE="$(img torch "$torch_ver" "$(torch_assembled_extra)")"
 }
 
+build_scanqr() {
+  build scanqr "$scanqr_ver" --build-arg BASE_IMAGE="$(img base "$base_ver")"
+}
+
 build_final() {
   build final "$final_ver" \
     --build-arg BASE_IMAGE="$(img base "$base_ver")" \
@@ -344,7 +349,8 @@ build_final() {
     --build-arg MONERO_IMAGE="$(img monero "$monero_ver" "$(monero_assembled_extra)")" \
     --build-arg DECRED_IMAGE="$(img decred "$decred_ver")" \
     --build-arg MWEBD_IMAGE="$(img mwebd "$mwebd_ver")" \
-    --build-arg ZCASH_IMAGE="$(img zcash "$zcash_ver")"
+    --build-arg ZCASH_IMAGE="$(img zcash "$zcash_ver")" \
+    --build-arg SCANQR_IMAGE="$(img scanqr "$scanqr_ver")"
   echo "done: $(img final $final_ver)"
   echo "$(img final $final_ver)" > /tmp/cakewallet_docker
 }
@@ -358,6 +364,7 @@ run_one() {
     torch) build_torch ;;
     monero) build_monero ;;
     decred) build_decred ;;
+    scanqr) build_scanqr ;;
     final) build_final ;;
     *)
       echo "Unknown component: $1" >&2
@@ -382,6 +389,7 @@ if [[ -z "$ONLY" ]]; then
   build_reown
   build_monero
   build_zcash
+  build_scanqr
   build_torch
   build_decred
   build_final
