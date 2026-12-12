@@ -1,4 +1,4 @@
-# docker buildx build --push --pull --platform linux/amd64,linux/arm64 . -f Dockerfile -t ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-ruststablenightly
+# docker buildx build --push --pull --platform linux/amd64,linux/arm64 . -f Dockerfile -t ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-rust1.100
 
 # Heavily inspired by cirrusci images
 # https://github.com/cirruslabs/docker-images-android/blob/master/sdk/tools/Dockerfile
@@ -13,6 +13,9 @@ LABEL org.opencontainers.image.source=https://github.com/cake-tech/cake_wallet
 # Set necessary environment variables
 # Set Go version to latest known-working version
 ENV GOLANG_VERSION=1.24.1
+
+# Pin Rust version to latest known-working version
+ENV RUST_VERSION=1.100.0
 
 # Pin Flutter version to latest known-working version
 ENV FLUTTER_VERSION=3.41.9
@@ -173,16 +176,13 @@ RUN (addgroup kvm || true) && \
     mkdir -p /etc/udev/rules.d/ && \
     echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | tee /etc/udev/rules.d/99-kvm4all.rules
 
-# Install rustup, rust toolchains, and cargo-ndk
+# Install rustup, the pinned Rust toolchain, and cargo-ndk
 ENV PATH=${HOME}/.cargo/bin:${PATH}
-RUN curl https://sh.rustup.rs -sSf | bash -s -- -y && \
+RUN curl https://sh.rustup.rs -sSf | bash -s -- -y --default-toolchain ${RUST_VERSION} && \
     cargo install cargo-ndk && \
-    for toolchain in stable nightly; \
-    do \
     for target in aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-unknown-linux-gnu; \
     do \
-    rustup target add --toolchain $toolchain $target; \
-    done \
+    rustup target add --toolchain ${RUST_VERSION} $target; \
     done
 
 # Download and install Flutter
