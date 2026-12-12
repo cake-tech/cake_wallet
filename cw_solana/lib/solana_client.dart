@@ -179,17 +179,10 @@ class SolanaWalletClient {
         return null;
       }
 
-      // Sum raw amounts and ui amounts across all token accounts
-      var totalRaw = BigInt.zero;
-
-      for (var tokenAccount in tokenAccounts) {
-        final tokenAmountResult = await _provider!.request(
-          SolanaRPCGetTokenAccountBalance(account: tokenAccount.pubkey),
-        );
-
-        final raw = BigInt.tryParse(tokenAmountResult.amount) ?? BigInt.zero;
-        totalRaw += raw;
-      }
+      final totalRaw = tokenAccounts.fold(
+        BigInt.zero,
+        (total, account) => total + account.tokenAccount.amount,
+      );
 
       return SolanaBalance(Money(totalRaw, token));
     } catch (_) {
@@ -1090,6 +1083,12 @@ class SolanaWalletClient {
     return signatures;
   }
 
+  final Map<String, Set<String>> _fetchedSignatures = {};
+
+  bool get hasUnfinishedHistory => _fetchedSignatures.isNotEmpty;
+
+  void clearFetchedSignatures() => _fetchedSignatures.clear();
+
   Future<TransactionSyncResult> fetchTransactions(
     SolAddress address, {
     SPLToken? splToken,
@@ -1099,32 +1098,44 @@ class SolanaWalletClient {
     required void Function(List<SolanaTransactionModel>) onUpdate,
   }) async {
     final transactions = <SolanaTransactionModel>[];
+    final fetchedSignatures = _fetchedSignatures[address.address] ??= {};
 
     try {
       final signatures = await _getAllSignaturesSinceLastFetch(address, untilSignature, commitment);
 
-      if (signatures.isEmpty) return TransactionSyncResult(transactions: transactions);
+      if (signatures.isEmpty) {
+        _fetchedSignatures.remove(address.address);
+
+        return TransactionSyncResult(transactions: transactions);
+      }
+
+      final unfetchedSignatures = signatures
+          .map((signature) => signature["signature"] as String)
+          .where((signature) => !fetchedSignatures.contains(signature))
+          .toList();
 
       // The maximum concurrent batch size.
       const int batchSize = 10;
 
       bool hasFailures = false;
 
-      for (int i = 0; i < signatures.length; i += batchSize) {
+      for (int i = 0; i < unfetchedSignatures.length; i += batchSize) {
         if (_isStopped) return TransactionSyncResult(transactions: transactions);
 
-        final batch = signatures.skip(i).take(batchSize).toList();
+        final batch = unfetchedSignatures.skip(i).take(batchSize).toList();
 
         final batchResponses = await Future.wait(batch.map((signature) async {
           try {
-            return await _provider!.request(
+            final response = await _provider!.request(
               SolanaRPCGetTransaction(
-                transactionSignature: signature['signature'] as String,
+                transactionSignature: signature,
                 encoding: SolanaRPCEncoding.jsonParsed,
                 maxSupportedTransactionVersion: 1,
                 skipVerification: true,
               ),
             );
+            fetchedSignatures.add(signature);
+            return response;
           } catch (e) {
             hasFailures = true;
             return null;
@@ -1153,9 +1164,13 @@ class SolanaWalletClient {
           onUpdate(batchTransactions);
         }
 
-        if (i + batchSize < signatures.length) {
+        if (i + batchSize < unfetchedSignatures.length) {
           await Future.delayed(const Duration(milliseconds: 100));
         }
+      }
+
+      if (!hasFailures) {
+        _fetchedSignatures.remove(address.address);
       }
 
       return TransactionSyncResult(
