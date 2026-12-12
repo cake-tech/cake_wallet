@@ -1095,6 +1095,7 @@
   "select_backup_file": "Seleziona il file di backup",
   "select_buy_provider_notice": "Seleziona un provider di acquisto qui sopra. Puoi saltare questa schermata impostando il provider di acquisto predefinito nelle impostazioni dell'app.",
   "select_compatible_wallet": "Seleziona uno dei tuoi portafogli compatibili",
+  "select_csv_destination": "Scegli dove salvare il file CSV.",
   "select_destination": "Seleziona la destinazione per il file di backup.",
   "select_fiat_currency_title": "Seleziona Valuta",
   "select_hw_account_below": "Seleziona l'account da ripristinare qui sotto:",

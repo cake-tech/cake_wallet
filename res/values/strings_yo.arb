@@ -1095,6 +1095,7 @@
   "select_backup_file": "Yan faili afẹ́yinti",
   "select_buy_provider_notice": "Yan olupese rira loke. O le foju iboju yii kọja nipa ṣiṣeto olupese rira aiyipada rẹ ninu awọn eto app.",
   "select_compatible_wallet": "Yan ọkan ninu awọn apamọwọ ibaramu rẹ",
+  "select_csv_destination": "Yan ibi ìpamọ́ fún fáìlì CSV.",
   "select_destination": "Jọwọ yan ibi ìpamọ́ fún fáìlì afẹ́yinti.",
   "select_fiat_currency_title": "Yan Owo",
   "select_hw_account_below": "Jọwọ yan àkántì tí o fẹ́ mú padà ní isalẹ:",

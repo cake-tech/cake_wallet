@@ -1096,6 +1096,7 @@
   "select_backup_file": "Eiporavo marandurenda ñongatupyre",
   "select_buy_provider_notice": "Eiporavo peteĩ jogua-me’ẽha yvate. Ikatu rehasapa ko pantalla emoĩvo nde jogua-me’ẽha ijypykuéramo ñembohekorã aplicación-pe.",
   "select_compatible_wallet": "Eiporavo peteĩva ne billetera ojogueraháva",
+  "select_csv_destination": "Eiporavo moõpa oñeñongatúta marandurenda CSV.",
   "select_destination": "Eiporavo moõpa oñeñongatúta marandurenda backup.",
   "select_fiat_currency_title": "Eiporavo Moneda",
   "select_hw_account_below": "Eiporavo mávapa cuenta emoĩporã jeýta iguýpe:",
