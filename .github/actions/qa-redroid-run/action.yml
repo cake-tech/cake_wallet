@@ -42,6 +42,10 @@ inputs:
   wallet_passphrase:
     required: false
     default: ""
+  max_infra_retries:
+    description: "Max in-job Redroid container retries on pure infra death (0 or 1)"
+    required: false
+    default: "1"
 
 runs:
   using: composite
@@ -61,23 +65,148 @@ runs:
         E2E_SECRET_SEED_XMR: ${{ inputs.seed_xmr }}
         E2E_SECRET_SEED_NANO: ${{ inputs.seed_nano }}
         E2E_SECRET_WALLET_PASSPHRASE: ${{ inputs.wallet_passphrase }}
+        MAX_INFRA_RETRIES: ${{ inputs.max_infra_retries }}
       run: |
         set -euo pipefail
-        SERIAL=$(/usr/local/bin/start-redroid.sh 1)
-        while IFS= read -r pkg; do
-          if [ -n "$pkg" ]; then adb -s "$SERIAL" uninstall "$pkg" </dev/null; fi
-        done < <(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep '^com\.cakewallet\.test_' || true)
-        adb -s "$SERIAL" install -r "$APK_PATH"
+        if [[ ! "$MAX_INFRA_RETRIES" =~ ^[01]$ ]]; then
+          echo "::error::Invalid max_infra_retries='$MAX_INFRA_RETRIES' (expected 0 or 1)"
+          exit 1
+        fi
+        # Hard guardrail: never auto-retry a spend=true run even if reused later.
+        if [ "${SPEND:-false}" = "true" ]; then
+          MAX_INFRA_RETRIES=0
+        fi
+        MAX_ATTEMPTS=$(( 1 + MAX_INFRA_RETRIES ))
+
         nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+        PROXY_PID=$!
+        trap 'kill "$PROXY_PID" 2>/dev/null || true' EXIT
         sleep 2
-        CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
-        [ -n "$CW_PACKAGE" ] || exit 1
-        BUILD_VERSION=$(adb -s "$SERIAL" shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
-        ANDROID_REL=$(adb -s "$SERIAL" shell getprop ro.build.version.release </dev/null | tr -d '\r' || true)
-        echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"
-        echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
-        echo "DEVICE_DESC=Redroid arm64${ANDROID_REL:+ (Android $ANDROID_REL)}" >> "$GITHUB_ENV"
-        cd cake-qa
-        ARGS=(--target pixel "$SUITE" --reporter list,junit,markdown --shard "$SHARD")
-        if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
-        CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-android" node node_modules/.bin/e2e run "${ARGS[@]}"
+
+        DOCKER=(docker)
+        docker info >/dev/null 2>&1 || DOCKER=(sudo docker)
+
+        is_pure_redroid_infra_death() {
+          node -e '
+            const fs = require("node:fs");
+            const reportPath = process.argv[1];
+            let report;
+            try {
+              report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+            } catch {
+              console.log("missing-or-unreadable-report");
+              process.exit(0);
+            }
+            const results = Array.isArray(report?.run?.results)
+              ? report.run.results.filter((r) => r && r.selected !== false)
+              : null;
+            if (!results) {
+              console.log("malformed-report");
+              process.exit(0);
+            }
+            const failed = results.filter((r) => r.status === "failed" || r.status === "timed-out");
+            if (failed.length === 0) {
+              console.log("nonzero-exit-with-no-failed-tests");
+              process.exit(0);
+            }
+            const INFRA_CODES = new Set([
+              "ENGINE_FAILURE",
+              "ENVIRONMENT_UNAVAILABLE",
+              "DEVICE_UNAVAILABLE",
+              "DEVICE_NOT_FOUND",
+              "ANDROID_A11Y_HELPER_UNAVAILABLE",
+            ]);
+            const TEXT_ELIGIBLE_CODES = new Set(["", "TEST_ERROR", "APP_UNREACHABLE"]);
+            const INFRA_MSG_RE = /Android snapshot helper failed|Android accessibility capture remained incomplete|can\x27t find service:\s*(?:package|activity|window|settings)|service\s+(?:package|activity):?\s+not found|StorageCipher\.encrypt|PlatformException[^\n]*flutter_secure_storage[^\n]*NullPointerException|adb:?\s+device\s+offline|error:\s+device\s+offline/i;
+            const TIER2_RE = /Tier-2 (?:iOS simulator|device) log assertion failed/i;
+            const reasons = [];
+            for (const r of failed) {
+              const attempts = Array.isArray(r.attempts) ? r.attempts : [];
+              const errs = attempts.map((a) => a && a.error).filter(Boolean);
+              if (r.error) errs.push(r.error);
+              if (errs.length === 0) process.exit(1);
+              // Every failed attempt must be pure Redroid infra — if any earlier attempt
+              // recorded a real assertion, Tier-2 log error, or app crash, do NOT retry.
+              for (const err of errs) {
+                const code = String(err.code || "").trim().toUpperCase();
+                const msg = String(err.message || "");
+                if (TIER2_RE.test(msg)) process.exit(1);
+                if (INFRA_CODES.has(code)) {
+                  reasons.push(code);
+                } else if (TEXT_ELIGIBLE_CODES.has(code) && INFRA_MSG_RE.test(msg)) {
+                  reasons.push("REDROID_INFRA_TEXT");
+                } else {
+                  process.exit(1);
+                }
+              }
+            }
+            console.log([...new Set(reasons)].join(","));
+            process.exit(0);
+          ' "$1"
+        }
+
+        BASE_PORT=5555
+        SERIAL=""
+        CW_PACKAGE=""
+        BUILD_VERSION=""
+        DEVICE_DESC=""
+        rc=1
+
+        for (( attempt = 1; attempt <= MAX_ATTEMPTS; attempt++ )); do
+          if [ "$attempt" -gt 1 ]; then
+            if [ -n "$SERIAL" ]; then
+              adb disconnect "$SERIAL" </dev/null >/dev/null 2>&1 || true
+            fi
+            "${DOCKER[@]}" rm -f "redroid-qa-${BASE_PORT}" >/dev/null 2>&1 || true
+            rm -rf cake-qa/.e2e cake-qa/artifacts/shadow
+          fi
+
+          boot_ok=1
+          SERIAL=$(/usr/local/bin/start-redroid.sh 1 "$BASE_PORT") || boot_ok=0
+          if [ "$boot_ok" -eq 1 ] && [ -z "$SERIAL" ]; then boot_ok=0; fi
+          if [ "$boot_ok" -eq 1 ]; then
+            while IFS= read -r pkg; do
+              if [ -n "$pkg" ]; then adb -s "$SERIAL" uninstall "$pkg" </dev/null || true; fi
+            done < <(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep '^com\.cakewallet\.test_' || true)
+            adb -s "$SERIAL" install -r "$APK_PATH" || boot_ok=0
+          fi
+          if [ "$boot_ok" -eq 1 ]; then
+            CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_' || true)
+            [ -n "$CW_PACKAGE" ] || boot_ok=0
+          fi
+
+          if [ "$boot_ok" -ne 1 ]; then
+            rc=1
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "::warning::Redroid boot/install failed on attempt ${attempt}/${MAX_ATTEMPTS}; tearing down container and retrying once"
+              continue
+            fi
+            break
+          fi
+
+          BUILD_VERSION=$(adb -s "$SERIAL" shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
+          ANDROID_REL=$(adb -s "$SERIAL" shell getprop ro.build.version.release </dev/null | tr -d '\r' || true)
+          DEVICE_DESC="Redroid arm64${ANDROID_REL:+ (Android $ANDROID_REL)}"
+
+          ARGS=(--target pixel "$SUITE" --reporter list,junit,markdown --shard "$SHARD")
+          if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
+          rc=0
+          (cd cake-qa && CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-android" node node_modules/.bin/e2e run "${ARGS[@]}") || rc=$?
+
+          if [ "$rc" -eq 0 ]; then
+            break
+          fi
+
+          if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+            if infra_reason=$(is_pure_redroid_infra_death "cake-qa/.e2e/report.json"); then
+              echo "::warning::Pure Redroid infra failure on attempt ${attempt}/${MAX_ATTEMPTS} (${infra_reason}); rebooting fresh container and retrying shard once"
+              continue
+            fi
+          fi
+          break
+        done
+
+        if [ -n "$CW_PACKAGE" ]; then echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"; fi
+        if [ -n "$BUILD_VERSION" ]; then echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"; fi
+        if [ -n "$DEVICE_DESC" ]; then echo "DEVICE_DESC=$DEVICE_DESC" >> "$GITHUB_ENV"; fi
+        exit "$rc"
