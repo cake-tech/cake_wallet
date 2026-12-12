@@ -490,12 +490,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                               addressController:
                                                   _addressControllers[_selectedOutput],
                                               focusNode: _addressFocusNode,
-                                              onURIScanned: (uri) async {
-                                                output.resetParsedAddress();
-                                                await _resolveAddressForOutput(output);
-
-                                                await _runAnyPayFlow(rawInput: uri.toString());
-                                              },
+                                              onURIScanned: _onURIScanned,
                                               onEditingComplete: _addressFocusNode.unfocus,
                                               onPushAddressBookButton: (_) {
                                                 output.resetParsedAddress();
@@ -1120,6 +1115,28 @@ class _NewSendPageState extends State<NewSendPage> {
     await _handleEvaluation(evaluation);
   }
 
+  Future<void> _onURIScanned(Uri uri) async {
+    final evaluation = await widget.anyPayService.evaluateRawInput(uri.toString());
+    if (!mounted || await _handleIfOpenCryptoPay(evaluation.request.rawInput)) {
+      return;
+    }
+
+    if (evaluation.request.isHandle) {
+      _addressControllers[_selectedOutput].text = uri.path;
+    } else if (!await _handleEvaluation(evaluation)) {
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    final output = widget.sendViewModel.outputs[_selectedOutput];
+    if (!output.isParsedAddress) {
+      await _resolveAddressForOutput(output);
+    }
+  }
+
   Future<void> _runAnyPayPaste(String pasted) async {
     if (await _handleIfOpenCryptoPay(pasted)) {
       return;
@@ -1152,7 +1169,7 @@ class _NewSendPageState extends State<NewSendPage> {
     );
   }
 
-  Future<void> _handleEvaluation(
+  Future<bool> _handleEvaluation(
     AnyPayEvaluation evaluation, {
     CryptoCurrency? fallbackCurrency,
   }) async {
@@ -1162,7 +1179,7 @@ class _NewSendPageState extends State<NewSendPage> {
       fallbackCurrency: fallbackCurrency,
     );
     if (evaluationResult == null || !mounted) {
-      return;
+      return false;
     }
 
     try {
@@ -1182,6 +1199,8 @@ class _NewSendPageState extends State<NewSendPage> {
         await output.calculateEstimatedFee();
       }
     }
+
+    return true;
   }
 
   Future<void> _applyIntent(
