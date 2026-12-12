@@ -148,6 +148,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
               e.type == SegwitAddresType.p2wpkh &&
               !e.isHidden &&
               !e.isUsed &&
+              !e.isLegacyDerivation &&
               !hiddenAddresses.contains(e.address))
           .address;
     } catch (_) {
@@ -166,7 +167,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
 
     if (isSilentPaymentsPage || isLightningPage) {
       final segwit = availableReceiveAddresses
-          .where((e) => e.type == SegwitAddresType.p2wpkh)
+          .where((e) => e.type == SegwitAddresType.p2wpkh && !e.isLegacyDerivation)
           .map((e) => e.address)
           .toList();
 
