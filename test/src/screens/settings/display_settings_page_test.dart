@@ -4,6 +4,8 @@ import "package:cake_wallet/entities/sync_status_display_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart";
+import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/new-ui/widgets/picker.dart";
 import "package:cake_wallet/src/screens/settings/display_settings_page.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/view_model/settings/display_settings_view_model.dart";
@@ -85,6 +87,7 @@ void main() {
 
     await tester.tap(formatRow);
     await tester.pumpAndSettle();
+    expect(find.byType(NewPicker<bool>), findsOneWidget);
     await tester.tap(find.text("ISO code (CAD)").last);
     await tester.pumpAndSettle();
 
@@ -111,5 +114,16 @@ void main() {
     }
 
     expect(leftOf("C"), lessThan(leftOf(r"$")));
+  });
+
+  testWidgets("labels the format sheet's button in the app's language", (tester) async {
+    await _openCurrencyPicker(tester, _viewModel("ar"), locale: const Locale("ar"));
+
+    await tester.tap(find.byKey(const ValueKey("display_settings_currency_format")));
+    await tester.pumpAndSettle();
+
+    final arabic = S.of(tester.element(find.byType(NewPicker<bool>)));
+    expect(arabic.continue_text, isNot("Continue"));
+    expect(find.widgetWithText(NewPrimaryButton, arabic.continue_text), findsOneWidget);
   });
 }

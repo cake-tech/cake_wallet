@@ -1,25 +1,50 @@
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/price_header.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:mobx/mobx.dart";
+
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+      : super(
+          const MoneySettingsState(
+            bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+            displayMode: BalanceDisplayMode.availableBalance,
+          ),
+        );
+
+  void showIsoCode() => emit(state.copyWith(showFiatIsoCode: true));
+}
 
 void main() {
-  Future<void> pumpHeader(
+  Future<_FakeMoneySettingsCubit> pumpHeader(
     WidgetTester tester,
     FiatCurrency currency, {
     TextDirection direction = TextDirection.ltr,
-  }) =>
-      tester.pumpWidget(
-        MaterialApp(
-          home: Directionality(
-            textDirection: direction,
-            child: Scaffold(
-              body: ChartViewPriceHeader(price: "...", fiatCurrency: currency, highlight: false),
+  }) async {
+    final moneySettings = _FakeMoneySettingsCubit();
+    addTearDown(moneySettings.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider<MoneySettingsCubit>.value(
+          value: moneySettings,
+          child: BaseUnitScope(
+            child: Directionality(
+              textDirection: direction,
+              child: Scaffold(
+                body: ChartViewPriceHeader(price: "...", fiatCurrency: currency, highlight: false),
+              ),
             ),
           ),
         ),
-      );
+      ),
+    );
+    return moneySettings;
+  }
 
   double gapBetween(WidgetTester tester, String left, String right) =>
       tester.getTopLeft(find.text(right)).dx - tester.getTopRight(find.text(left)).dx;
@@ -44,15 +69,10 @@ void main() {
   });
 
   testWidgets("redraws the sign on its side when the currency format changes", (tester) async {
-    final showsIsoCode = Observable(false);
-    FiatCurrency.showsIsoCode = () => showsIsoCode.value;
-    addTearDown(() => FiatCurrency.showsIsoCode = () => false);
-
-    await pumpHeader(tester, FiatCurrency.eur);
-
+    final moneySettings = await pumpHeader(tester, FiatCurrency.eur);
     expect(gapBetween(tester, "...", "€"), greaterThan(0));
 
-    runInAction(() => showsIsoCode.value = true);
+    moneySettings.showIsoCode();
     await tester.pump();
 
     expect(find.text("€"), findsNothing);

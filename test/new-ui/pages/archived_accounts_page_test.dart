@@ -174,6 +174,7 @@ void main() {
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settingsStore.displayAmountsInSatoshi).thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
     when(() => dashboardViewModel.settingsStore).thenReturn(settingsStore);
     when(() => accountListViewModel.select(any())).thenAnswer((_) async {});
 
@@ -265,6 +266,7 @@ void main() {
       final amountDisplayMode = Observable(BitcoinAmountDisplayMode.bitcoin);
       when(() => settingsStore.balanceDisplayMode).thenAnswer((_) => displayMode.value);
       when(() => settingsStore.displayAmountsInSatoshi).thenAnswer((_) => amountDisplayMode.value);
+      when(() => settingsStore.showFiatIsoCode).thenReturn(false);
       final fundedAccount = AccountListItem(
         id: 0,
         label: "Savings",
@@ -335,6 +337,7 @@ void main() {
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settingsStore.displayAmountsInSatoshi).thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
 
     when(() => dashboardViewModel.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.isEducationDismissed("accounts"))
@@ -485,6 +488,7 @@ void main() {
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settingsStore.displayAmountsInSatoshi).thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
     final states = StreamController<CardCustomizerState>.broadcast();
     final events = <Type>[];
     final selections = <int>[];

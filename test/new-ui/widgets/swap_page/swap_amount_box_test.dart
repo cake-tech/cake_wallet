@@ -33,6 +33,8 @@ class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements Money
           displayMode: BalanceDisplayMode.fullBalance,
         ),
       );
+
+  void showIsoCode() => emit(state.copyWith(showFiatIsoCode: true));
 }
 
 class _FakeWalletInfo extends Fake implements WalletInfo {
@@ -148,6 +150,64 @@ Future<double> _allLabelScaleAfterMax(
   return shown.width / paragraph.size.width;
 }
 
+Future<_FakeMoneySettingsCubit> _pumpFiatInput(
+  WidgetTester tester, {
+  required Locale locale,
+  required FiatCurrency fiat,
+}) async {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  const usdt = CryptoCurrency.usdtPoly;
+  final states = StreamController<SwapState>();
+  addTearDown(states.close);
+  final state = _inputState(
+    SwapAmount(cryptoAmount: Money.parse("12", usdt), fiatAmount: Money.parse("12", fiat)),
+  );
+  final bloc = _MockSwapBloc();
+  when(() => bloc.state).thenReturn(state);
+  when(() => bloc.stream).thenAnswer((_) => states.stream);
+  when(() => bloc.spendingBalance).thenReturn(Money.parse("100", usdt));
+  when(() => bloc.fiat).thenReturn(fiat);
+  final moneySettings = _FakeMoneySettingsCubit();
+  addTearDown(moneySettings.close);
+
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      theme: LightTheme().themeData,
+      localizationsDelegates: localizationDelegates,
+      supportedLocales: S.delegate.supportedLocales,
+      home: BlocProvider<MoneySettingsCubit>.value(
+        key: UniqueKey(),
+        value: moneySettings,
+        child: BaseUnitScope(
+          child: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: SwapAmountBox(isReceiverCard: false, bloc: bloc),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.bySemanticsLabel(S.current.switch_input_currency));
+  await tester.pumpAndSettle();
+  return moneySettings;
+}
+
+final _amountBox = find.ancestor(
+  of: find.byKey(const ValueKey("swap_page_deposit_amount_field_key")),
+  matching: find.byType(IntrinsicWidth),
+);
+
+Rect _amountRow(WidgetTester tester) =>
+    tester.getRect(find.ancestor(of: _amountBox, matching: find.byType(Row)).first);
+
+double _gap(WidgetTester tester, Finder left, Finder right) =>
+    tester.getRect(right).left - tester.getRect(left).right;
+
 void main() {
   setUpAll(() async {
     S.current = const S();
@@ -173,5 +233,47 @@ void main() {
       width: 960,
     );
     expect(scale, lessThan(1));
+  });
+
+  group("the fiat sign", () {
+    testWidgets("sits against the amount, at the start of the row", (tester) async {
+      await _pumpFiatInput(tester, locale: const Locale("en"), fiat: FiatCurrency.usd);
+      final sign = find.text(r"$");
+
+      expect(_gap(tester, sign, _amountBox), 0);
+      expect(tester.getRect(sign).left, closeTo(_amountRow(tester).left, 0.01));
+      expect(tester.widget<Text>(sign).style!.fontSize, 28);
+    });
+
+    testWidgets("stays on its English side, at the start of a right-to-left row", (tester) async {
+      await _pumpFiatInput(tester, locale: const Locale("ar"), fiat: FiatCurrency.usd);
+
+      expect(_gap(tester, find.text(r"$"), _amountBox), 0);
+      expect(tester.getRect(_amountBox).right, closeTo(_amountRow(tester).right, 0.01));
+    });
+
+    testWidgets("goes after the amount for a currency written that way", (tester) async {
+      for (final locale in const [Locale("en"), Locale("ar")]) {
+        await _pumpFiatInput(tester, locale: locale, fiat: FiatCurrency.eur);
+
+        expect(_gap(tester, _amountBox, find.text("€")), 4, reason: "$locale");
+      }
+    });
+
+    testWidgets("becomes the ISO code in front of the amount", (tester) async {
+      final moneySettings = await _pumpFiatInput(
+        tester,
+        locale: const Locale("en"),
+        fiat: FiatCurrency.eur,
+      );
+
+      moneySettings.showIsoCode();
+      await tester.pumpAndSettle();
+      final code = find.text("EUR");
+
+      expect(find.text("€"), findsNothing);
+      expect(_gap(tester, code, _amountBox), 4);
+      expect(tester.widget<Text>(code).style!.fontSize, 16);
+    });
   });
 }

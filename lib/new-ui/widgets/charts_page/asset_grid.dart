@@ -11,6 +11,8 @@ import "package:cake_wallet/new-ui/widgets/charts_page/chart_modal.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_footer.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_menu.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_popup.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
@@ -19,7 +21,6 @@ import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
-import "package:flutter_mobx/flutter_mobx.dart";
 
 class ChartsAssetGrid extends StatelessWidget {
   const ChartsAssetGrid({required this.bloc, super.key});
@@ -72,7 +73,7 @@ class ChartsAssetCard extends StatelessWidget {
 
   final CryptoCurrency currency;
   final String price;
-  final FiatCurrency? fiatCurrency;
+  final FiatCurrency fiatCurrency;
   final PriceChangeData? changeData;
   final bool favorite;
   final bool isSingleCurrency;
@@ -93,8 +94,14 @@ class ChartsAssetCard extends StatelessWidget {
     }
   }
 
-  Widget _fiatSign(BuildContext context) => Text(
-        fiatCurrency!.sign,
+  bool _symbolAfterAmount(BuildContext context) =>
+      BaseUnit.settingsFor(context, fiatCurrency).symbolAfterAmount(fiatCurrency);
+
+  bool _symbolTouchesAmount(BuildContext context) =>
+      BaseUnit.settingsFor(context, fiatCurrency).symbolTouchesAmount(fiatCurrency);
+
+  Widget _fiatSign(BuildContext context) => CurrencySymbolText(
+        fiatCurrency,
         style: TextStyle(
           color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w500,
@@ -214,30 +221,26 @@ class ChartsAssetCard extends StatelessWidget {
                       child: FittedBox(
                         alignment: Alignment.centerRight,
                         fit: BoxFit.scaleDown,
-                        child: Observer(
-                          warnWhenNoObservables: false,
-                          builder: (context) => Row(
-                            textDirection: TextDirection.ltr,
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            spacing: fiatCurrency?.signTouchesAmount == true ? 0 : 4,
-                            children: [
-                              if (fiatCurrency?.signAfterAmount == false) _fiatSign(context),
-                              Text(
-                                double.tryParse(displayPrice) == null
-                                    ? displayPrice
-                                    : displayPrice.withLocalSeperator(
-                                        getIt.get<AppStore>().settingsStore.languageCode,
-                                      ),
-                                style: const TextStyle(
-                                  fontFamily: "IBM Plex Sans",
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 20,
-                                ),
+                        child: Row(
+                          textDirection: TextDirection.ltr,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          spacing: _symbolTouchesAmount(context) ? 0 : 4,
+                          children: [
+                            if (!_symbolAfterAmount(context)) _fiatSign(context),
+                            Text(
+                              double.tryParse(displayPrice) == null
+                                  ? displayPrice
+                                  : displayPrice.withLocalSeperator(
+                                      getIt.get<AppStore>().settingsStore.languageCode),
+                              style: const TextStyle(
+                                fontFamily: "IBM Plex Sans",
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                fontWeight: FontWeight.w500,
+                                fontSize: 20,
                               ),
-                              if (fiatCurrency?.signAfterAmount == true) _fiatSign(context),
-                            ],
-                          ),
+                            ),
+                            if (_symbolAfterAmount(context)) _fiatSign(context),
+                          ],
                         ),
                       ),
                     ),

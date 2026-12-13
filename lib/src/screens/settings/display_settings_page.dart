@@ -4,6 +4,7 @@ import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart';
+import "package:cake_wallet/new-ui/widgets/picker.dart";
 import "package:cake_wallet/new-ui/widgets/pill_segmented_control.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/screens/settings/widgets/settings_theme_choice.dart';
@@ -291,19 +292,25 @@ class _CurrencyFormatSelector extends StatelessWidget {
                 keyValue: "display_settings_currency_format",
                 label: S.of(context).currency_format,
                 options: [_formatName(context, viewModel.showFiatIsoCode)],
-                onTap: () => showPopUp<void>(
-                  context: context,
-                  builder: (_) => Picker<bool>(
-                    items: const [false, true],
-                    selectedAtIndex: viewModel.showFiatIsoCode ? 1 : 0,
-                    onItemSelected: viewModel.setShowFiatIsoCode,
-                    displayItem: (isoCode) => _formatName(context, isoCode),
-                    isSeparated: false,
-                  ),
-                ),
+                onTap: () => _showFormatPicker(context),
               ),
             ],
           },
+        ),
+      );
+
+  Future<void> _showFormatPicker(BuildContext context) => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (_) => NewPicker<bool>(
+          title: S.of(context).currency_format,
+          items: [
+            for (final isoCode in const [false, true])
+              PickerItem(title: _formatName(context, isoCode), value: isoCode),
+          ],
+          selectedIndex: viewModel.showFiatIsoCode ? 1 : 0,
+          onItemSelected: viewModel.setShowFiatIsoCode,
+          closeOnSelection: true,
         ),
       );
 }

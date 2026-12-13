@@ -31,14 +31,14 @@ List<String> visualOrder(
 void main() {
   tearDown(() => FiatCurrency.showsIsoCode = () => false);
 
-  group("FiatCurrency.sign", () {
+  group("FiatCurrency.symbolSign", () {
     const before = false;
     const after = true;
 
     test("follows the CW-1209 table, with ¥ and CN¥ before the number, £ and COP", () {
       final shown = {
         for (final currency in FiatCurrency.all)
-          currency.title: (currency.sign, currency.signAfterAmount),
+          currency.title: (currency.symbolSign, currency.symbolSignAfterAmount),
       };
 
       expect(shown, {
@@ -99,7 +99,7 @@ void main() {
     test("never shows two currencies with the same symbol", () {
       final currenciesBySign = <String, List<String>>{};
       for (final currency in FiatCurrency.all) {
-        currenciesBySign.putIfAbsent(currency.sign, () => []).add(currency.title);
+        currenciesBySign.putIfAbsent(currency.symbolSign, () => []).add(currency.title);
       }
 
       expect(currenciesBySign.values.where((codes) => codes.length > 1), isEmpty);
@@ -127,7 +127,7 @@ void main() {
 
     test("touches the amount only with a one-character sign before it that isn't a letter", () {
       final touching = FiatCurrency.all
-          .where((currency) => currency.signTouchesAmount)
+          .where((currency) => currency.signTouchesAmountFor(isoCode: false))
           .map((currency) => currency.title);
 
       expect(
@@ -137,14 +137,6 @@ void main() {
           "NGN", "PHP", "SAR", "THB", "TRY", "UAH", "USD",
         ]),
       );
-    });
-
-    test("knows which signs are one character", () {
-      expect(FiatCurrency.usd.signIsSingleCharacter, isTrue);
-      expect(FiatCurrency.eur.signIsSingleCharacter, isTrue);
-      expect(FiatCurrency.zar.signIsSingleCharacter, isTrue);
-      expect(FiatCurrency.cad.signIsSingleCharacter, isFalse);
-      expect(FiatCurrency.cny.signIsSingleCharacter, isFalse);
     });
 
     test("writes a prefix that follows the same spacing for any currency", () {
@@ -269,10 +261,9 @@ void main() {
 
     test("uses the code as the sign, before the amount and spaced from it", () {
       for (final currency in FiatCurrency.all) {
-        expect(currency.sign, currency.title);
-        expect(currency.signAfterAmount, isFalse, reason: currency.title);
-        expect(currency.signTouchesAmount, isFalse, reason: currency.title);
-        expect(currency.signIsSingleCharacter, isFalse, reason: currency.title);
+        expect(currency.signFor(isoCode: true), currency.title);
+        expect(currency.signAfterAmountFor(isoCode: true), isFalse, reason: currency.title);
+        expect(currency.signTouchesAmountFor(isoCode: true), isFalse, reason: currency.title);
         expect(currency.signAsPrefix, "${currency.title} ", reason: currency.title);
       }
     });
@@ -281,6 +272,16 @@ void main() {
       expect(FiatCurrency.cad.label, r"CAD (C$)");
       expect(FiatCurrency.cad.symbolSign, r"C$");
     });
+  });
+
+  test("formatFor uses the format it is given, not the app setting", () {
+    expect(FiatCurrency.eur.formatFor("5", isoCode: true), ltr("EUR 5"));
+    expect(FiatCurrency.eur.formatFor("5", isoCode: false), ltr("5 €"));
+
+    FiatCurrency.showsIsoCode = () => true;
+
+    expect(FiatCurrency.usd.formatFor("5", isoCode: false), ltr(r"$5"));
+    expect(FiatCurrency.usd.signFor(isoCode: false), r"$");
   });
 
   test("reformats amounts that MobX tracks when the format changes", () {

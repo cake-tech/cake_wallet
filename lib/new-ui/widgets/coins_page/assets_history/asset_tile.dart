@@ -7,12 +7,12 @@ import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
-import "package:flutter_mobx/flutter_mobx.dart";
 
 class AssetTile extends StatelessWidget {
   const AssetTile(
       {super.key,
       required this.balance,
+      required this.fiatBalance,
       required this.chainIconPath,
       this.showSecondary = false,
       this.showBridgeButton = false,
@@ -25,6 +25,7 @@ class AssetTile extends StatelessWidget {
       required this.isLast});
 
   final BalanceRecord balance;
+  final String fiatBalance;
   final bool showSecondary;
   final bool showSwap;
   final bool showBridgeButton;
@@ -61,9 +62,7 @@ class AssetTile extends StatelessWidget {
                     amount:
                         showSecondary ? balance.secondAvailableBalance : balance.availableBalance,
                     currencyTitle: balance.asset.title,
-                    fiatAmount: showSecondary
-                        ? balance.fiatSecondAvailableBalance
-                        : balance.fiatAvailableBalance,
+                    fiatAmount: fiatBalance,
                     iconPath: balance.asset.iconPath ?? "",
                     chainIconPath: chainIconPath,
                     mode: modalMode,
@@ -161,15 +160,10 @@ class AssetTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Observer(
-                      warnWhenNoObservables: false,
-                      builder: (_) => Text(
-                        showSecondary
-                            ? balance.fiatSecondAvailableBalance
-                            : balance.fiatAvailableBalance,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
+                    Text(
+                      fiatBalance,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ],

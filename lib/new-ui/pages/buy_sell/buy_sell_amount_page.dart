@@ -11,6 +11,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_
 import "package:cake_wallet/new-ui/widgets/floating_amount_input.dart";
 import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/token_chain_display.dart";
@@ -403,34 +404,39 @@ class BuySellAmountPill extends StatelessWidget {
   final VoidCallback onTap;
   final bool isLoading;
 
-  String? get _currencySign {
-    final currency = amount?.currency;
+  Widget _amountWithSymbol(BuildContext context) {
+    final amount = this.amount;
+    final symbolStyle = TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.w600,
+      color: amount == null
+          ? Theme.of(context).colorScheme.primary
+          : Theme.of(context).colorScheme.onSurfaceVariant,
+    );
 
-    return currency is FiatCurrency ? currency.sign : currency?.symbol;
-  }
+    if (amount == null) {
+      return Text(S.of(context).custom, style: symbolStyle);
+    }
 
-  bool get _signAfterAmount {
-    final currency = amount?.currency;
+    final moneySettings = BaseUnit.settingsFor(context, amount.currency);
+    final symbolFirst = !moneySettings.symbolAfterAmount(amount.currency);
+    final symbol = CurrencySymbolText(amount.currency, style: symbolStyle);
 
-    return currency is FiatCurrency && currency.signAfterAmount;
-  }
-
-  bool get _signTouchesAmount {
-    final currency = amount?.currency;
-
-    return currency is FiatCurrency && currency.signTouchesAmount;
-  }
-
-  Widget _sign(BuildContext context) => Text(
-        _currencySign ?? S.of(context).custom,
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          color: amount == null
-              ? Theme.of(context).colorScheme.primary
-              : Theme.of(context).colorScheme.onSurfaceVariant,
+    return Row(
+      textDirection: TextDirection.ltr,
+      spacing: moneySettings.symbolTouchesAmount(amount.currency) ? 0 : 4,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (symbolFirst) symbol,
+        MoneyText(
+          amount,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          showSymbol: false,
         ),
-      );
+        if (!symbolFirst) symbol,
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -460,21 +466,7 @@ class BuySellAmountPill extends StatelessWidget {
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Row(
-                        textDirection: TextDirection.ltr,
-                        spacing: _signTouchesAmount ? 0 : 4,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (!_signAfterAmount) _sign(context),
-                          if (amount != null)
-                            MoneyText(
-                              amount!,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                              showSymbol: false,
-                            ),
-                          if (_signAfterAmount) _sign(context),
-                        ],
-                      ),
+                      _amountWithSymbol(context),
                       if (amount == null)
                         Text(
                           S.of(context).enter_amount,
@@ -542,22 +534,13 @@ class BuySellCurrencyPickerPill extends StatelessWidget {
                             Text(
                               curr.fullName ?? curr.symbol,
                             ),
-                            if (curr is FiatCurrency)
-                              Text(
-                                (curr as FiatCurrency).label,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
-                              )
-                            else
-                              CurrencySymbolText(
-                                curr,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
+                            CurrencySymbolText(
+                              curr,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
+                            ),
                           ],
                         ),
                       ],
