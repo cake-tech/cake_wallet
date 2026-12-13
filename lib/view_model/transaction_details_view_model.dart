@@ -368,25 +368,15 @@ abstract class TransactionDetailsViewModelBase with Store {
         }
         break;
       case WalletType.litecoin:
-        final isPegIn = (transactionInfo.additionalInfo["isPegIn"] as bool?) ?? false;
-        final isPegOut = (transactionInfo.additionalInfo["isPegOut"] as bool?) ?? false;
-        final fromPegOut = (transactionInfo.additionalInfo["fromPegOut"] as bool?) ?? false;
-        String str = "";
-        if (transactionInfo.confirmations <= 0) {
-          str = S.current.pending;
-        }
-        if ((isPegOut || fromPegOut) &&
-            transactionInfo.confirmations >= 0 &&
-            transactionInfo.confirmations < 6) {
-          str = " (${transactionInfo.confirmations}/6)";
-        }
-        if (isPegIn) {
-          str += " (Peg In)";
-        }
-        if (isPegOut) {
-          str += " (Peg Out)";
-        }
-        return str;
+        final confirmations = transactionInfo.confirmations;
+        final status = switch (transactionInfo.additionalInfo) {
+          {"isPegOut": true} || {"fromPegOut": true}
+              when confirmations >= 0 && confirmations < 6 =>
+            " ($confirmations/6)",
+          _ when confirmations <= 0 => S.current.pending,
+          _ => "",
+        };
+        return "$status$_mwebSuffix";
       default:
         return "";
     }
@@ -441,6 +431,21 @@ abstract class TransactionDetailsViewModelBase with Store {
 
     return S.current.sent;
   }
+
+  String? get _mwebLabel {
+    if (wallet.type != .litecoin) return null;
+
+    return switch (transactionInfo.additionalInfo) {
+      {"isPegIn": true} => S.current.mask,
+      {"isPegOut": true} => S.current.unmask,
+      _ => null,
+    };
+  }
+
+  String get _mwebSuffix => switch (_mwebLabel) {
+        final label? => " ($label)",
+        null => "",
+      };
 
   @observable
   bool canReplaceByFee;

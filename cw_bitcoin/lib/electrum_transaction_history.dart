@@ -23,6 +23,8 @@ abstract class ElectrumTransactionHistoryBase
     transactions = ObservableMap<String, ElectrumTransactionInfo>();
   }
 
+  static const preservedAdditionalInfoKeys = ["isPegIn", "isPegOut", "fromPegOut"];
+
   final WalletInfo walletInfo;
   final EncryptionFileUtils encryptionFileUtils;
   String _password;
@@ -34,11 +36,11 @@ abstract class ElectrumTransactionHistoryBase
   }
 
   @override
-  void addOne(ElectrumTransactionInfo transaction) => transactions[transaction.id] = transaction;
+  void addOne(ElectrumTransactionInfo transaction) => _put(transaction);
 
   @override
   void addMany(Map<String, ElectrumTransactionInfo> transactions) =>
-      transactions.forEach((_, tx) => _update(tx));
+      transactions.forEach((_, tx) => _put(tx));
 
   @override
   Future<void> save() async {
@@ -82,7 +84,7 @@ abstract class ElectrumTransactionHistoryBase
             transactions.remove(entry.key);
           } else {
             final tx = ElectrumTransactionInfo.fromJson(val, walletInfo.type);
-            _update(tx);
+            _put(tx);
           }
         }
       });
@@ -93,5 +95,23 @@ abstract class ElectrumTransactionHistoryBase
     }
   }
 
-  void _update(ElectrumTransactionInfo transaction) => transactions[transaction.id] = transaction;
+  void _put(ElectrumTransactionInfo transaction) {
+    final existing = transactions[transaction.id];
+
+    if (existing != null && !identical(existing, transaction)) {
+      final incomingInfo = transaction.additionalInfo;
+      final existingInfo = existing.additionalInfo;
+      final preserved = {
+        for (final key in preservedAdditionalInfoKeys)
+          if (existingInfo.containsKey(key) && !incomingInfo.containsKey(key))
+            key: existingInfo[key],
+      };
+
+      if (preserved.isNotEmpty) {
+        transaction.additionalInfo = {...incomingInfo, ...preserved};
+      }
+    }
+
+    transactions[transaction.id] = transaction;
+  }
 }

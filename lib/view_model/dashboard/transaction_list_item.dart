@@ -88,12 +88,24 @@ class TransactionListItem extends ActionListItem with Keyable {
       return status.isNotEmpty ? "$baseString $status" : "$baseString...";
     }
 
-    if (transaction.direction == TransactionDirection.incoming) {
-      return S.current.received;
-    }
-
-    return S.current.sent;
+    final baseString = transaction.direction == .incoming ? S.current.received : S.current.sent;
+    return "$baseString$_mwebSuffix";
   }
+
+  String? get _mwebLabel {
+    if (balanceViewModel.wallet.type != .litecoin) return null;
+
+    return switch (transaction.additionalInfo) {
+      {"isPegIn": true} => S.current.mask,
+      {"isPegOut": true} => S.current.unmask,
+      _ => null,
+    };
+  }
+
+  String get _mwebSuffix => switch (_mwebLabel) {
+        final label? => " ($label)",
+        null => "",
+      };
 
   int get neededConfirmations {
     switch (balanceViewModel.wallet.type) {
@@ -128,30 +140,20 @@ class TransactionListItem extends ActionListItem with Keyable {
         }
         break;
       case WalletType.litecoin:
-        bool isPegIn = (transaction.additionalInfo["isPegIn"] as bool?) ?? false;
-        bool isPegOut = (transaction.additionalInfo["isPegOut"] as bool?) ?? false;
-        bool fromPegOut = (transaction.additionalInfo["fromPegOut"] as bool?) ?? false;
-        String str = '';
-        if (transaction.confirmations <= 0) {
-          str = S.current.pending;
-        }
-        if ((isPegOut || fromPegOut) &&
-            transaction.confirmations >= 0 &&
-            transaction.confirmations < 6) {
-          str = " (${transaction.confirmations}/6)";
-        }
-        if (isPegIn) {
-          str += " (Mask)";
-        }
-        if (isPegOut) {
-          str += " (Unmask)";
-        }
-        return str;
+        final confirmations = transaction.confirmations;
+        final status = switch (transaction.additionalInfo) {
+          {"isPegOut": true} || {"fromPegOut": true}
+              when confirmations >= 0 && confirmations < 6 =>
+            " ($confirmations/6)",
+          _ when confirmations <= 0 => S.current.pending,
+          _ => "",
+        };
+        return "$status$_mwebSuffix";
       default:
-        return '';
+        return "";
     }
 
-    return '';
+    return "";
   }
 
   String get formattedStatus {
