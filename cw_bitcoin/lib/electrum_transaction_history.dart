@@ -29,6 +29,9 @@ abstract class ElectrumTransactionHistoryBase
     "fromPegOut",
     "pegOutTxId",
     "isHogEx",
+    "maskChangeAddress",
+    "maskChangeAmount",
+    "maskChangeTxId",
   ];
 
   final WalletInfo walletInfo;

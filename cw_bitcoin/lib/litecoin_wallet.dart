@@ -1001,6 +1001,20 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       return balance;
     }
 
+    await _linkMaskChanges();
+
+    var pendingMaskChange = 0;
+    final maskChangeCutoff = DateTime.now().subtract(const Duration(hours: 24));
+    for (final tx in transactionHistory.transactions.values) {
+      if (tx.additionalInfo
+          case {"isPegIn": true, "maskChangeAmount": final int amount}
+          when tx.additionalInfo["maskChangeTxId"] == null &&
+              tx.confirmations < 6 &&
+              tx.date.isAfter(maskChangeCutoff)) {
+        pendingMaskChange += amount;
+      }
+    }
+
     // update unspent balances:
     await updateUnspent();
 
@@ -1072,11 +1086,44 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
     return ElectrumBalance(
       confirmed: balance.confirmed,
-      unconfirmed: balance.unconfirmed,
+      unconfirmed: balance.unconfirmed + Money.fromInt(pendingMaskChange, currency),
       frozen: balance.frozen,
       secondConfirmed: Money.fromInt(confirmedMweb, currency),
       secondUnconfirmed: Money.fromInt(unconfirmedMweb, currency),
     );
+  }
+
+  Future<bool> _linkMaskChanges() async {
+    final history = transactionHistory.transactions;
+    final usedChangeTxIds = {
+      for (final tx in history.values)
+        if (tx.additionalInfo["maskChangeTxId"] case final String id) id,
+    };
+
+    var changed = false;
+    for (final mask in history.values.toList()) {
+      if (mask.additionalInfo case {"isPegIn": true, "maskChangeAddress": final String address, "maskChangeAmount": final int amount}
+          when mask.additionalInfo["maskChangeTxId"] == null) {
+        final earliestDate = mask.date.subtract(const Duration(hours: 2));
+        final receive = history.values.firstWhereOrNull((candidate) =>
+            candidate.direction == TransactionDirection.incoming &&
+            (candidate.outputAddresses?.contains(address) ?? false) &&
+            candidate.amount.amount == BigInt.from(amount) &&
+            !candidate.date.isBefore(earliestDate) &&
+            !usedChangeTxIds.contains(candidate.id));
+
+        if (receive != null) {
+          mask.additionalInfo["maskChangeTxId"] = receive.id;
+          usedChangeTxIds.add(receive.id);
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      await transactionHistory.save();
+    }
+    return changed;
   }
 
   @override
@@ -1336,6 +1383,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
         return tx;
       }
 
+      final maskChange = isPegIn ? _readMaskChange(tx) : null;
+
       final resp = await CwMweb.create(CreateRequest(
         rawTx: hex.decode(tx.hex),
         scanSecret: scanSecret,
@@ -1363,7 +1412,14 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
           .toHex();
       tx.outputAddresses = resp.outputId;
 
-      addTransactionListener(tx, [], isPegIn, isPegOut);
+      addTransactionListener(
+        tx,
+        [],
+        isPegIn,
+        isPegOut,
+        maskChangeAddress: maskChange?.address,
+        maskChangeAmount: maskChange?.amount,
+      );
       return tx;
     } catch (e, s) {
       printV(e);
@@ -1376,8 +1432,29 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     }
   }
 
+  ({String address, int amount})? _readMaskChange(PendingBitcoinTransaction tx) {
+    try {
+      final change = tx.outputs.firstWhereOrNull((output) => output.isChange);
+      if (change == null) return null;
+
+      return (
+        address: change.scriptPubKey.toAddress(network: network),
+        amount: change.amount.toInt(),
+      );
+    } catch (e) {
+      printV("Failed to read Mask change output: $e");
+      return null;
+    }
+  }
+
   void addTransactionListener(
-      PendingBitcoinTransaction tx, List<String> inputAddresses, bool isPegIn, bool isPegOut) {
+    PendingBitcoinTransaction tx,
+    List<String> inputAddresses,
+    bool isPegIn,
+    bool isPegOut, {
+    String? maskChangeAddress,
+    int? maskChangeAmount,
+  }) {
     tx.addListener((transaction) async {
       final addresses = <String>{};
       transaction.inputAddresses?.addAll(inputAddresses);
@@ -1399,6 +1476,10 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       printV("isPegIn: $isPegIn, isPegOut: $isPegOut");
       transaction.additionalInfo["isPegIn"] = isPegIn;
       transaction.additionalInfo["isPegOut"] = isPegOut;
+      if ((maskChangeAddress, maskChangeAmount) case (final String address, final int amount)) {
+        transaction.additionalInfo["maskChangeAddress"] = address;
+        transaction.additionalInfo["maskChangeAmount"] = amount;
+      }
       transactionHistory.addOne(transaction);
       await updateUnspent();
       await updateBalance();
