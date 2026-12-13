@@ -240,6 +240,10 @@ jobs:
           git config --global user.name "CakeWallet CI"
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
+
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
+
       - name: Add secrets
         run: |
           touch cw_bitcoin/lib/.secrets.g.dart
@@ -285,7 +289,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate localization
         run: |
@@ -347,6 +351,9 @@ jobs:
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
 
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
+
       - name: Extract native dependencies
         run: ./scripts/linux/docker/build.sh --extract
 
@@ -369,7 +376,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate localization
         run: |

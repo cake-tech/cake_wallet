@@ -29,6 +29,10 @@ _MockDisplaySettingsViewModel _viewModel(String languageCode) {
   when(() => viewModel.disableTradeOption).thenReturn(false);
   when(() => viewModel.showAddressBookPopup).thenReturn(true);
   when(() => viewModel.backgroundImage).thenReturn("");
+  when(() => viewModel.showTransactionNotesInHistory).thenReturn(false);
+  when(() => viewModel.showNftsTabSetting).thenReturn(true);
+  when(() => viewModel.shouldShowCallScamWarning).thenReturn(true);
+  when(() => viewModel.showSyncStatusDisplaySetting).thenReturn(true);
   return viewModel;
 }
 

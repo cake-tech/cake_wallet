@@ -37,7 +37,8 @@ class BridgeNetworkPage extends StatelessWidget {
             ),
             SizedBox(height: 48),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 16) +
+                  MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
               child: Text(
                 'Select what Network to transfer your assets to',
                 textAlign: TextAlign.center,
@@ -49,7 +50,8 @@ class BridgeNetworkPage extends StatelessWidget {
             SizedBox(height: 24),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 18) +
+                    MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                 child: Column(
                   children: [
                     Observer(

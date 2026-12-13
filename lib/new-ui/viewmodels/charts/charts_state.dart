@@ -18,18 +18,22 @@ abstract final class ChartsStateWithData extends ChartsState {
     required this.pinnedCurrency,
     required this.range,
     required this.sortCriterium,
+    required this.fiatCurrency,
+    this.latestPrices = const {},
   });
 
   final CryptoCurrency pinnedCurrency;
+
+  final FiatCurrency fiatCurrency;
+
+  final Map<CryptoCurrency, Money> latestPrices;
 
   List<CryptoCurrency> get currencies;
 
   final PriceDataSortCriterium sortCriterium;
   final ChartRange range;
 
-  Money? priceFor(CryptoCurrency curr) => null;
-
-  FiatCurrency? get fiatCurrency => null;
+  Money? priceFor(CryptoCurrency curr) => latestPrices[curr];
 
   bool get hasSingleCurrency => currencies.length == 1;
 
@@ -44,6 +48,8 @@ abstract final class ChartsStateWithData extends ChartsState {
         currencies: currencies,
         range: range,
         sortCriterium: sortCriterium,
+        latestPrices: latestPrices,
+        fiatCurrency: fiatCurrency,
       );
 }
 
@@ -53,6 +59,8 @@ final class ChartsLoading extends ChartsStateWithData {
     required this.currencies,
     required super.range,
     required super.sortCriterium,
+    required super.fiatCurrency,
+    super.latestPrices,
   });
 
   @override
@@ -70,6 +78,8 @@ final class ChartsLoading extends ChartsStateWithData {
         currencies: currencies ?? this.currencies,
         range: range ?? this.range,
         sortCriterium: sortCriterium ?? this.sortCriterium,
+        latestPrices: latestPrices,
+        fiatCurrency: fiatCurrency,
       );
 }
 
@@ -79,15 +89,10 @@ final class ChartsLoaded extends ChartsStateWithData {
     required Map<CryptoCurrency, List<PriceData>> prices,
     required super.range,
     required super.sortCriterium,
+    required super.fiatCurrency,
+    super.latestPrices,
   }) : _prices = prices;
   final Map<CryptoCurrency, List<PriceData>> _prices;
-
-  @override
-  FiatCurrency? get fiatCurrency {
-    final base = _prices[_prices.keys.first]?.firstOrNull?.base;
-
-    return base is FiatCurrency ? base : null;
-  }
 
   @override
   List<CryptoCurrency> get currencies {
@@ -97,7 +102,7 @@ final class ChartsLoaded extends ChartsStateWithData {
   }
 
   @override
-  Money? priceFor(CryptoCurrency curr) => _prices[curr]?.lastOrNull?.quote;
+  Money? priceFor(CryptoCurrency curr) => latestPrices[curr] ?? _prices[curr]?.lastOrNull?.quote;
 
   PriceChangeData changeDataFor(CryptoCurrency curr) {
     final latestPrice = _prices[curr]?.lastOrNull?.quote ?? Money.zero(FiatCurrency.usd);
@@ -128,13 +133,16 @@ final class ChartsLoaded extends ChartsStateWithData {
   ChartsLoaded copyWith({
     CryptoCurrency? pinnedCurrency,
     Map<CryptoCurrency, List<PriceData>>? prices,
+    Map<CryptoCurrency, Money>? latestPrices,
     ChartRange? range,
     PriceDataSortCriterium? sortCriterium,
   }) =>
       ChartsLoaded(
         pinnedCurrency: pinnedCurrency ?? this.pinnedCurrency,
         prices: prices ?? _prices,
+        latestPrices: latestPrices ?? this.latestPrices,
         range: range ?? this.range,
         sortCriterium: sortCriterium ?? this.sortCriterium,
+        fiatCurrency: fiatCurrency,
       );
 }

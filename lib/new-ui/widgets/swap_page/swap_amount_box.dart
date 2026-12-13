@@ -89,8 +89,14 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
 
       final amount = widget.isReceiverCard ? state.payoutAmount : state.depositAmount;
       final hasSwapAll = state is SwapInputState && state.hasSwapAll && !widget.bloc.spendingBalance.isZero;
+      final isDepositSwapAll = !widget.isReceiverCard && state.isSwapAll;
+      final swapAllLabel = Text(
+        S.of(context).all,
+        softWrap: false,
+        style: const TextStyle(fontSize: 28),
+      );
       final Currency inputCurrency = _fiatInputMode ? widget.bloc.fiat : amount.currency;
-      final showsAll = !widget.isReceiverCard && state.isSwapAll && !amountFocusNode.hasFocus;
+      final showsAll = isDepositSwapAll && !amountFocusNode.hasFocus;
       final showsFiatSign = _fiatInputMode && !showsAll;
       return Column(
         spacing: 12,
@@ -182,6 +188,14 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                           enabledBorder: InputBorder.none,
                                         ),
                                       )),
+                                      if (isDepositSwapAll)
+                                        Visibility(
+                                          visible: false,
+                                          maintainSize: true,
+                                          maintainAnimation: true,
+                                          maintainState: true,
+                                          child: swapAllLabel,
+                                        ),
                                       Positioned.fill(
                                         child: IgnorePointer(
                                           child: AnimatedOpacity(
@@ -190,14 +204,10 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                             child: ExcludeSemantics(
                                               child: ColoredBox(
                                                 color: Theme.of(context).colorScheme.surfaceContainer,
-                                                child: Align(
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
                                                   alignment: Alignment.centerLeft,
-                                                  child: Text(
-                                                    S.of(context).all,
-                                                    style: const TextStyle(
-                                                      fontSize: 28,
-                                                    ),
-                                                  ),
+                                                  child: swapAllLabel,
                                                 ),
                                               ),
                                             ),
@@ -424,10 +434,13 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
 
   void _presentCurrencyPicker() {
     if (widget.bloc.state case final SwapStateWithInputs s) {
+      final walletNetwork =
+          cryptoCurrencyOrTokenToWalletType(widget.bloc.wallet.currency) ?? widget.bloc.wallet.type;
       if (!widget.isReceiverCard) {
         final otherAssets = CurrencyPickerArgs(
           items: widget.bloc.currencyStore.depositCurrencies,
           selected: s.depositAmount.currency,
+          currentNetwork: walletNetwork,
           recentsSource: RecentsSource.trades,
           onSelected: (currency) =>
               widget.bloc.add(DepositCurrencyChanged(currency, selectSource: true)),
@@ -455,6 +468,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
         args: CurrencyPickerArgs(
           items: currencies,
           selected: s.payoutAmount.currency,
+          currentNetwork: walletNetwork,
           recentsSource: RecentsSource.trades,
           onSelected: (currency) => widget.bloc.add(PayoutCurrencyChanged(currency)),
           symbolResolver: (curr) => curr.symbol,
