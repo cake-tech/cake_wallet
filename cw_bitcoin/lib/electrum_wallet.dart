@@ -4288,6 +4288,10 @@ abstract class ElectrumWalletBase
   void _applyLitecoinPegOutTag(ElectrumTransactionInfo tx) {
     if (this is! LitecoinWallet) return;
 
+    if (tx.direction == TransactionDirection.incoming && tx.isHogEx) {
+      tx.additionalInfo["isHogEx"] = true;
+    }
+
     // if we have a peg out transaction with the same value
     // that matches this received transaction, mark it as being from a peg out:
     for (final tx2 in transactionHistory.transactions.values) {
@@ -4296,6 +4300,31 @@ abstract class ElectrumWalletBase
       if (tx2.additionalInfo["isPegOut"] == true && tx2.amount == tx.amount && heightDiff <= 5) {
         tx.additionalInfo["fromPegOut"] = true;
       }
+      if (tx.direction == TransactionDirection.incoming && isLitecoinPegOutMatch(tx2, tx)) {
+        linkLitecoinPegOut(tx2, tx);
+      }
+    }
+  }
+
+  @protected
+  bool isLitecoinPegOutMatch(ElectrumTransactionInfo pegOut, ElectrumTransactionInfo receive) =>
+      !identical(pegOut, receive) &&
+      pegOut.additionalInfo["isPegOut"] == true &&
+      pegOut.amount == receive.amount &&
+      ((pegOut.height ?? 0) - (receive.height ?? 0)).abs() <= 5;
+
+  @protected
+  bool isLitecoinHogEx(ElectrumTransactionInfo tx) =>
+      tx.isHogEx || tx.additionalInfo["isHogEx"] == true;
+
+  @protected
+  void linkLitecoinPegOut(ElectrumTransactionInfo pegOut, ElectrumTransactionInfo receive) {
+    if (pegOut.additionalInfo["pegOutTxId"] == null) {
+      pegOut.additionalInfo["pegOutTxId"] = receive.id;
+    }
+
+    if (receive.height case final height? when height > 0) {
+      pegOut.height = height;
     }
   }
 

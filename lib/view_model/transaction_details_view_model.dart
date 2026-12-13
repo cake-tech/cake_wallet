@@ -224,7 +224,7 @@ class TxDetailRowDefinition {
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_id_key",
       title: S.current.transaction_details_transaction_id,
-      valueGetter: (vm) => vm.transactionInfo.txHash,
+      valueGetter: (vm) => vm._pegOutTxId ?? vm.transactionInfo.txHash,
     ),
   ];
 }
@@ -447,6 +447,11 @@ abstract class TransactionDetailsViewModelBase with Store {
         null => "",
       };
 
+  String? get _pegOutTxId => switch ((wallet.type, transactionInfo.additionalInfo["pegOutTxId"])) {
+        (.litecoin, final String id) when id.isNotEmpty => id,
+        _ => null,
+      };
+
   @observable
   bool canReplaceByFee;
 
@@ -467,9 +472,11 @@ abstract class TransactionDetailsViewModelBase with Store {
             ? "https://sparkscan.io/tx/${txId}"
             : 'https://mempool.cakewallet.com/${wallet.isTestnet ? "testnet/" : ""}tx/${txId}';
       case WalletType.litecoin:
-        return bitcoin!.txIsMweb(transactionInfo)
-            ? "https://www.mwebexplorer.com/blocks/block/${transactionInfo.height}"
-            : "https://blockchair.com/litecoin/transaction/${txId}";
+        return switch ((_pegOutTxId, bitcoin!.txIsMweb(transactionInfo))) {
+          (final pegOutTxId?, _) => "https://blockchair.com/litecoin/transaction/$pegOutTxId",
+          (null, true) => "https://www.mwebexplorer.com/blocks/block/${transactionInfo.height}",
+          (null, false) => "https://blockchair.com/litecoin/transaction/${txId}",
+        };
       case WalletType.bitcoinCash:
         return "https://blockchair.com/bitcoin-cash/transaction/${txId}";
       case WalletType.haven:

@@ -23,7 +23,13 @@ abstract class ElectrumTransactionHistoryBase
     transactions = ObservableMap<String, ElectrumTransactionInfo>();
   }
 
-  static const preservedAdditionalInfoKeys = ["isPegIn", "isPegOut", "fromPegOut"];
+  static const preservedAdditionalInfoKeys = [
+    "isPegIn",
+    "isPegOut",
+    "fromPegOut",
+    "pegOutTxId",
+    "isHogEx",
+  ];
 
   final WalletInfo walletInfo;
   final EncryptionFileUtils encryptionFileUtils;

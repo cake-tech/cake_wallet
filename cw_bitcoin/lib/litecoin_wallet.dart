@@ -867,8 +867,52 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     tx.height = status.mwebUtxosHeight;
     tx.confirmations = 1;
     tx.isPending = false;
+
+    if (tx.additionalInfo["isPegOut"] == true) {
+      _linkConfirmedPegOut(tx);
+    }
+
     await transactionHistory.save();
     return true;
+  }
+
+  void _linkConfirmedPegOut(ElectrumTransactionInfo pegOut) {
+    final history = transactionHistory.transactions;
+
+    if (pegOut.additionalInfo["pegOutTxId"] case final String linkedId) {
+      if (history[linkedId]?.height case final height? when height > 0) {
+        pegOut.height = height;
+      }
+      return;
+    }
+
+    final alreadyLinkedIds = {
+      for (final other in history.values)
+        if (other.additionalInfo["pegOutTxId"] case final String id) id,
+    };
+    final earliestDate = pegOut.date.subtract(const Duration(hours: 2));
+
+    int heightRank(ElectrumTransactionInfo tx) => switch (tx.height) {
+          final height? when height > 0 => height,
+          _ => 1 << 62,
+        };
+
+    ElectrumTransactionInfo? receive;
+    for (final candidate in history.values) {
+      final isCandidate = candidate.direction == TransactionDirection.incoming &&
+          (candidate.additionalInfo["fromPegOut"] == true || isLitecoinHogEx(candidate)) &&
+          candidate.amount == pegOut.amount &&
+          !alreadyLinkedIds.contains(candidate.id) &&
+          !candidate.date.isBefore(earliestDate);
+
+      if (isCandidate && (receive == null || heightRank(candidate) < heightRank(receive))) {
+        receive = candidate;
+      }
+    }
+
+    if (receive != null) {
+      linkLitecoinPegOut(pegOut, receive);
+    }
   }
 
   Future<void> updateUnspent() async {
