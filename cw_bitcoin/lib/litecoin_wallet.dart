@@ -754,6 +754,10 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     printV("checkMwebUtxosSpent() called!");
     if (!mwebEnabled) return;
 
+    if (_linkUnlinkedPegOuts()) {
+      await transactionHistory.save();
+    }
+
     final pendingOutgoingTransactions = transactionHistory.transactions.values
         .where((tx) => tx.direction == TransactionDirection.outgoing && tx.isPending)
         .toList();
@@ -876,14 +880,14 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     return true;
   }
 
-  void _linkConfirmedPegOut(ElectrumTransactionInfo pegOut) {
+  bool _linkConfirmedPegOut(ElectrumTransactionInfo pegOut) {
     final history = transactionHistory.transactions;
 
     if (pegOut.additionalInfo["pegOutTxId"] case final String linkedId) {
       if (history[linkedId]?.height case final height? when height > 0) {
         pegOut.height = height;
       }
-      return;
+      return false;
     }
 
     final alreadyLinkedIds = {
@@ -910,9 +914,25 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       }
     }
 
-    if (receive != null) {
-      linkLitecoinPegOut(pegOut, receive);
+    if (receive == null) return false;
+
+    linkLitecoinPegOut(pegOut, receive);
+    return true;
+  }
+
+  bool _linkUnlinkedPegOuts() {
+    final unlinked = transactionHistory.transactions.values
+        .where((tx) =>
+            tx.additionalInfo["isPegOut"] == true &&
+            !tx.isPending &&
+            tx.additionalInfo["pegOutTxId"] == null)
+        .toList();
+
+    var linkedAny = false;
+    for (final pegOut in unlinked) {
+      linkedAny = _linkConfirmedPegOut(pegOut) || linkedAny;
     }
+    return linkedAny;
   }
 
   Future<void> updateUnspent() async {
