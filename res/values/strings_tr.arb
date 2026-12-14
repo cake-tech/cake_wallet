@@ -1094,6 +1094,7 @@
   "select_backup_file": "Yedekleme dosyasını seç",
   "select_buy_provider_notice": "Yukarıdan bir satın alma sağlayıcısı seçin. Uygulama ayarlarında varsayılan satın alma sağlayıcınızı belirleyerek bu ekranı atlayabilirsiniz.",
   "select_compatible_wallet": "Uyumlu cüzdanlarınızdan birini seçin",
+  "select_csv_destination": "CSV dosyasının nereye kaydedileceğini seçin.",
   "select_destination": "Lütfen yedekleme dosyası için bir hedef seçin.",
   "select_fiat_currency_title": "Para Birimi Seçin",
   "select_hw_account_below": "Lütfen aşağıdan geri yüklenecek hesabı seçin:",
