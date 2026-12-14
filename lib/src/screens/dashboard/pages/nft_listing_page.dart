@@ -1,12 +1,14 @@
+import "package:cake_wallet/entities/nft_asset.dart";
+import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/nft_grid_tile.dart";
+import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/theme_extension.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
-import 'package:cake_wallet/src/screens/dashboard/widgets/nft_tile_widget.dart';
-import 'package:cake_wallet/src/screens/dashboard/widgets/solana_nft_tile_widget.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/view_model/dashboard/nft_view_model.dart';
-import 'package:cw_core/wallet_type.dart';
 import "package:mobx/mobx.dart";
 
 class NFTListingPage extends StatefulWidget {
@@ -20,6 +22,7 @@ class NFTListingPage extends StatefulWidget {
 
 class _NFTListingPageState extends State<NFTListingPage> {
   late final ReactionDisposer _walletDisposer;
+  bool _showHiddenNFTs = false;
 
   @override
   void initState() {
@@ -27,7 +30,10 @@ class _NFTListingPageState extends State<NFTListingPage> {
 
     _walletDisposer = reaction(
       (_) => widget.nftViewModel.appStore.wallet,
-      (_) => widget.nftViewModel.onWalletChanged(),
+      (_) {
+        widget.nftViewModel.onWalletChanged();
+        setState(() => _showHiddenNFTs = false);
+      },
     );
 
     fetchNFTsForWallet();
@@ -50,7 +56,7 @@ class _NFTListingPageState extends State<NFTListingPage> {
             children: [
               const SizedBox(height: 16),
               Padding(
-                padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+                padding: const EdgeInsets.only(left: 18, right: 18, bottom: 16),
                 child: PrimaryButton(
                   text: S.current.import,
                   color: Theme.of(context).colorScheme.surfaceContainer,
@@ -83,70 +89,99 @@ class _NFTListingPageState extends State<NFTListingPage> {
                   ),
                 )
               else
-                NFTListWidget(nftViewModel: widget.nftViewModel)
+                _buildNFTSections(context)
             ],
           ),
         ),
       );
-}
 
-class NFTListWidget extends StatelessWidget {
-  const NFTListWidget({required this.nftViewModel, super.key});
+  Widget _buildNFTSections(BuildContext context) {
+    final nftViewModel = widget.nftViewModel;
+    final colorScheme = Theme.of(context).colorScheme;
+    final visible = <NFTAsset>[];
+    final hidden = <NFTAsset>[];
 
-  final NFTViewModel nftViewModel;
+    for (final nft in nftViewModel.nfts) {
+      (nftViewModel.isHidden(nft) ? hidden : visible).add(nft);
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    return Observer(
-      builder: (context) {
-        final isSolana = nftViewModel.appStore.wallet!.type == WalletType.solana;
+    if (visible.isEmpty && hidden.isEmpty) {
+      return Center(
+        child: Text(
+          S.current.noNFTYet,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+        ),
+      );
+    }
 
-        final emptyMessage = Center(
-          child: Text(
-            S.current.noNFTYet,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return Padding(
+      padding: const EdgeInsets.only(left: 18, right: 18, bottom: 64),
+      child: Column(
+        spacing: 25,
+        children: [
+          if (visible.isNotEmpty) _buildGrid(visible, isHidden: false),
+          if (hidden.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                NewPrimaryButton(
+                  onPressed: () => setState(() => _showHiddenNFTs = !_showHiddenNFTs),
+                  text: _showHiddenNFTs
+                      ? S.current.nft_hide_items_below
+                      : S.current.nft_show_hidden_items,
+                  color: _showHiddenNFTs ? colorScheme.primary : colorScheme.surfaceContainer,
+                  textColor: _showHiddenNFTs ? colorScheme.onPrimary : colorScheme.primary,
+                  image: _showHiddenNFTs
+                      ? null
+                      : CakeImageWidget(
+                          imageUrl: "assets/new-ui/warning.svg",
+                          width: 16,
+                          height: 16,
+                          color: colorScheme.primary,
+                        ),
                 ),
-          ),
-        );
-
-        if (isSolana) {
-          if (nftViewModel.solanaNftAssetModels.isEmpty) return emptyMessage;
-
-          return Padding(
-            padding: EdgeInsets.only(bottom: 64),
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 16),
-              separatorBuilder: (context, index) => const SizedBox(height: 8),
-              itemCount: nftViewModel.solanaNftAssetModels.length,
-              itemBuilder: (context, index) {
-                final nftAsset = nftViewModel.solanaNftAssetModels[index];
-                return SolanaNFTTileWidget(nftAsset: nftAsset, nftViewModel: nftViewModel);
-              },
+                if (_showHiddenNFTs) ...[
+                  Text(
+                    S.current.nft_hidden_note,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    S.current.nft_proceed_with_caution,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: context.customColors.warningOutlineColor,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          );
-        } else {
-          if (nftViewModel.nftAssetByWalletModels.isEmpty) return emptyMessage;
-
-          return Padding(
-            padding: EdgeInsets.only(bottom: 64),
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 16),
-              separatorBuilder: (context, index) => const SizedBox(height: 8),
-              itemCount: nftViewModel.nftAssetByWalletModels.length,
-              itemBuilder: (context, index) {
-                final nftAsset = nftViewModel.nftAssetByWalletModels[index];
-                return NFTTileWidget(nftAsset: nftAsset);
-              },
-            ),
-          );
-        }
-      },
+          if (hidden.isNotEmpty && _showHiddenNFTs) _buildGrid(hidden, isHidden: true),
+        ],
+      ),
     );
   }
+
+  Widget _buildGrid(List<NFTAsset> nfts, {required bool isHidden}) => GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        crossAxisCount: 2,
+        mainAxisSpacing: 20,
+        crossAxisSpacing: 20,
+        children: [
+          for (final nft in nfts)
+            NFTGridTile(nft: nft, isHidden: isHidden, nftViewModel: widget.nftViewModel),
+        ],
+      );
 }
