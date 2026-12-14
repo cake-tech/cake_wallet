@@ -42,6 +42,7 @@ class ReceiveLargeAmountPreview extends StatelessWidget {
                 children: [
                   MoneyText(
                     amount!,
+                    isHiddenAmount: false,
                     showSymbol: false,
                     style: TextStyle(
                         fontSize: 20,

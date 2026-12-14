@@ -191,14 +191,15 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                               child: Semantics(
                                 identifier: "receive_amount_modal_amount_textfield_key",
                                 label: S.of(context).receive_amount,
-                                child: MoneyTextField(
-                                  currency: widget.walletAddressListViewModel.selectedCurrency,
-                                  textAlign: TextAlign.left,
-                                  textAlignVertical: TextAlignVertical.center,
-                                  controller: _amountController,
-                                  decoration: InputDecoration(
-                                    hint: Observer(
-                                          builder: (_) => MoneyText(
+                                    child: Observer(
+                                      builder: (_) => MoneyTextField(
+                                        currency:
+                                            widget.walletAddressListViewModel.selectedCurrency,
+                                        textAlign: TextAlign.left,
+                                        textAlignVertical: TextAlignVertical.center,
+                                        controller: _amountController,
+                                        decoration: InputDecoration(
+                                          hint: MoneyText(
                                             Money.zero(
                                               widget.walletAddressListViewModel.selectedCurrency,
                                             ),
@@ -212,14 +213,15 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                                               ).colorScheme.onSurface.withValues(alpha: 0.5),
                                             ),
                                           ),
+                                          border: InputBorder.none,
+                                          filled: true,
+                                          fillColor: Colors.transparent,
                                         ),
-                                    border: InputBorder.none,
-                                    filled: true,
-                                    fillColor: Colors.transparent,
-                                  ),
-                                  style:
-                                      TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                                ),
+                                        style: TextStyle(
+                                          color: Theme.of(context).colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
                               ),
                             ),
                           ),
