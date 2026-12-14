@@ -85,6 +85,13 @@ abstract class AuthViewModelBase with Store {
     }
   }
 
+  @action
+  void clearError() {
+    if (state is FailureState || state is AuthenticationBanned) {
+      state = InitialExecutionState();
+    }
+  }
+
   Duration? banDuration() {
     final unbanTimestamp = _sharedPreferences.getInt(banTimeoutKey);
 

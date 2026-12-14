@@ -1,4 +1,3 @@
-import 'package:another_flushbar/flushbar.dart';
 import 'package:cake_wallet/core/execution_state.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/auth/auth_page.dart';
@@ -6,7 +5,6 @@ import 'package:cake_wallet/src/screens/wallet_unlock/wallet_unlock_arguments.da
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/view_model/wallet_unlock_view_model.dart';
@@ -31,11 +29,8 @@ class WalletUnlockPageState extends AuthPageState<WalletUnlockPage> {
   WalletUnlockPageState() : _passwordController = TextEditingController();
 
   final TextEditingController _passwordController;
-  final _key = GlobalKey<ScaffoldState>();
   final _backArrowImageDarkTheme = Image.asset('assets/images/close_button.png');
   ReactionDisposer? _reaction;
-  Flushbar<void>? _authBar;
-  Flushbar<void>? _progressBar;
   void Function()? _passwordControllerListener;
 
   @override
@@ -45,22 +40,10 @@ class WalletUnlockPageState extends AuthPageState<WalletUnlockPage> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           widget.onAuthenticationFinished(true, this);
         });
-        setState(() {});
-      }
-
-      if (state is IsExecutingState) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          // null duration to make it indefinite until its disposed
-          _authBar = createBar<void>(S.of(context).authentication, context, duration: null)
-            ..show(context);
-        });
       }
 
       if (state is FailureState) {
-        WidgetsBinding.instance.addPostFrameCallback((_) async {
-          dismissFlushBar(_authBar);
-          showBar<void>(context, S.of(context).failed_authentication(state.error));
-
+        WidgetsBinding.instance.addPostFrameCallback((_) {
           widget.onAuthenticationFinished(false, this);
         });
       }
@@ -89,24 +72,6 @@ class WalletUnlockPageState extends AuthPageState<WalletUnlockPage> {
     super.dispose();
   }
 
-  @override
-  void changeProcessText(String text) {
-    dismissFlushBar(_authBar);
-    _progressBar = createBar<void>(text, context, duration: null)..show(_key.currentContext!);
-  }
-
-  @override
-  void hideProgressText() {
-    dismissFlushBar(_progressBar);
-    _progressBar = null;
-  }
-
-  void dismissFlushBar(Flushbar<dynamic>? bar) {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await bar?.dismiss();
-    });
-  }
-
   Future<void> _unlockWallet() async {
     if (widget.walletUnlockViewModel.state is IsExecutingState) {
       return;
@@ -128,28 +93,8 @@ class WalletUnlockPageState extends AuthPageState<WalletUnlockPage> {
   }
 
   @override
-  Future<void> close({String? route, arguments}) async {
-    if (_key.currentContext == null) {
-      throw ArgumentError('Key context is null. Should be not happened');
-    }
-
-    /// not the best scenario, but WidgetsBinding is not behaving correctly on Android
-    await Future<void>.delayed(Duration(milliseconds: 50));
-    await _authBar?.dismiss();
-    await Future<void>.delayed(Duration(milliseconds: 50));
-    await _progressBar?.dismiss();
-    await Future<void>.delayed(Duration(milliseconds: 50));
-    if (route != null) {
-      Navigator.of(_key.currentContext!).pushReplacementNamed(route, arguments: arguments);
-    } else {
-      Navigator.of(_key.currentContext!).pop();
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      key: _key,
       appBar: CupertinoNavigationBar(
           leading: widget.closable
               ? Container(
@@ -215,6 +160,24 @@ class WalletUnlockPageState extends AuthPageState<WalletUnlockPage> {
                             ),
                         hintText: S.of(context).enter_wallet_password,
                       ),
+                    ),
+                    Observer(
+                      builder: (_) => switch (widget.walletUnlockViewModel.state) {
+                        FailureState(:final error) => Semantics(
+                            liveRegion: true,
+                            child: Padding(
+                              padding: EdgeInsets.only(top: 16),
+                              child: Text(
+                                S.of(context).failed_authentication(error),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: Theme.of(context).colorScheme.error,
+                                    ),
+                              ),
+                            ),
+                          ),
+                        _ => SizedBox.shrink(),
+                      },
                     ),
                   ],
                 ),

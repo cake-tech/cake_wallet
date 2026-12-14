@@ -89,7 +89,7 @@ class ResetService {
   /// Resets authentication data auth store, storage and settings store
   Future<void> resetAuthenticationData(SharedPreferences sharedPreferences) async {
     try {
-      authenticationStore.state = AuthenticationState.uninitialized;
+      authenticationStore.reset();
 
       await Future.wait([
         _deleteAuthenticationKeys(),

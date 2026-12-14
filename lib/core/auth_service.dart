@@ -172,33 +172,12 @@ class AuthService with Store {
     );
   }
 
-  void saveLastAuthTime() {
-    int timestamp = DateTime.now().millisecondsSinceEpoch;
-    secureStorage.write(key: SecureKey.lastAuthTimeMilliseconds, value: timestamp.toString());
-  }
+  void saveLastAuthTime() => authenticationStore.lastAuthTime = DateTime.now();
 
-  Future<bool> requireAuth() async {
-    try {
-      final timestamp =
-          int.tryParse(await secureStorage.read(key: SecureKey.lastAuthTimeMilliseconds) ?? '0');
-      final duration = _durationToRequireAuth(timestamp ?? 0);
-      final requiredPinInterval = settingsStore.pinTimeOutDuration;
-
-      return duration >= requiredPinInterval.value;
-    } catch (e) {
-      // Without the last auth time we can't tell if the timeout passed, so ask for the PIN.
-      printV(e);
-      return true;
-    }
-  }
-
-  int _durationToRequireAuth(int timestamp) {
-    DateTime before = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    DateTime now = DateTime.now();
-    Duration timeDifference = now.difference(before);
-
-    return timeDifference.inMinutes;
-  }
+  bool requireAuth() =>
+      authenticationStore.lastAuthTime == null ||
+      DateTime.now().difference(authenticationStore.lastAuthTime!).inMinutes >=
+          settingsStore.pinTimeOutDuration.value;
 
   Future<void> authenticateAction(BuildContext context,
       {Function(bool)? onAuthSuccess,
@@ -209,7 +188,7 @@ class AuthService with Store {
         'Either route or onAuthSuccess param must be passed.');
 
     if (!conditionToDetermineIfToUse2FA) {
-      if (!(await requireAuth()) && !_alwaysAuthenticateRoutes.contains(route)) {
+      if (!requireAuth() && !_alwaysAuthenticateRoutes.contains(route)) {
         if (onAuthSuccess != null) {
           onAuthSuccess(true);
         } else {
@@ -328,8 +307,7 @@ Future<void> _handleDuressLogin(
     printV('[DURESS] SQLite wipe failed: $e');
   }
 
-  //Force app state to uninitialized
-  authenticationStore.state = AuthenticationState.uninitialized;
+  authenticationStore.reset();
   printV('[DURESS] Authentication state set to "uninitialized"');
 
   printV('[DURESS] FULL WIPE COMPLETED');

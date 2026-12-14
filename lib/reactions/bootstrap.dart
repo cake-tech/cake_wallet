@@ -24,6 +24,7 @@ Future<void> bootstrapOffline() async {
       getIt.get<SharedPreferences>().getString(PreferencesKey.currentWalletName);
   if (currentWalletName != null) {
     authenticationStore.installed();
+    authenticationStore.lock();
   }
 }
 

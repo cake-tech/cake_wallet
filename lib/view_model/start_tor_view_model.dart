@@ -68,7 +68,7 @@ abstract class StartTorViewModelBase with Store {
     bootstrapOnline(navigatorKey, loadWallet: true);
     appStore.wallet
         ?.connectToNode(node: appStore.settingsStore.getCurrentNode(appStore.wallet!.type));
-    Navigator.pushReplacementNamed(context, Routes.login);
+    Navigator.pushReplacementNamed(context, Routes.walletLoading);
   }
 
   @action
@@ -79,7 +79,7 @@ abstract class StartTorViewModelBase with Store {
     final appStore = getIt.get<AppStore>();
     appStore.wallet
         ?.connectToNode(node: appStore.settingsStore.getCurrentNode(appStore.wallet!.type));
-    Navigator.pushReplacementNamed(context, Routes.login);
+    Navigator.pushReplacementNamed(context, Routes.walletLoading);
   }
 
   @action
@@ -88,7 +88,7 @@ abstract class StartTorViewModelBase with Store {
     final appStore = getIt.get<AppStore>();
     appStore.wallet
         ?.connectToNode(node: appStore.settingsStore.getCurrentNode(appStore.wallet!.type));
-    Navigator.pushReplacementNamed(context, Routes.login);
+    Navigator.pushReplacementNamed(context, Routes.walletLoading);
   }
 
   void dispose() {
