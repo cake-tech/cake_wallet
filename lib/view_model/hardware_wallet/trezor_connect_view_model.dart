@@ -12,6 +12,7 @@ import "package:cake_wallet/new-ui/widgets/hardware_wallet/proceed_on_device_she
 import "package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart";
 import "package:cake_wallet/wallet_type_utils.dart";
 import "package:cw_core/encryption_file_utils.dart";
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/hardware/device_connection_type.dart";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
 import "package:cw_core/key.dart";
@@ -22,14 +23,15 @@ import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:device_info_plus/device_info_plus.dart";
 import "package:flutter/material.dart";
+import "package:logging/logging.dart";
 import "package:mobx/mobx.dart";
 import "package:permission_handler/permission_handler.dart";
 import "package:trezor_connect/trezor_connect.dart" as connect_sdk;
 import "package:trezor_flutter/trezor_flutter.dart" as sdk;
-import "package:cw_core/exceptions/cake_exception.dart";
-
 
 part "trezor_connect_view_model.g.dart";
+
+final _trezorLogger = Logger("trezor_flutter");
 
 const trezorUseNative = [WalletType.bitcoin, WalletType.monero];
 
@@ -48,6 +50,17 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
         trezorUSB = sdk.TrezorInterface.usb();
       }
     }
+
+    hierarchicalLoggingEnabled = true;
+    _trezorLogger.level = Level.FINE;
+    _logFileOrNull.then(
+      (file) => _trezorLogger.onRecord.listen(
+        (r) => printV(
+          "${r.time.toIso8601String()} [${r.loggerName}][${r.level}]${r.message}",
+          file: file,
+        ),
+      ),
+    );
   }
 
   StreamSubscription<sdk.BleConnectionState>? _connectionChangeSubscription;
@@ -221,9 +234,12 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
     _reconnectWalletId = null;
     final reusedSettings = reconnectWalletId != null ? _sessionSettings[reconnectWalletId] : null;
 
+    final _logFile = await _logFileOrNull;
     try {
       final trezorInterface =
           device.connectionType == HardwareWalletConnectionType.ble ? trezorBLE : trezorUSB;
+
+      printV("Establishing connection to ${device.name}(${device.connectionType})", file: _logFile);
       final connection = await trezorInterface.connect(device.device);
 
       _connectionChangeSubscription ??=
@@ -247,6 +263,7 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       }
 
       Future<String> onPinCode() async {
+        printV("Trezor Pairing Pin requested", file: _logFile);
         _pinCompleter = Completer<String?>();
         paringState = TrezorParingState.enterPin;
 
@@ -266,6 +283,7 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
         onPinCode,
       );
 
+      printV("Creating channel", file: _logFile);
       await _client!.createChannel();
 
       final hasAutoPairingCredentials =
@@ -289,7 +307,9 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
             final auto = await clientV2.getAutoPairingCredentials();
             _state!.setPairingCredentials([auto]);
             await _saveState();
-          } catch (_) {}
+          } catch (e) {
+            printV("Unable to get AutoPairingCredentials credentials: $e", file: _logFile);
+          }
         }
       }
 
@@ -297,6 +317,7 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
         final passphrase = settings.passphraseOnDevice
             ? const sdk.TrezorPassphrase.onDevice()
             : sdk.TrezorPassphrase.value(settings.passphrase ?? "");
+        printV("Creating passphrase session", file: _logFile);
         await _client!.createSession(passphrase);
       }
 
@@ -305,7 +326,13 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       paringState = TrezorParingState.success;
       return true;
     } catch (e) {
-      await _client?.connection.disconnect();
+      printV("Error during connecting: $e", file: _logFile);
+
+      try {
+        await _client?.connection.disconnect();
+      } catch (e) {
+        printV("Error during disconnecting: $e", file: _logFile);
+      }
       _client = null;
       _sessionWalletId = null;
       _lastUsedSettings = null;
@@ -317,7 +344,6 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       }
       // rethrow;
       paringState = TrezorParingState.fail(e.toString());
-      printV(e);
       return false;
     } finally {
       isConnecting = false;
@@ -347,7 +373,7 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       case WalletType.monero:
         return monero!.getTrezorHardwareWalletService(_client!);
       case WalletType.bitcoin:
-        return bitcoin!.getTrezorHardwareWalletService(null, _client!, true);
+        return bitcoin!.getTrezorHardwareWalletService(null, _client, true);
       case WalletType.litecoin:
         return bitcoin!.getTrezorHardwareWalletService(trezorConnect, null, false);
       case WalletType.ethereum:
@@ -377,12 +403,22 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       case WalletType.polygon:
         return evm!.setHardwareWalletService(wallet, getHardwareWalletService(wallet.type));
       default:
-        throw BadWalletTypeException('Unexpected wallet type: ${wallet.type} for trezor', wallet.type);
+        throw BadWalletTypeException("Unexpected wallet type: ${wallet.type} for trezor", wallet.type);
     }
   }
 
   final EncryptionFileUtils _encryptionFileUtils = encryptionFileUtilsFor(true);
   static const String _secureStorageKey = "com.cakewallet.trezor/thp_state";
+
+  static Future<String> get logFile async => "${(await getAppDir()).path}/trezor.log";
+
+  static Future<String?> get _logFileOrNull async {
+    try {
+      return await logFile;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<String> get _thpJsonFile async => "${(await getAppDir()).path}/thp_state.json.enc";
 
@@ -417,13 +453,13 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       );
       _state = state;
       return state;
-    } catch (_) {
+    } catch (e) {
+      printV(e, file: await _logFileOrNull);
       rethrow;
     }
   }
 
   Future<void> _connectionChangeListener(sdk.BleConnectionState event) async {
-    printV("Trezor Device State Changed: $event");
     if (event != sdk.BleConnectionState.disconnected || isConnecting) {
       return;
     }
@@ -433,6 +469,9 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
       return;
     }
 
+    final _logFile = await _logFileOrNull;
+    printV("Trezor Device State Changed: $event", file: _logFile);
+
     // The events aren't device specific, so check if it's actually our Trezor that is gone
     if (client.connection.connectionType == sdk.ConnectionType.ble) {
       try {
@@ -440,7 +479,9 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
         if (state == sdk.BleConnectionState.connected) {
           return;
         }
-      } catch (_) {}
+      } catch (e) {
+        printV(e, file: _logFile);
+      }
     }
 
     if (identical(_client, client)) {
@@ -449,15 +490,16 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
     }
   }
 
-  Future<bool> syncKeyImages(WalletBase wallet) async {
+  Future<String?> syncKeyImages(WalletBase wallet) async {
     if (wallet.type == WalletType.monero) {
       try {
         await monero!.syncTrezor(wallet);
-      } catch (_) {
-        return false;
+      } catch (e) {
+        printV(e, file: await _logFileOrNull);
+        return e.toString();
       }
     }
-    return true;
+    return null;
   }
 
   @override

@@ -1,6 +1,9 @@
+import "dart:math";
+
 import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/utils/show_bar.dart';
+import "package:cake_wallet/utils/test_id.dart";
 import 'package:another_flushbar/flushbar.dart';
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -35,6 +38,7 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
   static const defaultPinLength = fourPinLength;
   static const sixPinLength = 6;
   static const fourPinLength = 4;
+  static const _mobileKeyAspectRatio = 1.1;
   final _gridViewKey = GlobalKey();
   final _key = GlobalKey<ScaffoldState>();
   late final FocusNode _focusNode;
@@ -57,7 +61,7 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
     _focusNode = FocusNode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
-      _afterLayout(_);
+      _afterLayout();
     });
   }
 
@@ -98,6 +102,14 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
     }
 
     setState(() {});
+  }
+
+  double get _keyAspectRatio =>
+      DeviceInfo.instance.isDesktop ? _aspectRatio : _mobileKeyAspectRatio;
+
+  double _keypadMaxWidth(BoxConstraints constraints) {
+    final keyHeightToFitFourRows = constraints.maxHeight / 4;
+    return min(constraints.maxWidth, keyHeightToFitFourRows * _keyAspectRatio * 3);
   }
 
   void changeProcessText(String text) {
@@ -155,7 +167,12 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
                   ),
             ),
             Spacer(flex: 2),
-            Container(
+            Semantics(
+              container: true,
+              liveRegion: true,
+              identifier: "pin_code_progress_key",
+              label: S.of(context).pin_digits_entered("${pin.length}", "$pinLength"),
+              child: Container(
               width: 180,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -174,6 +191,7 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
                       ));
                 }),
               ),
+            ),
             ),
             Spacer(flex: 3),
             if (widget.hasLengthSwitcher) ...[
@@ -204,65 +222,93 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
                     child: _aspectRatio > 0
                         ? ScrollConfiguration(
                             behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                            child: GridView.count(
-                              shrinkWrap: true,
-                              crossAxisCount: 3,
-                              childAspectRatio: DeviceInfo.instance.isDesktop ? _aspectRatio : 1.1,
-                              physics: const NeverScrollableScrollPhysics(),
-                              children: List.generate(12, (index) {
-                                const double marginRight = 10;
-                                const double marginLeft = 10;
+                            child: LayoutBuilder(
+                              builder: (_, constraints) => ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: _keypadMaxWidth(constraints)),
+                                child: GridView.count(
+                                  shrinkWrap: true,
+                                  crossAxisCount: 3,
+                                  childAspectRatio: _keyAspectRatio,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  children: List.generate(12, (index) {
+                                    const double marginRight = 10;
+                                    const double marginLeft = 10;
 
-                                if (index == 9) {
-                                  // Empty container
-                                  return Container(
-                                    margin: EdgeInsets.only(left: marginLeft, right: marginRight),
-                                  );
-                                } else if (index == 10) {
-                                  index = 0;
-                                } else if (index == 11) {
-                                  return MergeSemantics(
-                                    child: Container(
+                                    if (index == 9) {
+                                      // Empty container
+                                      return Container(
+                                        margin: EdgeInsets.only(
+                                          left: marginLeft,
+                                          right: marginRight,
+                                        ),
+                                      );
+                                    } else if (index == 10) {
+                                      index = 0;
+                                    } else if (index == 11) {
+                                      return MergeSemantics(
+                                        child: Container(
+                                          margin: EdgeInsets.only(
+                                            left: marginLeft,
+                                            right: marginRight,
+                                          ),
+                                          child: Semantics(
+                                            identifier: "pin_code_delete_button_key",
+                                            label: S.of(context).delete,
+                                            button: true,
+                                            onTap: () => _pop(),
+                                            child: TextButton(
+                                              onPressed: () => {
+                                                _pop(),
+                                                HapticFeedback.mediumImpact(),
+                                              },
+                                              style: TextButton.styleFrom(
+                                                backgroundColor: Theme.of(
+                                                  context,
+                                                ).colorScheme.surfaceContainer,
+                                                shape: CircleBorder(),
+                                              ),
+                                              child: deleteIconImage,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    } else {
+                                      index++;
+                                    }
+
+                                    return Container(
                                       margin: EdgeInsets.only(left: marginLeft, right: marginRight),
-                                      child: Semantics(
-                                        label: S.of(context).delete,
-                                        button: true,
-                                        onTap: () => _pop(),
+                                      child: TestId.merge(
+                                        "pin_code_button_${index}_key",
                                         child: TextButton(
-                                          onPressed: () => {_pop(), HapticFeedback.mediumImpact()},
+                                          key: ValueKey('pin_code_button_${index}_key'),
+                                          onPressed: () => {
+                                            _push(index),
+                                            HapticFeedback.mediumImpact(),
+                                          },
                                           style: TextButton.styleFrom(
-                                            backgroundColor:
-                                                Theme.of(context).colorScheme.surfaceContainer,
+                                            backgroundColor: Theme.of(
+                                              context,
+                                            ).colorScheme.surfaceContainer,
                                             shape: CircleBorder(),
                                           ),
-                                          child: deleteIconImage,
+                                          child: Text(
+                                            '$index',
+                                            style: Theme.of(context).textTheme.headlineMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 30,
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.onSurfaceVariant,
+                                                ),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                } else {
-                                  index++;
-                                }
-
-                                return Container(
-                                  margin: EdgeInsets.only(left: marginLeft, right: marginRight),
-                                  child: TextButton(
-                                    key: ValueKey('pin_code_button_${index}_key'),
-                                    onPressed: () => {_push(index), HapticFeedback.mediumImpact()},
-                                    style: TextButton.styleFrom(
-                                      backgroundColor:
-                                          Theme.of(context).colorScheme.surfaceContainer,
-                                      shape: CircleBorder(),
-                                    ),
-                                    child: Text('$index',
-                                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 30,
-                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                            )),
-                                  ),
-                                );
-                              }),
+                                    );
+                                  }),
+                                ),
+                              ),
                             ),
                           )
                         : null,
@@ -308,7 +354,7 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
         S.current.digit_pin;
   }
 
-  void _afterLayout(dynamic _) {
+  void _afterLayout() {
     setDefaultPinLength();
     calculateAspectRatio();
   }
