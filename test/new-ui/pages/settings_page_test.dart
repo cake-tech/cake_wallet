@@ -13,6 +13,7 @@ import "package:cake_wallet/view_model/wallet_account_list/wallet_account_list_v
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/wallet_types.g.dart";
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/db/sqlite.dart" as sqlite;
@@ -42,7 +43,9 @@ class _MockSettingsStore extends Mock implements SettingsStore {}
 class _MockDatabase extends Mock implements Database {}
 
 class _MockWallet extends Mock
-    implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
+    implements
+        WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>,
+        AccountWallet<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
 
 class _MockWalletInfo extends Mock implements WalletInfo {}
 

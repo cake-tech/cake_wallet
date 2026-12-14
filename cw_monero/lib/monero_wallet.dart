@@ -127,6 +127,9 @@ abstract class MoneroWalletBase
   bool get hasRescan => true;
 
   @override
+  bool get hasBlockSync => true;
+
+  @override
   bool get hasCoinControl => true;
 
   @override
@@ -280,28 +283,30 @@ abstract class MoneroWalletBase
 
   @override
   Future<void> close({bool shouldCleanup = false}) async {
-    if (isHardwareWallet) {
-      disableLedgerExchange();
-
-      final currentWalletPath = await walletFilePathOf(walletInfo);
-      if (openedWalletsByPath[currentWalletPath] != null) {
-        printV("closing wallet");
-        final wmaddr = wmPtr.ffiAddress();
-        final waddr = openedWalletsByPath[currentWalletPath]!.ffiAddress();
-        openedWalletsByPath.remove(currentWalletPath);
-
-        closeWalletAwaitIfShould(wmaddr, waddr);
-        if (currentWallet?.ffiAddress() == waddr) {
-          currentWallet = null;
-        }
-        printV("wallet closed");
-      }
-    }
-
     _listener?.stop();
     _onAccountChangeReaction?.reaction.dispose();
     _onTxHistoryChangeReaction?.reaction.dispose();
     _autoSaveTimer?.cancel();
+
+    if (isHardwareWallet) {
+      disableLedgerExchange();
+    } else if (!shouldCleanup) {
+      return;
+    }
+
+    final walletPath = await walletFilePathOf(walletInfo);
+    final opened = openedWalletsByPath[walletPath];
+    if (opened == null) return;
+
+    printV("closing wallet");
+    final wmaddr = wmPtr.ffiAddress();
+    final waddr = opened.ffiAddress();
+    openedWalletsByPath.remove(walletPath);
+    monero_wallet.forgetWallet(waddr);
+    releaseWalletListener(waddr);
+    await monero_wallet.closeWalletSync(wmaddr, waddr);
+    if (currentWallet?.ffiAddress() == waddr) currentWallet = null;
+    printV("wallet closed");
   }
 
   @override

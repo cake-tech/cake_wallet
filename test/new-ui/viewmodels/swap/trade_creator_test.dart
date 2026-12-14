@@ -41,6 +41,9 @@ class _Wallet extends Fake implements WalletBase {
 
   @override
   final WalletInfo walletInfo;
+
+  @override
+  int get currentAccountIndex => walletInfo.currentAccountIndex;
 }
 
 class _App extends Fake implements AppStore {

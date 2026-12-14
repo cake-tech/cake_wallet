@@ -61,6 +61,7 @@ abstract class SettingsStoreBase with Store {
       required bool initialShouldShowMarketPlaceInDashboard,
       required bool initialShouldShowChartsInDashboard,
       required bool initialShouldShowNftsTab,
+      required bool initialShowTransactionNotesInHistory,
       required bool initialShouldShowCallScamWarning,
       required bool initialShowAddressBookPopupEnabled,
       required bool initialShowCiBuildOverlay,
@@ -208,6 +209,7 @@ abstract class SettingsStoreBase with Store {
         shouldShowMarketPlaceInDashboard = initialShouldShowMarketPlaceInDashboard,
         shouldShowChartsInDashboard = initialShouldShowChartsInDashboard,
         shouldShowNftsTab = initialShouldShowNftsTab,
+        showTransactionNotesInHistory = initialShowTransactionNotesInHistory,
         shouldShowCallScamWarning = initialShouldShowCallScamWarning,
         showAddressBookPopupEnabled = initialShowAddressBookPopupEnabled,
         showCiBuildOverlay = initialShowCiBuildOverlay,
@@ -471,6 +473,11 @@ abstract class SettingsStoreBase with Store {
     reaction(
       (_) => shouldShowNftsTab,
       (value) => sharedPreferences.setBool(PreferencesKey.shouldShowNftsTab, value),
+    );
+
+    reaction(
+      (_) => showTransactionNotesInHistory,
+      (value) => sharedPreferences.setBool(PreferencesKey.showTransactionNotesInHistory, value),
     );
 
     reaction(
@@ -864,6 +871,9 @@ abstract class SettingsStoreBase with Store {
 
   @observable
   bool shouldShowNftsTab;
+
+  @observable
+  bool showTransactionNotesInHistory;
 
   @observable
   bool shouldShowCallScamWarning;
@@ -1367,6 +1377,8 @@ abstract class SettingsStoreBase with Store {
     final shouldShowChartsInDashboard =
         sharedPreferences.getBool(PreferencesKey.shouldShowChartsInDashboard) ?? true;
     final shouldShowNftsTab = sharedPreferences.getBool(PreferencesKey.shouldShowNftsTab) ?? true;
+    final showTransactionNotesInHistory =
+        sharedPreferences.getBool(PreferencesKey.showTransactionNotesInHistory) ?? true;
     final shouldShowCallScamWarning =
         sharedPreferences.getBool(PreferencesKey.shouldShowCallScamWarning) ?? true;
     final showAddressBookPopupEnabled =
@@ -1720,6 +1732,7 @@ abstract class SettingsStoreBase with Store {
       initialShouldShowMarketPlaceInDashboard: shouldShowMarketPlaceInDashboard,
       initialShouldShowChartsInDashboard: shouldShowChartsInDashboard,
       initialShouldShowNftsTab: shouldShowNftsTab,
+      initialShowTransactionNotesInHistory: showTransactionNotesInHistory,
       initialShouldShowCallScamWarning: shouldShowCallScamWarning,
       initialShowAddressBookPopupEnabled: showAddressBookPopupEnabled,
       initialShowCiBuildOverlay: showCiBuildOverlay,
@@ -1976,6 +1989,9 @@ abstract class SettingsStoreBase with Store {
             shouldShowChartsInDashboard;
     shouldShowNftsTab =
         sharedPreferences.getBool(PreferencesKey.shouldShowNftsTab) ?? shouldShowNftsTab;
+    showTransactionNotesInHistory =
+        sharedPreferences.getBool(PreferencesKey.showTransactionNotesInHistory) ??
+            showTransactionNotesInHistory;
     shouldShowCallScamWarning =
         sharedPreferences.getBool(PreferencesKey.shouldShowCallScamWarning) ??
             shouldShowCallScamWarning;

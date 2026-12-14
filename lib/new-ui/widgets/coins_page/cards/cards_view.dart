@@ -79,6 +79,11 @@ class _CardsViewState extends State<CardsView> {
   /// No account name on the card: Lightning card, or a single-card wallet.
   bool get _hideAccountInfo => widget.lightningMode || _isSingleCardWallet;
 
+  bool get _hideFiatBalance =>
+      !widget.dashboardViewModel.hasBalance &&
+      !widget.dashboardViewModel.balanceViewModel.showCombinedBalance &&
+      widget.dashboardViewModel.balanceViewModel.displayMode != BalanceDisplayMode.hiddenBalance;
+
   Widget _buildCard(int visualIndex, int realIndex, int numCards, double parentWidth,
       bool compactMode, double overlapAmount) {
     final baseTop = overlapAmount * (numCards - 1);
@@ -221,7 +226,7 @@ class _CardsViewState extends State<CardsView> {
                       fiatCurrencyTitle: walletBalanceRecord?.fiatCurrency?.title ??
                           widget.dashboardViewModel.settingsStore.fiatCurrency.title,
                       fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
-                      fiatBalance: walletFiatBalance,
+                      fiatBalance: _hideFiatBalance ? "" : walletFiatBalance,
                       selected: isSelected,
                       onCustomizeTapped: isSelected ? widget.onCustomizeTapped : null,
                       design: cardDesign,
@@ -230,6 +235,7 @@ class _CardsViewState extends State<CardsView> {
                 ),
               ),
             ),
+
           ),
         ),
       ),

@@ -33,6 +33,7 @@ import 'package:cake_wallet/order/order_provider_description.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/store/dashboard/order_filter_store.dart';
 import 'package:cake_wallet/utils/device_info.dart';
+import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
 import 'package:cw_core/transaction_direction.dart';
@@ -47,6 +48,7 @@ import 'package:cake_wallet/store/dashboard/payjoin_transactions_store.dart';
 import 'package:cake_wallet/store/dashboard/trade_filter_store.dart';
 import 'package:cake_wallet/store/dashboard/trades_store.dart';
 import 'package:cake_wallet/store/dashboard/transaction_filter_store.dart';
+import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/view_model/dashboard/action_list_item.dart';
 import 'package:cake_wallet/view_model/dashboard/anonpay_transaction_list_item.dart';
@@ -101,6 +103,7 @@ abstract class DashboardViewModelBase with Store {
     required this.ordersStore,
     required this.anonpayTransactionsStore,
     required this.payjoinTransactionsStore,
+    required this.transactionNotesStore,
     required this.sharedPreferences,
     required this.walletGroupService,
     required this.keyService,
@@ -285,6 +288,12 @@ abstract class DashboardViewModelBase with Store {
         onChanged: () =>
             tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.jupiter),
       ),
+      SwapProviderFilterItem(
+        providerDescription: ExchangeProviderDescription.flashnet,
+        value: () => tradeFilterStore.displayFlashnet,
+        onChanged: () =>
+            tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.flashnet),
+      ),
     ];
     filterItems = [
       // FilterItem(
@@ -365,6 +374,13 @@ abstract class DashboardViewModelBase with Store {
   StreamSubscription<void>? _namesSub;
 
   void _updateName() => runInAction(() => name = appStore.currentWalletGroupName);
+
+  @computed
+  bool get requiresKeyImageSync =>
+      wallet.type == WalletType.monero &&
+      wallet.isHardwareWallet &&
+      status is SyncedSyncStatus &&
+      (monero?.hasUnknownKeyImages(wallet) ?? false);
 
   @computed
   bool get requiresManualShield =>
@@ -621,6 +637,9 @@ abstract class DashboardViewModelBase with Store {
 
   @computed
   String get address => wallet.walletAddresses.address;
+
+  @computed
+  String get primaryAddress => wallet.walletAddresses.primaryAddress;
 
   @computed
   bool get isTorEnabled => settingsStore.currentBuiltinTor;
@@ -984,7 +1003,7 @@ abstract class DashboardViewModelBase with Store {
 
   @action
   Future<bool> isBackgroundSyncEnabled() async {
-    if (!Platform.isAndroid) {
+    if (!FeatureFlag.isBackgroundSyncEnabled) {
       return false;
     }
     final resp = await FlutterDaemon().getBackgroundSyncStatus();
@@ -1255,6 +1274,8 @@ abstract class DashboardViewModelBase with Store {
   TransactionFilterStore transactionFilterStore;
 
   PayjoinTransactionsStore payjoinTransactionsStore;
+
+  TransactionNotesStore transactionNotesStore;
 
   // Map<String, List<FilterItem>> filterItems;
 
@@ -1636,6 +1657,15 @@ abstract class DashboardViewModelBase with Store {
       return ' (${tx.evmSignatureName})';
 
     return '';
+  }
+
+  String historyNote(TransactionInfo transaction) {
+    if (!settingsStore.showTransactionNotesInHistory ||
+        getTransactionType(transaction).isNotEmpty) {
+      return "";
+    }
+
+    return transactionNotesStore.noteOf(transaction.txHash, primaryAddress);
   }
 
   Future<void> refreshDashboard() async {

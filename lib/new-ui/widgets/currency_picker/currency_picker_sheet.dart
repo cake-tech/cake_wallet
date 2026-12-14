@@ -4,7 +4,6 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import 'package:cake_wallet/new-ui/widgets/currency_picker/multi_network_currency_picker.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/single_network_currency_picker.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
-import "package:cw_core/crypto_currency.dart";
 import "package:flutter/cupertino.dart";
 import 'package:flutter/material.dart';
 
@@ -19,32 +18,30 @@ class CurrencyPickerSheet extends StatelessWidget {
   static Future<void> show({
     required BuildContext context,
     required CurrencyPickerArgs args,
-  }) => showModalBottomSheet<CryptoCurrency>(
+  }) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      enableDrag: false,
       isDismissible: false,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => args.otherAssets != null && args.useSingleNetworkLayout
-          ? ModalNavigator(
-              parentContext: sheetContext,
-              rootPage: CurrencyPickerSheet(args: args),
-            )
-          : CurrencyPickerSheet(args: args),
-    );
-
-  Future<void> _showOtherAssets(BuildContext context, CurrencyPickerArgs otherAssets) async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await Navigator.of(context).push(
-      CupertinoPageRoute<CryptoCurrency>(
-        builder: (_) => CurrencyPickerSheet._otherAssetsPage(args: otherAssets),
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => ModalNavigator(
+        parentContext: sheetContext,
+        rootPage: CurrencyPickerSheet(args: args),
       ),
     );
 
-    if (picked != null && context.mounted) {
-      await Navigator.of(context).maybePop();
-    }
+  void _showOtherAssets(BuildContext context, CurrencyPickerArgs otherAssets) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).push(
+      CupertinoPageRoute(
+        builder: (_) => CurrencyPickerSheet._otherAssetsPage(args: otherAssets),
+      ),
+    );
   }
 
   @override

@@ -17,10 +17,12 @@ import_encryption_keys() {
   gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 6B3199AD9B3D23B8 || true # konstantin@cakewallet.com
   gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 35C8DBAFB8D9ACAC || true # cyjan@mrcyjanek.net
   gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 0126DFF8D54495EB || true # david@cakewallet.com
+  gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 22F56E809E09444989AFA8E023FE05609FFB3E7C || true # omar@cakewallet.com
 
   if gpg --list-keys 6B3199AD9B3D23B8 > /dev/null 2>&1 &&
      gpg --list-keys 35C8DBAFB8D9ACAC > /dev/null 2>&1 &&
-     gpg --list-keys 0126DFF8D54495EB > /dev/null 2>&1; then
+     gpg --list-keys 0126DFF8D54495EB > /dev/null 2>&1 &&
+     gpg --list-keys 22F56E809E09444989AFA8E023FE05609FFB3E7C > /dev/null 2>&1; then
     KEYS_IMPORTED=1
   else
     echo "Recipient keys missing from the keyring, the next call retries the import"
@@ -32,6 +34,7 @@ encrypt_and_drop() {
     --recipient 6B3199AD9B3D23B8 \
     --recipient 35C8DBAFB8D9ACAC \
     --recipient 0126DFF8D54495EB \
+    --recipient 22F56E809E09444989AFA8E023FE05609FFB3E7C \
     "$1" || echo "Encrypting $1 failed, discarding it"
   rm -f "$1"
 }

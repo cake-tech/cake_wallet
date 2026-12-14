@@ -97,11 +97,15 @@ class ModalTopBar extends StatelessWidget {
     final leading = _buildLeading(context);
     final trailing = _buildTrailing();
 
-    return Padding(
-      padding: padding ?? _kBarPadding,
-      child: alignTitleLeft
-          ? _buildLeftAligned(leading, trailing, title, subtitleWidget)
-          : _buildCentered(leading, trailing, title, subtitleWidget),
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: Padding(
+        padding: padding ?? _kBarPadding,
+        child: alignTitleLeft
+            ? _buildLeftAligned(leading, trailing, title, subtitleWidget)
+            : _buildCentered(leading, trailing, title, subtitleWidget),
+      ),
     );
   }
 

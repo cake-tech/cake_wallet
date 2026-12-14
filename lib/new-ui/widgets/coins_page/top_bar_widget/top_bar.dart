@@ -103,8 +103,8 @@ class _TopBarState extends State<TopBar> {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(
       bottom: 10,
-      left: 18,
-      right: 18,
+      left: 18 + MediaQuery.viewPaddingOf(context).left,
+      right: 18 + MediaQuery.viewPaddingOf(context).right,
       top: 10 + _additionalTopPadding(context),
     ),
     child: Observer(

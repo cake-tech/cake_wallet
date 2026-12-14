@@ -74,6 +74,8 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
 
   bool get hasRescan => false;
 
+  bool get hasBlockSync => false;
+
   Future<void> connectToNode({required Node node});
 
   // there is a default definition here because only coins with a pow node (nano based) need to override this
@@ -88,6 +90,10 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
   Future<void> startSync();
 
   Future<void> stopSync() async {}
+
+  void pauseUpdates() {}
+
+  Future<void> resumeUpdates() async {}
 
   Future<PendingTransaction> createTransaction(Object credentials);
 

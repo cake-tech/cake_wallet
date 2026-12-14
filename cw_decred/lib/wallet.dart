@@ -548,6 +548,9 @@ abstract class DecredWalletBase
   bool get hasRescan => walletBirthdayBlockHeight() != -1;
 
   @override
+  bool get hasBlockSync => true;
+
+  @override
   bool get hasCoinControl => true;
 
   @override

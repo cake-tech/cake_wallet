@@ -80,7 +80,7 @@ class FakeAccountWallet extends Mock
   WalletAccount<Balance> get currentWalletAccount => account(currentAccountIndex);
 
   @override
-  List<TransactionInfo> get currentAccountTransactions => const [];
+  List<TransactionInfo> get currentAccountTransactions => [];
 
   FakeWalletAccount account(int index) => _accounts.firstWhere((item) => item.index == index);
 

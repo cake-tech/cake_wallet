@@ -726,8 +726,10 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     }
   }
 
+  String lightningMemo = "";
+
   @action
-  void changeAmount(String amount) {
+  void changeAmount(String amount, {String memo = ""}) {
     if (selectedCurrency is FiatCurrency) {
       _amount = amount;
       _convertAmountToCrypto();
@@ -736,7 +738,10 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
           .getCanonicalCryptoAmount(amount, selectedCurrency as CryptoCurrency);
     }
     if (isLightning) {
-      wallet.walletAddresses.getPaymentRequestUri(_amount).then((uri) => _lnPaymentRequest = uri);
+      lightningMemo = memo.trim();
+      wallet.walletAddresses
+          .getPaymentRequestUri(_amount, description: lightningMemo)
+          .then((uri) => _lnPaymentRequest = uri);
     }
   }
 

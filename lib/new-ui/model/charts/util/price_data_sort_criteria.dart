@@ -5,7 +5,7 @@ import "package:cw_core/crypto_currency.dart";
 const List<CryptoCurrency> cryptoCurrenciesByMarketcap = [
   CryptoCurrency.btc,
   CryptoCurrency.eth,
-  CryptoCurrency.usdt,
+  CryptoCurrency.usdtOmni,
   CryptoCurrency.xrp,
   CryptoCurrency.bnb,
   CryptoCurrency.sol,

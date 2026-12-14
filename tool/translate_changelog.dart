@@ -24,6 +24,17 @@ const doNotTranslate = [
   "WalletConnect",
   "WhyNot",
   "Chainflip",
+  "Lightning",
+  "X",
+  "Cake Pay",
+  "Litecoin",
+  "USDe",
+  "USD1",
+  "PYUSD",
+  "RLUSD",
+  "EURC",
+  "USDT",
+  "USDC",
 ];
 
 final _doNotTranslatePattern =
