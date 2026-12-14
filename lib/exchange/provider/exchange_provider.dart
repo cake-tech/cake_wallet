@@ -72,5 +72,11 @@ abstract interface class TransactionCreationExchangeProvider {
 }
 
 abstract interface class TransactionRegistrationExchangeProvider {
+  bool get supportsExternalSend;
+
+  // for some providers, the trade may succeed even if it wasn't registered.
+  // in this case, we have to save it before registering
+  bool get saveBeforeRegister;
+
   Future<Trade> registerTransaction(Trade trade, String txHash);
 }

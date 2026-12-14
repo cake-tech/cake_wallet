@@ -167,6 +167,22 @@ abstract class EVMChainWalletBase
 
   Timer? _transactionsUpdateTimer;
 
+  static const _historyFetchesAfterBalanceChange = 3;
+
+  static const _historyRefreshInterval = Duration(minutes: 5);
+
+  static const _maxHistoryFetchRetries = 3;
+
+  bool _isUpdatesPaused = false;
+
+  String? _balanceSnapshotAtLastHistoryFetch;
+
+  DateTime? _lastHistoryFetchTime;
+
+  int _remainingHistoryFetchesAfterBalanceChange = 0;
+
+  int _failedHistoryFetchesInARow = 0;
+
   @override
   WalletAddresses walletAddresses;
 
@@ -1135,11 +1151,16 @@ abstract class EVMChainWalletBase
       }
 
       _isTransactionUpdating = true;
-      final transactions = await fetchTransactions();
-      transactionHistory.addMany(transactions);
+      _balanceSnapshotAtLastHistoryFetch = _getBalanceSnapshot();
+      _lastHistoryFetchTime = DateTime.now();
+      final history = await _fetchHistory();
+      transactionHistory.addMany(history.transactions);
       await transactionHistory.save();
+      _failedHistoryFetchesInARow = history.isComplete ? 0 : _failedHistoryFetchesInARow + 1;
       _isTransactionUpdating = false;
-    } catch (_) {
+    } catch (e) {
+      printV("Error updating transactions: $e");
+      _failedHistoryFetchesInARow++;
       _isTransactionUpdating = false;
     }
   }
@@ -1150,12 +1171,29 @@ abstract class EVMChainWalletBase
       return {};
     }
 
+    return (await _fetchHistory()).transactions;
+  }
+
+  Future<_HistoryFetchResult> _fetchHistory() async {
+    bool isComplete = true;
+
+    Future<List<EVMChainTransactionModel>> fetchPart(
+      Future<List<EVMChainTransactionModel>> request,
+    ) async {
+      try {
+        return await request;
+      } catch (e) {
+        printV("Error fetching transactions: $e");
+        isComplete = false;
+        return [];
+      }
+    }
+
     final List<EVMChainTransactionModel> transactions = [];
-    final List<Future<List<EVMChainTransactionModel>>> erc20TokensTransactions = [];
 
     final address = _evmChainPrivateKey.address.hex;
-    final externalTransactions = await _client.fetchTransactions(address);
-    final internalTransactions = await _client.fetchInternalTransactions(address);
+    final externalTransactions = await fetchPart(_client.fetchTransactions(address));
+    final internalTransactions = await fetchPart(_client.fetchInternalTransactions(address));
 
     for (var transaction in externalTransactions) {
       final evmSignatureName = analyzeTransaction(transaction.input);
@@ -1166,17 +1204,11 @@ abstract class EVMChainWalletBase
       }
     }
 
-    for (var token in balance.keys) {
-      if (token is Erc20Token) {
-        erc20TokensTransactions.add(_client.fetchTransactions(
-          address,
-          contractAddress: token.contractAddress,
-        ));
-      }
-    }
-
-    final tokensTransaction = await Future.wait(erc20TokensTransactions);
-    transactions.addAll(tokensTransaction.expand((element) => element));
+    final enabledTokenAddresses =
+        balance.keys.whereType<Erc20Token>().map((token) => token.contractAddress).toList();
+    final tokenTransactions =
+        await fetchPart(_client.fetchTokenTransactions(address, enabledTokenAddresses));
+    transactions.addAll(tokenTransactions);
     transactions.addAll(internalTransactions);
 
     final Map<String, EVMChainTransactionInfo> result = {};
@@ -1213,7 +1245,7 @@ abstract class EVMChainWalletBase
       }
     }
 
-    return result;
+    return _HistoryFetchResult(transactions: result, isComplete: isComplete);
   }
 
   bool _hasEvmTokenContractAddress(EVMChainTransactionInfo info) {
@@ -1575,10 +1607,70 @@ abstract class EVMChainWalletBase
       _transactionsUpdateTimer!.cancel();
     }
 
-    _transactionsUpdateTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      _updateTransactions();
-      _updateBalance();
-    });
+    if (_isUpdatesPaused) {
+      return;
+    }
+
+    _transactionsUpdateTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => unawaited(_updateBalanceAndHistoryIfDue()),
+    );
+  }
+
+  Future<void> _updateBalanceAndHistoryIfDue() async {
+    try {
+      await _updateBalance();
+    } catch (e) {
+      printV("Error updating balance: $e");
+    }
+
+    if (_getBalanceSnapshot() != _balanceSnapshotAtLastHistoryFetch) {
+      _remainingHistoryFetchesAfterBalanceChange = _historyFetchesAfterBalanceChange;
+    }
+
+    final isHistoryRefreshDue = _lastHistoryFetchTime == null ||
+        DateTime.now().difference(_lastHistoryFetchTime!) >= _historyRefreshInterval;
+
+    final isRetryDue =
+        _failedHistoryFetchesInARow > 0 && _failedHistoryFetchesInARow <= _maxHistoryFetchRetries;
+
+    if (_remainingHistoryFetchesAfterBalanceChange == 0 && !isHistoryRefreshDue && !isRetryDue) {
+      return;
+    }
+
+    if (_remainingHistoryFetchesAfterBalanceChange > 0) {
+      _remainingHistoryFetchesAfterBalanceChange--;
+    }
+
+    await _updateTransactions();
+  }
+
+  String _getBalanceSnapshot() {
+    final balances = balance.entries.map((entry) {
+      final currency = entry.key;
+      final id = currency is Erc20Token ? currency.contractAddress.toLowerCase() : currency.title;
+      return "$id:${entry.value.available.amount}";
+    }).toList()
+      ..sort();
+
+    return balances.join(",");
+  }
+
+  @override
+  void pauseUpdates() {
+    _isUpdatesPaused = true;
+    _transactionsUpdateTimer?.cancel();
+  }
+
+  @override
+  Future<void> resumeUpdates() async {
+    if (!_isUpdatesPaused) {
+      return;
+    }
+
+    _isUpdatesPaused = false;
+    _setTransactionUpdateTimer();
+    await _updateBalanceAndHistoryIfDue();
   }
 
   /// Scan Providers:
@@ -1701,4 +1793,14 @@ class WalletConnectBufferedFeeData {
   final int maxFeePerGasWei;
   final int maxPriorityFeePerGasWei;
   final int? latestBaseFeeWei;
+}
+
+class _HistoryFetchResult {
+  const _HistoryFetchResult({
+    required this.transactions,
+    required this.isComplete,
+  });
+
+  final Map<String, EVMChainTransactionInfo> transactions;
+  final bool isComplete;
 }

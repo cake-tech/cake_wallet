@@ -29,7 +29,8 @@ class SilentPaymentsSettingsPage extends StatelessWidget {
             child: SingleChildScrollView(
               child: Observer(builder: (_) {
                 return Container(
-                  padding: EdgeInsets.only(top: 10),
+                  padding: EdgeInsets.only(top: 10) +
+                      MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                   child: Column(
                     children: [
                       SettingsSwitcherCell(

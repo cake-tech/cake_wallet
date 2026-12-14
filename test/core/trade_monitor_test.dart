@@ -117,6 +117,20 @@ void main() {
     expect(stored.state, TradeState.completed);
   });
 
+  test("leaves a refunded trade alone", () async {
+    await _trade(txId: "signature", state: TradeState.refunded).save();
+    listTrade(_trade(txId: "signature", state: TradeState.refunded));
+
+    final changed = Trade.onChanged.stream.first
+        .then((_) => true)
+        .timeout(const Duration(seconds: 1), onTimeout: () => false);
+    monitor.monitorActiveTrades("wallet");
+
+    expect(await changed, isFalse);
+    expect(fakeSolana.lookedUp, isEmpty);
+    expect((await Trade.getByTradeId("request-id"))!.state, TradeState.refunded);
+  });
+
   group("recordDeposit", () {
     test("saves the deposit and settles the trade through updateTrade", () async {
       await _trade().save();

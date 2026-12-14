@@ -45,7 +45,8 @@ class ProviderOptionsPage extends StatelessWidget {
                 child: SingleChildScrollView(
                   controller: ModalScrollController.of(context),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0) +
+                        MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                     child: Column(
                       children: [
                         NewListSections(sections: {

@@ -88,10 +88,13 @@ class ZcashTaddressRotation {
     return head.dindex + _transparentSyncLimit <= tail;
   }
 
-  static Future<void> _scanTransparentChain(final int rotationAccountId) async {
-    await ZcashWalletBase.runWithCoin(
+  static Future<bool> _scanTransparentChain(final int rotationAccountId) async {
+    return ZcashWalletBase.runWithCoin(
       accountId: rotationAccountId,
       func: (final coin) async {
+        if (!ZcashWalletBase.hasLwdUrl) {
+          return false;
+        }
         final all = await zkool_account.fetchAddressTxCount(
           c: coin,
           aggregate: false,
@@ -100,7 +103,7 @@ class ZcashTaddressRotation {
         );
         final external = all.where((final e) => e.scope == 0).toList();
         if (external.isEmpty) {
-          return;
+          return true;
         }
         final maxD = external.map((final e) => e.dindex).reduce(max);
         final scanner = await zkool_sweep.TransparentScanner.newInstance();
@@ -132,6 +135,7 @@ class ZcashTaddressRotation {
           Future.delayed(Duration(seconds: (maxD + 2).clamp(8, 45))),
         ]);
         await sub.cancel();
+        return true;
       },
     );
   }
@@ -175,26 +179,32 @@ class ZcashTaddressRotation {
     );
   }
 
-  static Future<void> _ensurePoolScanned(final int rotationAccountId) async {
+  static Future<bool> _ensurePoolScanned(final int rotationAccountId) async {
     var slots = await _transparentSlots(rotationAccountId);
     final firstSession = _resyncedRotationAccounts.add(rotationAccountId);
     if (!firstSession && !_poolNeedsRescan(slots)) {
-      return;
+      return true;
     }
     if (!firstSession) {
       final head = slots.where((final e) => e.txCount == 0).firstOrNull?.dindex;
       final key = '$rotationAccountId:$head';
       if (_poolRescanAttempted.contains(key)) {
-        return;
+        return true;
       }
       _poolRescanAttempted.add(key);
     }
     await _ensureLookahead(rotationAccountId);
-    await _scanTransparentChain(rotationAccountId);
+    if (!await _scanTransparentChain(rotationAccountId)) {
+      if (firstSession) {
+        _resyncedRotationAccounts.remove(rotationAccountId);
+      }
+      return false;
+    }
     slots = await _transparentSlots(rotationAccountId);
     final limit = slots.isEmpty ? _transparentSyncLimit : slots.last.dindex + 1;
     printV("rotation pool resync account $rotationAccountId limit $limit");
     await _resyncRotationPool(rotationAccountId, limit);
+    return true;
   }
 
   static Future<void> init() async {
@@ -516,7 +526,9 @@ class ZcashTaddressRotation {
       return;
     }
     await _ensureLookahead(rotationAccount);
-    await _ensurePoolScanned(rotationAccount);
+    if (!await _ensurePoolScanned(rotationAccount)) {
+      return;
+    }
     final txs = await _loadTxHistory(rotationAccount);
     shieldedAccountsTx[mainAccountId] = txs;
     if (mainAccountId != rotationAccount && shieldedAccountsTx.containsKey(rotationAccount)) {
