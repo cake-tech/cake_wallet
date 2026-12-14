@@ -119,7 +119,7 @@ class SwapPlan {
     SwapLeg? takeRouteStart() => cursor.take<SwapLeg>(
       (leg) =>
           leg.fromAmount > BigInt.zero &&
-          leg.fromAmount != contractBalance &&
+          (leg.fromAmount != contractBalance || (isRouterPaid && leg.isExactIn)) &&
           leg.isPaidByRouter == isRouterPaid,
     );
     final routes = <SwapLeg>[];
@@ -154,6 +154,9 @@ class SwapPlan {
         );
       }
       routes.add(route);
+      if (start.fromAmount == contractBalance) {
+        break;
+      }
     }
     if (routes.isEmpty) {
       return null;
@@ -170,6 +173,7 @@ class SwapPlan {
     final first = routes.first;
     var paid = BigInt.zero;
     var received = BigInt.zero;
+    var spendsWhatIsLeft = false;
     for (final route in routes) {
       final isSameTrade =
           route.tokenIn == first.tokenIn &&
@@ -179,12 +183,20 @@ class SwapPlan {
       if (!isSameTrade) {
         return null;
       }
-      paid += route.fromAmount;
+      if (route.fromAmount == contractBalance) {
+        spendsWhatIsLeft = true;
+      } else {
+        paid += route.fromAmount;
+      }
       received += route.toAmount;
     }
 
     if (funding != null) {
-      final isCovered = first.isExactIn ? paid == funding.amount : paid <= funding.amount;
+      final isCovered = spendsWhatIsLeft
+          ? paid < funding.amount
+          : first.isExactIn
+          ? paid == funding.amount
+          : paid <= funding.amount;
       if (first.tokenIn != funding.heldToken || !isCovered) {
         return null;
       }
@@ -757,7 +769,7 @@ class UniversalRouterDecoder {
         take is! SwapPayout ||
         settle.currency != swap.tokenIn ||
         take.token != swap.tokenOut ||
-        settle.isOpenDebtPaid == swap.spendsOpenCredit ||
+        !settle.paysOnceFor(swap) ||
         (!swap.isExactIn && take.amountMinimum < swap.toAmount)) {
       plan.steps.addAll(listed);
       plan.hasUnexpectedStep = true;
@@ -931,6 +943,10 @@ class _V4Settle {
   final bool isAll;
 
   bool get isOpenDebtPaid => isAll || amount == BigInt.zero;
+
+  bool paysOnceFor(_V4Swap swap) =>
+      isOpenDebtPaid != swap.spendsOpenCredit ||
+      (!isOpenDebtPaid && swap.isExactIn && amount == swap.fromAmount);
 
   SwapTransfer? get walletPayment {
     if (isPaidByRouter) {
