@@ -216,7 +216,11 @@ class SendTransactionDetails extends StatelessWidget {
       // Summed as Money: parsing the display strings broke on "< 0.01" and on a typed "12,5".
       final fiatCurrency = sendViewModel.fiatCurrency;
       final fiatAmount = (transaction == null)
-          ? sumByMoney(sendViewModel.outputs, (o) => o.fiatAmountMoney, fiatCurrency)
+          ? sumByMoney(
+              sendViewModel.outputs,
+              (o) => o.fiatAmount ?? Money.zero(fiatCurrency),
+              fiatCurrency,
+            )
           : sendViewModel.pendingTransactionFiatAmount;
 
       final fiatFee = (transaction == null)
@@ -349,7 +353,7 @@ class SendTransactionDetails extends StatelessWidget {
                                       ? item.extractedAddress
                                       : item.address,
                                   amount: item.cryptoAmountMoney,
-                                  fiatAmount: item.fiatAmountMoney,
+                                  fiatAmount: item.fiatAmount,
                                 ),
                                 if (item != outputs.last)
                                   Container(

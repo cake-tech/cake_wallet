@@ -206,7 +206,7 @@ class ConfirmSendingBottomSheet extends BaseBottomSheet {
                             imagePath: isCakePayName ? item.parsedAddress.profileImageUrl : null,
                             itemTitleTextStyle: itemTitleTextStyle,
                             walletType: walletType,
-                            amount: isCakePayName ? item.fiatAmountMoney : item.cryptoAmountMoney,
+                            amount: isCakePayName ? item.fiatAmount : item.cryptoAmountMoney,
                             address: _address,
                             itemSubTitle: isCakePayName ? quantity : null,
                             itemSubTitleTextStyle: itemSubTitleTextStyle,

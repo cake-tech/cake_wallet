@@ -1,8 +1,6 @@
-import 'dart:math' show min;
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/address_resolver/address_sources.dart';
 import 'package:cake_wallet/core/address_resolver/parsed_address.dart';
-import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
 import 'package:cake_wallet/entities/contact_base.dart';
 import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import 'package:cake_wallet/evm/evm.dart';
@@ -30,22 +28,18 @@ import 'package:mobx/mobx.dart';
 
 part 'output.g.dart';
 
-const String cryptoNumberPattern = '0.0';
-
 class Output = OutputBase with _$Output;
 
 abstract class OutputBase with Store {
   OutputBase(this._wallet, this._appStore, this._fiatConversationStore, this.cryptoCurrencyHandler)
       : key = UniqueKey(),
         sendAll = false,
-        cryptoAmount = '',
-        fiatAmount = '',
-        address = '',
-        note = '',
+        address = "",
+        note = "",
         memo = "",
-        extractedAddress = '',
+        extractedAddress = "",
         estimatedFee = Money.zero(cryptoCurrencyHandler()),
-        parsedAddress = ParsedAddress(parsedAddressByCurrencyMap: {}) {
+        parsedAddress = const ParsedAddress(parsedAddressByCurrencyMap: {}) {
     autorun((_) {
       final status = _wallet.syncStatus;
       if (status is! SyncedSyncStatus) {
@@ -61,16 +55,20 @@ abstract class OutputBase with Store {
   bool isFiatEntry = false;
 
   @observable
-  String fiatAmount;
+  Money? fiatAmount;
 
   @observable
-  String cryptoAmount;
+  Money? cryptoAmount;
 
   @observable
   String? displayName;
 
   @computed
   String get displayCryptoAmount => _appStore.amountParsingProxy.asDisplayString(cryptoAmountMoney);
+
+  @computed
+  String get displayFiatAmount =>
+      fiatAmount?.toStringWithPrecision(fractionalDigits: fiatAmount?.currency.decimals ?? 2) ?? "";
 
   @observable
   Money? cryptoFullBalance;
@@ -103,22 +101,11 @@ abstract class OutputBase with Store {
   String? stealthAddress;
 
   @computed
-  Money get cryptoAmountMoney {
-    if (sendAll && cryptoFullBalance != null) return cryptoFullBalance!;
-
-    if (cryptoAmount.isEmpty) return Money.zero(cryptoCurrencyHandler());
-
-    try {
-      return cryptoCurrencyHandler().parseAmount(cryptoAmount.sanitized());
-    } catch (e) {
-      return Money.zero(cryptoCurrencyHandler());
-    }
-  }
-
-  @computed
-  Money get fiatAmountMoney =>
-      Money.tryParse(fiatAmount.sanitized(), _settingsStore.fiatCurrency, strictParsing: false) ??
-      Money.zero(_settingsStore.fiatCurrency);
+  Money get cryptoAmountMoney => sendAll && cryptoFullBalance != null
+      ? cryptoFullBalance!
+      : cryptoAmount != null
+        ? cryptoAmount!
+        : Money.zero(cryptoCurrencyHandler());
 
   @observable
   Money estimatedFee;
@@ -200,7 +187,7 @@ abstract class OutputBase with Store {
               : evm!.getEVMERC20EstimatedFee(_wallet);
 
           estimatedFee =
-              Money(BigInt.parse(fee ?? '0.0'), walletTypeToCryptoCurrency(_wallet.type));
+              Money(BigInt.parse(fee ?? "0"), walletTypeToCryptoCurrency(_wallet.type));
           break;
 
         /// end EVMs
@@ -269,8 +256,8 @@ abstract class OutputBase with Store {
   void reset() {
     sendAll = false;
     cryptoFullBalance = null;
-    cryptoAmount = '';
-    fiatAmount = '';
+    cryptoAmount = null;
+    fiatAmount = null;
     address = '';
     note = '';
     memo = "";
@@ -299,15 +286,24 @@ abstract class OutputBase with Store {
 
   /// [setCryptoAmount] always takes in the canonical representation eg. Bitcoin and not Sats
   void setCryptoAmount(String amount) {
-    if (amount.toUpperCase() != S.current.all) sendAll = false;
+    if (amount.toUpperCase() != S.current.all) {
+      sendAll = false;
+    }
 
-    cryptoAmount = amount;
-    _updateFiatAmount();
+    final newAmount = _appStore.amountParsingProxy.tryParseCryptoString(
+      amount,
+      cryptoCurrencyHandler(),
+    );
+
+    if (cryptoAmount != newAmount) {
+      cryptoAmount = newAmount;
+      _updateFiatAmount();
+    }
   }
 
   @action
   void setFiatAmount(String amount) {
-    fiatAmount = amount;
+    fiatAmount = Money.tryParse(amount.sanitized(), _settingsStore.fiatCurrency);
     _updateCryptoAmount();
   }
 
@@ -315,50 +311,53 @@ abstract class OutputBase with Store {
   void _updateFiatAmount() {
     try {
       final cryptoAmount_ = sendAll && cryptoFullBalance != null
-          ? cryptoFullBalance!.toString()
-          : cryptoAmount.replaceAll(",", ".");
+          ? cryptoFullBalance!
+          : cryptoAmountMoney;
 
-      var cryptoCurrency = cryptoCurrencyHandler() == CryptoCurrency.btcln
+      final cryptoCurrency = cryptoCurrencyHandler() == CryptoCurrency.btcln
           ? CryptoCurrency.btc
           : cryptoCurrencyHandler();
 
-      final fiat = calculateFiatAmount(
-          price: _fiatConversationStore.prices[cryptoCurrency]!, cryptoAmount: cryptoAmount_);
+      final fiat = fiatExchangeRate(
+        cryptoCurrencyHandler(),
+        _fiatConversationStore.prices[cryptoCurrency]!,
+        _settingsStore.fiatCurrency,
+      ).convert(cryptoAmount_);
+
       if (fiatAmount != fiat) {
         fiatAmount = fiat;
       }
     } catch (_) {
-      fiatAmount = '';
+      fiatAmount = null;
     }
   }
 
   @action
   void _updateCryptoAmount() {
     try {
-      var cryptoCurrency = cryptoCurrencyHandler() == CryptoCurrency.btcln
+      final cryptoCurrency = cryptoCurrencyHandler() == CryptoCurrency.btcln
           ? CryptoCurrency.btc
           : cryptoCurrencyHandler();
 
       final price = _fiatConversationStore.prices[cryptoCurrency];
-      if (price == null || !price.isFinite || price <= 0) {
-        printV('_updateCryptoAmount: invalid fiat rate $price for $cryptoCurrency');
-        cryptoAmount = '';
+      if (price == null || !price.isFinite || price <= 0 || fiatAmount == null) {
+        printV("_updateCryptoAmount: invalid fiat rate $price for $cryptoCurrency");
+        cryptoAmount = null;
         return;
       }
 
-      final decimals = min(20, cryptoCurrencyHandler().decimals);
-      final rawCrypto = double.parse(fiatAmount.replaceAll(',', '.')) / price;
-      if (!rawCrypto.isFinite) {
-        cryptoAmount = '';
-        return;
+      final rawCrypto = fiatExchangeRate(
+        cryptoCurrencyHandler(),
+        price,
+        _settingsStore.fiatCurrency,
+      ).convert(fiatAmount!);
+
+      if (cryptoAmount != rawCrypto) {
+        cryptoAmount = rawCrypto;
       }
-
-      final crypto = rawCrypto.toStringAsFixed(decimals);
-
-      if (cryptoAmount != crypto) cryptoAmount = crypto;
     } catch (e) {
       printV(e);
-      cryptoAmount = '';
+      cryptoAmount = null;
     }
   }
 
@@ -390,7 +389,7 @@ abstract class OutputBase with Store {
 extension OutputCopyWith on Output {
   Output OutputCopyWithParsedAddress({
     ParsedAddress? parsedAddress,
-    String? fiatAmount,
+    Money? fiatAmount,
   }) {
     final clone = Output(
       _wallet,

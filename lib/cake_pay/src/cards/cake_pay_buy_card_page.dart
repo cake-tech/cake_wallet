@@ -35,6 +35,7 @@ import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dar
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
@@ -674,7 +675,7 @@ class CakePayBuyCardPage extends BasePage {
                         profileName: order?.cards.first.cardName ?? 'Cake Pay',
                         profileImageUrl: order?.cards.first.cardImagePath ?? '',
                       ),
-                      fiatAmount: '${order?.totalReceiveAmount}',
+                      fiatAmount: order != null ? Money.tryParse(order.totalReceiveAmount, order.fiatCurrency, strictParsing: false): null,
                     ))
                 .toList();
 
@@ -742,7 +743,7 @@ class CakePayBuyCardPage extends BasePage {
                     profileName: order?.cards.first.cardName ?? 'Cake Pay',
                     profileImageUrl: order?.cards.first.cardImagePath ?? '',
                   ),
-                  fiatAmount: '${order?.totalReceiveAmount}',
+                  fiatAmount: order != null ? Money.tryParse(order.totalReceiveAmount, order.fiatCurrency, strictParsing: false): null,
                 ))
             .toList();
 

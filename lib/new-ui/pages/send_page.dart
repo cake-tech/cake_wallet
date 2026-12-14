@@ -579,7 +579,8 @@ class _NewSendPageState extends State<NewSendPage> {
                                           FiatAmountBar(
                                             fiatInputMode: output.isFiatEntry,
                                             onSwitchButtonPressed: _onFiatSwitchPressed,
-                                            fiatAmount: output.fiatAmountMoney,
+                                            fiatAmount: output.fiatAmount ??
+                                              Money.zero(widget.settingsStore.fiatCurrency),
                                             cryptoAmount: output.cryptoAmountMoney,
                                             allAmount: widget.sendViewModel.availableBalance,
                                             onAllButtonPressed: () async {
@@ -785,8 +786,8 @@ class _NewSendPageState extends State<NewSendPage> {
     final output = widget.sendViewModel.outputs[_selectedOutput];
     widget.sendViewModel.outputs[_selectedOutput].isFiatEntry = !output.isFiatEntry;
 
-    final amount = output.isFiatEntry ? output.fiatAmount : output.displayCryptoAmount;
-    _amountControllers[_selectedOutput].text = amount.startsWith("<") ? "0" : amount;
+    final amount = output.isFiatEntry ? output.displayFiatAmount : output.displayCryptoAmount;
+    _amountControllers[_selectedOutput].text = amount;
   }
 
   void _setOutput(int index) {
@@ -815,7 +816,7 @@ class _NewSendPageState extends State<NewSendPage> {
       final output = widget.sendViewModel.outputs[_selectedOutput];
 
       if (output.isFiatEntry) {
-        if (amount != output.fiatAmount) {
+        if (amount != output.displayFiatAmount) {
           output.sendAll = false;
           output.setFiatAmount(amount);
         }
@@ -829,15 +830,7 @@ class _NewSendPageState extends State<NewSendPage> {
           return;
         }
 
-        final cAmount = widget.sendViewModel.amountParsingProxy.getDisplayCryptoAmount(
-          output.cryptoAmount,
-          widget.sendViewModel.selectedCryptoCurrency,
-        );
-        if (amount != cAmount) {
-          final newAmount = widget.sendViewModel.amountParsingProxy
-              .getCanonicalCryptoAmount(amount, widget.sendViewModel.selectedCryptoCurrency);
-          output.setCryptoAmount(newAmount);
-        }
+        output.setCryptoAmount(amount);
       }
     });
 
@@ -906,7 +899,7 @@ class _NewSendPageState extends State<NewSendPage> {
     }
 
     final notValidItems = widget.sendViewModel.outputs
-        .where((item) => item.address.isEmpty || (!item.sendAll && item.cryptoAmount.isEmpty))
+        .where((item) => item.address.isEmpty || (!item.sendAll && item.cryptoAmount == null))
         .toList();
 
     if (notValidItems.isNotEmpty) {
