@@ -134,7 +134,7 @@ jobs:
     runs-on: ${{ fromJSON((inputs.runs_on || 'cake-ultra-android-qa') == 'cake-ultra-android-qa' && '["self-hosted","Linux","ARM64","cake-ultra-android-qa"]' || toJSON(inputs.runs_on)) }}
     environment: e2e-funded
     concurrency:
-      group: e2e-funded
+      group: ${{ inputs.spend && 'e2e-funded' || format('e2e-funded-dry-{0}', github.run_id) }}
       cancel-in-progress: false
       queue: max
     timeout-minutes: 110

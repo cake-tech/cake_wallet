@@ -231,7 +231,7 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64, cake-ios-qa]
     environment: e2e-funded
     concurrency:
-      group: e2e-funded
+      group: ${{ inputs.spend && 'e2e-funded' || format('e2e-funded-dry-{0}', github.run_id) }}
       cancel-in-progress: false
       queue: max
     timeout-minutes: 230

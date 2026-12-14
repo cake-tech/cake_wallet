@@ -685,7 +685,6 @@
   "lightning_address_desc": "तुरंत, कम शुल्क वाले भुगतान",
   "lightning_deposit_desc": "जब आप Lightning में जमा करते हैं, तो आप इस वॉलेट के अपने ऑन-चेन Bitcoin को अपने Lightning खाते में स्वैप कर रहे होते हैं।",
   "lightning_deposit_disclaimer": "बिटकॉइन लेनदेन की पूरी तरह पुष्टि होने तक नया लाइटनिंग शेष उपलब्ध नहीं होगा।",
-  "lightning_external_disclaimer": "जब तक आप फंड्स नहीं भेज देते, इस पेज को बंद न करें, वरना डिपॉज़िट आगे नहीं बढ़ेगा।",
   "lightning_memo_not_accepted": "प्राप्तकर्ता मेमो स्वीकार नहीं करता है",
   "lightning_memo_too_long": "प्राप्तकर्ता ${limit} वर्णों तक के मेमो स्वीकार करता है",
   "lightning_mode": "बिजली मोड",
