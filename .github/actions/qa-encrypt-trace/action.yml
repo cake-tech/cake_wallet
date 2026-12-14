@@ -1,0 +1,65 @@
+name: QA Encrypt and Upload Trace
+description: PGP-encrypt redacted QA trace artifacts and upload them
+
+inputs:
+  pgp_keys:
+    description: "Armored PGP public keys"
+    required: false
+    default: ""
+  trace_entries:
+    description: "Space-separated entries inside cake-qa/.e2e to bundle"
+    required: false
+    default: "report.json junit.xml results artifacts"
+  output_filename:
+    description: "Output filename inside RUNNER_TEMP"
+    required: false
+    default: e2e-trace.tgz.gpg
+  artifact_name:
+    description: "GitHub Actions artifact name"
+    required: true
+  install_gpg_macos:
+    description: "Install gnupg via Homebrew on macOS if missing"
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Encrypt the agent trace and screenshots
+      shell: bash
+      env:
+        QA_ARTIFACT_PGP_KEYS: ${{ inputs.pgp_keys }}
+        TRACE_ENTRIES: ${{ inputs.trace_entries }}
+        OUT_FILE: ${{ inputs.output_filename }}
+        INSTALL_GPG_MACOS: ${{ inputs.install_gpg_macos }}
+      run: |
+        set -euo pipefail
+        [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
+        [ -d cake-qa/.e2e ] || exit 0
+        cd cake-qa/.e2e
+        FILES=()
+        for entry in $TRACE_ENTRIES; do
+          if [ -e "$entry" ]; then FILES+=("$entry"); fi
+        done
+        [ "${#FILES[@]}" -gt 0 ] || exit 0
+        if [ "$INSTALL_GPG_MACOS" = "true" ]; then
+          command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
+        fi
+        export GNUPGHOME
+        GNUPGHOME=$(mktemp -d)
+        chmod 700 "$GNUPGHOME"
+        trap 'rm -rf "$GNUPGHOME"' EXIT
+        printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
+        RECIPIENTS=()
+        while IFS= read -r fpr; do
+          [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
+        done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
+        [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
+        tar czf - "${FILES[@]}" | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/$OUT_FILE"
+
+    - name: Upload the encrypted trace
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: ${{ runner.temp }}/${{ inputs.output_filename }}
+        if-no-files-found: ignore
