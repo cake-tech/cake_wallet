@@ -209,6 +209,12 @@ Future<PendingTransactionDescription> createTransactionSync(
     throw CreationTransactionException(message: _formatTransactionError(error));
   }
 
+    if (pendingTx.txCount() == 0) {
+        throw const MoneroTransactionCreationException(
+          "monero refused to generate transaction, please select larger outputs in coin control",
+        );
+    }
+
   final rAmt = pendingTx.amount();
   final rFee = pendingTx.fee();
   final rHash = pendingTx.txid('');
@@ -259,6 +265,12 @@ Future<PendingTransactionDescription> createTransactionMultDest(
     throw CreationTransactionException(message: _formatTransactionError(tx.errorString()));
   }
 
+  if (tx.txCount() == 0) {
+    throw const MoneroTransactionCreationException(
+      "monero refused to generate transaction, please select larger outputs in coin control",
+    );
+  }
+    
   return PendingTransactionDescription(
     amount: tx.amount(),
     fee: tx.fee(),
