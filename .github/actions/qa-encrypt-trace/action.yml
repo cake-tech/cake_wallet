@@ -9,7 +9,7 @@ inputs:
   trace_entries:
     description: "Space-separated entries inside cake-qa/.e2e to bundle"
     required: false
-    default: "report.json junit.xml results artifacts"
+    default: "report.json junit.xml results artifacts infra-retry"
   output_filename:
     description: "Output filename inside RUNNER_TEMP"
     required: false
