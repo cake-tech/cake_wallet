@@ -680,7 +680,6 @@
   "lightning_address_desc": "তাৎক্ষণিক, কম ফি পেমেন্ট",
   "lightning_deposit_desc": "আপনি যখন লাইটনিং-এ জমা করেন, তখন এই ওয়ালেট থেকে আপনার অন-চেইন Bitcoin লাইটনিং অ্যাকাউন্টে সোয়াপ করছেন।",
   "lightning_deposit_disclaimer": "Bitcoin লেনদেন সম্পূর্ণভাবে নিশ্চিত না হওয়া পর্যন্ত নতুন লাইটনিং ব্যালেন্স পাওয়া যাবে না।",
-  "lightning_external_disclaimer": "ফান্ড পাঠানো পর্যন্ত এই পৃষ্ঠাটি বন্ধ করবেন না, অন্যথায় জমা প্রক্রিয়া এগিয়ে যাবে না।",
   "lightning_memo_not_accepted": "প্রাপক মেমো গ্রহণ করেন না",
   "lightning_memo_too_long": "প্রাপক ${limit} অক্ষর পর্যন্ত মেমো গ্রহণ করেন",
   "lightning_mode": "লাইটনিং মোড",

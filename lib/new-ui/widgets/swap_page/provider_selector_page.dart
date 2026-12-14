@@ -44,6 +44,7 @@ class ProviderSelectorPage extends StatelessWidget {
                   Expanded(
                     child: SingleChildScrollView(
                       controller: ModalScrollController.of(context),
+                      padding: MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                       child: Column(
                         spacing: 24,
                         children: [

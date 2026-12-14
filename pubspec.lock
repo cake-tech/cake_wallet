@@ -288,8 +288,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "a2f383f284098adb72b45e6ae1fb0b58aae6d01e"
-      resolved-ref: "a2f383f284098adb72b45e6ae1fb0b58aae6d01e"
+      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
+      resolved-ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
       url: "https://github.com/cake-tech/blockchain_utils"
     source: git
     version: "3.3.0"
@@ -3190,8 +3190,8 @@ packages:
     dependency: "direct main"
     description:
       path: trezor-flutter
-      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
-      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
+      resolved-ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.1.0"
@@ -3199,8 +3199,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: trezor_usb_transport
-      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
-      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
+      resolved-ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.0.1"
