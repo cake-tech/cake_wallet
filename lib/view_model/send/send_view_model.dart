@@ -707,7 +707,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       outputs.first.parsedAddress = ParsedAddress(
           parsedAddressByCurrencyMap: {currency: paymentRequest.address},
           handle: ocpRequest!.receiverName);
-      outputs.first.setCryptoAmount(paymentRequest.amount);
+      outputs.first.setCanonicalCryptoAmount(paymentRequest.amount);
       outputs.first.note = ocpRequest!.receiverName;
 
       return createTransaction();

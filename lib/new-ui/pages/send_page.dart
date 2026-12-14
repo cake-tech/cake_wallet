@@ -875,11 +875,7 @@ class _NewSendPageState extends State<NewSendPage> {
         if (widget.sendViewModel.outputs[i].isFiatEntry) {
           widget.sendViewModel.outputs[i].setFiatAmount(_amountControllers[i].text);
         } else {
-          final amount = widget.sendViewModel.amountParsingProxy.getCanonicalCryptoAmount(
-            _amountControllers[i].text.sanitized(),
-            widget.sendViewModel.selectedCryptoCurrency,
-          );
-          widget.sendViewModel.outputs[i].setCryptoAmount(amount);
+          widget.sendViewModel.outputs[i].setCryptoAmount(_amountControllers[i].text.sanitized());
         }
       }
     }

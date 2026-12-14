@@ -282,9 +282,25 @@ abstract class OutputBase with Store {
     displayName = result.profileName.isNotEmpty ? result.profileName : result.handle;
   }
 
-  @action
 
-  /// [setCryptoAmount] always takes in the canonical representation eg. Bitcoin and not Sats
+  /// Sets [cryptoAmount] from a canonical currency string (BTC instead of sats) ,
+  @action
+  void setCanonicalCryptoAmount(String amount) {
+    if (amount.toUpperCase() != S.current.all) {
+      sendAll = false;
+    }
+
+    final newAmount = cryptoCurrencyHandler().tryParseAmount(amount);
+
+    if (cryptoAmount != newAmount) {
+      cryptoAmount = newAmount;
+      _updateFiatAmount();
+    }
+  }
+
+  /// Sets [cryptoAmount] from a user-entered string,
+  /// parsed with the [AmountParsingProxy] and the [SettingsStore.displayAmountsInSatoshi] setting
+  @action
   void setCryptoAmount(String amount) {
     if (amount.toUpperCase() != S.current.all) {
       sendAll = false;

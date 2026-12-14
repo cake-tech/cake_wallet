@@ -856,7 +856,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
           () => curr,
     );
     if(!isSendAll) {
-      output.setCryptoAmount(trade.depositAmount.toString());
+      output.cryptoAmount = trade.depositAmount;
     } else {
       output.setSendAll(
           (await _amountFactory.getSwapAllAmount(trade.depositCurrency)).cryptoAmount);
