@@ -1094,6 +1094,7 @@
   "select_backup_file": "Selecteer een back-upbestand",
   "select_buy_provider_notice": "Selecteer hierboven een koopprovider. Je kunt dit scherm overslaan door je standaard koopprovider in te stellen in app-instellingen.",
   "select_compatible_wallet": "Selecteer een van uw compatibele portemonnees",
+  "select_csv_destination": "Kies waar u het CSV-bestand wilt opslaan.",
   "select_destination": "Selecteer de bestemming voor het back-upbestand.",
   "select_fiat_currency_title": "Selecteer Valuta",
   "select_hw_account_below": "Selecteer hieronder welk account je wilt herstellen:",

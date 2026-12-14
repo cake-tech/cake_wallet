@@ -1095,6 +1095,7 @@
   "select_backup_file": "Chọn tệp sao lưu",
   "select_buy_provider_notice": "Chọn nhà cung cấp mua ở trên. Bạn có thể bỏ qua màn hình này bằng cách đặt nhà cung cấp mua mặc định trong phần cài đặt ứng dụng.",
   "select_compatible_wallet": "Chọn một trong những ví tương thích của bạn",
+  "select_csv_destination": "Chọn nơi lưu tệp CSV.",
   "select_destination": "Vui lòng chọn vị trí lưu tệp sao lưu.",
   "select_fiat_currency_title": "Chọn tiền tệ",
   "select_hw_account_below": "Vui lòng chọn tài khoản cần khôi phục bên dưới:",

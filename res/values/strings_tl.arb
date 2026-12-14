@@ -1094,6 +1094,7 @@
   "select_backup_file": "Piliin ang backup file",
   "select_buy_provider_notice": "Pumili ng provider para bumili sa itaas. Maaari mong laktawan ang screen na ito sa pamamagitan ng pagtatakda ng iyong default na provider para bumili sa mga setting ng app.",
   "select_compatible_wallet": "Pumili ng isa sa iyong mga katugmang wallet",
+  "select_csv_destination": "Piliin kung saan ise-save ang CSV file.",
   "select_destination": "Mangyaring piliin ang patutunguhan ng backup file.",
   "select_fiat_currency_title": "Piliin ang Pera",
   "select_hw_account_below": "Mangyaring piliin sa ibaba kung aling account ang ire-restore:",

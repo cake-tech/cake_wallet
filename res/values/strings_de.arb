@@ -1142,6 +1142,7 @@
   "select_backup_file": "Backup-Datei auswählen",
   "select_buy_provider_notice": "Wählen Sie oben einen Kaufanbieter aus. Sie können diesen Bildschirm überspringen, indem Sie Ihren Standard-Kaufanbieter in den App-Einstellungen festlegen.",
   "select_compatible_wallet": "Wählen Sie eine Ihrer kompatiblen Wallets aus.",
+  "select_csv_destination": "Wählen Sie aus, wo die CSV-Datei gespeichert werden soll.",
   "select_destination": "Bitte wählen Sie das Ziel für die Backup-Datei aus.",
   "select_fiat_currency_title": "Wählen Sie Währung aus",
   "select_hw_account_below": "Bitte wählen Sie unten aus, welches Konto wiederhergestellt werden soll:",

@@ -1162,6 +1162,7 @@
   "select_backup_file": "Select backup file",
   "select_buy_provider_notice": "Select a buy provider above. You can skip this screen by setting your default buy provider in app settings.",
   "select_compatible_wallet": "Select one of your compatible wallets",
+  "select_csv_destination": "Choose where to save the CSV file.",
   "select_destination": "Please select destination for the backup file.",
   "select_fiat_currency_title": "Select Currency",
   "select_hw_account_below": "Please select which account to restore below:",

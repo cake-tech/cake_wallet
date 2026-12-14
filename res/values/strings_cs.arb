@@ -1094,6 +1094,7 @@
   "select_backup_file": "Vybrat záložní soubor",
   "select_buy_provider_notice": "Vyberte výše poskytovatele pro nákup. Tuto obrazovku můžete přeskočit nastavením výchozího poskytovatele pro nákup v nastavení aplikace.",
   "select_compatible_wallet": "Vyberte jednu z kompatibilních peněženek",
+  "select_csv_destination": "Vyberte, kam chcete uložit soubor CSV.",
   "select_destination": "Vyberte prosím umístění pro soubor zálohy.",
   "select_fiat_currency_title": "Vyberte měnu",
   "select_hw_account_below": "Vyberte prosím níže účet, který chcete obnovit:",
