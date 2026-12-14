@@ -23,6 +23,7 @@ abstract class WalletAccountListViewModelBase with Store {
             id: account.index,
             label: account.displayLabel,
             balance: account.balance.total,
+            balances: _wallet.balancesFor(account),
             isSelected: account.index == _wallet.currentAccountIndex,
           ),
       ];

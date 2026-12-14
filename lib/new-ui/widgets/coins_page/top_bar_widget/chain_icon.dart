@@ -19,8 +19,7 @@ class ChainIcon extends StatelessWidget {
   final bool showSyncedMessage;
 
   @override
-  Widget build(BuildContext context) {
-    return Observer(
+  Widget build(BuildContext context) => Observer(
       builder: (_) {
         final progress = dashboardViewModel.status.progress();
         final done = !showSyncedMessage && (!isSyncHeavy || progress >= 1);
@@ -28,7 +27,7 @@ class ChainIcon extends StatelessWidget {
         return Stack(
           children: [
             AnimatedOpacity(
-              duration: Duration(milliseconds: 100),
+              duration: const Duration(milliseconds: 100),
               opacity: done ? 0 : 1,
               // Faded out means "nothing to report", so it must leave the tree too.
               child: ExcludeSemantics(
@@ -42,20 +41,23 @@ class ChainIcon extends StatelessWidget {
               ),
             ),
             AnimatedScale(
-              duration: Duration(milliseconds: 150),
+              duration: const Duration(milliseconds: 150),
               scale: done ? 1 : 0.8,
               child: AnimatedSwitcher(
-                duration: Duration(milliseconds: 150),
-                child: CakeImageWidget(
-                  imageUrl: iconPath,
-                  key: ValueKey(progress >= 1),
-                  width: 36,
-                  height: 36,
-                  colorFilter: ColorFilter.mode(
-                    done
+                duration: const Duration(milliseconds: 150),
+                child: TweenAnimationBuilder<Color?>(
+                  key: ValueKey(iconPath),
+                  duration: const Duration(milliseconds: 150),
+                  tween: ColorTween(
+                    end: done
                         ? Theme.of(context).colorScheme.primary.withOpacity(0.2)
                         : Theme.of(context).colorScheme.primary,
-                    BlendMode.srcIn,
+                  ),
+                  builder: (context, color, _) => CakeImageWidget(
+                    imageUrl: iconPath,
+                    width: 36,
+                    height: 36,
+                    colorFilter: ColorFilter.mode(color!, BlendMode.srcIn),
                   ),
                 ),
               ),
@@ -64,5 +66,4 @@ class ChainIcon extends StatelessWidget {
         );
       },
     );
-  }
 }

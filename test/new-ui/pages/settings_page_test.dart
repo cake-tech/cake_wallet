@@ -79,6 +79,7 @@ void main() {
     when(() => settingsStore.displayAmountsInSatoshi)
         .thenReturn(BitcoinAmountDisplayMode.bitcoin);
 
+    when(() => balanceViewModel.showCombinedBalance).thenReturn(false);
     when(() => dashboardViewModel.balanceViewModel).thenReturn(balanceViewModel);
     when(() => dashboardViewModel.isMultiAccountsEnabled).thenReturn(true);
     when(() => dashboardViewModel.canToggleMultiAccounts).thenReturn(false);

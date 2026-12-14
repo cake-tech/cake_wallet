@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/wallet_info.dart';
+import "package:cw_evm/evm_chain_account.dart";
 import 'package:cw_evm/evm_chain_transaction_info.dart';
 import 'package:cw_evm/utils/evm_chain_utils.dart';
 import 'package:mobx/mobx.dart';
@@ -20,10 +21,12 @@ abstract class EVMChainTransactionHistoryBase
     required String password,
     required this.encryptionFileUtils,
     required this.getCurrentChainId,
+    this.getCurrentAccountIndex = _primaryAccountIndex,
   }) : _password = password {
     transactions = ObservableMap<String, EVMChainTransactionInfo>();
   }
 
+  static int _primaryAccountIndex() => 0;
   String _password;
 
   final WalletInfo walletInfo;
@@ -31,11 +34,12 @@ abstract class EVMChainTransactionHistoryBase
 
   /// Function to get the current chain ID (allows transaction history to use correct file)
   final int Function() getCurrentChainId;
+  final int Function() getCurrentAccountIndex;
 
-  /// Get transaction history file name based on current chain ID
-  String getTransactionHistoryFileName() {
-    return EVMChainUtils.getTransactionHistoryFileName(getCurrentChainId());
-  }
+  String getTransactionHistoryFileName() => evmAccountHistoryFileName(
+        EVMChainUtils.getTransactionHistoryFileName(getCurrentChainId()),
+        getCurrentAccountIndex(),
+      );
 
   EVMChainTransactionInfo getTransactionInfo(Map<String, dynamic> val) {
     return EVMChainTransactionInfo.fromJson(val, getCurrentChainId());

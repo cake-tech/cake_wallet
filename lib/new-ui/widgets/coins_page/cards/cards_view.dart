@@ -192,8 +192,15 @@ class _CardsViewState extends State<CardsView> {
               final showAccount = account != null && !_hideAccountInfo;
               final accountName = showAccount ? account.label : "";
               final accountBalance = showAccount ? account.balance : null;
+              final balanceViewModel = widget.dashboardViewModel.balanceViewModel;
+              final fiatFirst = balanceViewModel.showCombinedBalance;
+              final accountFiatBalance = switch (account) {
+                final account? when showAccount && fiatFirst =>
+                  balanceViewModel.accountFiatBalance(account),
+                _ => null,
+              };
 
-              final assetName = widget.dashboardViewModel.balanceViewModel.showCombinedBalance
+              final assetName = fiatFirst
                   ? ""
                   : walletBalanceRecord?.formattedAssetTitle ?? assetTitleFallback;
 
@@ -203,13 +210,14 @@ class _CardsViewState extends State<CardsView> {
                 width: effectiveCardWidth,
                 accountName: accountName,
                 accountBalance: accountBalance,
+                accountFiatBalance: accountFiatBalance,
                 designSwitchDuration: Duration(milliseconds: 150),
                 assetName: assetName,
                 capitalizeAssetName: _shouldCapitalizeAssetName(),
                 balance: walletBalance,
                 fiatCurrencyTitle: walletBalanceRecord?.fiatCurrency?.title ??
                     widget.dashboardViewModel.settingsStore.fiatCurrency.title,
-                fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
+                fiatFirst: fiatFirst,
                 fiatBalance: _hideFiatBalance ? "" : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,
                 onCustomizeTapped: _selectedIndex == visualIndex ? widget.onCustomizeTapped : null,

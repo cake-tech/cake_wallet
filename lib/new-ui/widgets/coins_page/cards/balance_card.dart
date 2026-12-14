@@ -16,6 +16,7 @@ class BalanceCard extends StatelessWidget {
       this.selected = false,
       this.accountName = "",
       this.accountBalance,
+      this.accountFiatBalance,
       this.balance = "",
       this.fiatBalance = "",
       this.assetName = "",
@@ -31,6 +32,7 @@ class BalanceCard extends StatelessWidget {
   final double borderRadius;
   final Gradient? gradient;
   final Money? accountBalance;
+  final String? accountFiatBalance;
   final bool excludeAccountName;
   final String accountName;
   final String balance;
@@ -53,7 +55,10 @@ class BalanceCard extends StatelessWidget {
     final name = fiatFirst ? fiatCurrencyTitle : assetName;
     final resolvedAssetName = capitalizeAssetName ? name.toUpperCase() : name.toLowerCase();
 
-    final leadText = fiatFirst ? S.of(context).wallet_balance : accountName;
+    final leadText = switch (accountName) {
+      final name when name.isNotEmpty => name,
+      _ => fiatFirst ? S.of(context).wallet_balance : accountName,
+    };
 
     final bool showText = accountBalance != null ||
         leadText.isNotEmpty ||
@@ -115,7 +120,9 @@ class BalanceCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.max,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Flexible(
+                              child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               spacing: 4,
                               children: [
                                 if (accountIndex != null)
@@ -129,15 +136,25 @@ class BalanceCard extends StatelessWidget {
                                       child: ExcludeSemantics(excluding: excludeAccountName && leadText == accountName, child: Text("$accountIndex.")),
                                     ),
                                   ),
-                                AnimatedDefaultTextStyle(
-                                  duration: designSwitchDuration,
-                                  style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                                      fontWeight: FontWeight.w500,
-                                      color: design.colors.textColor
-                                          .withAlpha(leadText == accountName ? 255 : 128)),
-                                  child: ExcludeSemantics(excluding: excludeAccountName && leadText == accountName, child: Text(leadText)),
+                                Flexible(
+                                  child: AnimatedDefaultTextStyle(
+                                    duration: designSwitchDuration,
+                                    style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                        color: design.colors.textColor
+                                            .withAlpha(leadText == accountName ? 255 : 128)),
+                                    child: ExcludeSemantics(
+                                      excluding: excludeAccountName && leadText == accountName,
+                                      child: Text(
+                                        leadText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ],
+                              ),
                             ),
                             AnimatedOpacity(
                               opacity: selected ? 0 : 1,
@@ -146,12 +163,18 @@ class BalanceCard extends StatelessWidget {
                               // readers, so drop it while it is invisible.
                               child: ExcludeSemantics(
                                 excluding: selected,
-                                child: MoneyText.optional(
-                                  accountBalance,
-                                  fractionalDigits: accountBalance?.decimals ?? 8,
-                                  showSymbol: false,
-                                  style: TextStyle(color: design.colors.textColor, fontSize: 14),
-                                ),
+                                child: switch (accountFiatBalance) {
+                                  final fiat? => Text(
+                                      fiat,
+                                      style: TextStyle(color: design.colors.textColor, fontSize: 14),
+                                    ),
+                                  null => MoneyText.optional(
+                                      accountBalance,
+                                      fractionalDigits: accountBalance?.decimals ?? 8,
+                                      showSymbol: false,
+                                      style: TextStyle(color: design.colors.textColor, fontSize: 14),
+                                    ),
+                                },
                               ),
                             ),
                           ],

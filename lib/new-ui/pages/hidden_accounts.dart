@@ -100,6 +100,7 @@ class _HiddenAccountsPageState extends State<HiddenAccountsPage> {
               AccountFundsSummary(
                 account: account,
                 fiatBalance: widget.dashboardViewModel.balanceViewModel.accountFiatBalance(account),
+                fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
                 borderColor: Theme.of(dialogContext).colorScheme.primary,
               ),
             ],
@@ -421,29 +422,41 @@ class _AccountBalanceTrailing extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 142),
             child: Observer(
               builder: (_) {
-                final fiatBalance = dashboardViewModel.balanceViewModel.accountFiatBalance(account);
+                final balanceViewModel = dashboardViewModel.balanceViewModel;
+                final fiatBalance = balanceViewModel.accountFiatBalance(account);
+                final fiatFirst = balanceViewModel.showCombinedBalance;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    MoneyText(
-                      account.balance,
-                      fractionalDigits: account.balance.decimals,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    if (fiatBalance != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        fiatBalance,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                  children: switch (fiatBalance) {
+                    final fiat? when fiatFirst => [
+                        Text(
+                          fiat,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
                         ),
-                      ),
-                    ],
-                  ],
+                      ],
+                    _ => [
+                        MoneyText(
+                          account.balance,
+                          fractionalDigits: account.balance.decimals,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        if (fiatBalance case final fiat?) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            fiat,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                  },
                 );
               },
             ),

@@ -10,11 +10,13 @@ class ArchiveConfirmationContent extends StatelessWidget {
     required this.account,
     required this.fiatBalance,
     required this.isFunded,
+    this.fiatFirst = false,
   });
 
   final AccountListItem account;
   final String? fiatBalance;
   final bool isFunded;
+  final bool fiatFirst;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -33,6 +35,7 @@ class ArchiveConfirmationContent extends StatelessWidget {
               account: account,
               fiatBalance: fiatBalance,
               borderColor: context.customColors.warningOutlineColor,
+              fiatFirst: fiatFirst,
             ),
             const SizedBox(height: 24),
             Text(
@@ -123,11 +126,13 @@ class AccountFundsSummary extends StatelessWidget {
     required this.account,
     required this.fiatBalance,
     required this.borderColor,
+    this.fiatFirst = false,
   });
 
   final AccountListItem account;
   final String? fiatBalance;
   final Color borderColor;
+  final bool fiatFirst;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -150,22 +155,27 @@ class AccountFundsSummary extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  MoneyText(
-                    account.balance,
-                    fractionalDigits: account.balance.decimals,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  if (fiatBalance != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      fiatBalance!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ],
+                children: switch (fiatBalance) {
+                  final fiat? when fiatFirst => [
+                      Text(fiat, style: Theme.of(context).textTheme.bodyMedium),
+                    ],
+                  _ => [
+                      MoneyText(
+                        account.balance,
+                        fractionalDigits: account.balance.decimals,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (fiatBalance case final fiat?) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          fiat,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ],
+                },
               ),
             ),
           ],

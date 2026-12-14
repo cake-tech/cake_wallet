@@ -26,6 +26,7 @@ class CardCustomizer extends StatefulWidget {
     required this.cryptoName,
     this.account,
     this.fiatBalance,
+    this.fiatFirst = false,
     super.key,
   });
 
@@ -33,6 +34,7 @@ class CardCustomizer extends StatefulWidget {
   final String cryptoName;
   final AccountListItem? account;
   final String? fiatBalance;
+  final bool fiatFirst;
 
   static Future<bool> show({
     required BuildContext context,
@@ -66,6 +68,9 @@ class CardCustomizer extends StatefulWidget {
           cryptoName: dashboardViewModel.wallet.currency.name,
           account: account,
           fiatBalance: account == null ? null : balanceViewModel.accountFiatBalance(account),
+          fiatFirst: account != null &&
+              balanceViewModel.showCombinedBalance &&
+              !balanceViewModel.isFiatDisabled,
         ),
       ),
     );
@@ -134,6 +139,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
       id: widget.account!.id,
       label: bloc.state.accountName,
       balance: widget.account!.balance,
+      balances: widget.account!.balances,
     );
     final isFunded = account.isFunded;
     final confirmed = await showPopUp<bool>(
@@ -148,6 +154,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
           account: account,
           fiatBalance: widget.fiatBalance,
           isFunded: isFunded,
+          fiatFirst: widget.fiatFirst,
         ),
         leftButtonText: S.of(dialogContext).cancel,
         rightButtonText: S.of(dialogContext).continue_text,
@@ -212,7 +219,12 @@ class _CardCustomizerState extends State<CardCustomizer> {
                         accountBalance: widget.account?.balance,
                         balance: _isAccount ? "" : "0.00",
                         fiatBalance: widget.fiatBalance ?? "",
-                        assetName: state.displaySats ? "sats" : widget.cryptoName,
+                        fiatFirst: widget.fiatFirst,
+                        assetName: widget.fiatFirst
+                            ? ""
+                            : state.displaySats
+                                ? "sats"
+                                : widget.cryptoName,
                         capitalizeAssetName: !state.displaySats,
                         design: state.selectedDesign,
                       ),
