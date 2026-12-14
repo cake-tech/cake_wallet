@@ -6,10 +6,10 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/modal_navigator.dart';
 import 'package:cake_wallet/new-ui/pages/send_page.dart';
 import 'package:cake_wallet/new-ui/pages/swap_page.dart';
+import "package:cake_wallet/new-ui/widgets/action_button.dart";
 import 'package:cake_wallet/reactions/wallet_connect.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
-import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/payment_request.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
@@ -21,10 +21,10 @@ import 'package:cw_core/node.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
+import "package:flutter/services.dart";
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 
 import '../../../pages/receive_page.dart';
-import 'coin_action_button.dart';
 
 class CoinActionRow extends StatelessWidget {
   const CoinActionRow(
@@ -43,17 +43,12 @@ class CoinActionRow extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: MediaQuery.sizeOf(context).width * 0.05,
         children: [
-            CoinActionButton(
+            ActionButton(
               key: ValueKey("home_page_send_button_key"),
-              icon: CakeImageWidget(
-                imageUrl: "assets/new-ui/send.svg",
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).colorScheme.primary,
-                  BlendMode.srcIn,
-                ),
-              ),
+              svgPath: "assets/new-ui/send.svg",
               label: S.of(context).send,
-              action: () {
+              onPressed: () {
+                  HapticFeedback.mediumImpact();
                   final sendPage = getIt.get<NewSendPage>(
                     param1: SendPageParams(
                       unspentCoinType:
@@ -76,17 +71,12 @@ class CoinActionRow extends StatelessWidget {
                   );
               },
             ),
-            CoinActionButton(
+            ActionButton(
               key: ValueKey("home_page_receive_button_key"),
-              icon: CakeImageWidget(
-                imageUrl: "assets/new-ui/receive.svg",
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).colorScheme.primary,
-                  BlendMode.srcIn,
-                ),
-              ),
+              svgPath: "assets/new-ui/receive.svg",
               label: S.of(context).receive,
-              action: () async {
+              onPressed: () {
+                  HapticFeedback.mediumImpact();
                   final page = getIt.get<NewReceivePage>(param1: lightningMode);
                   CupertinoScaffold.showCupertinoModalBottomSheet(
                     context: context,
@@ -98,17 +88,12 @@ class CoinActionRow extends StatelessWidget {
               },
             ),
           if (showSwap)
-              CoinActionButton(
+              ActionButton(
                 key: ValueKey("home_page_swap_button_key"),
-                icon: CakeImageWidget(
-                  imageUrl: "assets/new-ui/exchange.svg",
-                  colorFilter: ColorFilter.mode(
-                    Theme.of(context).colorScheme.primary,
-                    BlendMode.srcIn,
-                  ),
-                ),
+                svgPath: "assets/new-ui/exchange.svg",
                 label: S.of(context).swap,
-                action: () {
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
                   final page =
                       getIt.get<NewSwapPage>(param2: lightningMode ? CryptoCurrency.btcln : null);
                     CupertinoScaffold.showCupertinoModalBottomSheet(
@@ -122,17 +107,14 @@ class CoinActionRow extends StatelessWidget {
                     );
                 },
               ),
-            CoinActionButton(
+            ActionButton(
               key: ValueKey("home_page_scan_button_key"),
-              icon: CakeImageWidget(
-                imageUrl: "assets/new-ui/scan.svg",
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).colorScheme.primary,
-                  BlendMode.srcIn,
-                ),
-              ),
+              svgPath: "assets/new-ui/scan.svg",
               label: S.of(context).scan,
-              action: () => _onPressedScan(context),
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                _onPressedScan(context);
+              },
             ),
         ],
       ),

@@ -1,24 +1,28 @@
 import "dart:math";
 
-import "package:cake_wallet/themes/core/theme_extension.dart";
+import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:flutter/material.dart";
-import "package:flutter/services.dart";
 
-class CoinActionButton extends StatelessWidget {
-  const CoinActionButton({
-    required this.icon,
+class ActionButton extends StatelessWidget {
+  const ActionButton({
+    required this.svgPath,
     required this.label,
-    required this.action,
+    required this.onPressed,
     super.key,
-    this.gradientColors,
+    this.iconColor,
+    this.backgroundColor,
+    this.backgroundGradient,
     this.testId,
   });
 
-  final Widget icon;
+  final String svgPath;
   final String label;
-  final VoidCallback action;
-  final List<Color>? gradientColors;
+  final VoidCallback onPressed;
+  final Color? iconColor;
+  final Color? backgroundColor;
+  final Gradient? backgroundGradient;
   final String? testId;
 
   static const sizeFactor = 0.16;
@@ -26,7 +30,16 @@ class CoinActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context).width * sizeFactor;
-    final double effectiveSize = min(size, 80);
+    final double effectiveSize = min(size, 60);
+    final icon = CakeImageWidget(
+      imageUrl: svgPath,
+      width: 32,
+      height: 32,
+      colorFilter: ColorFilter.mode(
+        iconColor ?? Theme.of(context).colorScheme.primary,
+        BlendMode.srcIn,
+      ),
+    );
 
     // The caption below the circle is the accessible name, so it is excluded
     // from the semantics tree to keep this a single button node.
@@ -42,28 +55,22 @@ class CoinActionButton extends StatelessWidget {
               height: effectiveSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: gradientColors ??
-                      [
-                        context.customColors.cardGradientColorPrimary,
-                        context.customColors.cardGradientColorSecondary,
-                      ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  width: 1,
-                ),
+                color: backgroundColor ?? Theme.of(context).colorScheme.surfaceContainer,
+                gradient: backgroundGradient,
+                border: backgroundColor == null && backgroundGradient == null
+                    ? Border.all(
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        width: 0.5,
+                      )
+                    : null,
               ),
               child: IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
-                onPressed: () {
-                  HapticFeedback.mediumImpact();
-                  action();
-                },
-                icon: ExcludeSemantics(child: icon),
+                onPressed: onPressed,
+                icon: ExcludeSemantics(
+                  child: iconColor == null ? IconGradient(child: icon) : icon,
+                ),
                 color: Theme.of(context).colorScheme.primary,
               ),
             ),
