@@ -4342,6 +4342,8 @@ abstract class ElectrumWalletBase
       return;
     }
 
+    receive.additionalInfo["fromPegOut"] = true;
+
     if (receive.height case final height? when height > 0) {
       pegOut.height = height;
     }
