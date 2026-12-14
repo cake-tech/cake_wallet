@@ -294,8 +294,8 @@ abstract class OutputBase with Store {
 
     if (cryptoAmount != newAmount) {
       cryptoAmount = newAmount;
-      _updateFiatAmount();
     }
+    _updateFiatAmount();
   }
 
   /// Sets [cryptoAmount] from a user-entered string,
@@ -313,8 +313,8 @@ abstract class OutputBase with Store {
 
     if (cryptoAmount != newAmount) {
       cryptoAmount = newAmount;
-      _updateFiatAmount();
     }
+    _updateFiatAmount();
   }
 
   @action
