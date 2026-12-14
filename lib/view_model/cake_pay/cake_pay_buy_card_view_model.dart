@@ -180,6 +180,15 @@ abstract class CakePayBuyCardViewModelBase with Store {
   }
 
   @action
+  bool tryStartPurchase({required bool simulate}) {
+    if (isPurchasing) return false;
+
+    isPurchasing = true;
+    isSimulatingFlow = simulate;
+    return true;
+  }
+
+  @action
   Future<List<CakePayPaymentMethod>> prepareStablecoinOrder() async {
     try {
       disposeExpirationTimer();
