@@ -644,7 +644,6 @@
   "lightning_address_desc": "Незабавни плащания с ниски такси",
   "lightning_deposit_desc": "Когато депозирате в Lightning, вие разменяте вашия ончейн биткойн от този портфейл към вашия Lightning акаунт.",
   "lightning_deposit_disclaimer": "Новият Lightning баланс няма да бъде наличен, докато биткойн транзакцията не бъде напълно потвърдена.",
-  "lightning_external_disclaimer": "Не затваряйте тази страница, докато не изпратите средствата, иначе внасянето няма да продължи.",
   "lightning_memo_not_accepted": "Получателят не приема мемо",
   "lightning_memo_too_long": "Получателят приема мемо до ${limit} знака",
   "lightning_mode": "Светкавичен режим",

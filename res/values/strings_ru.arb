@@ -644,7 +644,6 @@
   "lightning_address_desc": "Мгновенные платежи с низкой комиссией",
   "lightning_deposit_desc": "Когда вы вносите депозит в Lightning, вы обмениваете свои ончейн-биткойны из этого кошелька на свой Lightning-аккаунт.",
   "lightning_deposit_disclaimer": "Новый баланс Lightning будет недоступен до тех пор, пока транзакция Bitcoin не будет полностью подтверждена.",
-  "lightning_external_disclaimer": "Не закрывайте эту страницу, пока не отправите средства, иначе пополнение не будет выполнено.",
   "lightning_memo_not_accepted": "Получатель не принимает мемо",
   "lightning_memo_too_long": "Получатель принимает мемо длиной до ${limit} символов",
   "lightning_mode": "Режим молнии",

@@ -92,12 +92,14 @@ class _PowNodeCreateOrEditPageState extends State<PowNodeCreateOrEditPage> {
               child: Container(
                   padding: EdgeInsets.only(left: 24, right: 24),
                   child: ScrollableWithBottomSection(
-                    contentPadding: EdgeInsets.only(bottom: 24.0, top: 8),
+                    contentPadding: EdgeInsets.only(bottom: 24.0, top: 8) +
+                        MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                     content: NodeForm(
                       key: _formKey,
                       nodeViewModel: widget.nodeCreateOrEditViewModel,
                     ),
-                    bottomSectionPadding: EdgeInsets.only(bottom: 24),
+                    bottomSectionPadding: EdgeInsets.only(bottom: 24) +
+                        MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                     bottomSection: Observer(
                         builder: (_) => Row(
                               mainAxisAlignment: MainAxisAlignment.center,
