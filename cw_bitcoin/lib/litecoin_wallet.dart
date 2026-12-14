@@ -906,6 +906,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       final isCandidate = candidate.direction == TransactionDirection.incoming &&
           (candidate.additionalInfo["fromPegOut"] == true || isLitecoinHogEx(candidate)) &&
           candidate.amount == pegOut.amount &&
+          isLitecoinPegOutDestination(pegOut, candidate) &&
           !alreadyLinkedIds.contains(candidate.id) &&
           !candidate.date.isBefore(earliestDate);
 
@@ -1103,9 +1104,19 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     try {
       final cutoff = DateTime.now().subtract(const Duration(hours: 24));
       final currentUnspentAddresses = {for (final coin in unspentCoins) coin.address};
+      final history = transactionHistory.transactions.values.toList();
+
+      bool hasReturnedChange(ElectrumTransactionInfo mask, String address) {
+        final earliestDate = mask.date.subtract(const Duration(hours: 2));
+        return history.any((candidate) =>
+            (candidate.direction == TransactionDirection.incoming ||
+                isLitecoinHogEx(candidate)) &&
+            (candidate.outputAddresses?.contains(address) ?? false) &&
+            !candidate.date.isBefore(earliestDate));
+      }
 
       var total = 0;
-      for (final tx in transactionHistory.transactions.values) {
+      for (final tx in history) {
         if (tx.additionalInfo
             case {
               "isPegIn": true,
@@ -1116,6 +1127,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
             when inputs.isNotEmpty &&
                 inputs.every((input) => input is String && !unspentOutpointsBefore.contains(input)) &&
                 !currentUnspentAddresses.contains(address) &&
+                !hasReturnedChange(tx, address) &&
                 tx.additionalInfo["maskChangeTxId"] == null &&
                 tx.confirmations < 6 &&
                 tx.date.isAfter(cutoff)) {
@@ -1421,6 +1433,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
       final maskChange = isPegIn ? _readMaskChange(tx) : null;
       final maskInputs = isPegIn ? _readMaskInputs(tx) : null;
+      final pegOutAddresses = isPegOut ? _readPegOutAddresses(tx) : null;
 
       final resp = await CwMweb.create(CreateRequest(
         rawTx: hex.decode(tx.hex),
@@ -1457,6 +1470,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
         maskChangeAddress: maskChange?.address,
         maskChangeAmount: maskChange?.amount,
         maskInputs: maskInputs,
+        pegOutAddresses: pegOutAddresses,
       );
       return tx;
     } catch (e, s) {
@@ -1499,6 +1513,29 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     }
   }
 
+  List<String>? _readPegOutAddresses(PendingBitcoinTransaction tx) {
+    try {
+      final addresses = <String>[];
+      for (final output in tx.outputs) {
+        if (output.isChange) continue;
+
+        final String address;
+        try {
+          address = output.scriptPubKey.toAddress(network: network);
+        } catch (_) {
+          continue;
+        }
+
+        if (address.isEmpty || address.toLowerCase().contains("mweb")) continue;
+        addresses.add(address);
+      }
+      return addresses.isEmpty ? null : addresses;
+    } catch (e) {
+      printV("Failed to read Unmask destination addresses: $e");
+      return null;
+    }
+  }
+
   void addTransactionListener(
     PendingBitcoinTransaction tx,
     List<String> inputAddresses,
@@ -1507,6 +1544,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     String? maskChangeAddress,
     int? maskChangeAmount,
     List<String>? maskInputs,
+    List<String>? pegOutAddresses,
   }) {
     tx.addListener((transaction) async {
       final addresses = <String>{};
@@ -1535,6 +1573,9 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       }
       if (maskInputs case final inputs? when inputs.isNotEmpty) {
         transaction.additionalInfo["maskInputs"] = inputs;
+      }
+      if (pegOutAddresses case final addresses? when addresses.isNotEmpty) {
+        transaction.additionalInfo["pegOutAddresses"] = addresses;
       }
       transactionHistory.addOne(transaction);
       await updateUnspent();

@@ -33,6 +33,7 @@ abstract class ElectrumTransactionHistoryBase
     "maskChangeAmount",
     "maskChangeTxId",
     "maskInputs",
+    "pegOutAddresses",
   ];
 
   final WalletInfo walletInfo;
