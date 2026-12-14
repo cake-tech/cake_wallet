@@ -1,6 +1,9 @@
 import "package:cake_wallet/cake_pay/src/models/cake_pay_payment_method.dart";
 import "package:collection/collection.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:json_annotation/json_annotation.dart";
+
+part "cake_pay_stablecoin.g.dart";
 
 class StablecoinPaymentOption {
   const StablecoinPaymentOption({required this.method, required this.networks});
@@ -49,6 +52,7 @@ class StablecoinNetwork {
   CryptoCurrency? get nativeCurrency => _nativeCurrencies[id];
 }
 
+@JsonSerializable(createToJson: false)
 class CakePayStablecoinQuote {
   const CakePayStablecoinQuote({
     required this.address,
@@ -57,19 +61,18 @@ class CakePayStablecoinQuote {
     this.offeredUntil,
   });
 
-  factory CakePayStablecoinQuote.fromMap(Map<String, dynamic> map) {
-    final offeredUntil = map["offered_until"] as int;
-
-    return CakePayStablecoinQuote(
-      address: map["address"] as String,
-      amount: map["amount"] as String,
-      contract: map["contract"] as String?,
-      offeredUntil: offeredUntil > 0 ? DateTime.fromMillisecondsSinceEpoch(offeredUntil) : null,
-    );
-  }
+  factory CakePayStablecoinQuote.fromJson(Map<String, dynamic> json) =>
+      _$CakePayStablecoinQuoteFromJson(json);
 
   final String address;
   final String amount;
   final String? contract;
+
+  @JsonKey(name: "offered_until", fromJson: _parseOfferedUntil)
   final DateTime? offeredUntil;
+
+  static DateTime? _parseOfferedUntil(Object value) {
+    final milliseconds = value as int;
+    return milliseconds > 0 ? DateTime.fromMillisecondsSinceEpoch(milliseconds) : null;
+  }
 }

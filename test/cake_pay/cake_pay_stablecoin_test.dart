@@ -105,7 +105,7 @@ void main() {
 
   group("CakePayStablecoinQuote", () {
     test("parses the quote response", () {
-      final quote = CakePayStablecoinQuote.fromMap({
+      final quote = CakePayStablecoinQuote.fromJson({
         "address": "0x6490e244136af11ca7c7ff8997916e01e4a39b1c",
         "amount": "25.061219",
         "contract": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
@@ -119,7 +119,7 @@ void main() {
     });
 
     test("has no expiry when offered_until is 0 and no contract when it is null", () {
-      final quote = CakePayStablecoinQuote.fromMap({
+      final quote = CakePayStablecoinQuote.fromJson({
         "address": "TXyzDepositAddress",
         "amount": "28.23",
         "contract": null,

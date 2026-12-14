@@ -217,7 +217,7 @@ class CakePayApi {
 
     if (response.statusCode == 200) {
       final bodyJson = json.decode(response.body) as Map<String, dynamic>;
-      return CakePayStablecoinQuote.fromMap(bodyJson["quote"] as Map<String, dynamic>);
+      return CakePayStablecoinQuote.fromJson(bodyJson["quote"] as Map<String, dynamic>);
     }
 
     try {
