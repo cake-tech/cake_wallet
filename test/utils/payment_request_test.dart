@@ -64,6 +64,77 @@ void main() {
       });
     });
 
+    group("wallet-suffixed schemes", () {
+      const recipient = "0xCfc1650da7C961FD82998e7e30ca5f699D0aBf41";
+      const otherAddress = "0x1234567890abcdef1234567890abcdef12345678";
+      const usdtContract = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+      const tronAddress = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
+      const tronToken = "TTokenContract111111111111111111";
+      const solanaAddress = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+      const solanaMint = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+
+      PaymentRequest parseLikeBareScheme(String scheme, String rest) {
+        final bare = PaymentRequest.fromUri(Uri.parse("$scheme:$rest"));
+        final suffixed = PaymentRequest.fromUri(Uri.parse("$scheme-wallet:$rest"));
+
+        expect(suffixed.scheme, scheme);
+        expect(suffixed.address, bare.address);
+        expect(suffixed.amount, bare.amount);
+        expect(suffixed.contractAddress, bare.contractAddress);
+        expect(suffixed.chainId, bare.chainId);
+        expect(suffixed.rawTokenAmount, bare.rawTokenAmount);
+        return suffixed;
+      }
+
+      test("ethereum-wallet takes the recipient and amount from the EIP681 target", () {
+        final request = parseLikeBareScheme(
+          "ethereum",
+          "$recipient?amount=0.5&tx_amount=2&address=$otherAddress",
+        );
+
+        expect(request.address, recipient);
+        expect(request.amount, "0.5");
+      });
+
+      test("ethereum-wallet keeps the chain id", () {
+        final request = parseLikeBareScheme("ethereum", "$recipient@137?amount=0.5");
+
+        expect(request.chainId, 137);
+      });
+
+      test("ethereum-wallet keeps the token of a transfer", () {
+        final request = parseLikeBareScheme(
+          "ethereum",
+          "$usdtContract/transfer?address=$recipient&uint256=1000000&tx_amount=0.05",
+        );
+
+        expect(request.contractAddress, usdtContract);
+        expect(request.address, recipient);
+        expect(request.amount, "");
+        expect(request.rawTokenAmount, "1000000");
+      });
+
+      test("tron-wallet keeps the token", () {
+        final request = parseLikeBareScheme("tron", "$tronAddress?token=$tronToken&amount=1");
+
+        expect(request.contractAddress, tronToken);
+      });
+
+      test("solana-wallet keeps the token", () {
+        final request = parseLikeBareScheme(
+          "solana",
+          "$solanaAddress?spl-token=$solanaMint&amount=1",
+        );
+
+        expect(request.contractAddress, solanaMint);
+      });
+
+      test("other wallet-suffixed schemes resolve to their bare scheme", () {
+        parseLikeBareScheme("polygon", "$recipient?amount=1");
+        parseLikeBareScheme("bitcoin", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq?amount=1");
+      });
+    });
+
     group("resolveTokenAmount", () {
       final usdt = Erc20Token(
         name: "Tether",

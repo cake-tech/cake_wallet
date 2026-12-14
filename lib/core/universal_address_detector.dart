@@ -73,14 +73,15 @@ class UniversalAddressDetector {
 
       final paymentRequest = PaymentRequest.fromUri(uri);
 
+      final scheme = PaymentRequest.canonicalScheme(uri.scheme.toLowerCase());
       CryptoCurrency currency;
       int? chainId;
-      if (uri.scheme.toLowerCase() == 'ethereum') {
+      if (scheme == "ethereum") {
         final erc681 = ERC681URI.fromUri(uri);
         chainId = erc681.chainId;
         currency = getCryptoCurrencyByChainId(chainId);
       } else {
-        currency = CryptoCurrency.fromString(uri.scheme.toLowerCase());
+        currency = CryptoCurrency.fromString(scheme);
         chainId = getChainIdByCryptoCurrency(currency);
       }
 

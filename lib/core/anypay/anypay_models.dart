@@ -45,6 +45,10 @@ class AnyPayRequest {
   bool get hasContract => contractAddress != null && contractAddress!.isNotEmpty;
 
   bool get isLightning => detection.detectedCurrency == CryptoCurrency.btcln;
+
+  bool get isHandle =>
+      !rawInput.toLowerCase().startsWith("ethereum:") &&
+      (rawInput.contains("@") || address.contains("@"));
 }
 
 class WalletSnapshot {

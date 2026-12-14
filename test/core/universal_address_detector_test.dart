@@ -124,6 +124,18 @@ void main() {
         expect(result.address, '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6');
         expect(result.amount, '1');
       });
+
+      test("detects a wallet-suffixed Ethereum URI like the bare scheme", () {
+        const uri = "ethereum-wallet:0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6@137?value=1e18";
+        final result = UniversalAddressDetector.detectAddress(uri);
+
+        expect(result.isValid, true);
+        expect(result.chainId, 137);
+        expect(result.detectedWalletType, WalletType.polygon);
+        expect(result.address, "0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6");
+        expect(result.amount, "1");
+        expect(result.scheme, "ethereum");
+      });
     });
 
     group('Litecoin Address Detection', () {
