@@ -389,7 +389,7 @@ jobs:
           GREP: ${{ inputs.grep }}
         run: |
           set -euo pipefail
-          nohup node tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          nohup node tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
           sleep 2
           UDIDS=()
           while IFS= read -r u; do [ -n "$u" ] && UDIDS+=("$u"); done < "$RUNNER_TEMP/sim-udids.txt"
