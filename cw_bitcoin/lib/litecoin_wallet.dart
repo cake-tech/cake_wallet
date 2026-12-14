@@ -935,10 +935,13 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     return linkedAny;
   }
 
+  bool _unspentsFetchedThisSession = false;
+
   Future<void> updateUnspent() async {
     printV("updateUnspent() called!");
     await checkMwebUtxosSpent();
     await updateAllUnspents();
+    _unspentsFetchedThisSession = true;
   }
 
   @override
@@ -996,6 +999,11 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
   @override
   Future<ElectrumBalance> fetchBalances() async {
+    final unspentsFetchedBefore = _unspentsFetchedThisSession;
+    final unspentOutpointsBefore = {
+      for (final coin in unspentCoins) "${coin.hash}:${coin.vout}",
+    };
+
     final balance = await super.fetchBalances();
     if (!mwebEnabled) {
       return balance;
@@ -1003,20 +1011,13 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
     await _linkMaskChanges();
 
-    var pendingMaskChange = 0;
-    final maskChangeCutoff = DateTime.now().subtract(const Duration(hours: 24));
-    for (final tx in transactionHistory.transactions.values) {
-      if (tx.additionalInfo
-          case {"isPegIn": true, "maskChangeAmount": final int amount}
-          when tx.additionalInfo["maskChangeTxId"] == null &&
-              tx.confirmations < 6 &&
-              tx.date.isAfter(maskChangeCutoff)) {
-        pendingMaskChange += amount;
-      }
-    }
-
     // update unspent balances:
     await updateUnspent();
+
+    final pendingMaskChange = _pendingMaskChange(
+      unspentsFetchedBefore: unspentsFetchedBefore,
+      unspentOutpointsBefore: unspentOutpointsBefore,
+    );
 
     var confirmedMweb = 0;
     var unconfirmedMweb = 0;
@@ -1091,6 +1092,41 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       secondConfirmed: Money.fromInt(confirmedMweb, currency),
       secondUnconfirmed: Money.fromInt(unconfirmedMweb, currency),
     );
+  }
+
+  int _pendingMaskChange({
+    required bool unspentsFetchedBefore,
+    required Set<String> unspentOutpointsBefore,
+  }) {
+    if (!unspentsFetchedBefore) return 0;
+
+    try {
+      final cutoff = DateTime.now().subtract(const Duration(hours: 24));
+      final currentUnspentAddresses = {for (final coin in unspentCoins) coin.address};
+
+      var total = 0;
+      for (final tx in transactionHistory.transactions.values) {
+        if (tx.additionalInfo
+            case {
+              "isPegIn": true,
+              "maskChangeAddress": final String address,
+              "maskChangeAmount": final int amount,
+              "maskInputs": final List<dynamic> inputs,
+            }
+            when inputs.isNotEmpty &&
+                inputs.every((input) => input is String && !unspentOutpointsBefore.contains(input)) &&
+                !currentUnspentAddresses.contains(address) &&
+                tx.additionalInfo["maskChangeTxId"] == null &&
+                tx.confirmations < 6 &&
+                tx.date.isAfter(cutoff)) {
+          total += amount;
+        }
+      }
+      return total;
+    } catch (e) {
+      printV("Failed to compute pending Mask change: $e");
+      return 0;
+    }
   }
 
   Future<bool> _linkMaskChanges() async {
@@ -1384,6 +1420,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       }
 
       final maskChange = isPegIn ? _readMaskChange(tx) : null;
+      final maskInputs = isPegIn ? _readMaskInputs(tx) : null;
 
       final resp = await CwMweb.create(CreateRequest(
         rawTx: hex.decode(tx.hex),
@@ -1419,6 +1456,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
         isPegOut,
         maskChangeAddress: maskChange?.address,
         maskChangeAmount: maskChange?.amount,
+        maskInputs: maskInputs,
       );
       return tx;
     } catch (e, s) {
@@ -1447,6 +1485,20 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     }
   }
 
+  List<String>? _readMaskInputs(PendingBitcoinTransaction tx) {
+    try {
+      final inputs = [
+        for (final utxo in tx.utxos)
+          if (utxo.utxo.scriptType != SegwitAddresType.mweb)
+            "${utxo.utxo.txHash}:${utxo.utxo.vout}",
+      ];
+      return inputs.isEmpty ? null : inputs;
+    } catch (e) {
+      printV("Failed to read Mask inputs: $e");
+      return null;
+    }
+  }
+
   void addTransactionListener(
     PendingBitcoinTransaction tx,
     List<String> inputAddresses,
@@ -1454,6 +1506,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     bool isPegOut, {
     String? maskChangeAddress,
     int? maskChangeAmount,
+    List<String>? maskInputs,
   }) {
     tx.addListener((transaction) async {
       final addresses = <String>{};
@@ -1479,6 +1532,9 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       if ((maskChangeAddress, maskChangeAmount) case (final String address, final int amount)) {
         transaction.additionalInfo["maskChangeAddress"] = address;
         transaction.additionalInfo["maskChangeAmount"] = amount;
+      }
+      if (maskInputs case final inputs? when inputs.isNotEmpty) {
+        transaction.additionalInfo["maskInputs"] = inputs;
       }
       transactionHistory.addOne(transaction);
       await updateUnspent();
