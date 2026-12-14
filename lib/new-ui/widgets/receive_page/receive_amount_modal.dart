@@ -6,15 +6,19 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text_field.dart";
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
-import 'package:cake_wallet/utils/decimal_input_formatter.dart';
 import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import "package:mobx/mobx.dart";
 
 class ReceiveAmountModal extends StatefulWidget {
   const ReceiveAmountModal(
@@ -30,17 +34,31 @@ class ReceiveAmountModal extends StatefulWidget {
 class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
   static const _maxInvoiceMemoBytes = 120;
 
-  final TextEditingController _amountController = TextEditingController();
+  late MoneyEditingController _amountController;
   final TextEditingController _memoController = TextEditingController();
+  ReactionDisposer? _selectedCurrencyReactionDisposer;
 
   @override
   void initState() {
     super.initState();
+    _amountController = MoneyEditingController(
+      currency: widget.walletAddressListViewModel.selectedCurrency,
+    );
+
+    _selectedCurrencyReactionDisposer = reaction(
+      (_) => widget.walletAddressListViewModel.selectedCurrency,
+      (currency) => _amountController.currency = currency,
+    );
+
+    var amount = widget.walletAddressListViewModel.amount;
     if (widget.walletAddressListViewModel.selectedCurrency is FiatCurrency) {
-      _amountController.text = widget.walletAddressListViewModel.fiatAmount;
-    } else {
-      _amountController.text = widget.walletAddressListViewModel.displayAmount;
+      amount = widget.walletAddressListViewModel.fiatAmount;
     }
+
+    if (_amountController.currency == amount?.currency) {
+      _amountController.amount = amount;
+    }
+
     if (widget.walletAddressListViewModel.isLightning) {
       _memoController.text = widget.walletAddressListViewModel.lightningMemo;
     }
@@ -50,6 +68,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
   void dispose() {
     _amountController.dispose();
     _memoController.dispose();
+    _selectedCurrencyReactionDisposer?.call();
     super.dispose();
   }
 
@@ -172,35 +191,28 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                               child: Semantics(
                                 identifier: "receive_amount_modal_amount_textfield_key",
                                 label: S.of(context).receive_amount,
-                                child: TextField(
+                                child: MoneyTextField(
+                                  currency: widget.walletAddressListViewModel.selectedCurrency,
                                   textAlign: TextAlign.left,
                                   textAlignVertical: TextAlignVertical.center,
                                   controller: _amountController,
-                                  keyboardType: TextInputType.numberWithOptions(
-                                    signed: false,
-                                    decimal:
-                                        widget.walletAddressListViewModel.selectedCurrencyDecimals >
-                                            0,
-                                  ),
-                                  inputFormatters: [
-                                    DecimalInputFormatter(
-                                      maxDecimals:
-                                          widget.walletAddressListViewModel.selectedCurrencyDecimals,
-                                    ),
-                                  ],
                                   decoration: InputDecoration(
-                                    hint: Text(
-                                      widget.walletAddressListViewModel.useSatoshi
-                                          ? "0"
-                                          : "0.00000000",
-                                      textAlign: TextAlign.left,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurface.withValues(alpha: 0.5),
-                                      ),
-                                    ),
+                                    hint: Observer(
+                                          builder: (_) => MoneyText(
+                                            Money.zero(
+                                              widget.walletAddressListViewModel.selectedCurrency,
+                                            ),
+                                            fractionalDigits: 8,
+                                            trimZeros: false,
+                                            showSymbol: false,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface.withValues(alpha: 0.5),
+                                            ),
+                                          ),
+                                        ),
                                     border: InputBorder.none,
                                     filled: true,
                                     fillColor: Colors.transparent,
@@ -238,8 +250,8 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                                     spacing: 4.0,
                                     children: [
                                       Observer(
-                                        builder: (_) => Text(
-                                          widget.walletAddressListViewModel.selectedCurrencySymbol,
+                                        builder: (_) => CurrencySymbolText(
+                                          widget.walletAddressListViewModel.selectedCurrency,
                                           style: TextStyle(
                                             color: Theme.of(context).colorScheme.onSurface,
                                           ),
@@ -299,7 +311,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                       onPressed: () {
                         if (double.tryParse(_amountController.text) != null) {
                           widget.walletAddressListViewModel.changeAmount(
-                            _amountController.text,
+                            _amountController.amount,
                             memo: _truncateUtf8(_memoController.text, _maxInvoiceMemoBytes),
                           );
                         }

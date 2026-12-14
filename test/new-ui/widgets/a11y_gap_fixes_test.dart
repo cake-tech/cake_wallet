@@ -7,18 +7,19 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/model/charts/util/chart_range.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/range_selector.dart";
+import "package:cake_wallet/new-ui/widgets/coin_control_page/coin_control_list_item.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/cards_view.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/top_bar_widget/lightning_switcher.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_type_selector.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_amount_modal.dart";
 import "package:cake_wallet/src/screens/pin_code/pin_code_widget.dart";
-import "package:cake_wallet/src/screens/wallet_list/edit_wallet_button_widget.dart";
 import "package:cake_wallet/src/screens/settings/widgets/settings_choices_cell.dart";
 import "package:cake_wallet/src/screens/settings/widgets/settings_theme_choice.dart";
+import "package:cake_wallet/src/screens/wallet_list/edit_wallet_button_widget.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
-import "package:cake_wallet/new-ui/widgets/coin_control_page/coin_control_list_item.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_item_checkbox_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
 import "package:cake_wallet/store/app_store.dart";
@@ -42,6 +43,7 @@ import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter/semantics.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mobx/mobx.dart" show ObservableList, ObservableMap;
 import "package:mocktail/mocktail.dart";
@@ -64,6 +66,16 @@ class _MockSettingsStore extends Mock implements SettingsStore {}
 
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
+
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+    : super(
+        const MoneySettingsState(
+          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+          displayMode: BalanceDisplayMode.fullBalance,
+        ),
+      );
+}
 
 void main() {
   late bool registeredThemeStore;
@@ -96,14 +108,18 @@ void main() {
   Future<void> pumpReceiveAmountModal(WidgetTester tester) async {
     final viewModel = _MockWalletAddressListViewModel();
     when(() => viewModel.selectedCurrency).thenReturn(CryptoCurrency.btc);
-    when(() => viewModel.displayAmount).thenReturn("");
+    when(() => viewModel.amount).thenReturn(null);
     when(() => viewModel.hasTokensList).thenReturn(false);
-    when(() => viewModel.selectedCurrencyDecimals).thenReturn(8);
-    when(() => viewModel.useSatoshi).thenReturn(false);
-    when(() => viewModel.selectedCurrencySymbol).thenReturn("BTC");
     when(() => viewModel.isLightning).thenReturn(false);
+    final moneySettings = _FakeMoneySettingsCubit();
+    addTearDown(moneySettings.close);
     await tester.pumpWidget(
-      wrap(ReceiveAmountModal(walletAddressListViewModel: viewModel, onSubmitted: (_) {})),
+      wrap(
+        BlocProvider<MoneySettingsCubit>.value(
+          value: moneySettings,
+          child: ReceiveAmountModal(walletAddressListViewModel: viewModel, onSubmitted: (_) {}),
+        ),
+      ),
     );
   }
 

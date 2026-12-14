@@ -1,13 +1,14 @@
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 
 class ReceiveLargeAmountPreview extends StatelessWidget {
   const ReceiveLargeAmountPreview(
-      {super.key, required this.amount, required this.currency, required this.largeQrMode});
+      {super.key, required this.amount, required this.largeQrMode});
 
-  final String amount;
-  final String currency;
+  final Money? amount;
   final bool largeQrMode;
 
   @override
@@ -15,12 +16,12 @@ class ReceiveLargeAmountPreview extends StatelessWidget {
     return AnimatedOpacity(
       duration: Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
-      opacity: largeQrMode && amount.isNotEmpty ? 1 : 0,
+      opacity: largeQrMode && amount != null ? 1 : 0,
       child: AnimatedContainer(
           duration: Duration(milliseconds: 300),
           curve: Curves.easeOutCubic,
           transformAlignment: Alignment.bottomCenter,
-          height: largeQrMode && amount.isNotEmpty ? 52 : 0,
+          height: largeQrMode && amount != null ? 52 : 0,
           width: MediaQuery.of(context).size.width * 0.7,
           decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
@@ -29,7 +30,7 @@ class ReceiveLargeAmountPreview extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 12,
-            children: [
+            children: amount == null ? [] : [
               CakeImageWidget(
                   imageUrl: "assets/new-ui/send.svg",
                   width: 24,
@@ -39,15 +40,16 @@ class ReceiveLargeAmountPreview extends StatelessWidget {
               Row(
                 spacing: 4,
                 children: [
-                  Text(
-                    amount,
+                  MoneyText(
+                    amount!,
+                    showSymbol: false,
                     style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w500,
                         color: Theme.of(context).colorScheme.onSurface),
                   ),
-                  Text(
-                    currency,
+                  CurrencySymbolText(
+                    amount!.currency,
                     style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w500,
