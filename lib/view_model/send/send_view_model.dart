@@ -379,7 +379,12 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   }
 
   @action
-  void applyCoinSelection(CoinSelection selection) => coinSelection = selection;
+  Future<void> applyCoinSelection(CoinSelection selection) async {
+    coinSelection = selection;
+    if(outputs.first.sendAll) {
+      outputs.first.setSendAll(await sendingBalance);
+    }
+  }
 
   @observable
   Money? sendAllAmount;

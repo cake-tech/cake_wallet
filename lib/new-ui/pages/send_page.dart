@@ -668,7 +668,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                                     );
 
                                                     if (selection != null) {
-                                                      widget.sendViewModel
+                                                      await widget.sendViewModel
                                                           .applyCoinSelection(selection);
                                                     }
                                                   },
