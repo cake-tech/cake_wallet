@@ -206,6 +206,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                                             fractionalDigits: 8,
                                             trimZeros: false,
                                             showSymbol: false,
+                                            isHiddenAmount: false,
                                             style: TextStyle(
                                               fontSize: 16,
                                               color: Theme.of(
