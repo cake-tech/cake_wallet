@@ -150,6 +150,9 @@ runs:
         CW_PACKAGE=""
         BUILD_VERSION=""
         DEVICE_DESC=""
+        LAST_INFRA_REASON=""
+        ATTEMPT1_DIR="$RUNNER_TEMP/infra-retry-attempt-1"
+        rm -rf "$ATTEMPT1_DIR" cake-qa/.e2e cake-qa/artifacts/shadow
         rc=1
 
         for (( attempt = 1; attempt <= MAX_ATTEMPTS; attempt++ )); do
@@ -158,7 +161,11 @@ runs:
               adb disconnect "$SERIAL" </dev/null >/dev/null 2>&1 || true
             fi
             "${DOCKER[@]}" rm -f "redroid-qa-${BASE_PORT}" >/dev/null 2>&1 || true
-            rm -rf cake-qa/.e2e cake-qa/artifacts/shadow
+            rm -rf "$ATTEMPT1_DIR"
+            mkdir -p "$ATTEMPT1_DIR"
+            printf 'reason=%s\ntimestamp=%s\n' "${LAST_INFRA_REASON:-unknown}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$ATTEMPT1_DIR/retry-reason.txt"
+            if [ -d cake-qa/.e2e ]; then mv cake-qa/.e2e "$ATTEMPT1_DIR/e2e"; fi
+            if [ -d cake-qa/artifacts/shadow ]; then mv cake-qa/artifacts/shadow "$ATTEMPT1_DIR/shadow"; fi
           fi
 
           boot_ok=1
@@ -178,6 +185,7 @@ runs:
           if [ "$boot_ok" -ne 1 ]; then
             rc=1
             if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              LAST_INFRA_REASON="boot-or-install-failed"
               echo "::warning::Redroid boot/install failed on attempt ${attempt}/${MAX_ATTEMPTS}; tearing down container and retrying once"
               continue
             fi
@@ -199,12 +207,23 @@ runs:
 
           if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
             if infra_reason=$(is_pure_redroid_infra_death "cake-qa/.e2e/report.json"); then
+              LAST_INFRA_REASON="$infra_reason"
               echo "::warning::Pure Redroid infra failure on attempt ${attempt}/${MAX_ATTEMPTS} (${infra_reason}); rebooting fresh container and retrying shard once"
               continue
             fi
           fi
           break
         done
+
+        if [ -d "$ATTEMPT1_DIR" ]; then
+          mkdir -p cake-qa/.e2e/infra-retry
+          rm -rf cake-qa/.e2e/infra-retry/attempt-1
+          cp -a "$ATTEMPT1_DIR" cake-qa/.e2e/infra-retry/attempt-1
+          rm -rf "$ATTEMPT1_DIR"
+          if [ "$rc" -eq 0 ]; then
+            echo "::notice::Shard passed on retry attempt 2 after transient Redroid infra failure (${LAST_INFRA_REASON:-unknown}); attempt-1 artifacts archived in .e2e/infra-retry/attempt-1"
+          fi
+        fi
 
         if [ -n "$CW_PACKAGE" ]; then echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"; fi
         if [ -n "$BUILD_VERSION" ]; then echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"; fi
