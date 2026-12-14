@@ -1,4 +1,3 @@
-import "package:cake_wallet/cake_pay/src/models/cake_pay_payment_method.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
@@ -9,7 +8,7 @@ import "package:flutter/material.dart";
 class CakePayPaymentMethodSheet extends StatelessWidget {
   const CakePayPaymentMethodSheet({required this.methods, super.key});
 
-  final List<CakePayPaymentMethod> methods;
+  final List<CryptoCurrency> methods;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -36,13 +35,9 @@ class CakePayPaymentMethodSheet extends StatelessWidget {
                       "": [
                         for (final method in methods)
                           ListItemRegularRow(
-                            keyValue: method.name,
-                            label: method.label,
-                            iconPath: switch (method) {
-                              CakePayPaymentMethod.USDC => CryptoCurrency.usdc.iconPath,
-                              CakePayPaymentMethod.USDT => CryptoCurrency.usdterc20.iconPath,
-                              _ => null,
-                            },
+                            keyValue: method.title,
+                            label: method.title,
+                            iconPath: method.iconPath,
                             showArrow: false,
                             onTap: () => Navigator.of(context).pop(method),
                           ),

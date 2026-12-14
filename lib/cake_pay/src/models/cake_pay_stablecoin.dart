@@ -1,4 +1,3 @@
-import "package:cake_wallet/cake_pay/src/models/cake_pay_payment_method.dart";
 import "package:collection/collection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:json_annotation/json_annotation.dart";
@@ -6,21 +5,23 @@ import "package:json_annotation/json_annotation.dart";
 part "cake_pay_stablecoin.g.dart";
 
 class StablecoinPaymentOption {
-  const StablecoinPaymentOption({required this.method, required this.networks});
+  const StablecoinPaymentOption({required this.currency, required this.networks});
 
-  final CakePayPaymentMethod method;
+  static const _supportedCurrencies = [CryptoCurrency.usdc, CryptoCurrency.usdterc20];
+
+  final CryptoCurrency currency;
   final List<StablecoinNetwork> networks;
 
   StablecoinNetwork? findNetwork(CryptoCurrency nativeCurrency) =>
       networks.firstWhereOrNull((network) => network.nativeCurrency == nativeCurrency);
 
   static List<StablecoinPaymentOption> listFromMap(Map<String, dynamic> paymentData) => [
-        for (final method in [CakePayPaymentMethod.USDC, CakePayPaymentMethod.USDT])
-          if (paymentData[method.name]
+        for (final currency in _supportedCurrencies)
+          if (paymentData[currency.title]
               case {"requires_quote": true, "networks": final List<dynamic> networks}
               when networks.isNotEmpty)
             StablecoinPaymentOption(
-              method: method,
+              currency: currency,
               networks: networks
                   .map((network) => StablecoinNetwork.fromMap(network as Map<String, dynamic>))
                   .toList(),

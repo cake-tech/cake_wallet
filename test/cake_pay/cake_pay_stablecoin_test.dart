@@ -33,7 +33,7 @@ void main() {
 
       final networks = {
         for (final coin in paymentData.stablecoins)
-          coin.method.name: [for (final network in coin.networks) network.id],
+          coin.currency.title: [for (final network in coin.networks) network.id],
       };
       expect(networks, {
         "USDC": ["base", "avalanche"],
@@ -70,7 +70,7 @@ void main() {
       );
 
       expect(paymentData.stablecoins, isEmpty);
-      expect(paymentData.btc?.address, "bc1qexample");
+      expect(paymentData.payments[CryptoCurrency.btc]?.address, "bc1qexample");
     });
 
     test("leaves a chain the app doesn't know without a currency", () {

@@ -6,7 +6,6 @@ import 'package:cake_wallet/order/order.dart';
 import 'package:cake_wallet/order/order_source_description.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
-import "package:cake_wallet/cake_pay/src/models/cake_pay_payment_method.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_stablecoin.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_vendor.dart';
 import 'package:cake_wallet/cake_pay/src/services/cake_pay_service.dart';
@@ -19,6 +18,7 @@ import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
 import "package:collection/collection.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/spl_token.dart";
 import "package:cw_core/tron_token.dart";
@@ -49,7 +49,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
         max = vendor.card!.prepaidRange.isNotEmpty
             ? vendor.card!.prepaidRange.first.maxValue
             : _toDouble(vendor.card!.maxValue) ?? 0 {
-    selectedPaymentMethod = availableMethods.isNotEmpty ? availableMethods.first : null;
+    selectedPaymentMethod = availableMethods.firstOrNull;
   }
 
   static double? _toDouble(String? value) {
@@ -113,7 +113,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
   }
 
   @observable
-  CakePayPaymentMethod? selectedPaymentMethod;
+  CryptoCurrency? selectedPaymentMethod;
 
   @computed
   double get totalAmount => amount * quantity;
@@ -128,32 +128,21 @@ abstract class CakePayBuyCardViewModelBase with Store {
   bool get isStablecoinWallet => StablecoinNetwork.supportsNetwork(sendViewModel.wallet.currency);
 
   @computed
-  List<CakePayPaymentMethod> get availableMethods {
-    switch (walletType) {
-      case WalletType.bitcoin:
-        return [
-          CakePayPaymentMethod.BTC,
-          if (sendViewModel.wallet.isSoftwareWallet) CakePayPaymentMethod.BTC_LN
-        ];
-      case WalletType.litecoin:
-        return [
-          CakePayPaymentMethod.LTC,
-          if (sendViewModel.isMwebEnabled) CakePayPaymentMethod.LTC_MWEB
-        ];
-      case WalletType.monero:
-        return [CakePayPaymentMethod.XMR];
-      case WalletType.zcash:
-        return [CakePayPaymentMethod.ZEC];
-      default:
-        return const [];
-    }
+  List<CryptoCurrency> get availableMethods {
+    final currency = walletTypeToCryptoCurrency(walletType);
+    return [
+      if (PaymentData.supportedCurrencies.contains(currency)) currency,
+      if (currency == CryptoCurrency.btc && sendViewModel.wallet.isSoftwareWallet)
+        CryptoCurrency.btcln,
+      if (currency == CryptoCurrency.ltc && sendViewModel.isMwebEnabled) CryptoCurrency.ltcmweb,
+    ];
   }
 
   @action
-  void chooseMethod(CakePayPaymentMethod method) {
+  void chooseMethod(CryptoCurrency method) {
     selectedPaymentMethod = method;
     if (walletType == WalletType.litecoin) {
-      sendViewModel.setAllowMwebCoins(method == CakePayPaymentMethod.LTC_MWEB);
+      sendViewModel.setAllowMwebCoins(method == CryptoCurrency.ltcmweb);
     }
   }
 
@@ -189,7 +178,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
   }
 
   @action
-  Future<List<CakePayPaymentMethod>> createOrder() async {
+  Future<List<CryptoCurrency>> createOrder() async {
     try {
       disposeExpirationTimer();
       if (!isStablecoinWallet && availableMethods.isEmpty) {
@@ -202,18 +191,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
 
       await _createBackendOrder();
 
-      final methods = isStablecoinWallet
-          ? [
-              for (final option in order!.paymentData.stablecoins)
-                if (option.findNetwork(sendViewModel.wallet.currency) != null) option.method,
-            ]
-          : [selectedPaymentMethod!];
-
-      if (methods.isEmpty) {
-        throw CakePayNoDataException(S.current.cake_pay_network_unavailable);
-      }
-
-      return methods;
+      return isStablecoinWallet ? await _availableStablecoins() : [selectedPaymentMethod!];
     } on CakePayUnauthorizedException {
       rethrow;
     } catch (e) {
@@ -236,7 +214,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
 
       final paymentData = isStablecoinWallet
           ? await _prepareStablecoinPayment(method)
-          : CakePayOrder.getPaymentDataFor(method: method, order: order);
+          : order!.getPaymentDataFor(method);
       if (paymentData == null || order == null)
         throw CakePayNoDataException('Payment data or order is not available.');
 
@@ -253,7 +231,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
           id: order!.orderId,
           state: TradeState.deserialize(raw: order!.status),
           transferId: order!.externalId ?? '',
-          from: CakePayOrder.getCurrencyCodeFromPaymentMethod(selectedPaymentMethod!),
+          from: method.title,
           to: order!.fiatCurrencyCode,
           createdAt: DateTime.now(),
           amount: paymentData.amount,
@@ -301,10 +279,42 @@ abstract class CakePayBuyCardViewModelBase with Store {
     );
   }
 
-  Future<CryptoPaymentData> _prepareStablecoinPayment(CakePayPaymentMethod method) async {
-    final coin = method.name;
+  Future<List<CryptoCurrency>> _availableStablecoins() async {
+    final wallet = sendViewModel.wallet;
+    final offered = [
+      for (final option in order!.paymentData.stablecoins)
+        if (option.findNetwork(wallet.currency) != null) option.currency,
+    ];
+    if (offered.isEmpty) {
+      throw CakePayNoDataException(S.current.cake_pay_network_unavailable);
+    }
+
+    bool isAvailable(CryptoCurrency coin) =>
+        wallet.balance.keys.any((token) => token.title == coin.title);
+
+    if (!offered.every(isAvailable)) {
+      try {
+        await wallet.updateBalance();
+      } on Exception {
+        if (!offered.any(isAvailable)) {
+          rethrow;
+        }
+      }
+    }
+
+    final methods = offered.where(isAvailable).toList();
+    if (methods.isEmpty) {
+      throw CakePayNoDataException(
+        S.current.cake_pay_coin_unavailable(offered.map((coin) => coin.title).join(" / ")),
+      );
+    }
+    return methods;
+  }
+
+  Future<CryptoPaymentData> _prepareStablecoinPayment(CryptoCurrency method) async {
+    final coin = method.title;
     final network = order!.paymentData.stablecoins
-        .firstWhere((payment) => payment.method == method)
+        .firstWhere((payment) => payment.currency == method)
         .findNetwork(sendViewModel.wallet.currency)!;
 
     final quote = await _cakePayService.getStablecoinQuote(

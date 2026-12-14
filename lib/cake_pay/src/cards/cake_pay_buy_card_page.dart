@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
-import "package:cake_wallet/cake_pay/src/models/cake_pay_payment_method.dart";
 import 'package:cake_wallet/cake_pay/src/widgets/cake_pay_alert_modal.dart';
 import "package:cake_wallet/cake_pay/src/widgets/cake_pay_payment_method_sheet.dart";
 import 'package:cake_wallet/cake_pay/src/widgets/denominations_amount_widget.dart';
@@ -36,6 +35,7 @@ import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dar
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
+import "package:cw_core/crypto_currency.dart";
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
@@ -306,8 +306,9 @@ class CakePayBuyCardPage extends BasePage {
             SizedBox(height: 8),
             Observer(builder: (_) {
               Widget _buildPaymentMethodWidget(
-                  List<CakePayPaymentMethod> methods, CakePayPaymentMethod selected) {
-                return Row(
+                List<CryptoCurrency> methods,
+                CryptoCurrency selected,
+              ) => Row(
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(left: 24, right: 8),
@@ -333,14 +334,17 @@ class CakePayBuyCardPage extends BasePage {
                               .map((m) => Padding(
                                     padding:
                                         const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    child: Text(m.label),
+                                    child: Text(switch (m) {
+                                      CryptoCurrency.btcln => "Lightning",
+                                      CryptoCurrency.ltcmweb => "MWEB",
+                                      _ => m.fullName ?? m.title,
+                                    }),
                                   ))
                               .toList(),
                         ),
                       ),
                   ],
                 );
-              }
 
               final methods = cakePayBuyCardViewModel.availableMethods;
               final selected = cakePayBuyCardViewModel.selectedPaymentMethod ??
@@ -562,7 +566,7 @@ class CakePayBuyCardPage extends BasePage {
       if (cakePayBuyCardViewModel.isStablecoinWallet) {
         final method = methods.length == 1
             ? methods.single
-            : await showModalBottomSheet<CakePayPaymentMethod>(
+            : await showModalBottomSheet<CryptoCurrency>(
                 context: context,
                 useSafeArea: true,
                 isScrollControlled: true,

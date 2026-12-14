@@ -3,7 +3,6 @@ import "dart:ui" show Locale;
 import "package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_card.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_order.dart";
-import "package:cake_wallet/cake_pay/src/models/cake_pay_payment_method.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_stablecoin.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_vendor.dart";
 import "package:cake_wallet/cake_pay/src/services/cake_pay_service.dart";
@@ -56,6 +55,12 @@ void main() {
     name: "USD Coin",
     symbol: "USDC",
     contractAddress: _contract.toLowerCase(),
+    decimal: 6,
+  );
+  final usdt = Erc20Token(
+    name: "Tether USD",
+    symbol: "USDT",
+    contractAddress: "0x0000000000000000000000000000000000000002",
     decimal: 6,
   );
   final vendor = CakePayVendor(
@@ -115,9 +120,9 @@ void main() {
         orders: orders,
       )..selectedDenomination = ("25", 1);
 
-  Future<void> purchaseStablecoin([CakePayPaymentMethod method = CakePayPaymentMethod.USDC]) async {
-    await viewModel.createOrder();
-    viewModel.chooseMethod(method);
+  Future<void> purchaseStablecoin() async {
+    final methods = await viewModel.createOrder();
+    viewModel.chooseMethod(methods.single);
     await viewModel.preparePayment();
   }
 
@@ -222,13 +227,11 @@ void main() {
       );
       when(() => wallet.balance)
           .thenReturn(ObservableMap.of({otherUsdc: _Balance(otherUsdc), token: _Balance(token)}));
-      expect(
-        await viewModel.createOrder(),
-        unorderedEquals([CakePayPaymentMethod.USDC, CakePayPaymentMethod.USDT]),
-      );
+      final methods = await viewModel.createOrder();
+      expect(methods, [CryptoCurrency.usdc]);
       verifyNever(requestQuote);
       verifyNever(() => send.createTransaction());
-      viewModel.chooseMethod(CakePayPaymentMethod.USDC);
+      viewModel.chooseMethod(methods.single);
       when(() => send.createTransaction()).thenAnswer((_) async {
         expect(currency, same(token));
         verify(() => output.address = _address).called(1);
@@ -248,21 +251,15 @@ void main() {
     },
   );
 
-  test("choosing USDT requests its quote and selects its token", () async {
-    const usdtContract = "0x0000000000000000000000000000000000000002";
-    final usdt = Erc20Token(
-      name: "Tether USD",
-      symbol: "USDT",
-      contractAddress: usdtContract,
-      decimal: 6,
-    );
-    when(
-      () => wallet.balance,
-    ).thenReturn(ObservableMap.of({token: _Balance(token), usdt: _Balance(usdt)}));
-    when(
-      requestQuote,
-    ).thenAnswer((_) async => quote(contract: usdtContract));
-    await purchaseStablecoin(CakePayPaymentMethod.USDT);
+  test("offers both coins after a balance refresh and quotes the selected USDT", () async {
+    when(() => wallet.updateBalance()).thenAnswer((_) async {
+      wallet.balance[usdt] = _Balance(usdt);
+    });
+    when(requestQuote).thenAnswer((_) async => quote(contract: usdt.contractAddress));
+    final methods = await viewModel.createOrder();
+    expect(methods, [CryptoCurrency.usdc, CryptoCurrency.usdterc20]);
+    viewModel.chooseMethod(methods.last);
+    await viewModel.preparePayment();
     verify(
       () => service.getStablecoinQuote(orderId: "order-1", paymentMethod: "USDT", chain: "base"),
     ).called(1);
@@ -356,24 +353,33 @@ void main() {
     verifyNever(() => orders.add(any()));
   });
 
-  test("refreshes the balances when the quoted token hasn't loaded yet", () async {
-    final balances = ObservableMap<CryptoCurrency, Balance>();
-    when(() => wallet.balance).thenReturn(balances);
+  test("refreshes balances if the quoted token is missing after selection", () async {
+    final methods = await viewModel.createOrder();
+    viewModel.chooseMethod(methods.single);
+    wallet.balance.clear();
     when(() => wallet.updateBalance()).thenAnswer((_) async {
-      balances[token] = _Balance(token);
+      wallet.balance[token] = _Balance(token);
     });
-    await purchaseStablecoin();
+    await viewModel.preparePayment();
     expect(currency, same(token));
     verify(() => orders.add(any())).called(1);
   });
 
+  test("stops before quoting when the wallet has none of the offered coins", () async {
+    wallet.balance.clear();
+    expect(await viewModel.createOrder(), isEmpty);
+    expect(state, isA<FailureState>());
+    verifyNever(requestQuote);
+  });
+
   test("offers only the coin supported on the current network and prepares that payment", () async {
+    wallet.balance[usdt] = _Balance(usdt);
     order.paymentData.stablecoins
-        .firstWhere((coin) => coin.method == CakePayPaymentMethod.USDT)
+        .firstWhere((coin) => coin.currency == CryptoCurrency.usdterc20)
         .networks
         .removeWhere((network) => network.id == "base");
     final methods = await viewModel.createOrder();
-    expect(methods, [CakePayPaymentMethod.USDC]);
+    expect(methods, [CryptoCurrency.usdc]);
     viewModel.chooseMethod(methods.single);
     await viewModel.preparePayment();
     verify(createOrderRequest).called(1);
@@ -408,7 +414,7 @@ void main() {
     when(() => wallet.currency).thenReturn(CryptoCurrency.btc);
     when(() => wallet.isSoftwareWallet).thenReturn(false);
     viewModel = createViewModel();
-    expect(await viewModel.createOrder(), [CakePayPaymentMethod.BTC]);
+    expect(await viewModel.createOrder(), [CryptoCurrency.btc]);
     await viewModel.preparePayment();
     verify(createOrderRequest).called(1);
     verifyNever(requestQuote);
