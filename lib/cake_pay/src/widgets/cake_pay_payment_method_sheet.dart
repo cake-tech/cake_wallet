@@ -40,7 +40,7 @@ class CakePayPaymentMethodSheet extends StatelessWidget {
                             label: method.label,
                             iconPath: switch (method) {
                               CakePayPaymentMethod.USDC => CryptoCurrency.usdc.iconPath,
-                              CakePayPaymentMethod.USDT => CryptoCurrency.usdt.iconPath,
+                              CakePayPaymentMethod.USDT => CryptoCurrency.usdterc20.iconPath,
                               _ => null,
                             },
                             showArrow: false,
