@@ -213,7 +213,7 @@ class UtxoWithPrivateKey extends UtxoWithAddress {
   factory UtxoWithPrivateKey.fromUnspent(BitcoinUnspent input, BitcoinWalletBase wallet) {
     final address = RegexUtils.addressTypeFromStr(input.address, BitcoinNetwork.mainnet);
 
-    final newHd = input.bitcoinAddressRecord.isHidden ? wallet.sideHd : wallet.mainHd;
+    final newHd = wallet.hdForAddressRecord(record: input.bitcoinAddressRecord);
 
     ECPrivate privkey;
     if (input.bitcoinAddressRecord is BitcoinSilentPaymentAddressRecord) {

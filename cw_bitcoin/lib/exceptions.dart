@@ -1,5 +1,6 @@
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/exceptions.dart';
+import "package:cw_core/exceptions/cake_exception.dart";
 
 class BitcoinTransactionWrongBalanceException extends TransactionWrongBalanceException {
   BitcoinTransactionWrongBalanceException({super.amount}) : super(CryptoCurrency.btc);
@@ -48,3 +49,11 @@ class BitcoinTransactionCommitFailedBIP68Final extends TransactionCommitFailedBI
 class BitcoinTransactionCommitFailedLessThanMin extends TransactionCommitFailedLessThanMin {}
 
 class BitcoinTransactionSilentPaymentsNotSupported extends TransactionInputNotSupported {}
+
+class BitcoinTransactionInputKeyMismatchException extends TransactionGenerationException {
+  BitcoinTransactionInputKeyMismatchException(this.addresses)
+      : super("Can't sign the coins on ${addresses.join(", ")}: the wallet derives a different key "
+            "for them. Deselect them in Coin Control to send the rest, and contact support.");
+
+  final List<String> addresses;
+}

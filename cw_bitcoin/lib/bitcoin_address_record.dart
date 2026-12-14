@@ -68,6 +68,7 @@ class BitcoinAddressRecord extends BaseBitcoinAddressRecord {
     super.accountIndex = 0,
     super.isHidden = false,
     this.isHiddenChecked = false,
+    this.isDerivationChecked = false,
     super.isLegacyDerivation = false,
     super.txCount = 0,
     super.balance = 0,
@@ -112,6 +113,7 @@ class BitcoinAddressRecord extends BaseBitcoinAddressRecord {
       accountIndex: decoded['accountIndex'] as int? ?? 0,
       isHidden: decoded['isHidden'] as bool? ?? false,
       isHiddenChecked: decoded['isHiddenChecked'] as bool? ?? false,
+      isDerivationChecked: decoded['isDerivationChecked'] as bool? ?? false,
       isLegacyDerivation: parsedIsLegacy,
       isUsed: decoded['isUsed'] as bool? ?? false,
       txCount: decoded['txCount'] as int? ?? 0,
@@ -126,6 +128,10 @@ class BitcoinAddressRecord extends BaseBitcoinAddressRecord {
   /// Whether [isHidden] has been checked against the wallet's keys. Records created from the
   /// wallet's own keys are correct by construction; older ones are checked once on wallet open.
   bool isHiddenChecked;
+
+  /// Whether [isLegacyDerivation] has been checked against the wallet's keys, like
+  /// [isHiddenChecked].
+  bool isDerivationChecked;
 
   String? scriptHash;
 
@@ -186,6 +192,7 @@ class BitcoinAddressRecord extends BaseBitcoinAddressRecord {
         'accountIndex': accountIndex,
         'isHidden': isHidden,
         'isHiddenChecked': isHiddenChecked,
+        'isDerivationChecked': isDerivationChecked,
         'isLegacyDerivation': isLegacyDerivation,
         'isUsed': isUsed,
         'txCount': txCount,

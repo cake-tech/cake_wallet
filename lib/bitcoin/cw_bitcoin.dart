@@ -185,7 +185,7 @@ class CWBitcoin extends Bitcoin {
             balance: addr.balance,
             isChange: addr.isHidden,
             isLegacyDerivation: addr.isLegacyDerivation,
-            derivationPath: addr.derivationPath))
+            derivationPath: electrumWallet.derivationPathFor(addr)))
         .toList();
   }
 
@@ -759,12 +759,7 @@ class CWBitcoin extends Bitcoin {
   String? getUnusedSegwitAddress(Object wallet) {
     try {
       final electrumWallet = wallet as ElectrumWallet;
-      final walletAddresses = electrumWallet.walletAddresses;
-      final segwitAddress = walletAddresses.allAddresses.firstWhere(
-        (element) => !element.isUsed && element.type == SegwitAddresType.p2wpkh
-          && element.accountIndex == walletAddresses.currentAccountIndex,
-      );
-      return segwitAddress.address;
+      return electrumWallet.walletAddresses.unusedSegwitAddress;
     } catch (_) {
       return null;
     }
