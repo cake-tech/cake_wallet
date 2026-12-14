@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/oneinch/oneinch_exchange_provider.dart";
@@ -148,23 +150,42 @@ void main() {
       txId: "0xhash",
     );
 
-    for (final (result, state) in [
-      (true, TradeState.completed),
-      (false, TradeState.failed),
-      (null, TradeState.processing),
+    for (final (answer, state) in [
+      ('"result":{"status":"0x1"}', TradeState.completed),
+      ('"result":{"status":"0x0"}', TradeState.failed),
+      ('"result":null', TradeState.processing),
     ]) {
-      chain.transactionResult = result;
+      api.answer = answer;
 
       expect((await provider.updateTrade(sent)).state, state);
     }
 
-    expect(chain.lookedUp, List.filled(3, (8453, "0xhash")));
+    // an rpc error also comes back as http 200
+    api.answer = '"error":{"code":-32602,"message":"invalid argument 0"}';
+    await expectLater(provider.updateTrade(sent), throwsException);
+
+    expect(
+      api.requestsTo("/web3/8453").map((request) => jsonDecode(request.body!)),
+      List.filled(4, {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "eth_getTransactionReceipt",
+        "params": ["0xhash"],
+      }),
+    );
   });
 }
 
 class _OneInchApi extends MockProxyWrapper {
+  /// The result or error 1inch's node answers every receipt request with.
+  String answer = '"result":null';
+
   @override
   MockResponse? route(MockRequest request) {
+    if (request.path == "/web3/8453") {
+      return MockResponse('{"jsonrpc":"2.0","id":1,$answer}');
+    }
+
     if (request.path == "/swap/v6.1/1/quote") {
       return MockResponse('{"dstAmount":"${_dstAmount(request)}"}');
     }
@@ -189,11 +210,7 @@ class _OneInchApi extends MockProxyWrapper {
 class _FakeEvm implements EVM {
   BigInt allowance = BigInt.zero;
 
-  /// What the node says about every transaction.
-  bool? transactionResult;
-
   final List<String> log = [];
-  final List<(int, String)> lookedUp = [];
 
   @override
   int getChainIdByWalletType(WalletType walletType) => switch (walletType) {
@@ -239,12 +256,6 @@ class _FakeEvm implements EVM {
   }) async {
     log.add("sign swap to $to with $dataHex and ${valueWei.amount} wei");
     return _FakeTx("swap", log);
-  }
-
-  @override
-  Future<bool?> getTransactionResult(int chainId, String txHash) async {
-    lookedUp.add((chainId, txHash));
-    return transactionResult;
   }
 
   @override

@@ -118,3 +118,50 @@ class OneInchSwapTransaction {
   @JsonKey(name: "value")
   final BigInt value;
 }
+
+// rpc reference: https://business.1inch.com/portal/documentation/apis/web3/overview
+class OneInchTransactionReceiptRequest extends ApiRequest<OneInchTransactionReceiptResponse> {
+  const OneInchTransactionReceiptRequest({required this.chainId, required this.txHash})
+    : super.post();
+
+  final int chainId;
+  final String txHash;
+
+  @override
+  OneInchTransactionReceiptResponse decode(Object json) =>
+      OneInchTransactionReceiptResponse.fromJson(json as Map<String, dynamic>);
+
+  @override
+  String path() => "/web3/$chainId";
+
+  @override
+  Map<String, dynamic> toJson() => {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "eth_getTransactionReceipt",
+    "params": [txHash],
+  };
+}
+
+@JsonSerializable(createToJson: false)
+class OneInchTransactionReceiptResponse {
+  const OneInchTransactionReceiptResponse({required this.result});
+
+  factory OneInchTransactionReceiptResponse.fromJson(Map<String, dynamic> json) =>
+      _$OneInchTransactionReceiptResponseFromJson(json);
+
+  // null until tx is mined
+  @JsonKey(name: "result", required: true)
+  final OneInchTransactionReceipt? result;
+}
+
+@JsonSerializable(createToJson: false)
+class OneInchTransactionReceipt {
+  const OneInchTransactionReceipt({required this.status});
+
+  factory OneInchTransactionReceipt.fromJson(Map<String, dynamic> json) =>
+      _$OneInchTransactionReceiptFromJson(json);
+
+  @JsonKey(name: "status")
+  final String status;
+}

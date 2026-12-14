@@ -171,12 +171,15 @@ class OneInchExchangeProvider extends ExchangeProvider
     }
 
     final chainId = _chainId(trade.depositCurrency, trade.payoutCurrency);
+    final receipt = await _api.send(
+      OneInchTransactionReceiptRequest(chainId: chainId, txHash: txId),
+    );
 
     return trade.copyWith(
-      state: switch (await evm!.getTransactionResult(chainId, txId)) {
-        true => TradeState.completed,
-        false => TradeState.failed,
-        null => TradeState.processing,
+      state: switch (receipt.result?.status) {
+        "0x1" => TradeState.completed,
+        "0x0" => TradeState.failed,
+        _ => TradeState.processing,
       },
     );
   }
