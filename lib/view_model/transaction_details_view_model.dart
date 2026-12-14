@@ -224,7 +224,7 @@ class TxDetailRowDefinition {
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_id_key",
       title: S.current.transaction_details_transaction_id,
-      valueGetter: (vm) => vm.transactionInfo.txHash,
+      valueGetter: (vm) => vm._pegOutTxId ?? vm.transactionInfo.txHash,
     ),
   ];
 }
@@ -368,25 +368,15 @@ abstract class TransactionDetailsViewModelBase with Store {
         }
         break;
       case WalletType.litecoin:
-        final isPegIn = (transactionInfo.additionalInfo["isPegIn"] as bool?) ?? false;
-        final isPegOut = (transactionInfo.additionalInfo["isPegOut"] as bool?) ?? false;
-        final fromPegOut = (transactionInfo.additionalInfo["fromPegOut"] as bool?) ?? false;
-        String str = "";
-        if (transactionInfo.confirmations <= 0) {
-          str = S.current.pending;
-        }
-        if ((isPegOut || fromPegOut) &&
-            transactionInfo.confirmations >= 0 &&
-            transactionInfo.confirmations < 6) {
-          str = " (${transactionInfo.confirmations}/6)";
-        }
-        if (isPegIn) {
-          str += " (Peg In)";
-        }
-        if (isPegOut) {
-          str += " (Peg Out)";
-        }
-        return str;
+        final confirmations = transactionInfo.confirmations;
+        final status = switch (transactionInfo.additionalInfo) {
+          {"isPegOut": true} || {"fromPegOut": true}
+              when confirmations >= 0 && confirmations < 6 =>
+            " ($confirmations/6)",
+          _ when confirmations <= 0 => S.current.pending,
+          _ => "",
+        };
+        return "$status$_mwebSuffix";
       default:
         return "";
     }
@@ -442,6 +432,26 @@ abstract class TransactionDetailsViewModelBase with Store {
     return S.current.sent;
   }
 
+  String? get _mwebLabel {
+    if (wallet.type != .litecoin) return null;
+
+    return switch (transactionInfo.additionalInfo) {
+      {"isPegIn": true} => S.current.mask,
+      {"isPegOut": true} => S.current.unmask,
+      _ => null,
+    };
+  }
+
+  String get _mwebSuffix => switch (_mwebLabel) {
+        final label? => " ($label)",
+        null => "",
+      };
+
+  String? get _pegOutTxId => switch ((wallet.type, transactionInfo.additionalInfo["pegOutTxId"])) {
+        (.litecoin, final String id) when id.isNotEmpty => id,
+        _ => null,
+      };
+
   @observable
   bool canReplaceByFee;
 
@@ -462,9 +472,11 @@ abstract class TransactionDetailsViewModelBase with Store {
             ? "https://sparkscan.io/tx/${txId}"
             : 'https://mempool.cakewallet.com/${wallet.isTestnet ? "testnet/" : ""}tx/${txId}';
       case WalletType.litecoin:
-        return bitcoin!.txIsMweb(transactionInfo)
-            ? "https://www.mwebexplorer.com/blocks/block/${transactionInfo.height}"
-            : "https://blockchair.com/litecoin/transaction/${txId}";
+        return switch ((_pegOutTxId, bitcoin!.txIsMweb(transactionInfo))) {
+          (final pegOutTxId?, _) => "https://blockchair.com/litecoin/transaction/$pegOutTxId",
+          (null, true) => "https://www.mwebexplorer.com/blocks/block/${transactionInfo.height}",
+          (null, false) => "https://blockchair.com/litecoin/transaction/${txId}",
+        };
       case WalletType.bitcoinCash:
         return "https://blockchair.com/bitcoin-cash/transaction/${txId}";
       case WalletType.haven:
