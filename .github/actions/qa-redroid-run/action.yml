@@ -104,11 +104,6 @@ runs:
               console.log("malformed-report");
               process.exit(0);
             }
-            const failed = results.filter((r) => r.status === "failed" || r.status === "timed-out");
-            if (failed.length === 0) {
-              console.log("nonzero-exit-with-no-failed-tests");
-              process.exit(0);
-            }
             const INFRA_CODES = new Set([
               "ENGINE_FAILURE",
               "ENVIRONMENT_UNAVAILABLE",
@@ -117,27 +112,77 @@ runs:
               "ANDROID_A11Y_HELPER_UNAVAILABLE",
             ]);
             const TEXT_ELIGIBLE_CODES = new Set(["", "TEST_ERROR", "APP_UNREACHABLE"]);
-            const INFRA_MSG_RE = /Android snapshot helper failed|Android accessibility capture remained incomplete|can\x27t find service:\s*(?:package|activity|window|settings)|service\s+(?:package|activity):?\s+not found|StorageCipher\.encrypt|PlatformException[^\n]*flutter_secure_storage[^\n]*NullPointerException|adb:?\s+device\s+offline|error:\s+device\s+offline/i;
+            const INFRA_MSG_RE = /Android snapshot helper failed|Android accessibility capture remained incomplete|can\x27t find service:\s*(?:package|activity|window|settings)|service\s+(?:package|activity):?\s+not found|StorageCipher\.encrypt|PlatformException[^\n]*flutter_secure_storage[^\n]*NullPointerException|adb:?\s+device\s+offline|error:\s+device\s+offline|error:\s+device\s+\x27[^\x27]+\x27\s+not found|adb:?\s+device\s+\x27[^\x27]+\x27\s+not found/i;
             const TIER2_RE = /Tier-2 (?:iOS simulator|device) log assertion failed/i;
-            const reasons = [];
-            for (const r of failed) {
-              const attempts = Array.isArray(r.attempts) ? r.attempts : [];
-              const errs = attempts.map((a) => a && a.error).filter(Boolean);
-              if (r.error) errs.push(r.error);
-              if (errs.length === 0) process.exit(1);
-              // Every failed attempt must be pure Redroid infra — if any earlier attempt
-              // recorded a real assertion, Tier-2 log error, or app crash, do NOT retry.
-              for (const err of errs) {
-                const code = String(err.code || "").trim().toUpperCase();
-                const msg = String(err.message || "");
-                if (TIER2_RE.test(msg)) process.exit(1);
-                if (INFRA_CODES.has(code)) {
-                  reasons.push(code);
-                } else if (TEXT_ELIGIBLE_CODES.has(code) && INFRA_MSG_RE.test(msg)) {
-                  reasons.push("REDROID_INFRA_TEXT");
-                } else {
-                  process.exit(1);
+            const classifyErr = (err) => {
+              const code = String(err?.code || "").trim().toUpperCase();
+              const msg = String(err?.message || "");
+              if (TIER2_RE.test(msg)) return null;
+              if (INFRA_CODES.has(code)) return code;
+              if (TEXT_ELIGIBLE_CODES.has(code) && INFRA_MSG_RE.test(msg)) return "REDROID_INFRA_TEXT";
+              return null;
+            };
+            const pushErrors = (list, obj) => {
+              if (!obj || typeof obj !== "object") return;
+              if (obj.error) list.push(obj.error);
+              if (Array.isArray(obj.secondaryErrors)) {
+                for (const se of obj.secondaryErrors) {
+                  if (se) list.push(se);
                 }
+              }
+            };
+            const hasTier2StepError = (steps) =>
+              Array.isArray(steps) &&
+              steps.some((s) => s?.error && TIER2_RE.test(String(s.error.message || "")));
+
+            const runErrors = Array.isArray(report?.run?.errors) ? report.run.errors.filter(Boolean) : [];
+            const reasons = [];
+            for (const err of runErrors) {
+              const reason = classifyErr(err);
+              if (!reason) process.exit(1);
+              reasons.push(reason);
+            }
+
+            const failed = results.filter((r) => r.status === "failed" || r.status === "timed-out");
+            if (failed.length === 0) {
+              console.log(reasons.length > 0 ? [...new Set(reasons)].join(",") : "nonzero-exit-with-no-failed-tests");
+              process.exit(0);
+            }
+
+            const serialGroups = Array.isArray(report?.run?.serialGroups) ? report.run.serialGroups : [];
+            const serialGroupsById = new Map(
+              serialGroups.filter((g) => g && typeof g === "object" && g.id).map((g) => [g.id, g])
+            );
+
+            for (const r of failed) {
+              const errs = [];
+              if (r.serialGroupId && serialGroupsById.has(r.serialGroupId)) {
+                const group = serialGroupsById.get(r.serialGroupId);
+                for (const ga of Array.isArray(group.attempts) ? group.attempts : []) {
+                  const member = Array.isArray(ga?.members)
+                    ? ga.members.find((m) => m && m.testId === r.testId)
+                    : null;
+                  if (member) {
+                    if (hasTier2StepError(member.steps)) process.exit(1);
+                    pushErrors(errs, member);
+                  }
+                  pushErrors(errs, ga);
+                }
+              } else {
+                for (const a of Array.isArray(r.attempts) ? r.attempts : []) {
+                  if (hasTier2StepError(a?.steps)) process.exit(1);
+                  pushErrors(errs, a);
+                }
+              }
+              pushErrors(errs, r);
+              if (errs.length === 0) process.exit(1);
+              // Every primary AND secondary error across all attempts must be pure Redroid
+              // infra — if any error (including afterEach Tier-2 device log crash reports)
+              // is a real assertion, Tier-2 log error, or app crash, do NOT retry.
+              for (const err of errs) {
+                const reason = classifyErr(err);
+                if (!reason) process.exit(1);
+                reasons.push(reason);
               }
             }
             console.log([...new Set(reasons)].join(","));
