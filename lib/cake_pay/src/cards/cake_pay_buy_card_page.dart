@@ -554,12 +554,12 @@ class CakePayBuyCardPage extends BasePage {
         return;
       }
 
-      if (cakePayBuyCardViewModel.isStablecoinWallet) {
-        final methods = await cakePayBuyCardViewModel.prepareStablecoinOrder();
-        if (methods.isEmpty || !context.mounted) {
-          return;
-        }
+      final methods = await cakePayBuyCardViewModel.createOrder();
+      if (methods.isEmpty || !context.mounted) {
+        return;
+      }
 
+      if (cakePayBuyCardViewModel.isStablecoinWallet) {
         final method = methods.length == 1
             ? methods.single
             : await showModalBottomSheet<CakePayPaymentMethod>(
@@ -575,7 +575,7 @@ class CakePayBuyCardPage extends BasePage {
         cakePayBuyCardViewModel.chooseMethod(method);
       }
 
-      await cakePayBuyCardViewModel.createOrder();
+      await cakePayBuyCardViewModel.preparePayment();
     } on CakePayUnauthorizedException {
       if (context.mounted) {
         Navigator.of(context).pushNamed(Routes.cakePayWelcomePage);

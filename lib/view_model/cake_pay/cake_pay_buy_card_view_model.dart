@@ -189,43 +189,44 @@ abstract class CakePayBuyCardViewModelBase with Store {
   }
 
   @action
-  Future<List<CakePayPaymentMethod>> prepareStablecoinOrder() async {
+  Future<List<CakePayPaymentMethod>> createOrder() async {
     try {
       disposeExpirationTimer();
+      if (!isStablecoinWallet && availableMethods.isEmpty) {
+        throw CakePayNoDataException(
+          S.current.cake_pay_unsupported_network(
+            "Bitcoin, Monero, Litecoin, Zcash, Ethereum, Polygon, Base, Arbitrum, BNB Smart Chain, Solana, Tron",
+          ),
+        );
+      }
+
       await _createBackendOrder();
-      final methods = [
-        for (final option in order!.paymentData.stablecoins)
-          if (option.findNetwork(sendViewModel.wallet.currency) != null) option.method,
-      ];
+
+      final methods = isStablecoinWallet
+          ? [
+              for (final option in order!.paymentData.stablecoins)
+                if (option.findNetwork(sendViewModel.wallet.currency) != null) option.method,
+            ]
+          : [selectedPaymentMethod!];
+
       if (methods.isEmpty) {
         throw CakePayNoDataException(S.current.cake_pay_network_unavailable);
       }
+
       return methods;
     } on CakePayUnauthorizedException {
       rethrow;
     } catch (e) {
       sendViewModel.state = FailureState(
-          sendViewModel.translateErrorMessage(e, walletType, sendViewModel.wallet.currency));
+        sendViewModel.translateErrorMessage(e, walletType, sendViewModel.wallet.currency),
+      );
       return [];
     }
   }
 
   @action
-  Future<void> createOrder() async {
-    if (!isStablecoinWallet && availableMethods.isEmpty) {
-      sendViewModel.state = FailureState(
-        S.current.cake_pay_unsupported_network(
-          "Bitcoin, Monero, Litecoin, Zcash, Ethereum, Polygon, Base, Arbitrum, BNB Smart Chain, "
-          "Solana, Tron",
-        ),
-      );
-      return;
-    }
-
+  Future<void> preparePayment() async {
     try {
-      if (!isStablecoinWallet) {
-        await _createBackendOrder();
-      }
       final method = selectedPaymentMethod!;
       expirationTime = order!.paymentData.expirationTime;
       updateRemainingTime();

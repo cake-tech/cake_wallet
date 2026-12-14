@@ -116,9 +116,9 @@ void main() {
       )..selectedDenomination = ("25", 1);
 
   Future<void> purchaseStablecoin([CakePayPaymentMethod method = CakePayPaymentMethod.USDC]) async {
-    await viewModel.prepareStablecoinOrder();
-    viewModel.chooseMethod(method);
     await viewModel.createOrder();
+    viewModel.chooseMethod(method);
+    await viewModel.preparePayment();
   }
 
   PendingTransaction prepareTransaction() {
@@ -223,7 +223,7 @@ void main() {
       when(() => wallet.balance)
           .thenReturn(ObservableMap.of({otherUsdc: _Balance(otherUsdc), token: _Balance(token)}));
       expect(
-        await viewModel.prepareStablecoinOrder(),
+        await viewModel.createOrder(),
         unorderedEquals([CakePayPaymentMethod.USDC, CakePayPaymentMethod.USDT]),
       );
       verifyNever(requestQuote);
@@ -235,7 +235,7 @@ void main() {
         verify(() => output.setCryptoAmount("25.061219")).called(1);
         return prepareTransaction();
       });
-      await viewModel.createOrder();
+      await viewModel.preparePayment();
       verify(createOrderRequest).called(1);
       verify(
         () => service.getStablecoinQuote(orderId: "order-1", paymentMethod: "USDC", chain: "base"),
@@ -326,7 +326,7 @@ void main() {
       for (final coin in order.paymentData.stablecoins) {
         coin.networks.removeWhere((network) => network.id == "base");
       }
-      expect(await viewModel.prepareStablecoinOrder(), isEmpty);
+      expect(await viewModel.createOrder(), isEmpty);
       expect(state, isA<FailureState>());
       verifyNever(requestQuote);
       verifyNever(() => send.createTransaction());
@@ -372,10 +372,10 @@ void main() {
         .firstWhere((coin) => coin.method == CakePayPaymentMethod.USDT)
         .networks
         .removeWhere((network) => network.id == "base");
-    final methods = await viewModel.prepareStablecoinOrder();
+    final methods = await viewModel.createOrder();
     expect(methods, [CakePayPaymentMethod.USDC]);
     viewModel.chooseMethod(methods.single);
-    await viewModel.createOrder();
+    await viewModel.preparePayment();
     verify(createOrderRequest).called(1);
     verify(
       () => service.getStablecoinQuote(orderId: "order-1", paymentMethod: "USDC", chain: "base"),
@@ -385,7 +385,7 @@ void main() {
 
   test("does not request a quote when the order has no stablecoins", () async {
     order.paymentData.stablecoins.clear();
-    expect(await viewModel.prepareStablecoinOrder(), isEmpty);
+    expect(await viewModel.createOrder(), isEmpty);
     expect(state, isA<FailureState>());
     verifyNever(requestQuote);
     verifyNever(() => send.createTransaction());
@@ -408,7 +408,9 @@ void main() {
     when(() => wallet.currency).thenReturn(CryptoCurrency.btc);
     when(() => wallet.isSoftwareWallet).thenReturn(false);
     viewModel = createViewModel();
-    await viewModel.createOrder();
+    expect(await viewModel.createOrder(), [CakePayPaymentMethod.BTC]);
+    await viewModel.preparePayment();
+    verify(createOrderRequest).called(1);
     verifyNever(requestQuote);
     verify(() => send.createTransaction()).called(1);
     verify(() => output.address = "bc1qdeposit").called(1);
@@ -421,7 +423,7 @@ void main() {
     when(() => wallet.type).thenReturn(WalletType.nano);
     when(() => wallet.currency).thenReturn(CryptoCurrency.nano);
     viewModel = createViewModel();
-    await viewModel.createOrder();
+    expect(await viewModel.createOrder(), isEmpty);
     expect((state as FailureState).error, contains("doesn't support your wallet's network"));
     verifyNever(createOrderRequest);
   });
