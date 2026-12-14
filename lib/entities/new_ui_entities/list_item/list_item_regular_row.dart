@@ -8,6 +8,7 @@ class ListItemRegularRow extends ListItem {
     super.testId,
     this.subtitle,
     this.trailingText,
+    this.height,
     this.iconPath,
     this.badgeIconPath,
     this.onTap,
@@ -26,10 +27,12 @@ class ListItemRegularRow extends ListItem {
     this.iconColor,
     this.secondaryLabel,
     this.subtitleColor,
+    this.leadingAccessory,
   });
 
   final String? subtitle;
   final String? trailingText;
+  final double? height;
   final String? iconPath;
   final String? trailingIconPath;
   final String? badgeIconPath;
@@ -48,4 +51,5 @@ class ListItemRegularRow extends ListItem {
   final double? leadingIconSize;
   final double? badgeIconSize;
   final Color? iconColor;
+  final bool? leadingAccessory;
 }

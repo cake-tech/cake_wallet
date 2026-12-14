@@ -26,7 +26,8 @@ class AddressResolverService {
 
   final SettingsStore settingsStore;
 
-// Sources available for address resolution and lookup settings.
+  static const _providerTimeout = Duration(seconds: 10);
+
   static const supportedSources = [
     AddressSource.lnurlPay,
     AddressSource.twitter,
@@ -67,78 +68,92 @@ class AddressResolverService {
     return allProviders.where((provider) => supportedSources.contains(provider.source)).toList();
   }
 
+  List<AddressLookupProvider> _providersFor(String query) {
+    final providers = <AddressLookupProvider>[];
+
+    for (final provider in _buildProviders()) {
+      final src = provider.source.label;
+      if (!provider.isEnabled(settingsStore)) {
+        printV("[address resolver service] ...skipping $src (disabled)");
+        continue;
+      }
+      if (!provider.canHandle(query)) {
+        printV("[address resolver service] ...skipping $src (cannot handle)");
+        continue;
+      }
+      providers.add(provider);
+    }
+
+    return providers;
+  }
+
   Future<List<ParsedAddress>> resolve({
     required String query,
     required WalletBase wallet,
     required CryptoCurrency currency,
   }) async {
-    try {
-      final providers = _buildProviders();
-      // return first entry if currency is specified and provider supports it
-      if (currency != null) {
-        for (final provider in providers) {
-          final cur = currency.title;
-          final src = provider.source.label;
+    final cur = currency.title;
 
-          printV('[address resolver service] checking $src - $cur - $query');
-          if (!provider.isEnabled(settingsStore)) {
-            printV('[address resolver service] ...skipping $src (disabled)');
-            continue;
-          }
-          if (!provider.canHandle(query)) {
-            printV('[address resolver service] ...skipping $src (cannot handle)');
-            continue;
-          }
-          if (!provider.supportedCurrencies.contains(currency)) {
-            printV('[address resolver service] ...skipping $src (unsupported currency)');
-            continue;
-          }
+    for (final provider in _providersFor(query)) {
+      final src = provider.source.label;
 
-          try {
-            printV('[address resolver service] ...resolving $src - $cur - $query');
-            final results = await provider.resolve(
-              query: query,
-              currencies: [currency],
-              wallet: wallet,
-            );
+      if (!provider.supportedCurrencies.contains(currency)) {
+        printV("[address resolver service] ...skipping $src (unsupported currency $cur)");
+        continue;
+      }
 
-            if (results.isNotEmpty) {
-              final parsedAddress = results.first.parsedAddressByCurrencyMap[currency];
-              final parsedAddressStr =
-                  parsedAddress == null || parsedAddress.isEmpty ? 'N/A' : parsedAddress;
-              printV('[address resolver service] resolved $src - $cur - $parsedAddressStr');
-              return [results.first];
-            }
-          } catch (e) {
-            printV('[address resolver service] Error resolving $src: $e');
-          }
+      try {
+        printV("[address resolver service] ...resolving $src - $cur - $query");
+        final results = await provider
+            .resolve(query: query, currencies: [currency], wallet: wallet)
+            .timeout(_providerTimeout);
+
+        if (results.isNotEmpty) {
+          final parsedAddress = results.first.parsedAddressByCurrencyMap[currency];
+          final parsedAddressStr = parsedAddress == null || parsedAddress.isEmpty
+              ? "N/A"
+              : parsedAddress;
+          printV("[address resolver service] resolved $src - $cur - $parsedAddressStr");
+          return [results.first];
         }
-
-        return [];
+      } catch (e) {
+        printV("[address resolver service] Error resolving $src: $e");
       }
-
-      return []; // TODO: Implement multi-currency resolution if no specific currency is provided.
-
-      final tasks = <Future<List<ParsedAddress>>>[];
-
-      for (final provider in providers) {
-        if (!provider.isEnabled(settingsStore)) continue;
-        if (!provider.canHandle(query)) continue;
-
-        tasks.add(
-          provider.resolve(
-            query: query,
-            currencies: provider.supportedCurrencies,
-            wallet: wallet,
-          ),
-        );
-      }
-
-      final results = await Future.wait(tasks);
-      return results.expand((items) => items).toList();
-    } catch (e) {
-      printV('Error resolving address: $e');
-      return [];
     }
+
+    return [];
+  }
+
+  Future<List<ParsedAddress>> resolveAll({
+    required String query,
+    required WalletBase wallet,
+  }) async {
+    final providers = _providersFor(query);
+
+    printV(
+      '[address resolver service] resolveAll "$query" with '
+      '${providers.map((p) => p.source.label).join(", ")}',
+    );
+
+    final results = await Future.wait(
+      providers.map((provider) async {
+        final src = provider.source.label;
+        try {
+          final resolved = await provider
+              .resolve(query: query, currencies: provider.supportedCurrencies, wallet: wallet)
+              .timeout(_providerTimeout);
+          printV("[address resolver service] $src resolved ${resolved.length} result(s)");
+          return resolved;
+        } catch (e) {
+          printV("[address resolver service] Error resolving $src: $e");
+          return <ParsedAddress>[];
+        }
+      }),
+    );
+
+    return results
+        .expand((items) => items)
+        .where((a) => a.parsedAddressByCurrencyMap.values.any((v) => v.isNotEmpty))
+        .toList();
   }
 }

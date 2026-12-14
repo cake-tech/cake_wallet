@@ -1,6 +1,7 @@
 import "dart:io";
 
 import "package:cw_core/db/sqlite_debug.dart";
+import "package:cw_core/db/trade_migration.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/root_dir.dart";
 import "package:cw_core/utils/print_verbose.dart";
@@ -8,29 +9,20 @@ import "package:cw_core/wallet_type.dart";
 import "package:flutter/foundation.dart";
 import "package:path/path.dart" as p;
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
-import "package:cw_core/db/sqlite_debug.dart";
-import "package:cw_core/db/trade_migration.dart";
-import "package:cw_core/root_dir.dart";
-import "package:cw_core/utils/print_verbose.dart";
-import "package:flutter/foundation.dart";
-import "package:sqflite_common_ffi/sqflite_ffi.dart";
-import "package:path/path.dart" as p;
 
 Database? db;
 
 Future<void> _addColumnIfNotExists(
-    Database db, {
-      required String table,
-      required String column,
-      required String definition,
-    }) async {
+  Database db, {
+  required String table,
+  required String column,
+  required String definition,
+}) async {
   final result = await db.rawQuery("PRAGMA table_info($table)");
   final columnExists = result.any((row) => row["name"] == column);
 
   if (!columnExists) {
-    await db.execute(
-      "ALTER TABLE $table ADD COLUMN $column $definition;",
-    );
+    await db.execute("ALTER TABLE $table ADD COLUMN $column $definition;");
   }
 }
 
@@ -78,7 +70,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 16,
+    version: 18,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -121,19 +113,26 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
         );
       }
       if (oldVersion <= 3) {
-        await _addColumnIfNotExists(db,
-            table: "WalletInfo", column: "showCombinedBalance", definition: "BOOLEAN DEFAULT TRUE");
+        await _addColumnIfNotExists(
+          db,
+          table: "WalletInfo",
+          column: "showCombinedBalance",
+          definition: "BOOLEAN DEFAULT TRUE",
+        );
         // null - primary token (eth, sol etc)
         // not null - address of fav token
         // if address doesn't correspond to a valid token, fallback to primary token
-        await _addColumnIfNotExists(db,
-            table: "WalletInfo", column: "favoriteTokenAddress", definition: "TEXT DEFAULT NULL");
+        await _addColumnIfNotExists(
+          db,
+          table: "WalletInfo",
+          column: "favoriteTokenAddress",
+          definition: "TEXT DEFAULT NULL",
+        );
       }
 
       if (oldVersion <= 4) {
         await _createBridgeTransferTable(db);
       }
-
       if (oldVersion <= 5) {
         await _createOldTradeTable(db);
       }
@@ -205,7 +204,7 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
 
         await _migrateBitcoinCardStylesForAccounts(db);
       }
-      if(oldVersion <= 14) {
+      if (oldVersion <= 14) {
         await _addColumnIfNotExists(
           db,
           table: "BalanceCardStyleSettings",
@@ -213,20 +212,26 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
           definition: "BOOLEAN DEFAULT FALSE",
         );
       }
-      if(oldVersion <= 15) {
+      if (oldVersion <= 15) {
         await migrateTradeTableToNewSchema(db);
+      }
+      if (oldVersion <= 16) {
+        await _createContactTable(db);
+      }
+      if (oldVersion <= 17) {
+        await _createContactProfileTables(db);
       }
     },
     onCreate: (Database db, int version) async {
       await db.execute('''
 CREATE TABLE WalletInfo (
-	walletInfoId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-	id TEXT NOT NULL,
-	name TEXT NOT NULL,
-	"type" INTEGER NOT NULL,
-	isRecovery INTEGER DEFAULT (0) NOT NULL,
+walletInfoId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+id TEXT NOT NULL,
+name TEXT NOT NULL,
+"type" INTEGER NOT NULL,
+isRecovery INTEGER DEFAULT (0) NOT NULL,
   walletInfoDerivationInfoId INTEGER NOT NULL,
-	restoreHeight INTEGER DEFAULT (0) NOT NULL,
+restoreHeight INTEGER DEFAULT (0) NOT NULL,
   "timestamp" INTEGER DEFAULT (0) NOT NULL,
   dirPath TEXT NOT NULL,
   "path" TEXT NOT NULL,
@@ -253,46 +258,46 @@ CREATE TABLE WalletInfo (
 
       await db.execute("""
 CREATE TABLE WalletInfoDerivationInfo (
-	walletInfoDerivationInfoId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-	address TEXT NOT NULL,
-	balance TEXT NOT NULL,
-	transactionsCount INTEGER DEFAULT (0) NOT NULL,
-	derivationType INTEGER NOT NULL,
-	derivationPath TEXT,
-	scriptType TEXT,
-	description TEXT
+walletInfoDerivationInfoId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+address TEXT NOT NULL,
+balance TEXT NOT NULL,
+transactionsCount INTEGER DEFAULT (0) NOT NULL,
+derivationType INTEGER NOT NULL,
+derivationPath TEXT,
+scriptType TEXT,
+description TEXT
 );
 """);
 
       await db.execute('''
 CREATE TABLE WalletInfoAddress (
-	walletInfoAddressId INTEGER PRIMARY KEY AUTOINCREMENT,
-	walletInfoId INTEGER,
-	"type" INTEGER NOT NULL,
-	address TEXT NOT NULL,
-	CONSTRAINT WalletInfoAddress_WalletInfo_FK FOREIGN KEY (walletInfoId) REFERENCES WalletInfo(walletInfoId)
+walletInfoAddressId INTEGER PRIMARY KEY AUTOINCREMENT,
+walletInfoId INTEGER,
+"type" INTEGER NOT NULL,
+address TEXT NOT NULL,
+CONSTRAINT WalletInfoAddress_WalletInfo_FK FOREIGN KEY (walletInfoId) REFERENCES WalletInfo(walletInfoId)
 );
 ''');
 
       await db.execute("""
 CREATE TABLE WalletInfoAddressInfo (
-	walletInfoAddressInfoId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-	walletInfoId INTEGER NOT NULL,
-	mapKey INTEGER NOT NULL,
-	mapValueAccountIndex INTEGER NOT NULL,
-	mapValueAddress TEXT NOT NULL,
-	mapValueLabel TEXT NOT NULL,
-	CONSTRAINT WalletInfoAddressInfo_WalletInfo_FK FOREIGN KEY (walletInfoId) REFERENCES WalletInfo(walletInfoId)
+walletInfoAddressInfoId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+walletInfoId INTEGER NOT NULL,
+mapKey INTEGER NOT NULL,
+mapValueAccountIndex INTEGER NOT NULL,
+mapValueAddress TEXT NOT NULL,
+mapValueLabel TEXT NOT NULL,
+CONSTRAINT WalletInfoAddressInfo_WalletInfo_FK FOREIGN KEY (walletInfoId) REFERENCES WalletInfo(walletInfoId)
 );
 """);
 
       await db.execute('''
 CREATE TABLE "WalletInfoAddressMap" (
-	walletInfoAddressMapId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-	walletInfoId INTEGER NOT NULL,
-	addressKey TEXT NOT NULL,
-	addressValue TEXT NOT NULL,
-	CONSTRAINT WalletInfoAddress_WalletInfo_FK FOREIGN KEY (walletInfoId) REFERENCES WalletInfo(walletInfoId)
+walletInfoAddressMapId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+walletInfoId INTEGER NOT NULL,
+addressKey TEXT NOT NULL,
+addressValue TEXT NOT NULL,
+CONSTRAINT WalletInfoAddress_WalletInfo_FK FOREIGN KEY (walletInfoId) REFERENCES WalletInfo(walletInfoId)
 );
         ''');
       await db.execute("""
@@ -323,6 +328,8 @@ CREATE TABLE BalanceCardStyleSettings (
       await _createTronTokenTable(db);
       await _createImportedNFTTable(db);
       await _createWalletInfoAccountTable(db);
+      await _createContactTable(db);
+      await _createContactProfileTables(db);
     },
   );
 }
@@ -408,7 +415,6 @@ ON Trade (id);
 """);
 }
 
-
 Future<void> createTradeTable(Database db) async {
   await db.execute("""
 CREATE TABLE Trade (
@@ -456,7 +462,6 @@ ON WalletInfoAccount(walletInfoId);
 """);
 }
 
-
 Future<void> _migrateBitcoinCardStylesForAccounts(Database db) async {
   const bitcoinWallets = 'SELECT walletInfoId FROM WalletInfo WHERE "type" = ?';
   final btc = WalletType.bitcoin.index;
@@ -464,15 +469,66 @@ Future<void> _migrateBitcoinCardStylesForAccounts(Database db) async {
   // Lightning: 0 -> -2 (first, so accountIndex 0 is free for the Bitcoin card)
   await db.rawUpdate(
     "UPDATE OR REPLACE BalanceCardStyleSettings SET accountIndex = -2 "
-        "WHERE accountIndex = 0 AND walletInfoId IN ($bitcoinWallets)",
+    "WHERE accountIndex = 0 AND walletInfoId IN ($bitcoinWallets)",
     [btc],
   );
 
   // Bitcoin: -1 -> 0 (primary account, first in order)
   await db.rawUpdate(
     "UPDATE OR REPLACE BalanceCardStyleSettings SET accountIndex = 0, cardOrder = 0 "
-        "WHERE accountIndex = -1 AND walletInfoId IN ($bitcoinWallets)",
+    "WHERE accountIndex = -1 AND walletInfoId IN ($bitcoinWallets)",
     [btc],
+  );
+}
+
+Future<void> _createContactTable(Database db) async {
+  // One row per address. profileId is NULL for contacts migrated from Hive.
+  await db.execute("""
+CREATE TABLE IF NOT EXISTS Contact (
+  contactId INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  currencyRaw INTEGER NOT NULL,
+  lastChange INTEGER NOT NULL,
+  displayName TEXT NOT NULL DEFAULT '',
+  sortOrder INTEGER NOT NULL DEFAULT 0,
+  profileId INTEGER
+);
+""");
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_contact_address ON Contact(address);");
+}
+
+
+Future<void> _createContactProfileTables(Database db) async {
+  await db.execute("""
+CREATE TABLE IF NOT EXISTS ContactProfile (
+  profileId INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  imageUrl TEXT,
+  sortOrder INTEGER NOT NULL,
+  lastChange INTEGER NOT NULL
+);
+""");
+  await db.execute("""
+CREATE TABLE IF NOT EXISTS ContactAlias (
+  aliasId INTEGER PRIMARY KEY AUTOINCREMENT,
+  profileId INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  handle TEXT NOT NULL,
+  UNIQUE(profileId, source, handle)
+);
+""");
+
+  await _addColumnIfNotExists(
+    db,
+    table: "Contact",
+    column: "profileId",
+    definition: "INTEGER DEFAULT NULL",
+  );
+
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_contact_profile ON Contact(profileId);");
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_contact_alias_profile ON ContactAlias(profileId);",
   );
 }
 
@@ -480,10 +536,7 @@ Future<Map<String, dynamic>> dumpDb() async {
   try {
     return await _dumpDb();
   } catch (e) {
-    return {
-      "error": e.toString(),
-      "stackTrace": StackTrace.current.toString(),
-    };
+    return {"error": e.toString(), "stackTrace": StackTrace.current.toString()};
   }
 }
 
