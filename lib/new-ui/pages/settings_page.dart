@@ -296,7 +296,8 @@ class SettingsMainPage extends StatelessWidget {
             Expanded(
               child: ListView(
                 controller: ModalScrollController.of(context),
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 32) +
+                    MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                 children: [
                   for (final (index, section) in _sections(context).indexed) ...[
                     if (index > 0) ...[
@@ -429,7 +430,8 @@ class WalletSettingsPage extends StatelessWidget {
           Expanded(
             child: ListView(
               controller: ModalScrollController.of(context),
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 32) +
+                  MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
               children: [
                 for (var index = 0; index < sections.length; index++) ...[
                   if (index > 0) const SizedBox(height: 24),

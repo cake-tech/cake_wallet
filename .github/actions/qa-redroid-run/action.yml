@@ -1,0 +1,83 @@
+name: QA Redroid Run
+description: Boot Redroid, install APK, capture device build identity, and run a QA suite
+
+inputs:
+  apk_path:
+    description: "Path to arm64 APK"
+    required: false
+    default: apk/app-release.apk
+  suite:
+    description: "Test file to run"
+    required: true
+  shard:
+    description: "Shard spec (e.g. 1/4 or 1/1)"
+    required: false
+    default: "1/1"
+  grep:
+    description: "Optional grep filter"
+    required: false
+    default: ""
+  shadow_build:
+    description: "SHADOW_BUILD identifier"
+    required: true
+  glm_base_url:
+    description: "LLM router base URL"
+    required: false
+    default: https://llm.cakewallet.com/v1
+  glm_api_key:
+    description: "LLM router API key"
+    required: true
+  seed_btc:
+    required: false
+    default: ""
+  seed_sol:
+    required: false
+    default: ""
+  seed_xmr:
+    required: false
+    default: ""
+  seed_nano:
+    required: false
+    default: ""
+  wallet_passphrase:
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Run e2e suite on Redroid
+      shell: bash
+      env:
+        APK_PATH: ${{ inputs.apk_path }}
+        SUITE: ${{ inputs.suite }}
+        SHARD: ${{ inputs.shard }}
+        GREP: ${{ inputs.grep }}
+        SHADOW_BUILD: ${{ inputs.shadow_build }}
+        GLM_BASE_URL: ${{ inputs.glm_base_url }}
+        GLM_API_KEY: ${{ inputs.glm_api_key }}
+        E2E_SECRET_SEED_BTC: ${{ inputs.seed_btc }}
+        E2E_SECRET_SEED_SOL: ${{ inputs.seed_sol }}
+        E2E_SECRET_SEED_XMR: ${{ inputs.seed_xmr }}
+        E2E_SECRET_SEED_NANO: ${{ inputs.seed_nano }}
+        E2E_SECRET_WALLET_PASSPHRASE: ${{ inputs.wallet_passphrase }}
+      run: |
+        set -euo pipefail
+        SERIAL=$(/usr/local/bin/start-redroid.sh 1)
+        while IFS= read -r pkg; do
+          if [ -n "$pkg" ]; then adb -s "$SERIAL" uninstall "$pkg" </dev/null; fi
+        done < <(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep '^com\.cakewallet\.test_' || true)
+        adb -s "$SERIAL" install -r "$APK_PATH"
+        nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+        sleep 2
+        CW_PACKAGE=$(adb -s "$SERIAL" shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_')
+        [ -n "$CW_PACKAGE" ] || exit 1
+        BUILD_VERSION=$(adb -s "$SERIAL" shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true)
+        ANDROID_REL=$(adb -s "$SERIAL" shell getprop ro.build.version.release </dev/null | tr -d '\r' || true)
+        echo "CW_PACKAGE=$CW_PACKAGE" >> "$GITHUB_ENV"
+        echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
+        echo "DEVICE_DESC=Redroid arm64${ANDROID_REL:+ (Android $ANDROID_REL)}" >> "$GITHUB_ENV"
+        cd cake-qa
+        ARGS=(--target pixel "$SUITE" --reporter list,junit,markdown --shard "$SHARD")
+        if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
+        CW_DEVICE="$SERIAL" CW_PACKAGE="$CW_PACKAGE" CW_ANDROID_SESSION="qa-android" node node_modules/.bin/e2e run "${ARGS[@]}"
