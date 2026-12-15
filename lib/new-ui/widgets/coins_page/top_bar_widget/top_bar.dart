@@ -106,7 +106,11 @@ class _TopBarState extends State<TopBar> {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(
-        bottom: 10, left: 18, right: 18, top: 10 + _additionalTopPadding(context)),
+      bottom: 10,
+      left: 18 + MediaQuery.viewPaddingOf(context).left,
+      right: 18 + MediaQuery.viewPaddingOf(context).right,
+      top: 10 + _additionalTopPadding(context),
+    ),
     child: Observer(
       builder: (_) => Row(
         spacing: 12,
@@ -180,7 +184,7 @@ class _TopBarState extends State<TopBar> {
 
   //FIXME remove after this gets fixed flutter-side
   double _additionalTopPadding(BuildContext context) {
-    if (Platform.isIOS && MediaQuery.of(context).viewPadding.top < 12) {
+    if (Platform.isIOS && MediaQuery.viewPaddingOf(context).top < 12) {
       return 24;
     }
 

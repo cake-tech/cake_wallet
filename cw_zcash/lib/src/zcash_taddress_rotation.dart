@@ -37,7 +37,6 @@ class ZcashTaddressRotation {
   static const int _sweepThreshold = 30000;
   static const int minSpendableNote = 5000;
   static const int _lookahead = 5;
-  // Matches transparentLimit in ZcashWalletBase._oneshotSync.
   static const int _transparentSyncLimit = 100;
 
   static zkool_account.Seed seedForOffset(final zkool_account.Seed seed) {
@@ -88,10 +87,13 @@ class ZcashTaddressRotation {
     return head.dindex + _transparentSyncLimit <= tail;
   }
 
-  static Future<void> _scanTransparentChain(final int rotationAccountId) async {
-    await ZcashWalletBase.runWithCoin(
+  static Future<bool> _scanTransparentChain(final int rotationAccountId) async {
+    return ZcashWalletBase.runWithCoin(
       accountId: rotationAccountId,
       func: (final coin) async {
+        if (!ZcashWalletBase.hasLwdUrl) {
+          return false;
+        }
         final all = await zkool_account.fetchAddressTxCount(
           c: coin,
           aggregate: false,
@@ -100,7 +102,7 @@ class ZcashTaddressRotation {
         );
         final external = all.where((final e) => e.scope == 0).toList();
         if (external.isEmpty) {
-          return;
+          return true;
         }
         final maxD = external.map((final e) => e.dindex).reduce(max);
         final scanner = await zkool_sweep.TransparentScanner.newInstance();
@@ -132,14 +134,12 @@ class ZcashTaddressRotation {
           Future.delayed(Duration(seconds: (maxD + 2).clamp(8, 45))),
         ]);
         await sub.cancel();
+        return true;
       },
     );
   }
 
-  static Future<void> _resyncRotationPool(
-    final int rotationAccountId,
-    final int transparentLimit,
-  ) async {
+  static Future<void> _resyncRotationPool(final int rotationAccountId) async {
     await ZcashWalletBase.runWithCoin(
       accountId: rotationAccountId,
       func: (final coin) async {
@@ -149,8 +149,6 @@ class ZcashTaddressRotation {
         final sync = zkool_sync.synchronize(
           accounts: [rotationAccountId],
           currentHeight: height,
-          actionsPerSync: 10000,
-          transparentLimit: transparentLimit,
           checkpointAge: 200,
           c: coin,
           fast: false,
@@ -175,26 +173,32 @@ class ZcashTaddressRotation {
     );
   }
 
-  static Future<void> _ensurePoolScanned(final int rotationAccountId) async {
+  static Future<bool> _ensurePoolScanned(final int rotationAccountId) async {
     var slots = await _transparentSlots(rotationAccountId);
     final firstSession = _resyncedRotationAccounts.add(rotationAccountId);
     if (!firstSession && !_poolNeedsRescan(slots)) {
-      return;
+      return true;
     }
     if (!firstSession) {
       final head = slots.where((final e) => e.txCount == 0).firstOrNull?.dindex;
       final key = '$rotationAccountId:$head';
       if (_poolRescanAttempted.contains(key)) {
-        return;
+        return true;
       }
       _poolRescanAttempted.add(key);
     }
     await _ensureLookahead(rotationAccountId);
-    await _scanTransparentChain(rotationAccountId);
+    if (!await _scanTransparentChain(rotationAccountId)) {
+      if (firstSession) {
+        _resyncedRotationAccounts.remove(rotationAccountId);
+      }
+      return false;
+    }
     slots = await _transparentSlots(rotationAccountId);
     final limit = slots.isEmpty ? _transparentSyncLimit : slots.last.dindex + 1;
     printV("rotation pool resync account $rotationAccountId limit $limit");
-    await _resyncRotationPool(rotationAccountId, limit);
+    await _resyncRotationPool(rotationAccountId);
+    return true;
   }
 
   static Future<void> init() async {
@@ -208,6 +212,28 @@ class ZcashTaddressRotation {
         return _jobRunner();
       })(),
     );
+  }
+
+  static Future<void> rewindForRescan({
+    required final int mainAccountId,
+    required final int accountId,
+    required final int height,
+    required final zkool_coin.Coin coin,
+  }) async {
+    await zkool_account.updateAccount(
+      update: zkool_account.AccountUpdate(
+        coin: coin.coin,
+        id: accountId,
+        birth: height,
+        folder: 0,
+      ),
+      c: coin,
+    );
+    await zkool_account.resetSync(id: accountId, c: coin);
+    shieldedAccountsTx.remove(mainAccountId);
+    shieldedAccountsTx.remove(accountId);
+    _resyncedRotationAccounts.remove(accountId);
+    _poolRescanAttempted.removeWhere((final key) => key.startsWith('$accountId:'));
   }
 
   static Future<int?> getRotationAccountForMainAccount(final int mainAccountId) async {
@@ -366,6 +392,10 @@ class ZcashTaddressRotation {
   }
 
   static Future<void> createAndSweepTAddressesForAccount(final int cId) async {
+    final wallet = ZcashWalletBase.walletsByAccountId[cId];
+    if (wallet != null && !wallet.canRotateTransparentAddress) {
+      return;
+    }
     if (!_isWalletSynced(cId)) {
       printV("rotation sweep waiting for wallet sync (account $cId)");
       return;
@@ -490,7 +520,9 @@ class ZcashTaddressRotation {
       return;
     }
     await _ensureLookahead(rotationAccount);
-    await _ensurePoolScanned(rotationAccount);
+    if (!await _ensurePoolScanned(rotationAccount)) {
+      return;
+    }
     final txs = await _loadTxHistory(rotationAccount);
     shieldedAccountsTx[mainAccountId] = txs;
     if (mainAccountId != rotationAccount && shieldedAccountsTx.containsKey(rotationAccount)) {

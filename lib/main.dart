@@ -24,12 +24,14 @@ import 'package:cake_wallet/exchange/exchange_template.dart';
 import 'package:cake_wallet/exchange/trade_legacy.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/locales/locale.dart';
+import "package:cake_wallet/new-ui/widgets/call_scam_banner.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
 import 'package:cake_wallet/order/order.dart';
 import 'package:cake_wallet/reactions/bootstrap.dart';
 import 'package:cake_wallet/router.dart' as Router;
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/root/root.dart';
+import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
@@ -50,7 +52,6 @@ import 'package:cw_core/key.dart';
 import 'package:cw_core/mweb_utxo.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/node_legacy.dart' show performNodeHiveMigration;
-import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/root_dir.dart';
 import 'package:cw_core/spl_token_legacy.dart' show performSplTokenHiveMigration;
 import 'package:cw_core/tron_token_legacy.dart' show performTronTokenHiveMigration;
@@ -230,6 +231,9 @@ Future<void> initializeAppAtRoot({bool reInitializing = false}) async {
 
 Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   setRootDirFromEnv();
+  if (db == null) {
+    await initDb();
+  }
   final appDir = await getAppDir();
   CakeHive.init(appDir.path);
 
@@ -277,10 +281,6 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     CakeHive.registerAdapter(MwebUtxoAdapter());
   }
 
-  if (!CakeHive.isAdapterRegistered(PayjoinSession.typeId)) {
-    CakeHive.registerAdapter(PayjoinSessionAdapter());
-  }
-
   await performHiveMigration();
   await performErc20TokenHiveMigration();
   await performSplTokenHiveMigration();
@@ -303,7 +303,6 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   final exchangeTemplates = await CakeHive.openBox<ExchangeTemplate>(ExchangeTemplate.boxName);
   final anonpayInvoiceInfo = await CakeHive.openBox<AnonpayInvoiceInfo>(AnonpayInvoiceInfo.boxName);
   final unspentCoinsInfoSource = await CakeHive.openBox<UnspentCoinsInfo>(UnspentCoinsInfo.boxName);
-  final payjoinSessionSource = await CakeHive.openBox<PayjoinSession>(PayjoinSession.boxName);
 
   final havenSeedStoreBoxKey =
       await getEncryptionKey(secureStorage: secureStorage, forKey: HavenSeedStore.boxKey);
@@ -321,10 +320,9 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     exchangeTemplates: exchangeTemplates,
     transactionDescriptions: transactionDescriptions,
     secureStorage: secureStorage,
-    payjoinSessionSource: payjoinSessionSource,
     anonpayInvoiceInfo: anonpayInvoiceInfo,
     havenSeedStore: havenSeedStore,
-    initialMigrationVersion: 72,
+    initialMigrationVersion: 73,
   );
 }
 
@@ -340,7 +338,6 @@ Future<void> initialSetup({
   required SecureStorage secureStorage,
   required Box<AnonpayInvoiceInfo> anonpayInvoiceInfo,
   required Box<UnspentCoinsInfo> unspentCoinsInfoSource,
-  required Box<PayjoinSession> payjoinSessionSource,
   required Box<HavenSeedStore> havenSeedStore,
   required int initialMigrationVersion,
 }) async {
@@ -361,7 +358,6 @@ Future<void> initialSetup({
     transactionDescriptionBox: transactionDescriptions,
     anonpayInvoiceInfoSource: anonpayInvoiceInfo,
     unspentCoinsInfoSource: unspentCoinsInfoSource,
-    payjoinSessionSource: payjoinSessionSource,
     navigatorKey: navigatorKey,
     secureStorage: secureStorage,
   );
@@ -428,6 +424,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
           tradeMonitor: tradeMonitor,
           nodeSwitchingService: nodeSwitchingService,
           trezorConnect: getIt<TrezorConnect>(),
+          bottomSheetService: getIt<BottomSheetService>(),
           child: ThemeProvider(
             themeStore: appStore.themeStore,
             materialAppBuilder: (context, theme, darkTheme, themeMode) => MaterialApp(
@@ -436,7 +433,17 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
               debugShowCheckedModeBanner: false,
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
-                child: MoneySettingsProvider(settingsStore: settingsStore, child: child!),
+                child: MoneySettingsProvider(
+                  settingsStore: settingsStore,
+                  child: Observer(
+                    builder: (_) => CallScamBanner(
+                      navigatorKey: navigatorKey,
+                      enabled: settingsStore.shouldShowCallScamWarning,
+                      onDontShowAgain: () => settingsStore.shouldShowCallScamWarning = false,
+                      child: child!,
+                    ),
+                  ),
+                ),
               ),
               theme: theme,
               darkTheme: darkTheme,
@@ -533,7 +540,7 @@ class TopLevelErrorWidget extends StatelessWidget {
 
 @pragma('vm:entry-point')
 Future<void> backgroundSync() async {
-  bool shouldUnmark = false;
+  final daemon = FlutterDaemon();
   try {
     printV("Background sync triggered");
     printV("- WidgetsFlutterBinding.ensureInitialized()");
@@ -541,24 +548,18 @@ Future<void> backgroundSync() async {
     printV("- DartPluginRegistrant.ensureInitialized()");
     DartPluginRegistrant.ensureInitialized();
     printV("- FlutterDaemon.markBackgroundSync()");
-    final val = await FlutterDaemon().markBackgroundSync();
+    final val = await daemon.markBackgroundSync();
     if (val) {
       printV("Background sync already in progress");
       return;
     }
-    shouldUnmark = true;
     printV("Starting background sync");
     final backgroundSync = BackgroundSync();
     await initializeAppConfigs(loadWallet: false);
     await backgroundSync.sync();
     printV("Background sync completed");
   } finally {
-    if (shouldUnmark) {
-      printV("Unmarking background sync");
-      await FlutterDaemon().unmarkBackgroundSync();
-    } else {
-      printV("Not unmarking background sync");
-    }
+    await daemon.finishBackgroundSync();
   }
 }
 

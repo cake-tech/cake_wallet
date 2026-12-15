@@ -1,26 +1,30 @@
 [
   {
-    "title": "Zcash on Ledger",
-    "description": "Connect your Ledger to receive, shield and send ZEC"
+    "title": "Lightning Upgrades",
+    "description": "Add memos to Lightning invoices and to payments that support them, and pay a Lightning address from an X profile using its @username"
   },
   {
-    "title": "Ready for Zcash NU7",
-    "description": "Your ZEC sends and shielding keep working through the NU7 network upgrade"
+    "title": "Faster Swaps",
+    "description": "Rates now load faster when you swap, so you spend less time waiting"
   },
   {
-    "title": "BitBox02 Nova on iOS",
-    "description": "Use your BitBox02 Nova on iPhone and iPad over Bluetooth, with a pairing code check for a secure connection"
+    "title": "More Stablecoins",
+    "description": "Swap to and from more stablecoins like USDe, USD1, PYUSD, RLUSD and EURC, plus USDT and USDC on more networks"
   },
   {
-    "title": "Faster Launch",
-    "description": "The app opens quicker, and wallets load and switch faster, especially on older phones or with many wallets"
+    "title": "More Actions",
+    "description": "Buying, selling, Cake Pay cards, Lightning deposits and withdrawals, and Contacts are now under the new + button"
   },
   {
-    "title": "BTC Map",
-    "description": "Find places to spend sats wherever you are, right from the Apps tab"
+    "title": "Notes in Transaction History",
+    "description": "Your transaction notes now show right in your history list"
+  },
+  {
+    "title": "New Languages",
+    "description": "Use Cake Wallet in Bengali, Marathi, Tamil and Telugu, plus an improved Hindi translation"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "Stronger 2FA and backup protections, no more Bitcoin and Litecoin wallets stuck on Connecting, MoonPay on Arbitrum and more"
+    "description": "An option to turn off the phone call warning, better screen reader support, a fix for renaming Litecoin wallets and more"
   }
 ]

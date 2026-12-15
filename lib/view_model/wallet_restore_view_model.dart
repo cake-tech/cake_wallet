@@ -71,12 +71,20 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
         availableModes = [];
     }
     walletCreationService.changeWalletType(type: type);
-    if (restoredWallet != null) {
-      if (restoredWallet!.restoreMode == WalletRestoreMode.seed) {
-        seedSettingsViewModel.setPassphrase(restoredWallet!.passphrase);
-      }
-    }
   }
+
+  // Kept off the shared SeedSettingsStore so a scanned passphrase can't leak into later new wallets.
+  String? get restoredWalletPassphrase =>
+      restoredWallet?.restoreMode == WalletRestoreMode.seed ? restoredWallet?.passphrase : null;
+
+  // The passphrase explicitly entered on this page. Deliberately separate from the shared
+  // SeedSettingsStore, which may still hold a value from an abandoned new-wallet flow.
+  String? _enteredPassphrase;
+
+  void setEnteredPassphrase(String? passphrase) => _enteredPassphrase = passphrase;
+
+  String? get restorePassphrase =>
+      (_enteredPassphrase?.isNotEmpty ?? false) ? _enteredPassphrase : restoredWalletPassphrase;
 
   static const moneroSeedMnemonicLength = 25;
   static const decredSeedMnemonicLength = 15;
@@ -117,10 +125,14 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
   WalletRestoreMode mode;
 
   @computed
-  bool get passphraseAvailable => mode == WalletRestoreMode.seed;
+  bool get passphraseAvailable =>
+      mode == WalletRestoreMode.seed &&
+      !(type == WalletType.nano && seedSettingsViewModel.nanoSeedType.type == DerivationType.nano);
 
   @observable
   bool hasPassphrase;
+
+  bool get usePassphrase => passphraseAvailable && hasPassphrase;
 
   @observable
   bool isButtonEnabled;
@@ -331,7 +343,9 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
               name: name,
               privateKey: options['private_key'] as String,
               password: password,
-              height: height);
+              height: height,
+              accountIndex: restoredWallet?.accountIndex ?? 0,
+              hardwareWalletType: hardwareWalletType);
         default:
           break;
       }
@@ -372,6 +386,7 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
         return nanoUtil!.getDerivationsFromMnemonic(
           mnemonic: mnemonic,
           seedKey: seedKey,
+          passphrase: credentials["passphrase"] as String?,
           node: node,
         );
       case WalletType.zano:

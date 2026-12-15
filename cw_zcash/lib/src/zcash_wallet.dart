@@ -68,6 +68,8 @@ abstract class ZcashWalletBase
 
   int accountId;
 
+  bool get isQrSigner => hardwareWalletType == HardwareWalletType.cupcake;
+
   bool get canRotateTransparentAddress => isSoftwareWallet;
 
   bool get canUseLegacyShielded => isSoftwareWallet;
@@ -82,6 +84,8 @@ abstract class ZcashWalletBase
     }
     return true;
   }
+
+  Future<void> Function(String ur)? onCommitAirgapUr;
 
   final Map<String, BigInt> _pendingOutgoingAmounts = {};
 
@@ -113,19 +117,13 @@ abstract class ZcashWalletBase
 
   Money _feeFromTxPlan(
     final zkool_pay.PcztPackage txPlan,
-    final TransactionPriority priority,
-    final int tryReduceFeeAmount, {
+    final TransactionPriority priority, {
     final zkool_coin.Coin? coin,
   }) {
     try {
       return Money(zkool_pay.toPlan(package: txPlan, c: coin ?? c).fee, currency);
     } catch (_) {
-      return Money.fromInt(
-        tryReduceFeeAmount != 0
-            ? tryReduceFeeAmount
-            : internalCalculateEstimatedFee(priority, null),
-        currency,
-      );
+      return Money.fromInt(internalCalculateEstimatedFee(priority, null), currency);
     }
   }
 
@@ -165,6 +163,7 @@ abstract class ZcashWalletBase
   Future<void> close({final bool shouldCleanup = false}) async {
     _syncLoopRunning = false;
     walletsByAccountId.remove(accountId);
+    await _stopIronwoodMigration();
   }
 
   Node? lastNode;
@@ -182,6 +181,7 @@ abstract class ZcashWalletBase
       }
       printV("Setting LWD URL to: $lwdUrl");
       c = c.setLwd(url: lwdUrl, serverType: 0);
+      _hasLwdUrl = true;
       syncStatus = ConnectedSyncStatus();
       unawaited(ZcashMempoolService.instance.ensureRunning(c, url: lwdUrl));
       unawaited(_updateIronwoodActive());
@@ -330,7 +330,9 @@ abstract class ZcashWalletBase
         isSyncing = false;
         return true;
       }
-      await zkool_sync.cancelSync(c: c);
+      if (_activeIronwoodMigration == null) {
+        await zkool_sync.cancelSync(c: c);
+      }
       late final List<int> accountList;
       late final int lagHeight;
       await withSharedCoinLock(() async {
@@ -343,8 +345,6 @@ abstract class ZcashWalletBase
       final sync = zkool_sync.synchronize(
         accounts: [accountId, ...accountList],
         currentHeight: currentHeight,
-        actionsPerSync: 10000,
-        transparentLimit: 100,
         checkpointAge: 200,
         c: c,
         fast: false,
@@ -416,6 +416,7 @@ abstract class ZcashWalletBase
               for (final wallet in walletsByAccountId.values) {
                 unawaited(wallet.updateBalance());
                 unawaited(wallet.updateTransactions());
+                if (!wallet.canRotateTransparentAddress) continue;
                 unawaited(
                   ZcashTaddressRotation.updateCache(mainAccountId: wallet.accountId)
                       .catchError((final e) {
@@ -445,90 +446,79 @@ abstract class ZcashWalletBase
 
   @override
   Future<PendingTransaction> createTransaction(final Object credentials) =>
-      _createTransaction(credentials);
+      withCompactRustErrors(
+        () => _createTransaction(credentials),
+        TransactionGenerationException.new,
+      );
 
-  Future<PendingTransaction> _createTransaction(
-    final Object credentials, {
-    final int tryReduceFeeAmount = 0,
-  }) async {
+  Future<PendingTransaction> _createTransaction(final Object credentials) async {
     final creds = credentials as ZcashTransactionCredentials;
     await updateBalance();
 
     final zcashBalance = balance[CryptoCurrency.zec];
     final availableBalance = zcashBalance?.available ?? Money.zero(currency);
 
-    final recipients = <zkool_paydart.Recipient>[];
-
-    bool receipientPaysFee = false;
-
-    for (final output in creds.outputs) {
-      receipientPaysFee = receipientPaysFee || output.sendAll;
-      var amount = output.cryptoAmount;
-      if (output.sendAll) {
-        amount = availableBalance - Money.fromInt(tryReduceFeeAmount, currency);
-      }
-      final recipientAddress = output.isParsedAddress ? output.extractedAddress! : output.address;
-      recipients.add(
-        zkool_paydart.Recipient(
-          assetBase: zecBase,
-          address: recipientAddress,
-          amount: amount.amount,
-          userMemo: output.memo,
-        ),
-      );
-    }
-
     final sendAmount = creds.outputs
         .map((final out) => out.cryptoAmount)
         .reduce((final a, final b) => a + b);
 
-    if (availableBalance == sendAmount) {
-      receipientPaysFee = true;
-    }
-
     // pools parameter: bitmask for which pools to use for sending
     // 1=Transparent, 2=Sapling, 4=Orchard, 8=Ironwood
-    try {
-      final (txPlan, txFee) = await runWithCoin(
-        accountId: accountId,
-        func: (coin) async {
-          final ironwood = await zkool_network.isIronwoodActive(c: coin);
-          final txPlan = await zkool_pay.prepare(
-            recipients: recipients,
-            options: zkool_pay.PaymentOptions(
-              srcPools: ironwood ? 8 : 4,
-              recipientPaysFee: receipientPaysFee,
-              smartTransparent: false,
+    final (txPlan, txFee, spendableBalance) = await runWithCoin(
+      accountId: accountId,
+      func: (coin) async {
+        final ironwood = await zkool_network.isIronwoodActive(c: coin);
+        final pool = ironwood ? NotePool.ironwood : NotePool.orchard;
+        final spendableBalance = Money(await _spendableTotal(coin, accountId, pool), currency);
+
+        final recipients = <zkool_paydart.Recipient>[];
+
+        bool receipientPaysFee = false;
+
+        for (final output in creds.outputs) {
+          receipientPaysFee = receipientPaysFee || output.sendAll;
+          final amount = output.sendAll ? spendableBalance : output.cryptoAmount;
+          final recipientAddress = output.isParsedAddress
+              ? output.extractedAddress!
+              : output.address;
+          recipients.add(
+            zkool_paydart.Recipient(
+              assetBase: zecBase,
+              address: recipientAddress,
+              amount: amount.amount,
+              userMemo: output.memo,
             ),
-            account: accountId,
-            c: coin,
           );
-          final txFee = _feeFromTxPlan(txPlan, creds.priority, tryReduceFeeAmount, coin: coin);
-          return (txPlan, txFee);
-        },
-      );
+        }
 
-      final isAll = credentials.outputs.fold<bool>(false, (final a, final b) => a || (b.sendAll));
-      final totalAmount = isAll ? availableBalance - txFee : credentials.outputs.map((
-          final output) => output.cryptoAmount).reduce((final a, final b) => a + b);
+        if (spendableBalance == sendAmount) {
+          receipientPaysFee = true;
+        }
 
-
-      if (isHardwareWallet) {
-        final unsignedTx = await zkool_pay.packTransaction(pczt: txPlan);
-        final signedTxBytes = await hardwareWalletService!
-            .withCoin(c, account: accountId)
-            .signTransaction(transaction: base64Encode(unsignedTx));
-        final signedTx = await zkool_pay.unpackTransaction(bytes: signedTxBytes);
-
-        return PendingZcashTransaction(
-            zcashWallet: this as ZcashWallet,
-            amount: totalAmount,
-            txPlan: txPlan,
-            fee: txFee,
-            availableBalance: availableBalance,
-            signedTxPackage: signedTx
+        final txPlan = await zkool_pay.prepare(
+          recipients: recipients,
+          options: zkool_pay.PaymentOptions(
+            srcPools: ironwood ? 8 : 4,
+            recipientPaysFee: receipientPaysFee,
+            smartTransparent: false,
+          ),
+          account: accountId,
+          c: coin,
         );
-      }
+        final txFee = _feeFromTxPlan(txPlan, creds.priority, coin: coin);
+        return (txPlan, txFee, spendableBalance);
+      },
+    );
+
+    final isAll = credentials.outputs.fold<bool>(false, (final a, final b) => a || (b.sendAll));
+    final totalAmount = isAll ? spendableBalance - txFee : sendAmount;
+
+    if (isHardwareWallet) {
+      final unsignedTx = await zkool_pay.packTransaction(pczt: txPlan);
+      final signedTxBytes = await hardwareWalletService!
+          .withCoin(c, account: accountId)
+          .signTransaction(transaction: base64Encode(unsignedTx));
+      final signedTx = await zkool_pay.unpackTransaction(bytes: signedTxBytes);
 
       return PendingZcashTransaction(
         zcashWallet: this as ZcashWallet,
@@ -536,23 +526,17 @@ abstract class ZcashWalletBase
         txPlan: txPlan,
         fee: txFee,
         availableBalance: availableBalance,
+        signedTxPackage: signedTx,
       );
-    } catch (e) {
-      if (tryReduceFeeAmount != 0) rethrow;
-      final estr = e.toString();
-      const prefix = "Not enough funds, ";
-      const suffix = " more ZEC required";
-      if (estr.contains(prefix) && estr.contains(suffix)) {
-        final start = estr.indexOf(prefix) + prefix.length;
-        final end = estr.indexOf(suffix, start);
-        final amtStr = estr.substring(start, end);
-        final amt = double.tryParse(amtStr);
-        if (amt == null) rethrow;
-        final feeInt = (amt * 100000000).ceil();
-        return _createTransaction(credentials, tryReduceFeeAmount: feeInt);
-      }
-      rethrow;
     }
+
+    return PendingZcashTransaction(
+      zcashWallet: this as ZcashWallet,
+      amount: totalAmount,
+      txPlan: txPlan,
+      fee: txFee,
+      availableBalance: availableBalance,
+    );
   }
 
   static const _dispPhrase = "Received to disposable address";
@@ -843,6 +827,7 @@ abstract class ZcashWalletBase
     final (txs, currentHeight, ownedAddresses) = await runWithCoin(
       accountId: accountId,
       func: (coin) async {
+        final canFetchHeight = hasLwdUrl;
         final owned = await _ownedAddressSet(coin, accountId);
         final txsI = await zkool_account.listTxHistory(account: accountId, c: coin);
         final txsA = await Future.wait(
@@ -854,10 +839,12 @@ abstract class ZcashWalletBase
         }
         txs.sort((final a, final b) => a.height.compareTo(b.height));
         var currentHeight = 1;
-        try {
-          currentHeight = await zkool_network.getCurrentHeight(c: coin);
-        } catch (e) {
-          printV("failed to get height: $e");
+        if (canFetchHeight) {
+          try {
+            currentHeight = await zkool_network.getCurrentHeight(c: coin);
+          } catch (e) {
+            printV("failed to get height: $e");
+          }
         }
         return (txs, currentHeight, owned);
       },
@@ -1026,6 +1013,9 @@ abstract class ZcashWalletBase
   @override
   bool get hasRescan => true;
 
+  @override
+  bool get hasBlockSync => true;
+
   static int? lastKnownRestoreHeight = null;
 
   static int zashiAnnouncedBlockHeight = 2419420;
@@ -1044,6 +1034,8 @@ abstract class ZcashWalletBase
   @action
   Future<void> rescan({required final int height}) async {
     syncStatus = StartingScanSyncStatus(height);
+    final rotationAccountId =
+        await ZcashTaddressRotation.getRotationAccountForMainAccount(accountId);
     try {
       await zkool_sync.cancelSync(c: c);
       isSyncing = false;
@@ -1075,6 +1067,14 @@ abstract class ZcashWalletBase
           }
 
           await zkool_account.resetSync(id: accountId, c: coin);
+          if (rotationAccountId != null) {
+            await ZcashTaddressRotation.rewindForRescan(
+              mainAccountId: accountId,
+              accountId: rotationAccountId,
+              height: height,
+              coin: coin,
+            );
+          }
         },
       );
 
@@ -1175,15 +1175,19 @@ abstract class ZcashWalletBase
 
   Future<void> init() async {
     try {
-      await ZcashTaddressRotation.init();
+      if (canRotateTransparentAddress) {
+        await ZcashTaddressRotation.init();
+      }
       await walletAddresses.init();
 
       await updateBalance();
       await updateTransactions();
-      unawaited(
-        ZcashTaddressRotation.updateCache(mainAccountId: accountId)
-            .catchError((final e) => printV("rotation cache refresh: $e")),
-      );
+      if (canRotateTransparentAddress) {
+        unawaited(
+          ZcashTaddressRotation.updateCache(mainAccountId: accountId)
+              .catchError((final e) => printV("rotation cache refresh: $e")),
+        );
+      }
       await _initKeys();
     } catch (e) {
       printV("Wallet init error: $e");
@@ -1229,6 +1233,16 @@ abstract class ZcashWalletBase
 
   static final ironwoodMigrateMutex = Mutex();
   static DateTime? _lastIronwoodMigrateAt;
+
+  static zkool_migrate.NoteMigration? _activeIronwoodMigration;
+
+  static const int _ironwoodMigrateMeanDelayMs = 75000;
+
+  zkool_migrate.NoteMigration? _noteMigration;
+  StreamSubscription<zkool_migrate.MigrationStatus>? _ironwoodMigrationSub;
+  Completer<void>? _ironwoodRunDone;
+  Timer? _ironwoodHeightTimer;
+  bool _stoppingIronwoodMigration = false;
 
   bool _autorunNotReady(DateTime? lastExecution) =>
       syncStatus is! SyncedSyncStatus || (lastExecution != null &&
@@ -1287,9 +1301,30 @@ abstract class ZcashWalletBase
     return migratable;
   }
 
+  static Future<BigInt> _spendableTotal(
+    final zkool_coin.Coin coin,
+    final int account,
+    final NotePool pool,
+  ) async {
+    final notes = await zkool_account.listNotes(account: account, c: coin);
+    BigInt spendable = BigInt.zero;
+    for (final note in notes) {
+      if (note.pool == pool.index &&
+          !note.locked &&
+          note.idAsset == null &&
+          note.value >= BigInt.from(ZcashTaddressRotation.minSpendableNote)) {
+        spendable += note.value;
+      }
+    }
+    return spendable;
+  }
+
   bool hasOrchardMigratableBalance() => _orchardMigratable;
 
-  Future<PendingTransaction?> createShieldingTransaction() async {
+  Future<PendingTransaction?> createShieldingTransaction() =>
+      withCompactRustErrors(_createShieldingTransaction, TransactionGenerationException.new);
+
+  Future<PendingTransaction?> _createShieldingTransaction() async {
     final txPlan = await runWithCoin(
       accountId: accountId,
       func: (coin) async {
@@ -1375,41 +1410,152 @@ abstract class ZcashWalletBase
   }
 
   Future<void> _$ironwoodMigrate() async {
-    final event = await runWithCoin(
+    if (_activeIronwoodMigration != null) {
+      return;
+    }
+    final migratable = await runWithCoin(
       accountId: accountId,
       func: (coin) async {
         if (!await zkool_network.isIronwoodActive(c: coin)) {
-          return null;
+          return BigInt.zero;
         }
-        final bal = await zkool_sync.balance(account: accountId, c: coin);
-        if (bal.field0.length <= 2 || bal.field0[2] <= BigInt.zero) {
-          return null;
-        }
-        return zkool_migrate.stepMigration(account: accountId, c: coin);
+        return _migratableOrchardTotal(coin, accountId);
       },
     );
-    if (event == null) {
+    if (migratable <= BigInt.zero || _activeIronwoodMigration != null) {
       return;
     }
-    switch (event) {
-      case zkool_migrate.MigrationEvent_Complete():
-      case zkool_migrate.MigrationEvent_NothingToDo():
-        return;
-      case zkool_migrate.MigrationEvent_SplitComplete(:final fee):
-        printV("ironwood split step complete, fee: $fee");
-      case zkool_migrate.MigrationEvent_MigrateComplete(:final fee):
-        printV("ironwood migrate step complete, fee: $fee");
-      case zkool_migrate.MigrationEvent_Error(:final message):
-        printV("ironwood migration error: $message");
-        return;
-    }
 
+    final migration = zkool_migrate.NoteMigration();
+    _activeIronwoodMigration = migration;
     _lastIronwoodMigrateAt = DateTime.now();
-    await updateTransactions();
-    await _refreshBalance(runAutoShield: false, runIronwoodMigrate: false);
+    _noteMigration = migration;
+    try {
+      _listenIronwoodMigration(migration);
+    } catch (e) {
+      final done = _ironwoodRunDone;
+      if (done != null && !done.isCompleted) {
+        done.complete();
+      }
+      await _stopIronwoodMigration();
+      rethrow;
+    }
+  }
+
+  void _listenIronwoodMigration(final zkool_migrate.NoteMigration migration) {
+    final done = Completer<void>();
+    _ironwoodRunDone = done;
+    _ironwoodHeightTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      final current = _noteMigration;
+      if (current != null) {
+        unawaited(_publishIronwoodHeight(current));
+      }
+    });
+    unawaited(_publishIronwoodHeight(migration));
+
+    var lastFees = BigInt.zero;
+    _ironwoodMigrationSub = migration
+        .run(
+          account: accountId,
+          c: c,
+          source: NotePool.orchard.index,
+          destination: NotePool.ironwood.index,
+          meanDelayMs: BigInt.from(_ironwoodMigrateMeanDelayMs),
+        )
+        .listen(
+          (final status) {
+            printV(
+              "ironwood migration ${status.phase}: ${status.nextAction} "
+              "fees=${status.totalFees}",
+            );
+            if (status.unavailableReason != null) {
+              printV("ironwood migration unavailable: ${status.unavailableReason}");
+            }
+            if (status.totalFees <= lastFees) {
+              return;
+            }
+            lastFees = status.totalFees;
+            unawaited(updateTransactions());
+            unawaited(_refreshBalance(runAutoShield: false, runIronwoodMigrate: false));
+          },
+          onError: (final e) {
+            printV("ironwood migration error: $e");
+            _lastIronwoodMigrateAt = DateTime.now();
+            if (!done.isCompleted) done.complete();
+            unawaited(_stopIronwoodMigration(cancelRun: false));
+          },
+          onDone: () {
+            _lastIronwoodMigrateAt = DateTime.now();
+            if (!done.isCompleted) done.complete();
+            unawaited(_stopIronwoodMigration(cancelRun: false));
+            unawaited(updateTransactions());
+            unawaited(_refreshBalance(runAutoShield: false, runIronwoodMigrate: false));
+          },
+        );
+  }
+
+  Future<void> _publishIronwoodHeight(final zkool_migrate.NoteMigration migration) async {
+    if (!hasLwdUrl || !identical(migration, _noteMigration)) {
+      return;
+    }
+    try {
+      final height = await zkool_network.getCurrentHeight(c: c);
+      if (identical(migration, _noteMigration)) {
+        migration.updateHeight(height: height);
+      }
+    } catch (e) {
+      printV("ironwood migration height: $e");
+    }
+  }
+
+  Future<void> _stopIronwoodMigration({final bool cancelRun = true}) async {
+    final migration = _noteMigration;
+    final sub = _ironwoodMigrationSub;
+    final done = _ironwoodRunDone;
+    if (migration == null && sub == null && _ironwoodHeightTimer == null) {
+      return;
+    }
+    if (_stoppingIronwoodMigration) {
+      if (done != null) await done.future;
+      return;
+    }
+    _stoppingIronwoodMigration = true;
+    _ironwoodHeightTimer?.cancel();
+    _ironwoodHeightTimer = null;
+    _noteMigration = null;
+    _ironwoodMigrationSub = null;
+    _ironwoodRunDone = null;
+    try {
+      if (cancelRun && migration != null) {
+        try {
+          await migration.cancel();
+        } catch (e) {
+          printV("ironwood migration cancel: $e");
+        }
+      }
+      if (done != null) {
+        await done.future;
+      }
+    } finally {
+      try {
+        await sub?.cancel();
+      } catch (e) {
+        printV("ironwood migration subscription: $e");
+      }
+      if ((done == null || done.isCompleted) &&
+          migration != null &&
+          identical(_activeIronwoodMigration, migration)) {
+        _activeIronwoodMigration = null;
+      }
+      _stoppingIronwoodMigration = false;
+    }
   }
 
   Future<void> _updateIronwoodActive() async {
+    if (!hasLwdUrl) {
+      return;
+    }
+
     bool? active;
     try {
       active = await runWithCoin(
@@ -1449,7 +1595,7 @@ abstract class ZcashWalletBase
     try {
       await _updateIronwoodActive();
 
-      if (!isHardwareWallet) {
+      if (!isHardwareWallet && !isQrSigner) {
         if (runAutoShield) {
           await _autoShield();
         }
@@ -1473,7 +1619,7 @@ abstract class ZcashWalletBase
       final ironwood = bal.field0.length > 3 ? bal.field0[3] : BigInt.zero;
 
       // After NU6.3, Orchard notes are migrated to Ironwood - show them as unconfirmed.
-      // Unavailable uses the same per-note totals and thresholds as auto-shield/migration guards.
+      // Transparent/sapling uses the shield floor; orchard uses zkool's migrate minimum.
       final BigInt availableAmount;
       final BigInt unavailableAmount;
       final sweepableUnavailable =
@@ -1589,6 +1735,27 @@ abstract class ZcashWalletBase
     }
 
     final zcashSecretExtendedKeyRegex = RegExp(r'^secret-extended-key-main1[a-z0-9]+$');
+    if (keys.startsWith('uview')) {
+      final height = (credentials.height ?? 0) > 0
+          ? credentials.height!
+          : (network == ZcashNetwork.mainnet ? 419200 : 280000);
+      final accountId = await newAccount(
+        name: credentials.name,
+        height: height,
+        seed: keys,
+        passphrase: "",
+        hw: 0,
+        aIndex: fromKeysCredentials.accountIndex,
+      );
+      await saveAccountId(credentials.name, accountId);
+      final wallet = await open(
+        name: credentials.name,
+        password: credentials.password!,
+        walletInfo: credentials.walletInfo!,
+      );
+      await wallet.init();
+      return wallet;
+    }
     if (!zcashSecretExtendedKeyRegex.hasMatch(keys)) {
       throw BadKeysException('Key is not in secret-extended-key-main1 format');
     }
@@ -1788,6 +1955,8 @@ abstract class ZcashWalletBase
   }
 
   static var c = zkool_coin.Coin();
+  static var _hasLwdUrl = false;
+  static bool get hasLwdUrl => _hasLwdUrl;
 
   static String? _password;
   static Future<void> ensureRustLib() async {

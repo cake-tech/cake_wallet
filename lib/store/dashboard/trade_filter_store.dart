@@ -1,4 +1,5 @@
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
+import "package:cake_wallet/monero/monero.dart";
 import 'package:cake_wallet/view_model/dashboard/trade_list_item.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:mobx/mobx.dart';
@@ -18,12 +19,14 @@ abstract class TradeFilterStoreBase with Store {
         displayExolix = true,
         displayChainflip = true,
         displayThorChain = true,
-        displayLetsExchange = true,
+        displayWhyNot = true,
         displayStealthEx = true,
         displayXOSwap = true,
         displaySwapTrade = true,
         displaySwapXyz = true,
-        displayNearIntents = true;
+        displayNearIntents = true,
+        displayJupiter = true,
+        displayFlashnet = true;
 
   @observable
   bool displayXMRTO;
@@ -53,7 +56,7 @@ abstract class TradeFilterStoreBase with Store {
   bool displayThorChain;
 
   @observable
-  bool displayLetsExchange;
+  bool displayWhyNot;
 
   @observable
   bool displayStealthEx;
@@ -69,6 +72,12 @@ abstract class TradeFilterStoreBase with Store {
   @observable
   bool displayNearIntents;
 
+  @observable
+  bool displayJupiter;
+
+  @observable
+  bool displayFlashnet;
+
   @computed
   int get enabledProvidersCount => [
         displayChangeNow,
@@ -78,12 +87,14 @@ abstract class TradeFilterStoreBase with Store {
         displayExolix,
         displayChainflip,
         displayThorChain,
-        displayLetsExchange,
+        displayWhyNot,
         displayStealthEx,
         displayXOSwap,
         displaySwapTrade,
         displaySwapXyz,
-        displayNearIntents
+        displayNearIntents,
+        displayJupiter,
+        displayFlashnet
       ].where((item) => item).length;
 
   @computed
@@ -95,12 +106,14 @@ abstract class TradeFilterStoreBase with Store {
       displayExolix &&
       displayChainflip &&
       displayThorChain &&
-      displayLetsExchange &&
+      displayWhyNot &&
       displayStealthEx &&
       displayXOSwap &&
       displaySwapTrade &&
       displaySwapXyz &&
-      displayNearIntents;
+      displayNearIntents &&
+      displayJupiter &&
+      displayFlashnet;
 
   @action
   void toggleDisplayExchange(ExchangeProviderDescription provider) {
@@ -132,8 +145,8 @@ abstract class TradeFilterStoreBase with Store {
       case ExchangeProviderDescription.thorChain:
         displayThorChain = !displayThorChain;
         break;
-      case ExchangeProviderDescription.letsExchange:
-        displayLetsExchange = !displayLetsExchange;
+      case ExchangeProviderDescription.whyNot:
+        displayWhyNot = !displayWhyNot;
         break;
       case ExchangeProviderDescription.stealthEx:
         displayStealthEx = !displayStealthEx;
@@ -150,6 +163,12 @@ abstract class TradeFilterStoreBase with Store {
       case ExchangeProviderDescription.nearIntents:
         displayNearIntents = !displayNearIntents;
         break;
+      case ExchangeProviderDescription.jupiter:
+        displayJupiter = !displayJupiter;
+        break;
+      case ExchangeProviderDescription.flashnet:
+        displayFlashnet = !displayFlashnet;
+        break;
       case ExchangeProviderDescription.all:
         if (displayAllTrades) {
           displayChangeNow = false;
@@ -161,12 +180,14 @@ abstract class TradeFilterStoreBase with Store {
           displayExolix = false;
           displayChainflip = false;
           displayThorChain = false;
-          displayLetsExchange = false;
+          displayWhyNot = false;
           displayStealthEx = false;
           displayXOSwap = false;
           displaySwapTrade = false;
           displaySwapXyz = false;
           displayNearIntents = false;
+          displayJupiter = false;
+          displayFlashnet = false;
         } else {
           displayChangeNow = true;
           displaySideShift = true;
@@ -177,12 +198,14 @@ abstract class TradeFilterStoreBase with Store {
           displayExolix = true;
           displayChainflip = true;
           displayThorChain = true;
-          displayLetsExchange = true;
+          displayWhyNot = true;
           displayStealthEx = true;
           displayXOSwap = true;
           displaySwapTrade = true;
           displaySwapXyz = true;
           displayNearIntents = true;
+          displayJupiter = true;
+          displayFlashnet = true;
         }
         break;
     }
@@ -190,10 +213,7 @@ abstract class TradeFilterStoreBase with Store {
 
   List<TradeListItem> filtered({required List<TradeListItem> trades, required WalletBase wallet}) {
     final _trades = trades.where((item) {
-      final isSameChain = item.trade.chainId != null
-          ? item.trade.chainId == wallet.chainId
-          : true; // returning default as true here so it falls back to the default checks if there's no chainId
-      return item.trade.walletId == wallet.id && isTradeInAccount(item, wallet) && isSameChain;
+      return item.trade.walletId == wallet.id && isTradeInAccount(item, wallet);
     }).toList();
     final needToFilter = !displayAllTrades;
 
@@ -215,8 +235,8 @@ abstract class TradeFilterStoreBase with Store {
                     item.trade.provider == ExchangeProviderDescription.chainflip) ||
                 (displayThorChain &&
                     item.trade.provider == ExchangeProviderDescription.thorChain) ||
-                (displayLetsExchange &&
-                    item.trade.provider == ExchangeProviderDescription.letsExchange) ||
+                (displayWhyNot &&
+                    item.trade.provider == ExchangeProviderDescription.whyNot) ||
                 (displayStealthEx &&
                     item.trade.provider == ExchangeProviderDescription.stealthEx) ||
                 (displayXOSwap && item.trade.provider == ExchangeProviderDescription.xoSwap) ||
@@ -224,13 +244,18 @@ abstract class TradeFilterStoreBase with Store {
                     item.trade.provider == ExchangeProviderDescription.swapTrade) ||
                 (displaySwapXyz && item.trade.provider == ExchangeProviderDescription.swapsXyz) ||
                 (displayNearIntents &&
-                    item.trade.provider == ExchangeProviderDescription.nearIntents))
+                    item.trade.provider == ExchangeProviderDescription.nearIntents) ||
+                (displayJupiter && item.trade.provider == ExchangeProviderDescription.jupiter) ||
+                (displayFlashnet && item.trade.provider == ExchangeProviderDescription.flashnet))
             .toList()
         : _trades;
   }
 
-  bool isTradeInAccount(TradeListItem item, WalletBase wallet) =>
-      item.trade.fromWalletAddress == null
-          ? true
-          : wallet.walletAddresses.containsAddress(item.trade.fromWalletAddress!);
+  bool isTradeInAccount(TradeListItem item, WalletBase wallet) => switch (wallet.type) {
+    _ when item.trade.accountIndex == -1 =>
+      item.trade.fromWalletAddress == null ||
+          wallet.walletAddresses.containsAddress(item.trade.fromWalletAddress!),
+        .monero || .bitcoin => item.trade.accountIndex == wallet.currentAccountIndex,
+    _ => true,
+  };
 }
