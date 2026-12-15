@@ -67,14 +67,12 @@ class BitcoinBitboxService extends HardwareWalletService with BitcoinHardwareWal
 
     final fingerprint = await getMasterFingerprint();
     final xPub = await _getBitcoin().getXPub(derivationPath, addressType: keyType);
-    final hd = Bip32Slip10Secp256k1.fromExtendedKey(xPub).childKey(Bip32KeyIndex(0));
-    final address = generateP2WPKHAddress(hd: hd, index: 0, network: BitcoinNetwork.mainnet);
 
     return BitcoinMultisigSigner(
       xPub: xPub,
       masterFingerprint: hex.encode(fingerprint),
       derivationPath: derivationPath,
-      name: address,
+      name: manager.device.name,
       hardwareWalletType: HardwareWalletType.bitbox,
     );
   }
