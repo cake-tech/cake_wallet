@@ -84,10 +84,14 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
                             size: 64,
                           ),
                           const SizedBox(height: 10),
-                          Text(
-                            widget.transactionDetailsViewModel.formattedTitle +
-                                widget.transactionDetailsViewModel.formattedStatus,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              widget.transactionDetailsViewModel.formattedTitle +
+                                  widget.transactionDetailsViewModel.formattedStatus,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+                            ),
                           ),
                           Observer(
                             builder: (_) => CopyWrapper(

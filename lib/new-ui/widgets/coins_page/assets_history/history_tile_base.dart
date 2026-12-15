@@ -18,11 +18,12 @@ class HistoryTileBase extends StatelessWidget {
     this.asset,
     this.amountWidget,
     this.amountFiatWidget,
-  })  : assert((title != null || titleWidget != null) && (title == null || titleWidget == null)),
-        assert(
-            (amountWidget != null || amount != null) && (amountWidget == null || amount == null)),
-        assert((amountFiatWidget != null || amountFiat != null) &&
-            (amountFiatWidget == null || amountFiat == null));
+  }) : assert((title != null || titleWidget != null) && (title == null || titleWidget == null)),
+       assert((amountWidget != null || amount != null) && (amountWidget == null || amount == null)),
+       assert(
+         (amountFiatWidget != null || amountFiat != null) &&
+             (amountFiatWidget == null || amountFiat == null),
+       );
 
   final String? title;
   final FontWeight? titleFontWeight;
@@ -83,30 +84,24 @@ class HistoryTileBase extends StatelessWidget {
         Container(
           decoration: ShapeDecoration(
             shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(roundedTop ? 22 : 0),
-              topRight: Radius.circular(roundedTop ? 22 : 0),
-              bottomLeft: Radius.circular(roundedBottom ? 22 : 0),
-              bottomRight: Radius.circular(roundedBottom ? 22 : 0),
-            )),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(roundedTop ? 22 : 0),
+                topRight: Radius.circular(roundedTop ? 22 : 0),
+                bottomLeft: Radius.circular(roundedBottom ? 22 : 0),
+                bottomRight: Radius.circular(roundedBottom ? 22 : 0),
+              ),
+            ),
             color: Theme.of(context).colorScheme.surfaceContainer,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: 12,
-              horizontal: 12,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 10),
-                  child: SizedBox(
-                    height: 36,
-                    width: 36,
-                    child: leadingIcon,
-                  ),
+                  child: SizedBox(height: 36, width: 36, child: leadingIcon),
                 ),
                 Expanded(
                   child: Padding(
@@ -120,37 +115,49 @@ class HistoryTileBase extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (title != null)
-                                Text(title!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Theme.of(context).colorScheme.onSurface,
-                                      fontWeight: titleFontWeight,
-                                    ))
+                                Text(
+                                  title!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                    fontWeight: titleFontWeight,
+                                  ),
+                                )
                               else if (titleWidget != null)
                                 titleWidget!,
-                              Text(date,
-                                  style: TextStyle(
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                              Text(
+                                date,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             if (amount != null)
-                              Text(amount!,
-                                  style: TextStyle(
-                                      color: primaryTextColor ??
-                                          Theme.of(context).colorScheme.onSurface))
+                              Text(
+                                amount!,
+                                style: TextStyle(
+                                  color:
+                                      primaryTextColor ?? Theme.of(context).colorScheme.onSurface,
+                                ),
+                              )
                             else if (amountWidget != null)
                               amountWidget!,
                             if (amountFiat != null)
-                              Text(amountFiat!,
-                                  style: TextStyle(
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant))
+                              Text(
+                                amountFiat!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              )
                             else if (amountFiatWidget != null)
-                              amountFiatWidget!
+                              amountFiatWidget!,
                           ],
                         ),
                       ],
@@ -167,9 +174,11 @@ class HistoryTileBase extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.only(left: 56, right: 16),
               child: Container(
-                  height: 1, color: Theme.of(context).colorScheme.outlineVariant.withAlpha(175)),
+                height: 1,
+                color: Theme.of(context).colorScheme.outlineVariant.withAlpha(175),
+              ),
             ),
-          )
+          ),
       ],
     );
   }

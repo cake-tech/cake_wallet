@@ -1,12 +1,17 @@
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import "package:cake_wallet/ci_build_overlay.dart";
+import "package:cake_wallet/core/auth_service.dart";
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import 'package:cake_wallet/entities/priority_for_wallet_type.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/main.dart";
+import "package:cake_wallet/new-ui/pages/more_actions_modal.dart";
+import "package:cake_wallet/new-ui/pages/spark_exit/spark_exit_flow.dart";
 import 'package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/dev/moneroc_cache_debug.dart';
@@ -17,7 +22,9 @@ import 'package:cake_wallet/src/widgets/picker.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/share_util.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
+import "package:cake_wallet/view_model/contact_list/contact_list_view_model.dart";
 import 'package:cake_wallet/view_model/settings/other_settings_view_model.dart';
+import "package:cake_wallet/view_model/wallet_switcher_view_model.dart";
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -26,7 +33,12 @@ import 'package:flutter/material.dart';
 import "package:flutter_mobx/flutter_mobx.dart";
 
 class OtherSettingsPage extends BasePage {
-  OtherSettingsPage(this._otherSettingsViewModel) {
+  OtherSettingsPage(
+    this._otherSettingsViewModel,
+    this._authService,
+    this._contactListViewModel,
+    this._walletSwitcherViewModel,
+  ) {
     if (_otherSettingsViewModel.sendViewModel.isElectrumWallet) {
       bitcoin!.updateFeeRates(_otherSettingsViewModel.sendViewModel.wallet);
     }
@@ -36,6 +48,9 @@ class OtherSettingsPage extends BasePage {
   bool get hideAppBar => true;
 
   final OtherSettingsViewModel _otherSettingsViewModel;
+  final AuthService _authService;
+  final ContactListViewModel _contactListViewModel;
+  final WalletSwitcherViewModel _walletSwitcherViewModel;
 
   @override
   Widget body(BuildContext context) {
@@ -156,6 +171,12 @@ class OtherSettingsPage extends BasePage {
                         onTap: () {
                           Navigator.of(context).pushNamed(Routes.signPage);
                         }),
+                  if (_otherSettingsViewModel.hasSparkUnilateralExit)
+                    ListItemRegularRow(
+                      keyValue: "spark_unilateral_exit",
+                      label: S.of(context).spark_unilateral_exit_title,
+                      onTap: () => onSparkUnilateralExit(context),
+                    ),
                 ],
                 "logging": [
                   if (_otherSettingsViewModel.isTrezorWallet)
@@ -280,6 +301,55 @@ class OtherSettingsPage extends BasePage {
                             }),
                       ]
               })),
+    );
+  }
+
+  Future<void> onSparkUnilateralExit(BuildContext context) async {
+    final sendViewModel = _otherSettingsViewModel.sendViewModel;
+
+    final choice = await SparkExitFlow.show(
+      context,
+      sendViewModel: sendViewModel,
+      contactListViewModel: _contactListViewModel,
+      walletSwitcherViewModel: _walletSwitcherViewModel,
+      onWithdraw: () => ExtraAction.showModal(
+        context,
+        ExtraAction.withdrawToOnChainPage(sendViewModel.wallet),
+        heightFactor: ExtraAction.withdrawToOnChain.modalHeightFactor,
+      ),
+    );
+
+    if (choice == null || !context.mounted) {
+      return;
+    }
+
+    await _authService.authenticateAction(
+      context,
+      conditionToDetermineIfToUse2FA: sendViewModel.shouldDisplayTotp(),
+      onAuthSuccess: (isAuthenticated) {
+        if (!isAuthenticated) {
+          return;
+        }
+
+        showModalBottomSheet<void>(
+          useRootNavigator: true,
+          isScrollControlled: true,
+          isDismissible: false,
+          enableDrag: false,
+          context: navigatorKey.currentContext ?? context,
+          backgroundColor: Colors.transparent,
+          builder: (context) => SendConfirmSheet(
+            title: S.of(context).spark_unilateral_exit_title,
+            sendViewModel: sendViewModel,
+          ),
+        ).then((_) => sendViewModel.dismissTransaction());
+
+        sendViewModel.createUnilateralExitTransaction(
+          destination: choice.destination,
+          feeRate: choice.feeRate,
+          leafIds: choice.leafIds,
+        );
+      },
     );
   }
 

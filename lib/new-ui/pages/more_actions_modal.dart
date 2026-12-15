@@ -14,6 +14,7 @@ import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cw_core/unspent_coin_type.dart";
+import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
@@ -94,22 +95,34 @@ class ExtraAction {
     isModal: true,
     modalHeightFactor: 0.6,
     applicable: _isLightningEnabled,
-    destinationBuilder: (vm) {
-      PaymentRequest? paymentRequest;
-      final withdrawAddress = bitcoin!.getUnusedSegwitAddress(vm.wallet);
+    destinationBuilder: (vm) => withdrawToOnChainPage(vm.wallet),
+  );
 
-      if (withdrawAddress?.isNotEmpty ?? false) {
-        paymentRequest = PaymentRequest.fromUri(Uri.parse("bitcoin:$withdrawAddress"));
-      }
-      return getIt.get<NewSendPage>(
-        param1: SendPageParams(
-          initialPaymentRequest: paymentRequest,
-          unspentCoinType: UnspentCoinType.lightning,
-          mode: SendPageModes.lightningWithdrawal,
+  static Widget withdrawToOnChainPage(WalletBase wallet) {
+    PaymentRequest? paymentRequest;
+    final withdrawAddress = bitcoin!.getUnusedSegwitAddress(wallet);
+
+    if (withdrawAddress?.isNotEmpty ?? false) {
+      paymentRequest = PaymentRequest.fromUri(Uri.parse("bitcoin:$withdrawAddress"));
+    }
+    return getIt.get<NewSendPage>(
+      param1: SendPageParams(
+        initialPaymentRequest: paymentRequest,
+        unspentCoinType: UnspentCoinType.lightning,
+        mode: SendPageModes.lightningWithdrawal,
+      ),
+    );
+  }
+
+  static Future<void> showModal(BuildContext context, Widget page, {double? heightFactor}) =>
+      showMaterialModalBottomSheet(
+        backgroundColor: Colors.transparent,
+        context: context,
+        builder: (context) => FractionallySizedBox(
+          heightFactor: heightFactor ?? 1,
+          child: ModalNavigator(parentContext: context, rootPage: page),
         ),
       );
-    },
-  );
 
   static final cakePay = ExtraAction(
     key: const ValueKey("more_actions_cake_pay_button_key"),
@@ -251,12 +264,7 @@ class ExtraActionButton extends StatelessWidget {
 
     if (action.isModal && context.mounted) {
       onOpened();
-      await showMaterialModalBottomSheet(
-          backgroundColor: Colors.transparent,
-          context: context,
-          builder: (context) => FractionallySizedBox(
-              heightFactor: action.modalHeightFactor ?? 1,
-              child: ModalNavigator(parentContext: context, rootPage: page)));
+      await ExtraAction.showModal(context, page, heightFactor: action.modalHeightFactor);
     } else if (context.mounted) {
       onOpened();
       await Navigator.of(context).push(CupertinoPageRoute(builder: (context) => page));

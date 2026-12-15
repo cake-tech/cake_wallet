@@ -4163,14 +4163,23 @@ abstract class ElectrumWalletBase
       accounts.setBalancesFromTotals(
         confirmed: confirmedByAccount,
         unconfirmed: unconfirmedByAccount,
-        frozen: frozenByAccount,
+        // Frozen coins only count once the coins are loaded, so until then keep the last amount.
+        frozen: _hasCompleteUnspentSet
+            ? frozenByAccount
+            : {
+                for (final index in accounts.indexes)
+                  index: accounts[index]!.balance.frozen.amount.toInt(),
+              },
       );
     }
 
     return ElectrumBalance(
       confirmed: Money.fromInt(totalConfirmed, currency),
       unconfirmed: Money.fromInt(totalUnconfirmed, currency),
-      frozen: Money.fromInt(totalFrozen, currency),
+      // Frozen coins only count once the coins are loaded, so until then keep the last amount.
+      frozen: _hasCompleteUnspentSet
+          ? Money.fromInt(totalFrozen, currency)
+          : balance[currency]?.frozen ?? Money.zero(currency),
     );
   }
 

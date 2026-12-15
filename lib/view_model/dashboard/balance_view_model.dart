@@ -381,6 +381,24 @@ abstract class BalanceViewModelBase with Store {
         WalletType.zcash
       ].contains(type);
 
+  /// Coins a Spark exit holds back to pay its later steps, which the balance leaves out.
+  String? get formattedSparkExitReserved {
+    if (wallet.type != WalletType.bitcoin || displayMode == BalanceDisplayMode.hiddenBalance) {
+      return null;
+    }
+
+    final reservedSat = bitcoin!.getUnilateralExitReservedSat(wallet);
+    if (reservedSat == 0) {
+      return null;
+    }
+
+    final reserved = appStore.amountParsingProxy
+        .asDisplayStringWithSymbol(Money.fromInt(reservedSat, CryptoCurrency.btc))
+        .withLocalSeperator(settingsStore.languageCode);
+
+    return S.current.spark_exit_reserved_balance(reserved);
+  }
+
   String _getFormattedCryptoAmount(Money? amount) {
     if (amount == null) return "";
 
