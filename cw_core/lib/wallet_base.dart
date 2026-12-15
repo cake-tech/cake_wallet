@@ -104,6 +104,13 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
 
   Future<void> save();
 
+  Future<void> resetSettings() async {
+    walletInfo
+      ..showCombinedBalance = true
+      ..favoriteTokenAddress = null;
+    await walletInfo.save();
+  }
+
   Future<void> rescan({required int height});
 
   Future<void> close({bool shouldCleanup = false});

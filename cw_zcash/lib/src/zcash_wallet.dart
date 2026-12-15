@@ -1165,6 +1165,12 @@ abstract class ZcashWalletBase
   }
 
   @override
+  Future<void> resetSettings() async {
+    await super.resetSettings();
+    await walletAddresses.setAddressType(ZcashAddressType.shieldedOrchard);
+  }
+
+  @override
   Future<void> save() async {}
 
   Future<void> init() async {

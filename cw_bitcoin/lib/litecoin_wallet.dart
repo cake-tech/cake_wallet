@@ -1392,6 +1392,12 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
   }
 
   @override
+  Future<void> resetSettings() async {
+    await super.resetSettings();
+    await walletAddresses.setAddressType(SegwitAddresType.p2wpkh);
+  }
+
+  @override
   Future<void> save() async {
     await super.save();
   }

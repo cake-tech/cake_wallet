@@ -36,35 +36,63 @@ class ResetPage extends StatelessWidget {
                 ListItemRegularRow(
                   keyValue: "rescan_current_wallet",
                   label: S.of(context).rescan_current_wallet,
+                  truncateLabel: true,
                   onTap: () => Navigator.of(context).pushNamed(Routes.rescan),
                 ),
               ],
             "reset_actions": [
-              ListItemRegularRow(
+              _resetAction(
+                context,
                 keyValue: "reset_balance_cards",
                 label: S.of(context).reset_balance_cards,
-                foregroundColor: Theme.of(context).colorScheme.primary,
-                showArrow: false,
-                onTap: () => _resetBalanceCards(context),
+                notice: S.of(context).reset_balance_cards_notice,
+                onConfirm: _resetViewModel.resetBalanceCards,
               ),
-              ListItemRegularRow(
+              _resetAction(
+                context,
+                keyValue: "reset_charts_data",
+                label: S.of(context).reset_charts_data,
+                notice: S.of(context).reset_charts_data_notice,
+                onConfirm: _resetViewModel.resetChartsData,
+              ),
+              _resetAction(
+                context,
                 keyValue: "reset_settings_to_default",
                 label: S.of(context).reset_settings_to_default,
-                foregroundColor: Theme.of(context).colorScheme.primary,
-                showArrow: false,
-                onTap: () => _resetSettingsToDefault(context),
+                notice: S.of(context).reset_wallet_settings_notice,
+                onConfirm: _resetViewModel.resetSettingsToDefault,
               ),
             ],
           },
         ),
       );
 
-  Future<void> _resetBalanceCards(BuildContext context) async {
+  ListItemRegularRow _resetAction(
+    BuildContext context, {
+    required String keyValue,
+    required String label,
+    required String notice,
+    required Future<void> Function() onConfirm,
+  }) =>
+      ListItemRegularRow(
+        keyValue: keyValue,
+        label: label,
+        truncateLabel: true,
+        foregroundColor: Theme.of(context).colorScheme.primary,
+        showArrow: false,
+        onTap: () => _confirmReset(context, notice, onConfirm),
+      );
+
+  Future<void> _confirmReset(
+    BuildContext context,
+    String notice,
+    Future<void> Function() onConfirm,
+  ) async {
     final shouldReset = await showPopUp<bool>(
       context: context,
       builder: (dialogContext) => AlertWithTwoActions(
         alertTitle: S.of(dialogContext).alert_notice,
-        alertContent: S.of(dialogContext).reset_balance_cards_notice,
+        alertContent: notice,
         rightButtonText: S.of(dialogContext).continue_text,
         leftButtonText: S.of(dialogContext).cancel,
         leftAlertButtonStyle: AlertButtonStyle.primary(dialogContext),
@@ -75,27 +103,7 @@ class ResetPage extends StatelessWidget {
     );
 
     if (shouldReset == true) {
-      await _resetViewModel.resetBalanceCards();
-    }
-  }
-
-  Future<void> _resetSettingsToDefault(BuildContext context) async {
-    final shouldReset = await showPopUp<bool>(
-      context: context,
-      builder: (dialogContext) => AlertWithTwoActions(
-        alertTitle: S.of(dialogContext).alert_notice,
-        alertContent: S.of(dialogContext).reset_wallet_settings_notice,
-        rightButtonText: S.of(dialogContext).continue_text,
-        leftButtonText: S.of(dialogContext).cancel,
-        leftAlertButtonStyle: AlertButtonStyle.primary(dialogContext),
-        rightAlertButtonStyle: AlertButtonStyle.secondary(dialogContext),
-        actionRightButton: () => Navigator.of(dialogContext).pop(true),
-        actionLeftButton: () => Navigator.of(dialogContext).pop(false),
-      ),
-    );
-
-    if (shouldReset == true) {
-      await _resetViewModel.resetSettingsToDefault();
+      await onConfirm();
     }
   }
 }

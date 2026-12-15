@@ -4,12 +4,12 @@ import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
 import "package:cake_wallet/entities/default_settings_migration.dart"
     show nanoDefaultPowNodeUri, publicBitcoinTestnetElectrumUri;
 import "package:cake_wallet/evm/evm.dart";
+import "package:cake_wallet/new-ui/model/charts/charts_asset.dart";
 import "package:cake_wallet/reactions/wallet_connect.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/tron/tron.dart";
 import "package:cake_wallet/utils/tor.dart";
-import "package:cake_wallet/zcash/zcash.dart";
 import "package:cake_wallet/zcash/zcash_network_type.dart";
 import "package:collection/collection.dart";
 import "package:cw_core/balance_card_style_settings.dart";
@@ -44,6 +44,8 @@ class ResetViewModel {
     );
   }
 
+  Future<void> resetChartsData() => ChartsAsset.resetData();
+
   Future<void> resetSettingsToDefault() async {
     final wallet = _appStore.wallet;
     if (wallet == null) {
@@ -52,21 +54,7 @@ class ResetViewModel {
 
     final settingsStore = _appStore.settingsStore;
     final wasBuiltinTorEnabled = settingsStore.currentBuiltinTor;
-    final wasMwebEnabled = wallet.type == WalletType.litecoin && bitcoin!.getMwebEnabled(wallet);
-    final wasMwebNodeCustom = wallet.type == WalletType.litecoin &&
-        settingsStore.mwebNodeUri != SettingsStoreBase.defaultMwebNodeUri;
-
-    if (wallet.type == WalletType.litecoin) {
-      // Sync the app-wide setting to this wallet first, as only a change updates the dashboard.
-      settingsStore.mwebAlwaysScan = wasMwebEnabled;
-      await bitcoin!.setMwebEnabled(
-        wallet,
-        SettingsStoreBase.defaultMwebAlwaysScan,
-        restartSync: false,
-      );
-      settingsStore.mwebAlwaysScan = SettingsStoreBase.defaultMwebAlwaysScan;
-      settingsStore.mwebNodeUri = SettingsStoreBase.defaultMwebNodeUri;
-    }
+    final reconnectForMweb = wallet.type == WalletType.litecoin && await _resetMweb(wallet);
 
     settingsStore.resetStoreOnlySettingsToDefault(wallet.type);
 
@@ -79,7 +67,7 @@ class ResetViewModel {
     await ensureTorStopped(context: null);
     await _resetCurrentNodesToDefault(
       wallet,
-      reconnect: wasBuiltinTorEnabled || wasMwebEnabled || wasMwebNodeCustom,
+      reconnect: wasBuiltinTorEnabled || reconnectForMweb,
     );
 
     settingsStore.exchangeStatus = SettingsStoreBase.defaultExchangeStatus;
@@ -89,33 +77,35 @@ class ResetViewModel {
       _tradeMonitor.resumeTradeMonitoring();
     }
 
-    wallet.walletInfo
-      ..showCombinedBalance = true
-      ..favoriteTokenAddress = null;
-    await wallet.walletInfo.save();
+    await wallet.resetSettings();
+    _resetNetworkServices(wallet);
+  }
+
+  Future<bool> _resetMweb(WalletBase wallet) async {
+    final settingsStore = _appStore.settingsStore;
+    final wasMwebEnabled = bitcoin!.getMwebEnabled(wallet);
+    final wasMwebNodeCustom = settingsStore.mwebNodeUri != SettingsStoreBase.defaultMwebNodeUri;
+
+    // Sync the app-wide setting to this wallet first, as only a change updates the dashboard.
+    settingsStore.mwebAlwaysScan = wasMwebEnabled;
+    await bitcoin!.setMwebEnabled(
+      wallet,
+      SettingsStoreBase.defaultMwebAlwaysScan,
+      restartSync: false,
+    );
+    settingsStore.mwebAlwaysScan = SettingsStoreBase.defaultMwebAlwaysScan;
+    settingsStore.mwebNodeUri = SettingsStoreBase.defaultMwebNodeUri;
+
+    return wasMwebEnabled || wasMwebNodeCustom;
+  }
+
+  void _resetNetworkServices(WalletBase wallet) {
+    final settingsStore = _appStore.settingsStore;
 
     switch (wallet.type) {
       case WalletType.bitcoin:
-        await bitcoin!.setAddressType(
-          wallet,
-          bitcoin!.getOptionToType(bitcoin!.getBitcoinSegwitPageOption()),
-        );
-        if (bitcoin!.getScanningActive(wallet)) {
-          await bitcoin!.setScanningActive(wallet, false);
-        }
-        bitcoin!.updateUseLightning(
-          wallet,
-          !wallet.isHardwareWallet && (wallet.seed?.isNotEmpty ?? false),
-        );
-        await bitcoin!.setIsAlwaysScanningSP(wallet, false);
         settingsStore.usePayjoin = SettingsStoreBase.defaultUsePayjoin;
         bitcoin!.updatePayjoinState(wallet, settingsStore.usePayjoin);
-        break;
-      case WalletType.litecoin:
-        await bitcoin!.setAddressType(
-          wallet,
-          bitcoin!.getOptionToType(bitcoin!.getBitcoinSegwitPageOption()),
-        );
         break;
       case WalletType.ethereum:
         settingsStore.useEtherscan = SettingsStoreBase.defaultUseEtherscan;
@@ -145,12 +135,8 @@ class ResetViewModel {
         settingsStore.useTronGrid = SettingsStoreBase.defaultUseTronGrid;
         tron!.updateTronGridUsageState(wallet, settingsStore.useTronGrid);
         break;
+      case WalletType.litecoin:
       case WalletType.zcash:
-        await zcash!.setAddressType(
-          wallet,
-          zcash!.getOptionToType(zcash!.getDefaultReceivePageOption()),
-        );
-        break;
       case WalletType.monero:
       case WalletType.none:
       case WalletType.haven:
