@@ -60,20 +60,5 @@ void main() {
       ]);
       expect(decoded.warnings, isEmpty);
     });
-
-    test("a reason takes the place of the chain name under the title", () {
-      final decoded = decoder.decodeSwitchChain(
-        const ChainInfo(
-          chainId: 8453,
-          name: "Base",
-          shortCode: "BASE",
-          currency: CryptoCurrency.baseEth,
-        ),
-        reason: "This request is for Base.",
-      );
-
-      expect(decoded.actionSubtitle, "This request is for Base.");
-      expect(decoded.rows.map((row) => row.value), ["Base", "8453"]);
-    });
   });
 }

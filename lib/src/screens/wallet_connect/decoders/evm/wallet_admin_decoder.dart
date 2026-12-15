@@ -4,9 +4,9 @@ import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_reque
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
 
 class WalletAdminDecoder {
-  WCDecodedRequest decodeSwitchChain(ChainInfo chain, {String? reason}) => WCDecodedRequest(
+  WCDecodedRequest decodeSwitchChain(ChainInfo chain) => WCDecodedRequest(
     actionTitle: S.current.wc_action_switch_chain,
-    actionSubtitle: reason ?? chain.name,
+    actionSubtitle: chain.name,
     rows: [
       WCDecodedRow(label: S.current.wc_target_chain, value: chain.name),
       WCDecodedRow(label: S.current.wc_target_chain_id, value: chain.chainId.toString()),

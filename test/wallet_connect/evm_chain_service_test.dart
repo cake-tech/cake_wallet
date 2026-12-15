@@ -16,6 +16,7 @@ import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:cw_core/utils/tor/disabled.dart";
 import "package:cw_core/wallet_base.dart";
+import "package:cw_core/wallet_type.dart";
 import "package:eth_sig_util/eth_sig_util.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:reown_walletkit/reown_walletkit.dart";
@@ -40,7 +41,6 @@ class _RigEvm extends Fake implements EVM {
   final selectedChainByWallet = <WalletBase, int>{};
   int privateKeyReads = 0;
   final selectChainCalls = <String>[];
-  Error? selectChainError;
   EvmWalletConnectFeeQuote? feeQuote;
 
   @override
@@ -54,11 +54,6 @@ class _RigEvm extends Fake implements EVM {
 
   @override
   Future<void> selectChain(WalletBase wallet, int chainId, {required Node node}) async {
-    final error = selectChainError;
-    if (error != null) {
-      throw error;
-    }
-
     selectChainCalls.add("${wallet.name}->$chainId via ${node.uriRaw}");
     selectedChainByWallet[wallet] = chainId;
   }
@@ -151,6 +146,7 @@ void main() {
   late _RigEvm evmProxy;
   late RigWallet walletA;
   late RigWallet walletB;
+  late RigWallet polygonWalletA;
 
   setUp(() async {
     rig = await WcServiceRig.start();
@@ -160,8 +156,16 @@ void main() {
 
     walletA = RigWallet("Wallet A", address: _addressA, privateKey: _keyA, chains: _evmChains);
     walletB = RigWallet("Wallet B", address: _addressB, privateKey: _keyB, chains: _evmChains);
+    polygonWalletA = RigWallet(
+      "Polygon Wallet A",
+      address: _addressA,
+      privateKey: _keyA,
+      chains: _evmChains,
+      type: WalletType.polygon,
+    );
     evmProxy.selectedChainByWallet[walletA] = 1;
     evmProxy.selectedChainByWallet[walletB] = 1;
+    evmProxy.selectedChainByWallet[polygonWalletA] = 137;
     rig.appStore.wallet = walletA;
 
     for (final chain in [EVMChainId.ethereum, EVMChainId.polygon]) {
@@ -253,6 +257,14 @@ void main() {
     return answer;
   }
 
+  // The one switch the wallet still asks about, its own network missing from the session.
+  List<Map<String, String>> askForOwnNetwork() {
+    evmProxy.selectedChainByWallet[walletA] = 137;
+    return [
+      {"chainId": "0x89"},
+    ];
+  }
+
   Future<WireReply> onlyReply({String topic = _topic}) async => (await rig.replies(topic)).single;
 
   String signerOfMessage(Object? signature, String text) => EthSigUtil.recoverPersonalSignature(
@@ -263,9 +275,7 @@ void main() {
   group("replies the engine accepts", () {
     test("an approved switch tells the dApp the new chain as a string result", () async {
       sheets.answers.add(WCBottomSheetResult.one);
-      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", [
-        {"chainId": "0x89"},
-      ]);
+      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", askForOwnNetwork());
       await rig.settle();
 
       final reply = await onlyReply();
@@ -275,7 +285,7 @@ void main() {
         reason: "the engine turns a non-string EVM result into -32602",
       );
       expect(reply.result, "0x89");
-      expect(evmProxy.selectChainCalls, ["Wallet A->137 via node-for-chain-137.invalid"]);
+      expect(evmProxy.selectChainCalls, isEmpty);
     });
 
     test("an approved personal_sign is signed by the wallet the sheet named", () async {
@@ -365,9 +375,7 @@ void main() {
       "eth_signTypedData_v4": () => [_addressA, typedData(domainChainId: 1)],
       "eth_signTransaction": () => [transfer()],
       "eth_sendTransaction": () => [transfer()],
-      "wallet_switchEthereumChain": () => [
-        {"chainId": "0x89"},
-      ],
+      "wallet_switchEthereumChain": askForOwnNetwork,
     };
 
     for (final request in requests.entries) {
@@ -415,17 +423,39 @@ void main() {
       });
     }
 
-    test("a network change under a transaction sheet refuses it", () async {
-      final answer = await openSheet("eth_sendTransaction", [transfer()]);
-      evmProxy.selectedChainByWallet[walletA] = 137;
+    for (final request in {
+      "eth_signTypedData_v4": () => [_addressA, typedData(domainChainId: 1)],
+      "eth_sendTransaction": () => [transfer()],
+    }.entries) {
+      test("${request.key}: a same-seed wallet of another network under the sheet", () async {
+        final answer = await openSheet(request.key, request.value());
+        rig.appStore.wallet = polygonWalletA;
+        answer.complete(WCBottomSheetResult.one);
+        await rig.settle();
+
+        expect((await onlyReply()).errorCode, 4901);
+        expect(sheets.messages, [S.current.wc_request_for_other_network("Ethereum", "Polygon")]);
+        expect(node.broadcasts, isEmpty);
+        expect(evmProxy.privateKeyReads, 0);
+      });
+    }
+
+    test("wallet_switchEthereumChain: a same-seed wallet of another network", () async {
+      final answer = await openSheet("wallet_switchEthereumChain", askForOwnNetwork());
+      final ethereumWallet = RigWallet(
+        "Ethereum Wallet A",
+        address: _addressA,
+        privateKey: _keyA,
+        chains: _evmChains,
+      );
+      evmProxy.selectedChainByWallet[ethereumWallet] = 1;
+      rig.appStore.wallet = ethereumWallet;
       answer.complete(WCBottomSheetResult.one);
       await rig.settle();
 
-      final reply = await onlyReply();
-      expect(reply.errorCode, 4901);
-      expect(sheets.messages, [S.current.wc_request_for_other_network("Ethereum")]);
-      expect(node.broadcasts, isEmpty);
-      expect(evmProxy.privateKeyReads, 0);
+      expect((await onlyReply()).errorCode, 4901);
+      expect(sheets.messages, [S.current.wc_request_for_other_network("Polygon", "Ethereum")]);
+      expect(await rig.walletRequests(_topic), isEmpty, reason: "the session must not change");
     });
 
     test("no key is read before the sheet is answered", () async {
@@ -449,145 +479,83 @@ void main() {
       );
     });
 
-    test("asks to switch, then shows the transaction on that network", () async {
-      sheets.answers.addAll([WCBottomSheetResult.one, WCBottomSheetResult.one]);
-      await rig.deliver(twoChainTopic, "eip155:137", "eth_sendTransaction", [transfer()]);
-      await rig.settle();
-
-      final shown = sheets.signingSheets.toList();
-      expect(shown, hasLength(2));
-      expect(shown.first.decoded.actionTitle, S.current.wc_action_switch_chain);
-      expect(shown.first.address, _addressA);
-      expect(shown.first.decoded.actionSubtitle, S.current.wc_switch_to_continue("Polygon"));
-      expect(rowLines(shown.last.decoded.rows), [
-        row(S.current.wc_amount, "1 POL"),
-        row(S.current.to, _recipient),
-      ]);
-      expect(evmProxy.selectChainCalls, ["Wallet A->137 via node-for-chain-137.invalid"]);
-
-      final events = await rig.walletRequests(twoChainTopic);
-      expect(events.single["params"], {
-        "chainId": "eip155:137",
-        "event": {"name": "chainChanged", "data": 137},
-      });
-      expect((await onlyReply(topic: twoChainTopic)).result, _transactionHash);
-      expect(node.broadcasts.single, startsWith("0x02f8738189"), reason: "signed for chain 137");
-    });
-
-    test("two requests that arrive together ask for the switch once", () async {
-      sheets.answers.addAll(List.filled(3, WCBottomSheetResult.one));
-      await rig.deliverTogether(twoChainTopic, "eip155:137", "eth_sendTransaction", [
-        [transfer(value: "0x1")],
-        [transfer()],
-      ]);
-      await rig.settle();
-
-      expect(sheets.signingSheets.map((sheet) => sheet.decoded.actionTitle), [
-        S.current.wc_action_switch_chain,
-        S.current.wc_action_send,
-        S.current.wc_action_send,
-      ]);
-      expect(evmProxy.selectChainCalls, hasLength(1));
-      expect(await rig.walletRequests(twoChainTopic), hasLength(1), reason: "one chainChanged");
-      expect((await rig.replies(twoChainTopic)).map((reply) => reply.result), [
-        _transactionHash,
-        _transactionHash,
-      ]);
-    });
-
-    test(
-      "another wallet opened under the first switch sheet stops the request behind it",
-      () async {
-        final answer = Completer<WCBottomSheetResult?>();
-        sheets.answers.add(answer.future);
-        final isShown = sheets.nextSigningSheet;
-        await rig.deliverTogether(twoChainTopic, "eip155:137", "eth_sendTransaction", [
-          [transfer(value: "0x1")],
-          [transfer()],
-        ]);
-        await isShown;
-        rig.appStore.wallet = walletB;
-        answer.complete(WCBottomSheetResult.one);
+    final blocked = <String, Object? Function()>{
+      "eth_sendTransaction": () => [transfer()],
+      "eth_signTransaction": () => [transfer()],
+      "eth_signTypedData": () => [_addressA, typedData(domainChainId: 137)],
+      "eth_signTypedData_v3": () => [_addressA, typedData(domainChainId: 137)],
+      "eth_signTypedData_v4": () => [_addressA, typedData(domainChainId: 137)],
+    };
+    for (final request in blocked.entries) {
+      test("${request.key} is refused before any sheet and names the wallet to open", () async {
+        await rig.deliver(twoChainTopic, "eip155:137", request.key, request.value());
         await rig.settle();
 
-        expect(sheets.signingSheets, hasLength(1), reason: "no switch sheet for the other wallet");
-        expect((await rig.replies(twoChainTopic)).map((reply) => reply.errorCode), [4100, 4100]);
+        final reply = await onlyReply(topic: twoChainTopic);
+        expect(reply.errorCode, 4901);
+        expect(reply.errorMessage, "The wallet is not on the chain of this request.");
+        expect(sheets.shown, hasLength(1), reason: "one message, no second modal on top");
+        expect(sheets.messages, [S.current.wc_request_for_other_network("Polygon", "Ethereum")]);
+        expect(node.calls, isEmpty);
+        expect(evmProxy.privateKeyReads, 0);
         expect(evmProxy.selectChainCalls, isEmpty);
-      },
-    );
+        expect(await rig.walletRequests(twoChainTopic), isEmpty);
+      });
+    }
 
-    test("after a declined switch the next request asks again for itself", () async {
-      sheets.answers.addAll([
-        WCBottomSheetResult.reject,
-        WCBottomSheetResult.one,
-        WCBottomSheetResult.one,
+    for (final (chainId, shown) in [
+      ("0x89", () => S.current.wc_request_for_other_network("Polygon", "Ethereum")),
+      (137, () => S.current.wc_request_for_other_network("Polygon", "Ethereum")),
+      ("0x539", () => S.current.wc_warning_chain_not_supported),
+      ("not a chain", () => S.current.wc_warning_chain_not_supported),
+    ]) {
+      test("a transaction that names chain $chainId in its own data is refused", () async {
+        await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [
+          transfer()..["chainId"] = chainId,
+        ]);
+        await rig.settle();
+
+        expect((await onlyReply()).errorCode, 4901);
+        expect(sheets.messages, [shown()]);
+        expect(sheets.signingSheets, isEmpty);
+        expect(evmProxy.privateKeyReads, 0);
+      });
+    }
+
+    for (final chainId in ["0x1", 1]) {
+      test("a transaction that names the wallet's own chain as $chainId is shown", () async {
+        sheets.answers.add(WCBottomSheetResult.one);
+        await rig.deliver(_topic, "eip155:1", "eth_sendTransaction", [
+          transfer()..["chainId"] = chainId,
+        ]);
+        await rig.settle();
+
+        expect((await onlyReply()).result, _transactionHash);
+      });
+    }
+
+    test("a login message is signed, it belongs to no network", () async {
+      sheets.answers.add(WCBottomSheetResult.one);
+      await rig.deliver(twoChainTopic, "eip155:137", "personal_sign", [
+        utf8Hex("hello"),
+        _addressA,
       ]);
-      final ids = await rig.deliverTogether(twoChainTopic, "eip155:137", "eth_sendTransaction", [
-        [transfer(value: "0x1")],
-        [transfer()],
-      ]);
-      await rig.settle();
-
-      final replies = {for (final reply in await rig.replies(twoChainTopic)) reply.id: reply};
-      expect(replies[ids.first]!.errorCode, 5000);
-      expect(replies[ids.last]!.result, _transactionHash);
-      expect(sheets.signingSheets.map((sheet) => sheet.decoded.actionTitle), [
-        S.current.wc_action_switch_chain,
-        S.current.wc_action_switch_chain,
-        S.current.wc_action_send,
-      ]);
-    });
-
-    test("a dApp that does not acknowledge chainChanged does not hold up the request", () async {
-      rig.doesDappAcknowledge = false;
-      sheets.answers.addAll([WCBottomSheetResult.one, WCBottomSheetResult.one]);
-      await rig.deliver(twoChainTopic, "eip155:137", "eth_sendTransaction", [transfer()]);
-      await rig.settle();
-
-      expect(sheets.signingSheets, hasLength(2));
-      expect((await onlyReply(topic: twoChainTopic)).result, _transactionHash);
-    });
-
-    test("typed data goes through the same switch first", () async {
-      final payload = typedData(domainChainId: 137);
-      sheets.answers.addAll([WCBottomSheetResult.one, WCBottomSheetResult.one]);
-      await rig.deliver(twoChainTopic, "eip155:137", "eth_signTypedData_v4", [_addressA, payload]);
-      await rig.settle();
-
-      expect(
-        sheets.signingSheets.map((sheet) => sheet.decoded.actionTitle).first,
-        S.current.wc_action_switch_chain,
-      );
-      expect(sheets.signingSheets, hasLength(2));
-      expect(evmProxy.selectedChainByWallet[walletA], 137);
-      expect((await onlyReply(topic: twoChainTopic)).errorCode, isNull);
-    });
-
-    test("declining the switch rejects the request and moves nothing", () async {
-      sheets.answers.add(WCBottomSheetResult.reject);
-      await rig.deliver(twoChainTopic, "eip155:137", "eth_sendTransaction", [transfer()]);
       await rig.settle();
 
       final reply = await onlyReply(topic: twoChainTopic);
-      expect(reply.errorCode, 5000);
-      expect(reply.errorMessage, "User rejected.");
-      expect(sheets.signingSheets, hasLength(1), reason: "the transaction sheet must not follow");
-      expect(evmProxy.selectChainCalls, isEmpty);
-      expect(node.calls, isEmpty);
+      expect(signerOfMessage(reply.result, "hello"), _addressA);
+      expect(sheets.messages, isEmpty);
     });
 
-    test("a switch that fails is reported and nothing is signed", () async {
-      evmProxy.selectChainError = StateError("node for chain 137 is down");
+    test("the same-seed wallet of that network answers on the same connection", () async {
+      rig.appStore.wallet = polygonWalletA;
       sheets.answers.add(WCBottomSheetResult.one);
       await rig.deliver(twoChainTopic, "eip155:137", "eth_sendTransaction", [transfer()]);
       await rig.settle();
 
-      final reply = await onlyReply(topic: twoChainTopic);
-      expect(reply.errorCode, 4901);
-      expect(reply.errorMessage, "The wallet could not switch to the requested chain.");
-      expect(sheets.messages, [S.current.wc_switch_chain_failed]);
-      expect(sheets.signingSheets, hasLength(1));
-      expect(evmProxy.privateKeyReads, 0);
+      expect(sheets.messages, isEmpty);
+      expect((await onlyReply(topic: twoChainTopic)).result, _transactionHash);
+      expect(node.broadcasts.single, startsWith("0x02f8738189"), reason: "signed for chain 137");
     });
   });
 
@@ -603,11 +571,55 @@ void main() {
       expect(evmProxy.selectChainCalls, isEmpty);
     });
 
-    test("the sheet names the wallet that would change network and the method asked", () async {
-      sheets.answers.add(WCBottomSheetResult.reject);
-      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", [
-        {"chainId": "0x89"},
+    for (final (name, accounts) in [
+      ("the session has", ["eip155:1:$_addressA", "eip155:137:$_addressA"]),
+      ("the session lacks", ["eip155:1:$_addressA"]),
+    ]) {
+      test("another network $name is refused and the session stays as it is", () async {
+        const topic = "topic-asking-for-another-network";
+        await rig.addSession(topic, accounts: accounts, methods: _evmMethods);
+        await rig.deliver(topic, "eip155:1", "wallet_switchEthereumChain", [
+          {"chainId": "0x89"},
+        ]);
+        await rig.settle();
+
+        expect((await onlyReply(topic: topic)).errorCode, 4901);
+        expect(sheets.shown, hasLength(1));
+        expect(sheets.messages, [S.current.wc_request_for_other_network("Polygon", "Ethereum")]);
+        expect(rig.kit.sessions.get(topic)!.namespaces["eip155"]!.accounts, accounts);
+        expect(await rig.walletRequests(topic), isEmpty);
+        expect(evmProxy.selectChainCalls, isEmpty);
+      });
+    }
+
+    test("a dApp on another network can go back to the wallet's own", () async {
+      const topic = "topic-going-back";
+      await rig.addSession(
+        topic,
+        accounts: ["eip155:1:$_addressA", "eip155:137:$_addressA"],
+        methods: _evmMethods,
+      );
+      await rig.deliver(topic, "eip155:137", "wallet_switchEthereumChain", [
+        {"chainId": "0x1"},
       ]);
+      await rig.settle();
+
+      expect((await onlyReply(topic: topic)).result, "0x1");
+      expect(sheets.shown, isEmpty);
+    });
+
+    test("a session that cannot be updated tells the user the switch failed", () async {
+      final answer = await openSheet("wallet_switchEthereumChain", askForOwnNetwork());
+      rig.isOnline = false;
+      answer.complete(WCBottomSheetResult.one);
+      await rig.settle();
+
+      expect(sheets.messages, [S.current.wc_switch_chain_failed]);
+    });
+
+    test("the sheet names the wallet asked and the method", () async {
+      sheets.answers.add(WCBottomSheetResult.reject);
+      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", askForOwnNetwork());
       await rig.settle();
 
       final sheet = sheets.signingSheets.single;
@@ -617,11 +629,8 @@ void main() {
     });
 
     test("the wallet's own chain still needs the sheet when the session lacks it", () async {
-      evmProxy.selectedChainByWallet[walletA] = 137;
       sheets.answers.add(WCBottomSheetResult.one);
-      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", [
-        {"chainId": "0x89"},
-      ]);
+      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", askForOwnNetwork());
       await rig.settle();
 
       expect(sheets.signingSheets, hasLength(1));
@@ -634,9 +643,7 @@ void main() {
 
     test("the session is updated before the reply, and chainChanged follows it", () async {
       sheets.answers.add(WCBottomSheetResult.one);
-      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", [
-        {"chainId": "0x89"},
-      ]);
+      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", askForOwnNetwork());
       await rig.settle();
 
       expect(await rig.publishedKinds(_topic), ["wc_sessionUpdate", "reply", "wc_sessionEvent"]);
@@ -658,18 +665,16 @@ void main() {
     test("a dApp that never acknowledges the session update does not block the switch", () async {
       rig.doesDappAcknowledge = false;
       sheets.answers.add(WCBottomSheetResult.one);
-      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", [
-        {"chainId": "0x89"},
-      ]);
+      await rig.deliver(_topic, "eip155:1", "wallet_switchEthereumChain", askForOwnNetwork());
       await Future<void>.delayed(const Duration(milliseconds: 3500));
 
       expect((await onlyReply()).result, "0x89");
-      expect(evmProxy.selectChainCalls, hasLength(1));
     });
   });
 
   group("wallet_addEthereumChain", () {
-    test("a built-in chain takes the switch path", () async {
+    test("the wallet's own network is added to a session that lacks it", () async {
+      evmProxy.selectedChainByWallet[walletA] = 137;
       sheets.answers.add(WCBottomSheetResult.one);
       await rig.deliver(_topic, "eip155:1", "wallet_addEthereumChain", [
         {"chainId": "0x89", "chainName": "Polygon"},
@@ -678,14 +683,24 @@ void main() {
 
       expect(sheets.signingSheets.single.decoded.actionTitle, S.current.wc_action_switch_chain);
       expect((await onlyReply()).result, "0x89");
-      expect(evmProxy.selectedChainByWallet[walletA], 137);
       expect(
         rig.kit.sessions.get(_topic)!.namespaces["eip155"]!.accounts,
         contains("eip155:137:$_addressA"),
       );
     });
 
+    test("another network is refused and names the wallet to open", () async {
+      await rig.deliver(_topic, "eip155:1", "wallet_addEthereumChain", [
+        {"chainId": "0x89", "chainName": "Polygon"},
+      ]);
+      await rig.settle();
+
+      expect((await onlyReply()).errorCode, 4901);
+      expect(sheets.messages, [S.current.wc_request_for_other_network("Polygon", "Ethereum")]);
+    });
+
     test("the sheet shows the method the dApp asked for, and the wallet's address", () async {
+      evmProxy.selectedChainByWallet[walletA] = 137;
       sheets.answers.add(WCBottomSheetResult.reject);
       await rig.deliver(_topic, "eip155:1", "wallet_addEthereumChain", [
         {"chainId": "0x89", "chainName": "Polygon"},
@@ -1000,31 +1015,15 @@ void main() {
       });
     }
 
-    test("a network change under the sheet", () async {
-      final answer = await openSheet("eth_sendTransaction", [transfer()]);
-      evmProxy.selectedChainByWallet[walletA] = 137;
-      answer.complete(WCBottomSheetResult.one);
-      await rig.settle();
-
-      expectRefusal(
-        await onlyReply(),
-        code: 4901,
-        told: "The wallet is no longer on the chain of this request.",
-        shown: S.current.wc_request_for_other_network("Ethereum"),
-      );
-    });
-
-    test("a switch that fails", () async {
-      evmProxy.selectChainError = StateError("node for chain 137 is down");
-      sheets.answers.add(WCBottomSheetResult.one);
+    test("a request for another network", () async {
       await rig.deliver(twoChainTopic, "eip155:137", "eth_sendTransaction", [transfer()]);
       await rig.settle();
 
       expectRefusal(
         await onlyReply(topic: twoChainTopic),
         code: 4901,
-        told: "The wallet could not switch to the requested chain.",
-        shown: S.current.wc_switch_chain_failed,
+        told: "The wallet is not on the chain of this request.",
+        shown: S.current.wc_request_for_other_network("Polygon", "Ethereum"),
       );
     });
   });
@@ -1209,9 +1208,7 @@ void main() {
       "eth_signTypedData_v4": () => [_addressA, typedData(domainChainId: 1)],
       "eth_signTransaction": () => [transfer()],
       "eth_sendTransaction": () => [transfer()],
-      "wallet_switchEthereumChain": () => [
-        {"chainId": "0x89"},
-      ],
+      "wallet_switchEthereumChain": askForOwnNetwork,
     };
 
     for (final request in requests.entries) {

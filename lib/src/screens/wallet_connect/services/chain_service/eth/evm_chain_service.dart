@@ -197,6 +197,10 @@ class EvmChainServiceImpl {
 
     var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
 
+    if (!await _isWalletOnNetwork(topic, response, reference.chainId)) {
+      return;
+    }
+
     final data = EthUtils.stringifyTypedData(EthUtils.getDataFromSessionRequest(pRequest));
     if (data == null) {
       await _respondMalformed(topic, response);
@@ -252,10 +256,6 @@ class EvmChainServiceImpl {
       return;
     }
 
-    if (!await _switchToRequestNetwork(pRequest)) {
-      return;
-    }
-
     final WCDecodedRequest decoded;
     try {
       decoded = await typedDataDecoder.decode(
@@ -290,7 +290,7 @@ class EvmChainServiceImpl {
       return;
     }
 
-    if (isApproved && !await _isStillOnRequestNetwork(topic, response)) {
+    if (isApproved && !await _isWalletOnNetwork(topic, response, reference.chainId)) {
       return;
     }
 
@@ -344,6 +344,15 @@ class EvmChainServiceImpl {
       pRequest.id,
       requestAddress: data["from"]?.toString(),
     )) {
+      return;
+    }
+
+    if (!await _isWalletOnNetwork(topic, response, reference.chainId)) {
+      return;
+    }
+
+    if (data["chainId"] != null &&
+        !await _isWalletOnNetwork(topic, response, walletAdminDecoder.extractChainId(data))) {
       return;
     }
 
@@ -447,15 +456,18 @@ class EvmChainServiceImpl {
       return;
     }
 
+    if (!await _isWalletOnNetwork(topic, response, targetChain.chainId)) {
+      return;
+    }
+
     final switched = response.copyWith(result: "0x${targetChain.chainId.toRadixString(16)}");
 
-    if (targetChain.chainId == evm!.getSelectedChainId(appStore.wallet!) &&
-        _isChainInSession(topic, targetChain.chainId)) {
+    if (_isChainInSession(topic, targetChain.chainId)) {
       await MethodsUtils.respondForTopic(topic, switched, isUserDecision: false);
       return;
     }
 
-    if (!await _switchChain(pRequest, targetChain, method: method.name)) {
+    if (!await _approveNewChain(pRequest, targetChain)) {
       return;
     }
 
@@ -463,54 +475,13 @@ class EvmChainServiceImpl {
     await _emitChainChanged(topic, targetChain.chainId);
   }
 
-  Future<void> _lastNetworkSwitch = Future.value();
-
-  Future<bool> _switchToRequestNetwork(SessionRequest request) async {
-    final waitFor = _lastNetworkSwitch;
-    final done = Completer<void>();
-    _lastNetworkSwitch = done.future;
-
-    await waitFor;
-
-    try {
-      if (!await _authorizeRequest(request.topic, request.id)) {
-        return false;
-      }
-
-      final chain = evm!.getChainInfoByChainId(reference.chainId!)!;
-      if (evm!.getSelectedChainId(appStore.wallet!) == chain.chainId) {
-        return true;
-      }
-
-      final isSwitched = await _switchChain(
-        request,
-        chain,
-        method: EVMSupportedMethods.switchChain.name,
-        reason: S.current.wc_switch_to_continue(chain.name),
-      );
-      if (!isSwitched) {
-        return false;
-      }
-
-      unawaited(_emitChainChanged(request.topic, chain.chainId));
-      return true;
-    } finally {
-      done.complete();
-    }
-  }
-
-  Future<bool> _switchChain(
-    SessionRequest request,
-    ChainInfo chain, {
-    required String method,
-    String? reason,
-  }) async {
+  Future<bool> _approveNewChain(SessionRequest request, ChainInfo chain) async {
     final response = JsonRpcResponse(id: request.id, jsonrpc: "2.0");
 
     final isApproved = await MethodsUtils.requestApproval(
-      walletAdminDecoder.decodeSwitchChain(chain, reason: reason),
+      walletAdminDecoder.decodeSwitchChain(chain),
       topic: request.topic,
-      method: method,
+      method: request.method,
       chainId: request.chainId,
       address: _walletAddress(),
       transportType: request.transportType.name,
@@ -529,14 +500,15 @@ class EvmChainServiceImpl {
       return false;
     }
 
+    if (!await _isWalletOnNetwork(request.topic, response, chain.chainId)) {
+      return false;
+    }
+
     try {
       await _addChainToSession(request.topic, chain.chainId);
-      final wallet = appStore.wallet!;
-      final node = appStore.settingsStore.getCurrentNode(wallet.type, chainId: chain.chainId);
-      await evm!.selectChain(wallet, chain.chainId, node: node);
       return true;
     } catch (e) {
-      printV("switching to chain ${chain.chainId} failed: $e");
+      printV("adding chain ${chain.chainId} to the session failed: $e");
       await _refuse(
         request.topic,
         response,
@@ -637,18 +609,27 @@ class EvmChainServiceImpl {
 
   String _walletAddress() => wcKeyService.getKeysForChain(appStore.wallet!).first.publicKey;
 
-  Future<bool> _isStillOnRequestNetwork(String topic, JsonRpcResponse<dynamic> response) async {
-    if (evm!.getSelectedChainId(appStore.wallet!) == reference.chainId) {
+  Future<bool> _isWalletOnNetwork(
+    String topic,
+    JsonRpcResponse<dynamic> response,
+    int? chainId,
+  ) async {
+    if (evm!.getSelectedChainId(appStore.wallet!) == chainId) {
       return true;
     }
 
-    final network = evm!.getChainInfoByChainId(reference.chainId!)?.name ?? getChainId();
+    final chain = _builtInChain(chainId);
     await _refuse(
       topic,
       response,
       code: 4901,
-      message: S.current.wc_request_for_other_network(network),
-      reply: "The wallet is no longer on the chain of this request.",
+      message: chain == null
+          ? S.current.wc_warning_chain_not_supported
+          : S.current.wc_request_for_other_network(
+              chain.name,
+              evm!.getCurrentChain(appStore.wallet!)!.name,
+            ),
+      reply: "The wallet is not on the chain of this request.",
     );
     return false;
   }
@@ -755,10 +736,6 @@ class EvmChainServiceImpl {
       transaction = transaction.copyWith(maxGas: gasLimit);
     }
 
-    if (!await _switchToRequestNetwork(request)) {
-      return null;
-    }
-
     try {
       transaction = await _ensureWCTransactionHasGasLimit(transaction);
       transaction = await _applyWCBufferedFees(transaction);
@@ -839,7 +816,7 @@ class EvmChainServiceImpl {
       return null;
     }
 
-    if (!await _isStillOnRequestNetwork(topic, response)) {
+    if (!await _isWalletOnNetwork(topic, response, reference.chainId)) {
       return null;
     }
 

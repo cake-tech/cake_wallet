@@ -220,7 +220,6 @@ abstract class EVMChainWalletBase
     balance.clear();
 
     selectedChainId = chainId;
-    balance[currency] = EVMChainERC20Balance(Money.zero(currency));
     _client = EVMChainClientFactory.createClient(selectedChainId);
 
     // Automatically connect to node for the selected chain
@@ -1311,32 +1310,19 @@ abstract class EVMChainWalletBase
       });
 
   Future<void> _updateBalance() async {
-    final chainId = selectedChainId;
-    final nativeCurrency = currency;
-    final nativeBalance = await _fetchEVMChainBalance(nativeCurrency);
-
-    if (chainId != selectedChainId) {
-      return;
-    }
-
-    balance[nativeCurrency] = nativeBalance;
+    balance[currency] = await _fetchEVMChainBalance();
 
     await _fetchErc20Balances();
-
-    if (chainId != selectedChainId) {
-      return;
-    }
-
     await save();
   }
 
-  Future<EVMChainERC20Balance> _fetchEVMChainBalance(CryptoCurrency nativeCurrency) async {
+  Future<EVMChainERC20Balance> _fetchEVMChainBalance() async {
     try {
       final balance = await _client.getBalance(_evmChainPrivateKey.address);
 
-      return EVMChainERC20Balance(Money(balance.getInWei, nativeCurrency));
+      return EVMChainERC20Balance(Money(balance.getInWei, currency));
     } catch (_) {
-      return balance[nativeCurrency] ?? EVMChainERC20Balance(Money.zero(nativeCurrency));
+      return balance[currency] ?? EVMChainERC20Balance(Money.zero(currency));
     }
   }
 
@@ -1354,8 +1340,6 @@ abstract class EVMChainWalletBase
   }
 
   Future<void> _fetchErc20Balances() async {
-    final chainId = selectedChainId;
-
     // First, clean up any tokens in balance map that don't belong to current chain
     // This handles tokens from previous chains that might still be in the balance map
     final tokensInBalance = balance.keys.whereType<Erc20Token>().toList();
@@ -1371,10 +1355,6 @@ abstract class EVMChainWalletBase
     }
 
     for (var token in tokens) {
-      if (chainId != selectedChainId) {
-        return;
-      }
-
       if (!_isTokenMatchingChain(token)) {
         printV('NOTEE!!!: Token ${token.title} is not matching the currency ${currency.title}');
         try {
@@ -1388,16 +1368,7 @@ abstract class EVMChainWalletBase
 
       try {
         if (token.enabled && token.decimal <= _maxTokenDecimals) {
-          final tokenBalance = await _client.fetchERC20Balances(
-            _evmChainPrivateKey.address,
-            token,
-          );
-
-          if (chainId != selectedChainId) {
-            return;
-          }
-
-          balance[token] = tokenBalance;
+          balance[token] = await _client.fetchERC20Balances(_evmChainPrivateKey.address, token);
         } else {
           balance.remove(token);
         }
