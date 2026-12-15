@@ -13,6 +13,7 @@ import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
+import "package:cw_core/transaction_dust.dart";
 import 'package:cw_core/transaction_priority.dart';
 import "package:cw_core/utils/print_verbose.dart";
 import 'package:cw_core/wallet_addresses.dart';
@@ -29,6 +30,7 @@ import 'package:cw_core/tron_token.dart';
 import 'package:cw_tron/tron_transaction_credentials.dart';
 import 'package:cw_tron/tron_transaction_history.dart';
 import 'package:cw_tron/tron_transaction_info.dart';
+import "package:cw_tron/tron_transaction_model.dart";
 import 'package:cw_tron/tron_wallet_addresses.dart';
 import 'package:mobx/mobx.dart';
 import 'package:on_chain/on_chain.dart';
@@ -91,6 +93,10 @@ abstract class TronWalletBase
   /// TRC20 symbol and decimals by contract address; they never change on-chain.
   final Map<String, CryptoCurrency> _trc20Currencies = {};
 
+  final Set<String> _signedTransactionHashes = {};
+
+  bool _hasFetchedAccountTransactions = false;
+
   @override
   WalletAddresses walletAddresses;
 
@@ -113,6 +119,7 @@ abstract class TronWalletBase
 
     await walletAddresses.init();
     await transactionHistory.init();
+    _removeSavedDustInTxHistory();
     _tronPrivateKey = await getPrivateKey(
       mnemonic: _mnemonic,
       privateKey: _hexPrivateKey,
@@ -427,6 +434,15 @@ abstract class TronWalletBase
           continue;
         }
 
+        final isSignedByWallet =
+            TronAddress(transactionModel.from!, visible: false).toAddress() == address;
+
+        if (isSignedByWallet) {
+          _signedTransactionHashes.add(transactionModel.hash);
+        } else if (_isSpamAccountTransaction(transactionModel)) {
+          continue;
+        }
+
         final saved = transactionHistory.transactions[transactionModel.hash];
         if (!transactionModel.isTrc20TransferCall &&
             saved != null &&
@@ -445,9 +461,8 @@ abstract class TronWalletBase
         result[transactionModel.hash] = TronTransactionInfo(
           id: transactionModel.hash,
           amount: Money(transactionModel.amount ?? BigInt.zero, txCurrency),
-          direction: TronAddress(transactionModel.from!, visible: false).toAddress() == address
-              ? TransactionDirection.outgoing
-              : TransactionDirection.incoming,
+          direction:
+              isSignedByWallet ? TransactionDirection.outgoing : TransactionDirection.incoming,
           blockTime: transactionModel.date,
           fee: transactionModel.fee != null ? Money.fromInt(transactionModel.fee!, currency) : null,
           to: transactionModel.to,
@@ -457,6 +472,10 @@ abstract class TronWalletBase
       } catch (e) {
         printV("Skipping Tron transaction ${transactionModel.txID}: $e");
       }
+    }
+
+    if (transactions.isNotEmpty) {
+      _hasFetchedAccountTransactions = true;
     }
 
     transactionHistory.addMany(result);
@@ -521,6 +540,25 @@ abstract class TronWalletBase
     for (final transactionModel in transactions) {
       try {
         final saved = transactionHistory.transactions[transactionModel.hash];
+        final direction = transactionModel.from! == address
+            ? TransactionDirection.outgoing
+            : TransactionDirection.incoming;
+
+        if (!_signedTransactionHashes.contains(transactionModel.hash) &&
+            _isSpamTokenTransfer(
+              transactionModel.tokenContractAddress,
+              transactionModel.amount ?? BigInt.zero,
+              direction,
+            )) {
+          if (saved != null &&
+              _hasFetchedAccountTransactions &&
+              _isSavedCopyOfUnlistedTransfer(saved, transactionModel, direction)) {
+            transactionHistory.transactions.remove(transactionModel.hash);
+          }
+
+          continue;
+        }
+
         if (saved != null && saved.amount.currency.symbol != currency.symbol) {
           continue;
         }
@@ -528,9 +566,7 @@ abstract class TronWalletBase
         result[transactionModel.hash] = TronTransactionInfo(
           id: transactionModel.hash,
           amount: Money(transactionModel.amount ?? BigInt.zero, transactionModel.currency),
-          direction: transactionModel.from! == address
-              ? TransactionDirection.outgoing
-              : TransactionDirection.incoming,
+          direction: direction,
           blockTime: transactionModel.date,
           // The TRC20 index has no real fee (its model reports 0), so keep the saved TRX row's.
           fee: saved?.fee ??
@@ -549,6 +585,80 @@ abstract class TronWalletBase
     transactionHistory.addMany(result);
 
     await transactionHistory.save();
+  }
+
+  TronToken? _enabledToken(String? contractAddress) {
+    for (final token in _tronTokens) {
+      if (token.enabled && token.contractAddress == contractAddress) {
+        return token;
+      }
+    }
+
+    return null;
+  }
+
+  bool _isSpamAccountTransaction(TronTransactionModel transaction) {
+    final amount = transaction.amount ?? BigInt.zero;
+
+    if (transaction.isTrc20TransferCall) {
+      return _isSpamTokenTransfer(
+        TronAddress(transaction.contractAddress!, visible: false).toAddress(),
+        amount,
+        TransactionDirection.incoming,
+      );
+    }
+
+    return transaction.contracts?.first.type == "TransferContract" &&
+        isNativeDust(Money(amount, currency));
+  }
+
+  bool _isSpamTokenTransfer(
+    String? contractAddress,
+    BigInt amount,
+    TransactionDirection direction,
+  ) {
+    final token = _enabledToken(contractAddress);
+
+    return token == null ||
+        amount == BigInt.zero ||
+        (direction == TransactionDirection.incoming &&
+            isStablecoinDust(token.title, Money(amount, token)));
+  }
+
+  bool _isSavedCopyOfUnlistedTransfer(
+    TronTransactionInfo saved,
+    TronTRC20TransactionModel transfer,
+    TransactionDirection direction,
+  ) {
+    final savedSymbol = saved.amount.currency.symbol;
+
+    return savedSymbol != currency.symbol &&
+        !_tronTokens.any((token) => token.contractAddress == transfer.tokenContractAddress) &&
+        savedSymbol.toLowerCase() == (transfer.tokenSymbol ?? "").toLowerCase() &&
+        saved.amount.amount == (transfer.amount ?? BigInt.zero) &&
+        saved.direction == direction;
+  }
+
+  void _removeSavedDustInTxHistory() {
+    transactionHistory.transactions.removeWhere((_, transaction) {
+      final amount = transaction.amount;
+      final isTrx = amount.currency.symbol == currency.symbol &&
+          amount.currency.decimals == currency.decimals;
+
+      if (!isTrx && amount.amount == BigInt.zero) {
+        return true;
+      }
+
+      if (transaction.direction != TransactionDirection.incoming) {
+        return false;
+      }
+
+      if (isTrx) {
+        return amount.amount > BigInt.zero && isNativeDust(amount);
+      }
+
+      return isStablecoinDust(amount.currency.symbol, amount);
+    });
   }
 
   @override

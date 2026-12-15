@@ -14,6 +14,7 @@ import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
+import "package:cw_core/transaction_dust.dart";
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/utils/print_verbose.dart';
@@ -230,6 +231,7 @@ abstract class EVMChainWalletBase
 
     // Reload transaction history from the new chain's file
     await transactionHistory.init();
+    _removeSavedDustInTxHistory();
 
     await save();
 
@@ -401,6 +403,7 @@ abstract class EVMChainWalletBase
 
     await walletAddresses.init();
     await transactionHistory.init();
+    _removeSavedDustInTxHistory();
 
     // check for Already existing scam tokens, cuz users can get scammed twice ¯\_(ツ)_/¯
     await _checkForExistingScamTokens();
@@ -1219,6 +1222,11 @@ abstract class EVMChainWalletBase
       }
 
       final newTxInfo = getTransactionInfo(transactionModel, address);
+
+      if (_isIncomingDust(newTxInfo)) {
+        continue;
+      }
+
       final existingTxInfo = result[transactionModel.hash];
       final savedTxInfo = transactionHistory.transactions[transactionModel.hash];
 
@@ -1247,6 +1255,26 @@ abstract class EVMChainWalletBase
 
     return _HistoryFetchResult(transactions: result, isComplete: isComplete);
   }
+
+  bool _isIncomingDust(EVMChainTransactionInfo transaction) {
+    if (transaction.direction != TransactionDirection.incoming) {
+      return false;
+    }
+
+    final symbol = transaction.tokenSymbol;
+
+    if (symbol == currency.title || (currency == CryptoCurrency.maticpoly && symbol == "MATIC")) {
+      return isNativeDust(transaction.amount);
+    }
+
+    final contractAddress = transaction.contractAddress;
+    final token = contractAddress == null ? null : _findCachedToken(contractAddress);
+
+    return token != null && isStablecoinDust(token.title, transaction.amount);
+  }
+
+  void _removeSavedDustInTxHistory() =>
+      transactionHistory.transactions.removeWhere((_, transaction) => _isIncomingDust(transaction));
 
   bool _hasEvmTokenContractAddress(EVMChainTransactionInfo info) {
     final c = info.contractAddress;
