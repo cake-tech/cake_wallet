@@ -64,12 +64,12 @@ List<WalletContactGroup> buildWalletContactGroups({
   final result = <WalletContactGroup>[];
 
   for (final group in groups) {
-    final readyWallets = group.wallets.where((w) => w.isReady).toList();
-    if (readyWallets.isEmpty) continue;
+    final wallets = group.wallets;
+    if (wallets.isEmpty) continue;
 
     final groupName = group.groupName?.trim().isNotEmpty == true ? group.groupName : null;
     final contacts = [
-      for (final wallet in readyWallets)
+      for (final wallet in wallets)
         for (final entry in entriesByWalletId[wallet.id] ?? const <WalletContactEntry>[])
           entry.toContact(groupId: group.groupKey, groupName: groupName),
     ]
@@ -80,7 +80,7 @@ List<WalletContactGroup> buildWalletContactGroups({
 
     result.add(WalletContactGroup(
       groupId: group.groupKey,
-      name: groupName ?? walletNameToDisplay(readyWallets.first.name),
+      name: groupName ?? walletNameToDisplay(wallets.first.name),
       icon: group.displayIcon,
       isCurrent: group.groupKey == currentGroupId,
       canManageNetworks: group.canManageNetworks,

@@ -214,12 +214,6 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
         await _addColumnIfNotExists(
           db,
           table: "WalletInfo",
-          column: "isReady",
-          definition: "INTEGER NOT NULL DEFAULT 1",
-        );
-        await _addColumnIfNotExists(
-          db,
-          table: "WalletInfo",
           column: "groupId",
           definition: "TEXT DEFAULT NULL",
         );
@@ -257,7 +251,6 @@ CREATE TABLE WalletInfo (
   accountDiscoveryLimit INTEGER DEFAULT NULL,
   isMultiAccountsEnabled INTEGER DEFAULT NULL,
   showSeedBackupReminder BOOLEAN DEFAULT FALSE,
-  isReady INTEGER NOT NULL DEFAULT 1,
   groupId TEXT DEFAULT NULL
 );
 ''');

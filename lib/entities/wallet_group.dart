@@ -20,11 +20,7 @@ class WalletGroup {
 
   final bool canManageNetworks;
 
-  int get activeWalletCount => wallets.where((w) => w.isReady).length;
-
-  int get placeholderCount => wallets.length - activeWalletCount;
-
-  bool get isSingleNetwork => activeWalletCount + placeholderCount == 1;
+  bool get isSingleNetwork => wallets.length == 1;
 
   WalletIcon get displayIcon {
     if (isSingleNetwork) {

@@ -60,9 +60,7 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       Emitter<WalletCreationState> emit,
       ) {
     final current = state;
-    if (current is! WalletCreationChainSelection) {
-      return;
-    }
+    if (current is! WalletCreationChainSelection) return;
 
     emit(current.copyWith(selectedTypes: <WalletType>{}));
   }
@@ -94,27 +92,27 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       selectedTypes: selectedTypes,
       walletIcon: selectedTypes.length == 1
           ? WalletIcon(
-              type: WalletIconType.image,
-              value: getCryptoCurrencyIconForWalletListItem(selectedTypes.first),
-              colorIndex: 0,
-              backgroundEnabled: false,
-            )
+        type: WalletIconType.image,
+        value: getCryptoCurrencyIconForWalletListItem(selectedTypes.first),
+        colorIndex: 0,
+        backgroundEnabled: false,
+      )
           : WalletIcon.defaultIcon,
       seedType: selectedTypes.length == 1 ? _defaultSeedType(selectedTypes.first) : null,
     ));
   }
 
   static EnumerableItem<int>? _defaultSeedType(WalletType type) => switch (type) {
-    .monero => MoneroSeedType.bip39,
-    .bitcoin || .litecoin => BitcoinSeedType.bip39,
-    .nano => NanoSeedType.bip39,
+        .monero => MoneroSeedType.bip39,
+        .bitcoin || .litecoin => BitcoinSeedType.bip39,
+        .nano => NanoSeedType.bip39,
     _ => null,
   };
 
   static bool _isSeedTypeFor(WalletType type, EnumerableItem<int> seedType) => switch (type) {
-    .monero => seedType is MoneroSeedType && seedType != MoneroSeedType.wowneroSeed,
-    .bitcoin || .litecoin => seedType is BitcoinSeedType,
-    .nano => seedType is NanoSeedType,
+        .monero => seedType is MoneroSeedType && seedType != MoneroSeedType.wowneroSeed,
+        .bitcoin || .litecoin => seedType is BitcoinSeedType,
+        .nano => seedType is NanoSeedType,
     _ => false,
   };
 
@@ -124,28 +122,19 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       OmniChainWalletChainSelectionReopened event,
       Emitter<WalletCreationState> emit,
       ) {
-    final current = state;
+    final selectedTypes = switch (state) {
+      WalletCreationCustomization(:final selectedTypes) => selectedTypes,
+      WalletCreationSummary(:final selectedTypes) => selectedTypes,
+      WalletCreationOpeningNetwork(:final selectedTypes) => selectedTypes,
+      WalletCreationChainSelection() ||
+      WalletCreationCreating() ||
+      WalletCreationSeedBackup() ||
+      WalletCreated() =>
+      null,
+    };
+    if (selectedTypes == null) return;
 
-    final Set<WalletType> selectedTypes;
-    switch (current) {
-      case WalletCreationChainSelection _:
-        return; // already there, nothing to do
-      case WalletCreationCustomization customization:
-        selectedTypes = customization.selectedTypes;
-      case WalletCreationSummary summary:
-        selectedTypes = summary.selectedTypes;
-      case WalletCreationOpeningNetwork openingNetwork:
-        selectedTypes = openingNetwork.selectedTypes;
-      case WalletCreationCreating creating:
-        selectedTypes = creating.request.selectedTypes;
-      case WalletCreationSeedBackup _:
-        return; // group already created — no going back
-      case WalletCreated _:
-        return;
-    }
-
-    emit(
-        WalletCreationChainSelection(allWalletTypes: allWalletTypes, selectedTypes: selectedTypes));
+    emit(WalletCreationChainSelection(allWalletTypes: allWalletTypes, selectedTypes: selectedTypes));
   }
 
   // ---- Step 2: customization ----
@@ -263,20 +252,20 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       seedType: current.seedType,
     ));
 
-    if (singleType != null) {
-      add(OmniChainWalletGroupCreateRequested());
-    }
+    if (singleType != null) add(OmniChainWalletGroupCreateRequested());
   }
 
   // ---- Step 4: opening network / creation ----
 
   void _onPrimaryTypeSelected(
-      OmniChainWalletPrimaryTypeSelected event, Emitter<WalletCreationState> emit) {
+      OmniChainWalletPrimaryTypeSelected event,
+      Emitter<WalletCreationState> emit,
+      ) {
     final current = state;
     if (current is! WalletCreationOpeningNetwork) return;
     if (!current.selectedTypes.contains(event.type)) return;
 
-    emit(current.copyWith(primaryType: event.type, creationError: null));
+    emit(current.copyWith(primaryType: event.type));
   }
 
   Future<void> _onGroupCreateRequested(
@@ -284,7 +273,9 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       Emitter<WalletCreationState> emit,
       ) async {
     final current = state;
-    if (current is! WalletCreationOpeningNetwork || !current.canCreate) return;
+    if (current is! WalletCreationOpeningNetwork) return;
+    final primaryType = current.primaryType;
+    if (primaryType == null) return;
 
     emit(WalletCreationCreating(request: current));
 
@@ -292,7 +283,7 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       await creationService.createGroup(
         request: OmniChainCreateGroupRequest(
           selectedTypes: current.selectedTypes,
-          primaryType: current.primaryType!,
+          primaryType: primaryType,
           groupName: current.groupName,
           passphrase: current.providedPassphrase,
           walletIcon: current.walletIcon,
@@ -305,17 +296,22 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
       emit(WalletCreationSeedBackup(
         groupName: current.groupName,
         selectedTypes: current.selectedTypes,
-        primaryType: current.primaryType!,
+        primaryType: primaryType,
         walletIcon: current.walletIcon,
       ));
     } catch (e) {
-      emit(current.copyWith(creationError: e.toString()));
+      emit(WalletCreationChainSelection(
+        allWalletTypes: allWalletTypes,
+        selectedTypes: current.selectedTypes,
+        creationError: e.toString(),
+      ));
     }
   }
 
   void _onIconChanged(OmniChainWalletIconChanged event, Emitter<WalletCreationState> emit) {
     final current = state;
     if (current is! WalletCreationCustomization || current.isSingleNetwork) return;
+
     emit(current.copyWith(walletIcon: event.icon));
   }
 
@@ -324,14 +320,10 @@ class OmniChainWalletBloc extends Bloc<OmniChainWalletEvent, WalletCreationState
   Future<String?> _validateGroupName(String groupName) async {
     final trimmedGroupName = groupName.trim();
 
-    if (trimmedGroupName.isEmpty) {
-      return 'Group name is required';
-    }
+    if (trimmedGroupName.isEmpty) return 'Group name is required';
 
     final lengthOrPatternError = WalletNameValidator()(trimmedGroupName);
-    if (lengthOrPatternError != null) {
-      return lengthOrPatternError;
-    }
+    if (lengthOrPatternError != null) return lengthOrPatternError;
 
     if (await creationService.walletGroupNameExists(trimmedGroupName)) {
       return 'Group name already exists';

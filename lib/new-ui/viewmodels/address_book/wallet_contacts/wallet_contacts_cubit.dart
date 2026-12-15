@@ -78,9 +78,7 @@ class WalletContactsCubit extends Cubit<WalletContactsState> {
 
     try {
       final wallets = [
-        for (final group in groups)
-          for (final wallet in group.wallets)
-            if (wallet.isReady) wallet,
+        for (final group in groups) ...group.wallets,
       ];
       final ids = wallets.map((w) => w.id).toSet();
       _entries.removeWhere((id, _) => !ids.contains(id));

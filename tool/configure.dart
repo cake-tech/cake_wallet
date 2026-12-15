@@ -489,6 +489,7 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   bool isBackgroundSyncRunning(Object wallet);
   Future<void> startBackgroundSync(Object wallet);
   Future<void> stopBackgroundSync(Object wallet, String password);
+  Future<void> reselectWallet(Object wallet);
   Future<Money> getSendingBalance(WalletBase wallet);
 }
 

@@ -195,7 +195,6 @@ class WalletListBodyState extends State<WalletListBody> {
         onTap: () => _openGroupEdit(group),
       ),
       childWallets: group.wallets
-          .where((w) => w.isReady)
           .map(_viewModel.convertWalletInfoToWalletListItem)
           .toList(),
       onChildItemTapped: _onWalletTapped,

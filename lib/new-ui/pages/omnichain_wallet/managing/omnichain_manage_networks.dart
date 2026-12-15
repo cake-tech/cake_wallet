@@ -1,5 +1,8 @@
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart";
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item.dart";
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/pages/omnichain_wallet/omnichain_creation_alerts.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/managing/omnichain_wallet_managing_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/managing/omnichain_wallet_managing_event.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/managing/omnichain_wallet_managing_state.dart";
@@ -16,14 +19,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:fluttertoast/fluttertoast.dart";
 
 class OmniChainManageNetworksMainPage extends StatefulWidget {
-  const OmniChainManageNetworksMainPage({
-    required this.availableNetworks,
-    required this.selectedNetworks,
-    super.key,
-  });
-
-  final List<WalletType> availableNetworks;
-  final Set<WalletType> selectedNetworks;
+  const OmniChainManageNetworksMainPage({super.key});
 
   @override
   State<OmniChainManageNetworksMainPage> createState() => _OmniChainManageNetworksMainPageState();
@@ -32,11 +28,7 @@ class OmniChainManageNetworksMainPage extends StatefulWidget {
 class _OmniChainManageNetworksMainPageState extends State<OmniChainManageNetworksMainPage> {
   final TextEditingController _searchController = TextEditingController();
 
-  late final Set<WalletType> _locked; // already in the group — always checked, never removable
-  final Set<WalletType> _added = {}; // added this session
-  late List<WalletType> filteredNetworks;
-
-  WalletType? _inFlightType;
+  String _query = "";
 
   static const _popularTypes = {
     WalletType.monero,
@@ -49,8 +41,6 @@ class _OmniChainManageNetworksMainPageState extends State<OmniChainManageNetwork
   @override
   void initState() {
     super.initState();
-    _locked = Set<WalletType>.from(widget.selectedNetworks);
-    filteredNetworks = _sortNetworks(widget.availableNetworks);
     _searchController.addListener(_onSearchChanged);
   }
 
@@ -60,42 +50,19 @@ class _OmniChainManageNetworksMainPageState extends State<OmniChainManageNetwork
     super.dispose();
   }
 
-  bool _isChecked(WalletType t) => _locked.contains(t) || _added.contains(t);
+  void _onSearchChanged() =>
+      setState(() => _query = _searchController.text.trim().toLowerCase());
 
-  void _onSearchChanged() {
-    final query = _searchController.text.trim().toLowerCase();
-    setState(() {
-      filteredNetworks = query.isEmpty
-          ? _sortNetworks(widget.availableNetworks)
-          : _sortNetworks(widget.availableNetworks)
-              .where((type) => walletTypeToString(type).toLowerCase().contains(query))
-              .toList();
-    });
+  List<WalletType> _visibleNetworks(OmniChainWalletManagingState state) {
+    final networks = {...state.availableNetworks, ...state.pendingNetworks}
+        .where((type) => _query.isEmpty || walletTypeToString(type).toLowerCase().contains(_query))
+        .toList();
+    networks.sort((a, b) => walletTypeToString(a).compareTo(walletTypeToString(b)));
+    return networks;
   }
 
-  List<WalletType> _sortNetworks(Iterable<WalletType> networks) {
-    final result = networks.toSet().toList();
-    result.sort((a, b) => walletTypeToString(a).compareTo(walletTypeToString(b)));
-    return result;
-  }
-
-  List<WalletType> get popularNetworks => _popularTypes.where(filteredNetworks.contains).toList();
-
-  List<WalletType> get otherNetworks =>
-      filteredNetworks.where((t) => !_popularTypes.contains(t)).toList();
-
-  void _onNetworkTapped(WalletType type) {
-    if (_isChecked(type)) return; // add-only: already in the group / just added
-
-    setState(() {
-      _added.add(type);
-      _inFlightType = type;
-    });
-
-    context.read<OmniChainWalletManagingBloc>().add(
-          OmniChainWalletManagingNetworksAdded({type}),
-        );
-  }
+  void _onNetworkTapped(WalletType type) =>
+      context.read<OmniChainWalletManagingBloc>().add(OmniChainWalletManagingNetworkAdded(type));
 
   Future<void> _showToast(String msg) async {
     try {
@@ -106,18 +73,36 @@ class _OmniChainManageNetworksMainPageState extends State<OmniChainManageNetwork
     } catch (_) {}
   }
 
-  ListItemCheckbox _networkItem(WalletType type, String keyPrefix) {
+  ListItem _networkItem(OmniChainWalletManagingState state, WalletType type, String keyPrefix) {
     final labelIcon = isEVMCompatibleChain(type) && type != WalletType.ethereum
         ? CryptoCurrency.eth.flatIconPath
         : null;
+    final keyValue = "${keyPrefix}_${type.name}_button_key";
+    final subtitle =
+    walletTypeToDescription(type).isNotEmpty ? walletTypeToDescription(type) : null;
+
+    if (state.networkStatuses[type]?.isPending ?? false) {
+      return ListItemRegularRow(
+        keyValue: keyValue,
+        label: walletTypeToString(type),
+        iconPath: getNetworkIconForWalletListItem(type),
+        subtitle: subtitle,
+        showArrow: false,
+        isEnabled: false,
+        trailingWidget: const SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
 
     return ListItemCheckbox(
-      keyValue: "${keyPrefix}_${type.name}_button_key",
+      keyValue: keyValue,
       label: walletTypeToString(type),
       labelIconPath: labelIcon,
       iconPath: getNetworkIconForWalletListItem(type),
-      subtitle: walletTypeToDescription(type).isNotEmpty ? walletTypeToDescription(type) : null,
-      value: _isChecked(type),
+      subtitle: subtitle,
+      value: false,
       onChanged: (_) => _onNetworkTapped(type),
     );
   }
@@ -126,24 +111,19 @@ class _OmniChainManageNetworksMainPageState extends State<OmniChainManageNetwork
   Widget build(BuildContext context) =>
       BlocConsumer<OmniChainWalletManagingBloc, OmniChainWalletManagingState>(
         listenWhen: (prev, curr) =>
-            prev.isLoading != curr.isLoading || (curr.error != null && curr.error != prev.error),
+        (curr.error != null && curr.error != prev.error) ||
+            prev.pendingNetworks.any((type) => !curr.pendingNetworks.contains(type)),
         listener: (context, state) {
-          if (state.isLoading) return;
-
-          final finished = _inFlightType;
-          _inFlightType = null;
-
-          if (state.error != null) {
-            if (finished != null) {
-              setState(() => _added.remove(finished));
-            }
-            _showToast(state.error!);
-          } else if (finished != null) {
-            _showToast("${walletTypeToString(finished)} network added");
+          if (state.error case final error?) {
+            showNetworkCreationError(context, error);
+            return;
           }
+          _showToast("Network added");
         },
         builder: (context, state) {
-          final isBusy = state.isLoading;
+          final networks = _visibleNetworks(state);
+          final popularNetworks = networks.where(_popularTypes.contains).toList();
+          final otherNetworks = networks.where((t) => !_popularTypes.contains(t)).toList();
 
           return Column(
             children: [
@@ -151,52 +131,48 @@ class _OmniChainManageNetworksMainPageState extends State<OmniChainManageNetwork
                 title: "Manage networks",
                 leadingIcon: const Icon(Icons.arrow_back_ios_new),
                 leadingSemanticLabel: S.of(context).seed_alert_back,
-                onLeadingPressed: isBusy ? () {} : () => Navigator.of(context).pop(),
+                onLeadingPressed: () => Navigator.of(context).pop(),
               ),
               Expanded(
-                child: IgnorePointer(
-                  ignoring: isBusy,
-                  child: Opacity(
-                    opacity: isBusy ? 0.6 : 1.0,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Stack(
-                        children: [
-                          SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.only(bottom: 88),
-                            child: NewListSections(
-                              showHeader: true,
-                              sections: {
-                                "Popular": [
-                                  ...popularNetworks.map(
-                                    (t) => _networkItem(t, "manage_network_popular"),
-                                  ),
-                                ],
-                                "A to Z": [
-                                  ...otherNetworks.map((t) => _networkItem(t, "manage_network")),
-                                ],
-                              },
-                            ),
-                          ),
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: SafeArea(
-                              top: false,
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: MediaQuery.of(context).viewInsets.bottom,
-                                ),
-                                child: FloatingBlurWrapper(
-                                  horizontalPadding: 0,
-                                  child: NewSearchBar(controller: _searchController, height: 40),
-                                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Stack(
+                    children: [
+                      SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 88),
+                        child: NewListSections(
+                          showHeader: true,
+                          sections: {
+                            "Popular": [
+                              ...popularNetworks.map(
+                                    (t) => _networkItem(state, t, "manage_network_popular"),
                               ),
+                            ],
+                            "A to Z": [
+                              ...otherNetworks.map(
+                                    (t) => _networkItem(state, t, "manage_network"),
+                              ),
+                            ],
+                          },
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              bottom: MediaQuery.of(context).viewInsets.bottom,
+                            ),
+                            child: FloatingBlurWrapper(
+                              horizontalPadding: 0,
+                              child: NewSearchBar(controller: _searchController, height: 40),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),

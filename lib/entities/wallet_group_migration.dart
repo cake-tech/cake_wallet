@@ -11,7 +11,7 @@ import "package:flutter/foundation.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:uuid/uuid.dart";
 
-/// Gives every ready wallet a persisted `walletGroup` row.
+/// Gives every wallet a persisted `walletGroup` row.
 ///
 /// Legacy groups were never persisted: wallets were grouped at runtime by
 /// `hashedWalletIdentifier ?? parentAddress ?? address`, and custom group names lived in
@@ -47,7 +47,6 @@ Future<void> migrateLegacyWalletsToGroups(
   final singles = <WalletInfo>[];
 
   for (final wallet in await WalletInfo.getAll()) {
-    if (!wallet.isReady) continue; // placeholders already belong to a group
 
     final currentId = wallet.groupId;
     final hasValidGroup =

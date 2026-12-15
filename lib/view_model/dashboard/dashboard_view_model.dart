@@ -1571,7 +1571,7 @@ abstract class DashboardViewModelBase with Store {
       List<String> affectedWallets = [];
       final walletInfos = await WalletInfo.getAll();
       for (var walletInfo in walletInfos) {
-        if (walletInfo.type != WalletType.bitcoin || !walletInfo.isReady) continue;
+        if (walletInfo.type != WalletType.bitcoin) continue;
 
         try {
           final password = await keyService.getWalletPasswordForWallet(walletInfo);

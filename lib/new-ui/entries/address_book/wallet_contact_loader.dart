@@ -14,7 +14,6 @@ String _translateLabel(String label) => label
     .replaceAll(RegExp(r"silent payments", caseSensitive: false), S.current.silent_payments);
 
 Future<List<WalletContactEntry>> loadWalletContactEntries(WalletInfo info) async {
-  if (!info.isReady) return const [];
 
   final entries = <WalletContactEntry>[];
   void add(String address, CryptoCurrency currency,

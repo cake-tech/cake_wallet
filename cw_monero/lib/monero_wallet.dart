@@ -281,6 +281,13 @@ abstract class MoneroWalletBase
     }
   }
 
+  Future<void> reselectAsCurrent() async {
+    final opened = openedWalletsByPath[await walletFilePathOf(walletInfo)];
+    if (opened == null) return;
+    currentWallet = opened;
+    transaction_history.txhistory = null;
+  }
+
   @override
   Future<void> close({bool shouldCleanup = false}) async {
     _listener?.stop();

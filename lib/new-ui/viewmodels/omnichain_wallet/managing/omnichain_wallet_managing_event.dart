@@ -5,6 +5,8 @@ sealed class OmniChainWalletManagingEvent {}
 
 class OmniChainWalletManagingLoaded extends OmniChainWalletManagingEvent {}
 
+class OmniChainWalletManagingCreationProgressed extends OmniChainWalletManagingEvent {}
+
 class OmniChainWalletManagingSearchChanged extends OmniChainWalletManagingEvent {
   OmniChainWalletManagingSearchChanged(this.query);
 
@@ -13,8 +15,8 @@ class OmniChainWalletManagingSearchChanged extends OmniChainWalletManagingEvent 
 
 class OmniChainWalletManagingCurrentWalletSelected extends OmniChainWalletManagingEvent {}
 
-class OmniChainWalletManagingActivateSelectedWallet extends OmniChainWalletManagingEvent {
-  OmniChainWalletManagingActivateSelectedWallet(this.walletInfo);
+class OmniChainWalletManagingWalletOpened extends OmniChainWalletManagingEvent {
+  OmniChainWalletManagingWalletOpened(this.walletInfo);
 
   final WalletInfo walletInfo;
 }
@@ -25,8 +27,8 @@ class OmniChainWalletManagingWalletSelected extends OmniChainWalletManagingEvent
   final WalletInfo walletInfo;
 }
 
-class OmniChainWalletManagingNetworksAdded extends OmniChainWalletManagingEvent {
-  OmniChainWalletManagingNetworksAdded(this.types);
+class OmniChainWalletManagingNetworkAdded extends OmniChainWalletManagingEvent {
+  OmniChainWalletManagingNetworkAdded(this.type);
 
-  final Set<WalletType> types;
+  final WalletType type;
 }

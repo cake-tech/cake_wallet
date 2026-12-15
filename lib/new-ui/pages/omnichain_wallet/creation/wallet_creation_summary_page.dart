@@ -1,3 +1,4 @@
+import "package:cake_wallet/new-ui/pages/omnichain_wallet/omnichain_creation_alerts.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_event.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_state.dart";
@@ -62,7 +63,9 @@ class WalletCreationSuccessPageBody extends StatelessWidget {
 
       final displayName = walletName.isEmpty ? "My Wallet" : walletName;
 
-      return Padding(
+      return PopScope(
+        canPop: !isCreating,
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,6 +119,7 @@ class WalletCreationSuccessPageBody extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       );
     },

@@ -427,13 +427,16 @@ Future<void> setup({
             settingsStore: getIt.get<SettingsStore>(),
           ));
 
-  getIt.registerFactory<OmniChainWalletCreationService>(
+  getIt.registerLazySingleton<OmniChainWalletCreationService>(
     () => OmniChainWalletCreationService(
       walletNewVMBuilder: (newWalletArguments) =>
           getIt.get<WalletNewVM>(param1: newWalletArguments),
       walletManager: getIt.get<WalletGroupService>(),
       walletLoadingService: getIt.get<WalletLoadingService>(),
       appStore: getIt.get<AppStore>(),
+      keyService: getIt.get<KeyService>(),
+      sharedPreferences: getIt.get<SharedPreferences>(),
+      walletDisplayNames: getIt.get<WalletDisplayNames>(),
     ),
   );
 

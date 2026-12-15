@@ -20,6 +20,9 @@ class WalletCreationOpeningPage extends BasePage {
   String get title => S.current.new_wallet;
 
   @override
+  void onClose(BuildContext context) => Navigator.of(context).maybePop();
+
+  @override
   Widget body(BuildContext context) => const WalletCreationOpeningPageBody();
 }
 
@@ -33,29 +36,15 @@ class WalletCreationOpeningPageBody extends StatefulWidget {
 class _WalletCreationOpeningPageBodyState extends State<WalletCreationOpeningPageBody> {
   final TextEditingController _searchController = TextEditingController();
 
-  List<WalletType> filteredTypes = [];
+  String _query = "";
 
   @override
   void initState() {
     super.initState();
 
-    final blocState = context.read<OmniChainWalletBloc>().state;
-    final selectedTypes = switch (blocState) {
-      WalletCreationOpeningNetwork(:final selectedTypes) => selectedTypes.toList(),
-      _ => <WalletType>[],
-    };
-
-    filteredTypes = selectedTypes;
-
-    _searchController.addListener(() {
-      setState(() {
-        final query = _searchController.text.toLowerCase();
-
-        filteredTypes = selectedTypes
-            .where((type) => walletTypeToDisplayName(type).toLowerCase().contains(query))
-            .toList();
-      });
-    });
+    _searchController.addListener(
+          () => setState(() => _query = _searchController.text.toLowerCase()),
+    );
   }
 
   @override
@@ -64,11 +53,54 @@ class _WalletCreationOpeningPageBodyState extends State<WalletCreationOpeningPag
     super.dispose();
   }
 
+  ListItemRegularRow _networkItem(WalletCreationState state, WalletType type) {
+    final keyValue = 'open_network_${type.name}_button_key';
+    final label = walletTypeToDisplayName(type);
+    final iconPath = getCryptoCurrencyIconForWalletListItem(type);
+
+    if (state is WalletCreationCreating) {
+      final isOpening = type == state.request.primaryType;
+      return ListItemRegularRow(
+        keyValue: keyValue,
+        label: label,
+        showArrow: false,
+        iconPath: iconPath,
+        isEnabled: isOpening,
+        trailingWidget: isOpening
+            ? const SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        )
+            : null,
+      );
+    }
+
+    return ListItemRegularRow(
+      keyValue: keyValue,
+      label: label,
+      showArrow: false,
+      iconPath: iconPath,
+      onTap: () {
+        final bloc = context.read<OmniChainWalletBloc>();
+        bloc.add(OmniChainWalletPrimaryTypeSelected(type));
+        bloc.add(OmniChainWalletGroupCreateRequested());
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => BlocBuilder<OmniChainWalletBloc, WalletCreationState>(
-
     builder: (context, state) {
       final isCreating = state is WalletCreationCreating;
+
+      final types = switch (state) {
+        WalletCreationOpeningNetwork(:final selectedTypes) => selectedTypes.toList(),
+        WalletCreationCreating(:final request) => request.selectedTypes.toList(),
+        _ => <WalletType>[],
+      };
+      final filteredTypes = types
+          .where((type) => walletTypeToDisplayName(type).toLowerCase().contains(_query))
+          .toList();
 
       final (groupName, walletIcon) = switch (state) {
         WalletCreationOpeningNetwork(:final groupName, :final walletIcon) => (
@@ -79,100 +111,78 @@ class _WalletCreationOpeningPageBodyState extends State<WalletCreationOpeningPag
         _ => ("", null),
       };
 
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                WalletIconAvatar(icon: walletIcon, size: 34, contentSize: 24),
-                const SizedBox(width: 8),
-                Text(
-                  groupName,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Text(
-              'Select a Network to Open',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Expanded(
-              child: Stack(
+      return PopScope(
+        canPop: !isCreating,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.only(bottom: 112),
-                    child: NewListSections(
-                      sections: {
-                        '': [
-                          ...filteredTypes.map(
-                                (type) => ListItemRegularRow(
-                              keyValue: 'open_network_${type.name}_button_key',
-                              label: walletTypeToDisplayName(type),
-                              showArrow: false,
-                              iconPath: getCryptoCurrencyIconForWalletListItem(type),
-                              onTap: isCreating
-                                  ? null
-                                  : () {
-                                final bloc = context.read<OmniChainWalletBloc>();
-                                bloc.add(OmniChainWalletPrimaryTypeSelected(type));
-                                bloc.add(OmniChainWalletGroupCreateRequested());
-                              },
-                            ),
-                          ),
-                        ],
-                      },
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          bottom: MediaQuery.of(context).viewInsets.bottom,
-                        ),
-                        child: FloatingBlurWrapper(
-                          horizontalPadding: 0.0,
-                          child: Row(
-                            children: [
-                              Flexible(
-                                flex: 5,
-                                fit: FlexFit.tight,
-                                child: NewSearchBar(controller: _searchController),
-                              ),
-                              // const SizedBox(width: 12),
-                              // Flexible(
-                              //     flex: 2,
-                              //     fit: FlexFit.tight,
-                              //     child: NewElevatedButton(
-                              //       key: const ValueKey('new_wallet_manage_button_key'),
-                              //       onPressed: () {
-                              //         // TODO: manage networks action
-                              //       },
-                              //       buttonText: 'Manage',
-                              //     )),
-                            ],
-                          ),
-                        ),
-                      ),
+                  WalletIconAvatar(icon: walletIcon, size: 34, contentSize: 24),
+                  const SizedBox(width: 8),
+                  Text(
+                    groupName,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 28),
+              Text(
+                'Select a Network to Open',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Expanded(
+                child: Stack(
+                  children: [
+                    SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(bottom: 112),
+                      child: NewListSections(
+                        sections: {
+                          '': [
+                            ...filteredTypes.map((type) => _networkItem(state, type)),
+                          ],
+                        },
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            bottom: MediaQuery.of(context).viewInsets.bottom,
+                          ),
+                          child: FloatingBlurWrapper(
+                            horizontalPadding: 0.0,
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  flex: 5,
+                                  fit: FlexFit.tight,
+                                  child: NewSearchBar(controller: _searchController),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     },

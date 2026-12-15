@@ -81,36 +81,36 @@ abstract class WalletCreationVMBase with Store {
 
   bool _isCreating = false;
 
-  Future<void> create({
+  Future<WalletBase?> create({
     dynamic options,
     bool makeCurrent = true,
     bool isGroupCreationDeferred = false,
     String? groupId,
-    int? walletInfoIdOverride,
+    String? walletIdOverride,
   }) async {
     try {
       if (_isCreating) {
         printV("not creating because we don't feel like doing so");
-        return;
+        return null;
       }
       _isCreating = true;
-      await _create(
+      return await _create(
           options: options,
           makeCurrent: makeCurrent,
           isGroupCreationDeferred: isGroupCreationDeferred,
-          walletInfoIdOverride: walletInfoIdOverride,
+          walletIdOverride: walletIdOverride,
           groupId: groupId);
     } finally {
       _isCreating = false;
     }
   }
 
-  Future<void> _create({
+  Future<WalletBase?> _create({
     dynamic options,
     bool makeCurrent = true,
     bool isGroupCreationDeferred = false,
     String? groupId,
-    int? walletInfoIdOverride,
+    String? walletIdOverride,
   }) async {
     final type = this.type;
     try {
@@ -124,38 +124,7 @@ abstract class WalletCreationVMBase with Store {
         throw WalletCreationException(S.current.repeated_password_is_incorrect);
       }
 
-      WalletInfo? placeholder;
-      int? keepSortOrder;
-      String? placeholderRealGroupId;
-      String? reservedId;
-
-      if (walletInfoIdOverride != null) {
-        final rows = await WalletInfo.selectList('walletInfoId = ?', [walletInfoIdOverride]);
-        if (rows.isEmpty) {
-          throw Exception('Placeholder WalletInfo not found (id=$walletInfoIdOverride)');
-        }
-        placeholder = rows.first;
-
-        name = placeholder.name;
-        if (type != placeholder.type) {
-          throw Exception('Type mismatch: placeholder is ${placeholder.type}, requested $type');
-        }
-
-        keepSortOrder = placeholder.sortOrder;
-        placeholderRealGroupId = placeholder.groupId;
-        reservedId = placeholder.id;
-
-        await WalletInfoAddressInfo.deleteByWalletInfoId(placeholder.internalId);
-        await WalletInfoAddressMap.deleteByWalletInfoId(placeholder.internalId);
-        for (final t in WalletInfoAddressType.values) {
-          await WalletInfoAddress.deleteByType(placeholder.internalId, t);
-        }
-        await WalletInfo.delete(placeholder);
-      }
-
-      final existingGroupId = (placeholderRealGroupId?.isNotEmpty ?? false)
-          ? placeholderRealGroupId
-          : ((groupId?.isNotEmpty ?? false) ? groupId : joinGroupId);
+      final existingGroupId = (groupId?.isNotEmpty ?? false) ? groupId : joinGroupId;
       final shouldCreateGroup = !isGroupCreationDeferred && existingGroupId == null;
       final groupName = name.trim().isNotEmpty ? name.trim() : walletTypeToDisplayName(type);
 
@@ -163,7 +132,7 @@ abstract class WalletCreationVMBase with Store {
         throw Exception(S.current.wallet_name_exists);
       }
 
-      final walletId = reservedId ?? const Uuid().v4();
+      final walletId = walletIdOverride ?? const Uuid().v4();
 
       final credentials = getCredentials(options);
 
@@ -210,9 +179,6 @@ abstract class WalletCreationVMBase with Store {
         walletInfo.groupId = existingGroupId;
       }
 
-      if (keepSortOrder != null) {
-        walletInfo.sortOrder = keepSortOrder;
-      }
       walletInfo.address = wallet.walletAddresses.address;
       await walletInfo.save();
 
@@ -243,6 +209,7 @@ abstract class WalletCreationVMBase with Store {
       }
 
       state = ExecutedSuccessfullyState();
+      return wallet;
     } catch (e, s) {
       printV("error: $e");
       printV("stack: $s");
@@ -251,6 +218,7 @@ abstract class WalletCreationVMBase with Store {
         message = e.message;
       }
       state = FailureState(message);
+      return null;
     }
   }
 

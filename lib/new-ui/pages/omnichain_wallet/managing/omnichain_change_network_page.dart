@@ -1,9 +1,11 @@
 import "package:another_flushbar/flushbar.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart";
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/address_book/wallet_contacts_modal_page.dart";
 import "package:cake_wallet/new-ui/pages/omnichain_wallet/managing/omnichain_manage_networks.dart";
+import "package:cake_wallet/new-ui/pages/omnichain_wallet/omnichain_creation_alerts.dart";
 import "package:cake_wallet/new-ui/services/omnichain_wallet/omnichain_wallet_service.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/managing/omnichain_wallet_managing_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/managing/omnichain_wallet_managing_event.dart";
@@ -13,11 +15,8 @@ import "package:cake_wallet/new-ui/widgets/new_elevated_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_search_bar.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/reactions/wallet_connect.dart";
-import "package:cake_wallet/reactions/wallet_utils.dart";
-import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/utils/show_bar.dart";
-import "package:cake_wallet/wallet_types.g.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
@@ -34,16 +33,16 @@ class OmniChainChangeNetworkPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-        create: (_) => OmniChainWalletManagingBloc(
-          omniChainWalletCreationService: omniChainWalletCreationService,
-        )..add(OmniChainWalletManagingLoaded()),
-        child: ModalNavigator(
-          parentContext: context,
-          rootPage: OmniChainChangeNetworkMainPage(
-            omniChainWalletCreationService: omniChainWalletCreationService,
-          ),
-        ),
-      );
+    create: (_) => OmniChainWalletManagingBloc(
+      omniChainWalletCreationService: omniChainWalletCreationService,
+    )..add(OmniChainWalletManagingLoaded()),
+    child: ModalNavigator(
+      parentContext: context,
+      rootPage: OmniChainChangeNetworkMainPage(
+        omniChainWalletCreationService: omniChainWalletCreationService,
+      ),
+    ),
+  );
 }
 
 class OmniChainChangeNetworkMainPage extends StatefulWidget {
@@ -69,8 +68,8 @@ class _OmniChainChangeNetworkMainPageState extends State<OmniChainChangeNetworkM
 
     _searchController.addListener(() {
       context.read<OmniChainWalletManagingBloc>().add(
-            OmniChainWalletManagingSearchChanged(_searchController.text),
-          );
+        OmniChainWalletManagingSearchChanged(_searchController.text),
+      );
     });
   }
 
@@ -99,11 +98,13 @@ class _OmniChainChangeNetworkMainPageState extends State<OmniChainChangeNetworkM
     });
   }
 
+  void _close() => Navigator.of(context, rootNavigator: true).pop();
+
   @override
   Widget build(BuildContext context) =>
       BlocConsumer<OmniChainWalletManagingBloc, OmniChainWalletManagingState>(
         listenWhen: (prev, curr) =>
-            (prev.isLoading != curr.isLoading && curr.selectedWallet != null) ||
+        (prev.isLoading != curr.isLoading && curr.selectedWallet != null) ||
             (curr.error != null && curr.error != prev.error) ||
             (!prev.closeRequested && curr.closeRequested),
         listener: (context, state) {
@@ -115,9 +116,10 @@ class _OmniChainChangeNetworkMainPageState extends State<OmniChainChangeNetworkM
           if (!state.isLoading && state.selectedWallet != null) {
             _hideProgressText();
           }
-          if (state.closeRequested) {
-            Navigator.of(context, rootNavigator: true).pop();
+          if (state.error case final error? when ModalRoute.of(context)?.isCurrent ?? true) {
+            showNetworkCreationError(context, error);
           }
+          if (state.closeRequested) _close();
         },
         builder: (context, state) {
           final current = widget.currentNetwork;
@@ -130,13 +132,14 @@ class _OmniChainChangeNetworkMainPageState extends State<OmniChainChangeNetworkM
           final evmTypes = groupTypes.where(isEVMCompatibleChain).toList();
 
           final currentSectionTitle = isEvm ? "Ethereum Ecosystem" : "Current Network";
+
           return Column(
             children: [
               ModalTopBar(
                 title: "Change Network",
                 leadingIcon: const Icon(Icons.close),
                 leadingSemanticLabel: S.of(context).close,
-                onLeadingPressed: () => Navigator.of(context).maybePop(),
+                onLeadingPressed: _close,
                 trailingIcon: const Icon(Icons.menu_book_outlined),
                 trailingSemanticLabel: S.of(context).contact_list_contacts,
                 onTrailingPressed: () => Navigator.of(context).push<void>(
@@ -176,8 +179,8 @@ class _OmniChainChangeNetworkMainPageState extends State<OmniChainChangeNetworkM
                                         // TODO(serhii): localize
                                         "This wallet's seed type doesn't support other networks",
                                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                            ),
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                        ),
                                       ),
                                     ),
                                   NewListSections(
@@ -185,67 +188,77 @@ class _OmniChainChangeNetworkMainPageState extends State<OmniChainChangeNetworkM
                                     sections: {
                                       currentSectionTitle: isEvm
                                           ? [
-                                              ...evmTypes.map(
-                                                (type) => ListItemCheckbox(
-                                                  keyValue: "ecosystem_${type.name}_button_key",
-                                                  label: walletTypeToString(type),
-                                                  iconPath: getNetworkIconForWalletListItem(type),
-                                                  value: state.selectedWallet?.type == type ||
-                                                      (state.selectedWallet == null &&
-                                                          type == current),
-                                                  onChanged: (_) {
-                                                    if (state.isLoading) return;
-                                                    if (type == state.currentNetwork)
-                                                      return; // already active
-                                                    final info = state.wallets
-                                                        .firstWhere((w) => w.type == type);
-                                                    context.read<OmniChainWalletManagingBloc>().add(
-                                                          OmniChainWalletManagingActivateSelectedWallet(
-                                                              info),
-                                                        );
-                                                  },
-                                                ),
-                                              ),
-                                            ]
+                                        ...evmTypes.map(
+                                              (type) => ListItemCheckbox(
+                                            keyValue: "ecosystem_${type.name}_button_key",
+                                            label: walletTypeToString(type),
+                                            iconPath: getNetworkIconForWalletListItem(type),
+                                            value: state.selectedWallet?.type == type ||
+                                                (state.selectedWallet == null &&
+                                                    type == current),
+                                            onChanged: (_) {
+                                              if (state.isLoading) return;
+                                              if (type == state.currentNetwork) return;
+                                              final info = state.wallets
+                                                  .firstWhere((w) => w.type == type);
+                                              context.read<OmniChainWalletManagingBloc>().add(
+                                                OmniChainWalletManagingWalletOpened(info),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ]
                                           : [
-                                              if (current != null)
-                                                ListItemCheckbox(
-                                                  keyValue: "current_network_button_key",
-                                                  label: walletTypeToString(current),
-                                                  iconPath:
-                                                      getNetworkIconForWalletListItem(current),
-                                                  value: state.selectedWallet == null,
-                                                  onChanged: (_) {},
-                                                )
-                                              else
-                                                ListItemCheckbox(
-                                                  keyValue: "current_network_button_key",
-                                                  label: "No Network",
-                                                  value: state.selectedWallet == null,
-                                                  onChanged: (_) {},
-                                                ),
-                                            ],
+                                        if (current != null)
+                                          ListItemCheckbox(
+                                            keyValue: "current_network_button_key",
+                                            label: walletTypeToString(current),
+                                            iconPath:
+                                            getNetworkIconForWalletListItem(current),
+                                            value: state.selectedWallet == null,
+                                            onChanged: (_) {},
+                                          )
+                                        else
+                                          ListItemCheckbox(
+                                            keyValue: "current_network_button_key",
+                                            label: "No Network",
+                                            value: state.selectedWallet == null,
+                                            onChanged: (_) {},
+                                          ),
+                                      ],
                                       "Other Chains": [
                                         ...state.filteredWallets
                                             .where((info) =>
-                                                !(isEvm && isEVMCompatibleChain(info.type)))
+                                        !(isEvm && isEVMCompatibleChain(info.type)))
                                             .map(
                                               (info) => ListItemCheckbox(
-                                                keyValue:
-                                                    "other_networks_${info.type.name}_button_key",
-                                                label: walletTypeToString(info.type),
-                                                iconPath:
-                                                    getNetworkIconForWalletListItem(info.type),
-                                                value: state.selectedWallet?.type == info.type,
-                                                onChanged: (_) {
-                                                  if (state.isLoading) return;
-                                                  context.read<OmniChainWalletManagingBloc>().add(
-                                                        OmniChainWalletManagingActivateSelectedWallet(
-                                                            info),
-                                                      );
-                                                },
-                                              ),
+                                            keyValue:
+                                            "other_networks_${info.type.name}_button_key",
+                                            label: walletTypeToString(info.type),
+                                            iconPath:
+                                            getNetworkIconForWalletListItem(info.type),
+                                            value: state.selectedWallet?.type == info.type,
+                                            onChanged: (_) {
+                                              if (state.isLoading) return;
+                                              context.read<OmniChainWalletManagingBloc>().add(
+                                                OmniChainWalletManagingWalletOpened(info),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        ...state.pendingNetworks.map(
+                                              (type) => ListItemRegularRow(
+                                            keyValue: "other_networks_${type.name}_pending_key",
+                                            label: walletTypeToString(type),
+                                            iconPath: getNetworkIconForWalletListItem(type),
+                                            showArrow: false,
+                                            isEnabled: false,
+                                            trailingWidget: const SizedBox.square(
+                                              dimension: 20,
+                                              child: CircularProgressIndicator(strokeWidth: 2),
                                             ),
+                                          ),
+                                        ),
                                       ],
                                     },
                                   ),
@@ -271,44 +284,28 @@ class _OmniChainChangeNetworkMainPageState extends State<OmniChainChangeNetworkM
                                         ),
                                         const SizedBox(width: 12),
                                         Flexible(
-                                            flex: 2,
-                                            fit: FlexFit.tight,
-                                            child: NewElevatedButton(
-                                              key: const ValueKey(
-                                                "change_network_wallet_manage_button_key",
+                                          flex: 2,
+                                          fit: FlexFit.tight,
+                                          child: NewElevatedButton(
+                                            key: const ValueKey(
+                                              "change_network_wallet_manage_button_key",
+                                            ),
+                                            buttonText: 'Manage',
+                                            onPressed: !state.canManageNetworks
+                                                ? null
+                                                : () => Navigator.of(context).push<void>(
+                                              MaterialPageRoute<void>(
+                                                builder: (context) => Material(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .surface,
+                                                  child:
+                                                  const OmniChainManageNetworksMainPage(),
+                                                ),
                                               ),
-                                              buttonText: 'Manage',
-                                              onPressed: !state.canManageNetworks
-                                                  ? null
-                                                  : () async {
-                                                      final bloc = context
-                                                          .read<OmniChainWalletManagingBloc>();
-                                                      final s = bloc.state;
-
-                                                      final existing = <WalletType>{
-                                                        if (s.currentNetwork != null)
-                                                          s.currentNetwork!,
-                                                        ...s.wallets.map((w) => w.type),
-                                                      };
-                                                      final available = availableWalletTypes
-                                                          .where(isBIP39Wallet)
-                                                          .toList();
-
-                                                      await Navigator.of(context).push<void>(
-                                                        MaterialPageRoute<void>(
-                                                          builder: (context) => Material(
-                                                            color: Theme.of(context)
-                                                                .colorScheme
-                                                                .surface,
-                                                            child: OmniChainManageNetworksMainPage(
-                                                              availableNetworks: available,
-                                                              selectedNetworks: existing,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      );
-                                                    },
-                                            )),
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),

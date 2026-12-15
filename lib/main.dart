@@ -22,6 +22,8 @@ import 'package:cake_wallet/entities/template.dart';
 import 'package:cake_wallet/entities/transaction_description.dart';
 import "package:cake_wallet/entities/wallet_display_name.dart";
 import "package:cake_wallet/entities/wallet_group_migration.dart";
+import "package:cake_wallet/core/key_service.dart";
+import "package:cake_wallet/new-ui/services/omnichain_wallet/omnichain_batch_rollback.dart";
 import 'package:cake_wallet/exchange/exchange_template.dart';
 import 'package:cake_wallet/exchange/trade_legacy.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -362,6 +364,15 @@ Future<void> initialSetup({
 
 
   if (loadWallet) {
+    try {
+      await recoverInterruptedOmniChainBatch(
+        preferences: sharedPreferences,
+        keyService: KeyService(secureStorage),
+      );
+    } catch (e) {
+      printV("Wallet creation recovery failed: $e");
+    }
+
     try {
       await migrateLegacyWalletsToGroups(sharedPreferences);
     } catch (e) {

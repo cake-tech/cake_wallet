@@ -76,8 +76,7 @@ abstract class WalletGroupsDisplayViewModelBase with Store {
       if (!await isOmnichainCompatibleGroup(group.wallets)) {
         throw GroupNotOmnichainCompatibleException(group.groupKey);
       }
-      // Seed source: a ready wallet (placeholders have no seed); all of them passed the rule.
-      walletInfo = group.wallets.firstWhere((w) => w.isReady);
+      walletInfo = group.wallets.first;
     } else {
       walletInfo = selectedSingleWallet!;
       if (!await isOmnichainCompatible(walletInfo)) {

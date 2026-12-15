@@ -40,13 +40,10 @@ Future<bool> isOmnichainCompatible(WalletInfo wallet) async {
   return derivation.derivationType == DerivationType.bip39;
 }
 
-/// Compatible when the group has at least one ready wallet and every ready wallet is.
-/// Placeholders (`isReady == false`) have no seed of their own; they get derived from the
-/// group's seed on activation, so they don't decide compatibility.
+/// Compatible when the group has at least one wallet and every wallet is.
 Future<bool> isOmnichainCompatibleGroup(List<WalletInfo> wallets) async {
-  final ready = wallets.where((w) => w.isReady).toList();
-  if (ready.isEmpty) return false;
-  for (final wallet in ready) {
+  if (wallets.isEmpty) return false;
+  for (final wallet in wallets) {
     if (!await isOmnichainCompatible(wallet)) return false;
   }
   return true;

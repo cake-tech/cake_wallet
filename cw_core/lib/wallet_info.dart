@@ -477,8 +477,7 @@ class WalletInfo {
     this.favoriteTokenAddress,
     this.showSeedBackupReminder,
     this.groupId,
-  )   : isReady = true,
-        _yatLastUsedAddressController = StreamController<String>.broadcast();
+  ) : _yatLastUsedAddressController = StreamController<String>.broadcast();
 
   factory WalletInfo.external({
     required String id,
@@ -504,7 +503,6 @@ class WalletInfo {
     bool? showCombinedBalance,
     String? favoriteTokenAddress,
     String? groupId,
-    bool? isReady,
   }) {
     final wi = WalletInfo(
       0,
@@ -534,7 +532,6 @@ class WalletInfo {
       false,
       groupId,
     );
-    wi.isReady = isReady ?? true;
 
     if (type == WalletType.bitcoin) {
       wi.isMultiAccountsEnabled = false;
@@ -565,7 +562,6 @@ class WalletInfo {
   bool receiveInfoboxDismissed;
   bool showCombinedBalance;
   String? favoriteTokenAddress;
-  bool isReady;
   String? groupId;
   bool showSeedBackupReminder;
 
@@ -836,7 +832,6 @@ class WalletInfo {
         "accountDiscoveryLimit": accountDiscoveryLimit,
         "isMultiAccountsEnabled":
             isMultiAccountsEnabled == null ? null : (isMultiAccountsEnabled! ? 1 : 0),
-        "isReady": isReady ? 1 : 0,
         "groupId": groupId,
       };
 
@@ -871,7 +866,6 @@ class WalletInfo {
         json["showSeedBackupReminder"] == 1,
         json["groupId"] as String?,);
     info.network = json['network'] as String?;
-    info.isReady = (json['isReady'] as int? ?? 1) == 1;
     info.accountDiscoveryLimit = json['accountDiscoveryLimit'] as int?;
     final rawIsMultiAccountsEnabled = json['isMultiAccountsEnabled'];
     info.isMultiAccountsEnabled =

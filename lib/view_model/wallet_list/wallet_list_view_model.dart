@@ -47,7 +47,7 @@ abstract class WalletListViewModelBase with Store {
   @observable
   ObservableList<WalletListItem> wallets;
 
-  /// Groups with 2+ ready wallets.
+  /// Groups with 2+ wallets.
   @observable
   ObservableList<WalletGroup> multiWalletGroups;
 
@@ -62,7 +62,6 @@ abstract class WalletListViewModelBase with Store {
   final Map<String, WalletGroup> singleWalletGroupByWalletId = {};
 
   /// Splits the service's groups into [multiWalletGroups] and [singleWalletsList].
-  /// Placeholders (not ready yet) are not counted; a group with no ready wallet is hidden.
   @action
   void _setGroups(List<WalletGroup> groups) {
     multiWalletGroups.clear();
@@ -70,13 +69,14 @@ abstract class WalletListViewModelBase with Store {
     singleWalletGroupByWalletId.clear();
 
     for (final group in groups) {
-      final ready = group.wallets.where((w) => w.isReady).toList();
-      if (ready.length == 1) {
-        final wallet = ready.single;
-        singleWalletsList.add(convertWalletInfoToWalletListItem(wallet));
-        singleWalletGroupByWalletId[wallet.id] = group;
-      } else if (ready.length > 1) {
-        multiWalletGroups.add(group);
+      switch (group.wallets) {
+        case [final wallet]:
+          singleWalletsList.add(convertWalletInfoToWalletListItem(wallet));
+          singleWalletGroupByWalletId[wallet.id] = group;
+        case [_, _, ...]:
+          multiWalletGroups.add(group);
+        case _:
+          break;
       }
     }
   }

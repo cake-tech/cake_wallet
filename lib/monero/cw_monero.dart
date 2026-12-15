@@ -254,6 +254,9 @@ class CWMonero extends Monero {
       (wallet as MoneroWallet).stopBackgroundSync(password);
 
   @override
+  Future<void> reselectWallet(Object wallet) => (wallet as MoneroWallet).reselectAsCurrent();
+
+  @override
   int? getRestoreHeight(Object wallet) {
     final moneroWallet = wallet as MoneroWallet;
     return moneroWallet.restoreHeight;

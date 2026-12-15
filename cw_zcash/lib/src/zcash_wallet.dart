@@ -162,7 +162,7 @@ abstract class ZcashWalletBase
   @override
   Future<void> close({final bool shouldCleanup = false}) async {
     _syncLoopRunning = false;
-    walletsByAccountId.remove(accountId);
+    if (identical(walletsByAccountId[accountId], this)) walletsByAccountId.remove(accountId);
   }
 
   Node? lastNode;

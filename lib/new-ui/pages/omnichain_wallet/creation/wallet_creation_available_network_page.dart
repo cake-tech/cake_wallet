@@ -6,6 +6,7 @@ import "package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbo
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/services/omnichain_wallet/omnichain_wallet_service.dart";
+import "package:cake_wallet/new-ui/pages/omnichain_wallet/omnichain_creation_alerts.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_event.dart";
 import "package:cake_wallet/new-ui/viewmodels/omnichain_wallet/creation/omnichain_wallet_creation_state.dart";
@@ -172,11 +173,23 @@ class _WalletCreationTypeSelectionPageBodyState extends State<WalletCreationType
     _onSearchChanged();
   }
 
+  void _onCreationAborted(BuildContext context, WalletCreationState state) {
+    final route = ModalRoute.of(context);
+    Navigator.of(context).popUntil((current) => current == route);
+
+    if (state case WalletCreationChainSelection(:final creationError?)) {
+      showNetworkCreationError(context, creationError);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return BlocBuilder<OmniChainWalletBloc, WalletCreationState>(
+    return BlocConsumer<OmniChainWalletBloc, WalletCreationState>(
+      listenWhen: (previous, current) =>
+          previous is WalletCreationCreating && current is WalletCreationChainSelection,
+      listener: _onCreationAborted,
       buildWhen: (_, current) => current is WalletCreationChainSelection,
       builder: (context, state) {
         if (state is! WalletCreationChainSelection) return const SizedBox.shrink();
