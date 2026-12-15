@@ -150,7 +150,11 @@ abstract class SolanaWalletBase
     walletInfo.address = _solanaPublicKey.toAddress().address;
 
     await walletAddresses.init();
-    await transactionHistory.init();
+
+    if (!await transactionHistory.init()) {
+      await clearLastSyncedSignatures(walletInfo.name);
+    }
+
     _removeSavedDustInTxHistory();
 
     await save();
@@ -405,6 +409,17 @@ abstract class SolanaWalletBase
     final prefs = await _sharedPrefs.future;
 
     await prefs.remove(_lastSyncedSignatureKey(source));
+  }
+
+  static Future<void> clearLastSyncedSignatures(String walletName) async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs
+        .getKeys()
+        .where((key) => key.startsWith("solana_last_synced_signature_${walletName}_"));
+
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
   }
 
   void _seedTokenInfoCache() {

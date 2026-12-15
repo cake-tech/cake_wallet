@@ -95,7 +95,7 @@ abstract class TronWalletBase
 
   final Set<String> _signedTransactionHashes = {};
 
-  bool _hasFetchedAccountTransactions = false;
+  DateTime? _oldestAccountTransactionDate;
 
   @override
   WalletAddresses walletAddresses;
@@ -475,7 +475,7 @@ abstract class TronWalletBase
     }
 
     if (transactions.isNotEmpty) {
-      _hasFetchedAccountTransactions = true;
+      _oldestAccountTransactionDate = transactions.last.date;
     }
 
     transactionHistory.addMany(result);
@@ -544,14 +544,14 @@ abstract class TronWalletBase
             ? TransactionDirection.outgoing
             : TransactionDirection.incoming;
 
-        if (!_signedTransactionHashes.contains(transactionModel.hash) &&
+        if (!_isSentByWallet(transactionModel, direction) &&
             _isSpamTokenTransfer(
               transactionModel.tokenContractAddress,
               transactionModel.amount ?? BigInt.zero,
               direction,
             )) {
           if (saved != null &&
-              _hasFetchedAccountTransactions &&
+              _oldestAccountTransactionDate != null &&
               _isSavedCopyOfUnlistedTransfer(saved, transactionModel, direction)) {
             transactionHistory.transactions.remove(transactionModel.hash);
           }
@@ -623,6 +623,16 @@ abstract class TronWalletBase
         amount == BigInt.zero ||
         (direction == TransactionDirection.incoming &&
             isStablecoinDust(token.title, Money(amount, token)));
+  }
+
+  bool _isSentByWallet(TronTRC20TransactionModel transfer, TransactionDirection direction) {
+    final oldestDate = _oldestAccountTransactionDate;
+
+    return _signedTransactionHashes.contains(transfer.hash) ||
+        (direction == TransactionDirection.outgoing &&
+            transfer.amount != BigInt.zero &&
+            oldestDate != null &&
+            transfer.date.isBefore(oldestDate));
   }
 
   bool _isSavedCopyOfUnlistedTransfer(
