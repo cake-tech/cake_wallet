@@ -25,7 +25,8 @@ class BalanceCard extends StatelessWidget {
       this.onCustomizeTapped,
       this.accountIndex,
       this.fiatFirst = false,
-      this.excludeAccountName = false});
+      this.excludeAccountName = false,
+      this.reservedBalance});
 
   final double width;
   final double borderRadius;
@@ -44,6 +45,8 @@ class BalanceCard extends StatelessWidget {
   final CardDesign design;
   final Duration designSwitchDuration;
   final VoidCallback? onCustomizeTapped;
+
+  final String? reservedBalance;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +252,19 @@ class BalanceCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const SizedBox.shrink(),
+                    if (reservedBalance != null && selected)
+                      Flexible(
+                        child: Text(
+                          reservedBalance!,
+                          key: const ValueKey("balance_card_reserved_balance_key"),
+                          style: DefaultTextStyle.of(context).style.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: design.colors.textColorSecondary),
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
                     AnimatedSwitcher(
                       duration: designSwitchDuration,
                       switchInCurve: Curves.easeInOut,

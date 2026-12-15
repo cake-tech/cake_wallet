@@ -55,6 +55,8 @@ class LightningWallet {
 
   static int maxRetries = 10;
 
+  static const _operatorsReachTimeout = Duration(seconds: 30);
+
   static bool get isAvailable => Platform.isIOS || Platform.isAndroid || Platform.isMacOS;
 
   Currency get currency => CryptoCurrency.btcln;
@@ -171,6 +173,13 @@ class LightningWallet {
         await _reconnectWithMultiplicity(previousMultiplicity);
       }
     }
+  }
+
+  Future<bool> canReachSparkOperators() async {
+    final response =
+        await sdk.syncWallet(request: const SyncWalletRequest()).timeout(_operatorsReachTimeout);
+
+    return response.lastSyncError == null;
   }
 
   Future<void> _reconnectWithMultiplicity(int multiplicity) async {

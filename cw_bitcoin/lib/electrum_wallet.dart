@@ -2433,6 +2433,10 @@ abstract class ElectrumWalletBase
           persisted.unconfirmed != Money.zero(currency);
       if (seededIsZero && persistedIsNonZero) {
         newBalances[currentAccountIndex] = persisted;
+      } else {
+        // Address records don't know which coins are frozen; the wallet file does.
+        final total = seeded.confirmed + seeded.unconfirmed;
+        seeded.frozen = persisted.frozen > total ? total : persisted.frozen;
       }
     }
 
@@ -4136,7 +4140,9 @@ abstract class ElectrumWalletBase
         perAccount[account] = ElectrumBalance(
           confirmed: Money.fromInt(confirmedByAccount[account] ?? 0, currency),
           unconfirmed: Money.fromInt(unconfirmedByAccount[account] ?? 0, currency),
-          frozen: Money.fromInt(frozenByAccount[account] ?? 0, currency),
+          frozen: _hasCompleteUnspentSet
+              ? Money.fromInt(frozenByAccount[account] ?? 0, currency)
+              : accountBalances[account]?.frozen ?? Money.zero(currency),
         );
       }
 
@@ -4146,7 +4152,10 @@ abstract class ElectrumWalletBase
     return ElectrumBalance(
       confirmed: Money.fromInt(totalConfirmed, currency),
       unconfirmed: Money.fromInt(totalUnconfirmed, currency),
-      frozen: Money.fromInt(totalFrozen, currency),
+      // Frozen coins only count once the coins are loaded, so until then keep the last amount.
+      frozen: _hasCompleteUnspentSet
+          ? Money.fromInt(totalFrozen, currency)
+          : balance[currency]?.frozen ?? Money.zero(currency),
     );
   }
 

@@ -307,13 +307,16 @@ abstract class Bitcoin {
   Future<String?> getLightningUsername(Object wallet);
   Future<String?> getLightningInvoice(Object wallet, BigInt amount);
   String getUnilateralExitDestination(Object wallet);
+  int getUnilateralExitReservedSat(Object wallet);
   Future<void> mergeLeavesForUnilateralExit(Object wallet);
+  Future<bool> canReachSparkOperators(Object wallet);
   Future<
       ({
         bool isRebuild,
+        String destination,
         int recoverableSat,
         int feeSat,
-        List<({String id, int valueSat, bool isCooperative})> leaves,
+        List<({String id, int valueSat, bool isCooperative, int? timelockBlocks})> leaves,
         List<({String id, int valueSat, String reason, String? message})> skipped,
       })> quoteUnilateralExit(
     Object wallet, {
@@ -357,6 +360,7 @@ Future<void> generateMonero(bool hasImplementation) async {
   final outputFile = File(moneroOutputPath);
   const moneroCommonHeaders = """
 import 'package:cw_core/account.dart';
+import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/unspent_transaction_output.dart';
@@ -378,7 +382,6 @@ import "package:cw_core/hardware/hardware_wallet_service.dart";
 import 'package:polyseed/polyseed.dart';""";
   const moneroCWHeaders = """
 import 'package:cw_core/account.dart' as monero_account;
-import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/get_height_by_date.dart';
 import 'package:cw_core/monero_amount_format.dart';
 import 'package:cw_core/monero_transaction_priority.dart';

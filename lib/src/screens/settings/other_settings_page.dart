@@ -9,10 +9,11 @@ import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.
 import 'package:cake_wallet/entities/priority_for_wallet_type.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/main.dart";
+import "package:cake_wallet/new-ui/pages/more_actions_modal.dart";
+import "package:cake_wallet/new-ui/pages/spark_exit/spark_exit_flow.dart";
 import 'package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
-import "package:cake_wallet/new-ui/widgets/spark_exit/spark_unilateral_exit_sheet.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/dev/moneroc_cache_debug.dart';
@@ -22,7 +23,9 @@ import 'package:cake_wallet/src/widgets/picker.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/share_util.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
+import "package:cake_wallet/view_model/contact_list/contact_list_view_model.dart";
 import 'package:cake_wallet/view_model/settings/other_settings_view_model.dart';
+import "package:cake_wallet/view_model/wallet_switcher_view_model.dart";
 import 'package:cw_core/root_dir.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/transaction_priority.dart';
@@ -33,7 +36,12 @@ import "package:flutter_mobx/flutter_mobx.dart";
 import 'package:path/path.dart' as p;
 
 class OtherSettingsPage extends BasePage {
-  OtherSettingsPage(this._otherSettingsViewModel, this._authService) {
+  OtherSettingsPage(
+    this._otherSettingsViewModel,
+    this._authService,
+    this._contactListViewModel,
+    this._walletSwitcherViewModel,
+  ) {
     if (_otherSettingsViewModel.sendViewModel.isElectrumWallet) {
       bitcoin!.updateFeeRates(_otherSettingsViewModel.sendViewModel.wallet);
     }
@@ -44,6 +52,8 @@ class OtherSettingsPage extends BasePage {
 
   final OtherSettingsViewModel _otherSettingsViewModel;
   final AuthService _authService;
+  final ContactListViewModel _contactListViewModel;
+  final WalletSwitcherViewModel _walletSwitcherViewModel;
 
   @override
   Widget body(BuildContext context) {
@@ -287,19 +297,15 @@ class OtherSettingsPage extends BasePage {
   Future<void> onSparkUnilateralExit(BuildContext context) async {
     final sendViewModel = _otherSettingsViewModel.sendViewModel;
 
-    final choice = await showModalBottomSheet<({int feeRate, List<String>? leafIds})>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => SparkUnilateralExitSheet(
-        bitcoinFeeRatePriorities: sendViewModel.bitcoinFeeRatePriorities,
-        initialFeeRate:
-            sendViewModel.bitcoinFeeRateFor(sendViewModel.feesViewModel.transactionPriority),
-        maxFeeRate: sendViewModel.maxBitcoinFeeRate,
-        mergeLeaves: sendViewModel.mergeLeavesForUnilateralExit,
-        quoteExit: (feeRate, leafIds) =>
-            sendViewModel.quoteUnilateralExit(feeRate: feeRate, leafIds: leafIds),
+    final choice = await SparkExitFlow.show(
+      context,
+      sendViewModel: sendViewModel,
+      contactListViewModel: _contactListViewModel,
+      walletSwitcherViewModel: _walletSwitcherViewModel,
+      onWithdraw: () => ExtraAction.showModal(
+        context,
+        ExtraAction.withdrawToOnChainPage(sendViewModel.wallet),
+        heightFactor: ExtraAction.withdrawToOnChain.modalHeightFactor,
       ),
     );
 
@@ -329,6 +335,7 @@ class OtherSettingsPage extends BasePage {
         ).then((_) => sendViewModel.dismissTransaction());
 
         sendViewModel.createUnilateralExitTransaction(
+          destination: choice.destination,
           feeRate: choice.feeRate,
           leafIds: choice.leafIds,
         );

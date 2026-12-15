@@ -401,6 +401,10 @@ abstract class TransactionDetailsViewModelBase with Store {
   }
 
   String get formattedStatus {
+    if (SparkExitHistory.titleShowsState(transactionInfo.additionalInfo)) {
+      return "";
+    }
+
     if ([
       WalletType.monero,
       WalletType.haven,

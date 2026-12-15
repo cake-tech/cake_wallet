@@ -901,16 +901,25 @@ class CWBitcoin extends Bitcoin {
       (wallet as BitcoinWallet).unilateralExitDestination();
 
   @override
+  int getUnilateralExitReservedSat(Object wallet) =>
+      (wallet as BitcoinWallet).unilateralExitReservedSat;
+
+  @override
   Future<void> mergeLeavesForUnilateralExit(Object wallet) =>
       (wallet as BitcoinWallet).mergeLeavesForUnilateralExit();
+
+  @override
+  Future<bool> canReachSparkOperators(Object wallet) =>
+      (wallet as BitcoinWallet).canReachSparkOperators();
 
   @override
   Future<
       ({
         bool isRebuild,
+        String destination,
         int recoverableSat,
         int feeSat,
-        List<({String id, int valueSat, bool isCooperative})> leaves,
+        List<({String id, int valueSat, bool isCooperative, int? timelockBlocks})> leaves,
         List<({String id, int valueSat, String reason, String? message})> skipped,
       })> quoteUnilateralExit(
     Object wallet, {

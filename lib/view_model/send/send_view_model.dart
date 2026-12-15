@@ -820,10 +820,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     }
   }
 
-  /// Prepares a unilateral exit of the Spark balance to this wallet's on-chain
-  /// side, ready for the regular confirm-and-commit flow.
   @action
   Future<void> createUnilateralExitTransaction({
+    required String destination,
     required int feeRate,
     List<String>? leafIds,
   }) async {
@@ -834,8 +833,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     pendingTransaction = null;
 
     try {
-      final destination = bitcoin!.getUnilateralExitDestination(wallet);
-
       clearOutputs();
       outputs.first.address = destination;
 
@@ -865,26 +862,39 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   }
 
   /// Merges the Spark balance into fewer, larger leaves so more of it is worth exiting.
-  /// The merge needs Spark's operators; when they are unreachable the exit goes ahead
-  /// with the leaves the wallet already has, which is what an exit is for.
-  Future<void> mergeLeavesForUnilateralExit() async {
+  /// False when it fails: the merge needs Spark's operators, and without them the exit
+  /// still goes ahead with the leaves the wallet already has.
+  Future<bool> mergeLeavesForUnilateralExit() async {
     try {
       await bitcoin!.mergeLeavesForUnilateralExit(wallet);
+      return true;
     } catch (e) {
-      printV("Spark leaf merge before exit failed, quoting the current leaves: $e");
+      printV("Spark leaf merge before exit failed: $e");
+      return false;
     }
   }
 
-  /// Quotes a Spark exit at [feeRate] of [leafIds] (every leaf worth it when null) without
-  /// building it, or the rebuild of the exit under way.
+  /// Whether Spark's operators answer now, so the funds can leave by a normal withdrawal.
+  /// False when they don't answer in time or the check itself fails, which lets the exit go
+  /// ahead.
+  Future<bool> canReachSparkOperators() async {
+    try {
+      return await bitcoin!.canReachSparkOperators(wallet);
+    } catch (e) {
+      printV("Spark operators reachability check failed: $e");
+      return false;
+    }
+  }
+
   Future<SparkExitQuote> quoteUnilateralExit({
     required int feeRate,
+    String? destination,
     List<String>? leafIds,
   }) async {
     try {
       final quote = await bitcoin!.quoteUnilateralExit(
         wallet,
-        destination: bitcoin!.getUnilateralExitDestination(wallet),
+        destination: destination ?? bitcoin!.getUnilateralExitDestination(wallet),
         feeRate: feeRate,
         leafIds: leafIds,
       );
@@ -901,7 +911,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
       return SparkExitQuote(
         isRebuild: quote.isRebuild,
+        destination: quote.destination,
         recoverableAmount: _btcDisplay(quote.recoverableSat),
+        recoverableValue: amountParsingProxy.asDisplayString(
+          Money.fromInt(quote.recoverableSat, CryptoCurrency.btc),
+        ),
         feeAmount: _btcDisplay(quote.feeSat),
         failureMessage:
             failure == null ? null : translateErrorMessage(failure, wallet.type, wallet.currency),
@@ -910,7 +924,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
             SparkExitLeaf(
               id: leaf.id,
               amount: _btcDisplay(leaf.valueSat),
+              valueSat: leaf.valueSat,
               isCooperative: leaf.isCooperative,
+              waitBlocks: leaf.timelockBlocks,
             ),
         ],
         skipped: [
@@ -918,6 +934,8 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
             SparkExitSkippedLeaf(
               id: leaf.id,
               amount: _btcDisplay(leaf.valueSat),
+              valueSat: leaf.valueSat,
+              isTooSmall: leaf.reason == "feeExceedsValue",
               reason: switch (leaf.reason) {
                 "feeExceedsValue" => S.current.spark_exit_skipped_fee_exceeds_value,
                 "fundsNotFound" => S.current.spark_exit_skipped_funds_not_found,

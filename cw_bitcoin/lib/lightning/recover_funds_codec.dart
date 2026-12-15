@@ -13,7 +13,12 @@ class RecoverFundsCodec {
         "sweepFeeSats": "${recovery.sweepFeeSats}",
         "leaves": [
           for (final leaf in recovery.leaves)
-            {"leafId": leaf.leafId, "valueSats": "${leaf.valueSats}", "method": leaf.method.name},
+            {
+              "leafId": leaf.leafId,
+              "valueSats": "${leaf.valueSats}",
+              "method": leaf.method.name,
+              "timelockBlocks": leaf.timelockBlocks,
+            },
         ],
         "transactions": [
           for (final transaction in recovery.transactions)
@@ -49,6 +54,7 @@ class RecoverFundsCodec {
               leafId: leaf["leafId"] as String,
               valueSats: BigInt.parse(leaf["valueSats"] as String),
               method: RecoveryMethod.values.byName(leaf["method"] as String),
+              timelockBlocks: leaf["timelockBlocks"] as int?,
             ),
         ],
         failed: const [],

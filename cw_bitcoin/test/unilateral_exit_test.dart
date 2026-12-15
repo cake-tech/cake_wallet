@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:breez_sdk_spark_flutter/breez_sdk_spark.dart";
 import "package:cw_bitcoin/electrum.dart";
@@ -41,8 +43,14 @@ class FakeElectrumClient extends ElectrumClient {
   }
 }
 
+/// The funding coin the CPFP child below spends.
+final fundingTxid = "22" * 32;
+
+/// The step whose anchor the CPFP child below spends.
+final anchoredTxid = "11" * 32;
+
 /// A real CPFP child (a funding input, then a P2A anchor input with an empty witness), so
-/// the plan can compute its txid.
+/// the plan can compute its txid. It spends 10120 sats of funding and keeps 10000.
 final cpfpTxHex = [
   "03000000", "0001", "02",
   "22" * 32, "00000000", "00", "ffffffff",
@@ -90,8 +98,8 @@ RecoverFundsResponse recovery(
       transactions: transactions,
       fundingInputs: [
         CpfpInput.p2Wpkh(
-          txid: "funding",
-          vout: 1,
+          txid: fundingTxid,
+          vout: 0,
           valueSats: BigInt.from(10120),
           pubkey: "02${"aa" * 32}",
         ),
@@ -114,10 +122,17 @@ UnilateralExitPlan plan(
       inMempoolTxids: inMempoolTxids,
     );
 
-RecoverFundsLeaf leaf(String id, int valueSats, {bool cooperative = false}) => RecoverFundsLeaf(
+RecoverFundsLeaf leaf(
+  String id,
+  int valueSats, {
+  bool cooperative = false,
+  int? timelockBlocks,
+}) =>
+    RecoverFundsLeaf(
       leafId: id,
       valueSats: BigInt.from(valueSats),
       method: cooperative ? RecoveryMethod.cooperative : RecoveryMethod.unilateral,
+      timelockBlocks: timelockBlocks,
     );
 
 void main() {
@@ -149,6 +164,22 @@ void main() {
       expect(restored.status, UnilateralExitStatus.stalled);
     });
 
+    test("keeps each leaf's timelock, and reads a record saved before it was kept", () {
+      final original = plan(
+        recovery([tx("node")], leaves: [leaf("leaf-a", 8192, timelockBlocks: 3300)]),
+      );
+
+      final restored = UnilateralExitPlan.fromJson(original.toJson());
+      expect(restored.recovery.leaves.single.timelockBlocks, 3300);
+
+      final json = jsonDecode(original.toJson()) as Map<String, dynamic>;
+      final leaves = (json["recovery"] as Map<String, dynamic>)["leaves"] as List;
+      (leaves.single as Map<String, dynamic>).remove("timelockBlocks");
+
+      final older = UnilateralExitPlan.fromJson(jsonEncode(json));
+      expect(older.recovery.leaves.single.timelockBlocks, isNull);
+    });
+
     test("names the funding coins and the transactions that pay back to them", () {
       final exit = plan(
         recovery([
@@ -158,7 +189,7 @@ void main() {
         ]),
       );
 
-      expect(exit.fundingOutpoints, {"funding:1"});
+      expect(exit.fundingOutpoints, {"$fundingTxid:0"});
       expect(exit.fundingTxids, {"fanout", BtcTransaction.fromRaw(cpfpTxHex).txId()});
     });
 
@@ -179,7 +210,7 @@ void main() {
           tx("refund", kind: RecoveryTxKind.refund),
           tx("sweep", kind: RecoveryTxKind.sweep),
         ]),
-      ).historyEntries;
+      ).historyEntries();
 
       expect(entries.map((entry) => entry.kind), [
         UnilateralExitHistoryKind.node,
@@ -205,7 +236,7 @@ void main() {
           tx("unverified", status: const ExitTransactionStatus.unverified()),
         ]),
         inMempoolTxids: {"in-mempool"},
-      ).historyEntries;
+      ).historyEntries();
 
       expect(entries.map((entry) => entry.state), [
         UnilateralExitStepState.confirmed,
@@ -223,7 +254,7 @@ void main() {
         recovery([tx("in-mempool"), tx("rejected")]),
         status: UnilateralExitStatus.stalled,
         inMempoolTxids: {"in-mempool"},
-      ).historyEntries;
+      ).historyEntries();
 
       expect(entries.map((entry) => entry.state), [
         UnilateralExitStepState.pending,
@@ -235,7 +266,7 @@ void main() {
       final entries = plan(
         recovery([tx("done", status: const ExitTransactionStatus.confirmed()), tx("left")]),
         status: UnilateralExitStatus.rebuild,
-      ).historyEntries;
+      ).historyEntries();
 
       expect(entries.map((entry) => entry.state), [
         UnilateralExitStepState.confirmed,
@@ -257,7 +288,40 @@ void main() {
         ),
       );
 
-      expect(exit.historyEntries.map((entry) => entry.amountSat), [0, 4096, 7792]);
+      expect(exit.historyEntries().map((entry) => entry.amountSat), [0, 4096, 7792]);
+    });
+
+    test("a fee payment carries what it costs us, as a fee going out", () {
+      final fee = plan(recovery([tx(anchoredTxid, hasCpfp: true)])).historyEntries().last;
+
+      expect(fee.kind, UnilateralExitHistoryKind.fee);
+      expect(fee.isFeeOnly, isTrue);
+      expect(fee.amountSat, 120);
+    });
+
+    test("a fee payment spending a coin from an earlier build has no known fee", () {
+      final fee = plan(recovery([tx("other-step", hasCpfp: true)])).historyEntries().last;
+
+      expect(fee.amountSat, isNull);
+    });
+
+    test("a step waiting on its timelock counts the blocks it has left", () {
+      final exit = plan(
+        recovery([
+          tx(
+            "timelock",
+            status: const ExitTransactionStatus.waitingForTimelock(spendableAtHeight: 979863),
+          ),
+        ]),
+      );
+
+      expect(exit.historyEntries(chainTip: 978519).single.blocksLeft, 1344);
+      expect(exit.historyEntries(chainTip: 980000).single.blocksLeft, 0);
+      expect(exit.historyEntries().single.blocksLeft, isNull);
+      expect(
+        exit.historyEntries(chainTip: 978519).single.additionalInfo["sparkExitBlocksLeft"],
+        1344,
+      );
     });
   });
 

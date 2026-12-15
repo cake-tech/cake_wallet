@@ -209,6 +209,9 @@ class _CardsViewState extends State<CardsView> {
                 selected: _selectedIndex == visualIndex,
                 onCustomizeTapped: _selectedIndex == visualIndex ? widget.onCustomizeTapped : null,
                 design: cardDesign,
+                reservedBalance: widget.lightningMode
+                    ? null
+                    : widget.dashboardViewModel.balanceViewModel.formattedSparkExitReserved,
               );
             }),
           ),

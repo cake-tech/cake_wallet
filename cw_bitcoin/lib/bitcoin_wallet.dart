@@ -770,15 +770,26 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
     await lightningWallet!.consolidateLeavesForExit();
   }
 
+  /// Whether Spark's operators can be reached now, so a normal withdrawal would work instead
+  /// of a unilateral exit.
+  Future<bool> canReachSparkOperators() {
+    if (lightningWallet == null || !isLightningInitialized) {
+      throw UnilateralExitBlockedException(UnilateralExitBlock.lightningDisabled);
+    }
+
+    return lightningWallet!.canReachSparkOperators();
+  }
+
   /// Quotes an exit at [feeRate] of [leafIds], or of every leaf worth exiting when null.
   /// While an exit is under way it quotes rebuilding that one instead: the same leaves at
   /// the new rate, keeping what already confirmed. That is how its fee is raised.
   Future<
       ({
         bool isRebuild,
+        String destination,
         int recoverableSat,
         int feeSat,
-        List<({String id, int valueSat, bool isCooperative})> leaves,
+        List<({String id, int valueSat, bool isCooperative, int? timelockBlocks})> leaves,
         List<({String id, int valueSat, String reason, String? message})> skipped,
       })> quoteUnilateralExit({
     required String destination,
@@ -795,6 +806,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
 
     return (
       isRebuild: ongoing != null,
+      destination: ongoing?.recovery.destination ?? destination,
       recoverableSat: quote.recoverableValueSats.toInt(),
       feeSat: quote.totalFeeSats.toInt(),
       leaves: [
@@ -803,6 +815,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
             id: leaf.leafId,
             valueSat: leaf.valueSats.toInt(),
             isCooperative: leaf.method == RecoveryMethod.cooperative,
+            timelockBlocks: leaf.timelockBlocks,
           ),
       ],
       skipped: [
@@ -1113,18 +1126,16 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       return;
     }
 
+    _unilateralExitEntryByTxid.clear();
+
     for (final exit in exits) {
-      for (final (index, entry) in exit.historyEntries.indexed) {
+      for (final (index, entry) in exit.historyEntries(chainTip: currentChainTip).indexed) {
+        _unilateralExitEntryByTxid[entry.txid] = entry;
+
         final existing = transactionHistory.transactions[entry.txid];
 
         if (existing != null) {
-          existing.additionalInfo = {...existing.additionalInfo, ...entry.additionalInfo};
-
-          if (entry.state == UnilateralExitStepState.confirmed && existing.isPending) {
-            existing.isPending = false;
-            existing.confirmations = existing.confirmations == 0 ? 1 : existing.confirmations;
-          }
-
+          _applyUnilateralExitEntry(existing, entry);
           transactionHistory.addOne(existing);
           continue;
         }
@@ -1135,13 +1146,15 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
         }
 
         final isConfirmed = entry.state == UnilateralExitStepState.confirmed;
+        final amount = Money(BigInt.from(entry.amountSat ?? 0), currency);
 
         transactionHistory.addOne(ElectrumTransactionInfo(
           WalletType.bitcoin,
           id: entry.txid,
-          amount: Money(BigInt.from(entry.amountSat), currency),
-          fee: Money.zero(currency),
-          direction: TransactionDirection.incoming,
+          amount: amount,
+          fee: entry.isFeeOnly ? amount : Money.zero(currency),
+          direction:
+              entry.isFeeOnly ? TransactionDirection.outgoing : TransactionDirection.incoming,
           isPending: !isConfirmed,
           // Keeps the steps in order in the history.
           date: DateTime.fromMillisecondsSinceEpoch(exit.startedAtMs + index),
@@ -1153,6 +1166,83 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
     }
 
     await transactionHistory.save();
+  }
+
+  /// The exit's history rows by txid, so a transaction fetched again keeps its exit tags.
+  final _unilateralExitEntryByTxid = <String, UnilateralExitHistoryEntry>{};
+
+  void _applyUnilateralExitEntry(
+    ElectrumTransactionInfo transaction,
+    UnilateralExitHistoryEntry entry,
+  ) {
+    final additionalInfo = {...transaction.additionalInfo, ...entry.additionalInfo};
+    // A count left over from an earlier sync would show a stale wait.
+    if (entry.blocksLeft == null) {
+      additionalInfo.remove("sparkExitBlocksLeft");
+    }
+
+    transaction.additionalInfo = additionalInfo;
+
+    if (entry.state == UnilateralExitStepState.confirmed && transaction.isPending) {
+      transaction.isPending = false;
+      transaction.confirmations = transaction.confirmations == 0 ? 1 : transaction.confirmations;
+    }
+
+    if (!entry.isFeeOnly) {
+      return;
+    }
+
+    final fee =
+        entry.amountSat == null ? transaction.fee : Money(BigInt.from(entry.amountSat!), currency);
+    if (fee == null) {
+      return;
+    }
+
+    transaction.direction = TransactionDirection.outgoing;
+    transaction.amount = fee;
+    transaction.fee = fee;
+  }
+
+  @override
+  Future<ElectrumTransactionInfo?> fetchTransactionInfo({
+    required String hash,
+    int? height,
+    bool? retryOnFailure,
+  }) async {
+    final transaction = await super.fetchTransactionInfo(
+      hash: hash,
+      height: height,
+      retryOnFailure: retryOnFailure,
+    );
+
+    _tagUnilateralExitTransaction(transaction);
+    return transaction;
+  }
+
+  @override
+  Future<Map<String, ElectrumTransactionInfo?>> fetchTransactionInfoBatch({
+    required List<String> hashes,
+    Map<String, int?>? heightsByHash,
+    bool retryOnFailure = false,
+    Duration retryDelay = const Duration(seconds: 2),
+  }) async {
+    final transactions = await super.fetchTransactionInfoBatch(
+      hashes: hashes,
+      heightsByHash: heightsByHash,
+      retryOnFailure: retryOnFailure,
+      retryDelay: retryDelay,
+    );
+
+    transactions.values.forEach(_tagUnilateralExitTransaction);
+    return transactions;
+  }
+
+  // A fetched copy replaces the history row, which would drop the exit's title and amounts.
+  void _tagUnilateralExitTransaction(ElectrumTransactionInfo? transaction) {
+    final entry = _unilateralExitEntryByTxid[transaction?.id];
+    if (entry != null) {
+      _applyUnilateralExitEntry(transaction!, entry);
+    }
   }
 
   Future<void> _saveUnilateralExit(UnilateralExitPlan exit) =>
@@ -1232,6 +1322,21 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
         await coinInfo.save();
       }
     }
+
+    final reservedSat = exitCoins.fold(0, (sum, coin) => sum + coin.value);
+    runInAction(
+      () => unilateralExitReserve.value =
+          isFrozen ? (accountIndex: plan.accountIndex, sat: reservedSat) : null,
+    );
+  }
+
+  /// What the exit's frozen coins hold, so the balance can say why they aren't spendable.
+  final unilateralExitReserve = Observable<({int accountIndex, int sat})?>(null);
+
+  /// The current account's coins held for an exit's later fees; zero when there are none.
+  int get unilateralExitReservedSat {
+    final reserve = unilateralExitReserve.value;
+    return reserve != null && reserve.accountIndex == currentAccountIndex ? reserve.sat : 0;
   }
 
   Future<void> commitPsbtUR(List<String> urCodes) async {

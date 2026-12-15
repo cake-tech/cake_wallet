@@ -1,4 +1,5 @@
 import "package:cake_wallet/entities/spark_exit_quote.dart";
+import "package:cake_wallet/entities/spark_exit_wait.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:flutter/material.dart";
 
@@ -42,9 +43,7 @@ class SparkExitLeafPicker extends StatelessWidget {
             value: selectedLeafIds?.contains(leaf.id) ?? true,
             onChanged: (_) => onLeafToggled(leaf.id),
             title: Text(leaf.amount, style: textTheme.bodyMedium),
-            subtitle: leaf.isCooperative
-                ? Text(S.of(context).spark_exit_leaf_cooperative, style: textTheme.bodySmall)
-                : null,
+            subtitle: _LeafSubtitle(leaf: leaf),
           ),
         if (skipped.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -64,5 +63,27 @@ class SparkExitLeafPicker extends StatelessWidget {
         ],
       ],
     );
+  }
+}
+
+class _LeafSubtitle extends StatelessWidget {
+  const _LeafSubtitle({required this.leaf});
+
+  final SparkExitLeaf leaf;
+
+  @override
+  Widget build(BuildContext context) {
+    final waitBlocks = leaf.waitBlocks;
+    final text = leaf.isCooperative
+        ? S.of(context).spark_exit_leaf_cooperative
+        : waitBlocks == null || waitBlocks == 0
+            ? null
+            : S.of(context).spark_exit_leaf_wait(SparkExitWait.describe(waitBlocks));
+
+    if (text == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Text(text, style: Theme.of(context).textTheme.bodySmall);
   }
 }

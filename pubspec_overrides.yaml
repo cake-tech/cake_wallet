@@ -119,8 +119,8 @@ dependency_overrides:
       path: ./pkgs/boolean_selector
   breez_sdk_spark_flutter:
     git:
-      url: https://github.com/breez/breez-sdk-spark-flutter
-      ref: 1c91a60f300ba1f93586e0e10452f462dfc989ca
+      url: https://github.com/cake-tech/breez-sdk-spark-flutter
+      ref: 69cac3ee159e54876827a18958c45aa5600c5d0f
   bs58:
     git:
       url: https://github.com/litaoh/base58

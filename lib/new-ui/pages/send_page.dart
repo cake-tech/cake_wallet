@@ -9,12 +9,10 @@ import "package:cake_wallet/core/auth_service.dart";
 import "package:cake_wallet/core/execution_state.dart";
 import "package:cake_wallet/core/open_crypto_pay/open_cryptopay_service.dart";
 import "package:cake_wallet/entities/contact_record.dart";
-import "package:cake_wallet/entities/priority_for_wallet_type.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/main.dart";
 import "package:cake_wallet/monero/monero.dart";
-import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/coin_control_page.dart";
 import "package:cake_wallet/new-ui/pages/explainers/explainer_page.dart";
 import "package:cake_wallet/new-ui/pages/explainers/lightning_deposit_explainer.dart";
@@ -31,7 +29,6 @@ import "package:cake_wallet/new-ui/widgets/keyboard_hide_overlay.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_future_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
-import "package:cake_wallet/new-ui/widgets/picker.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/directional_switcher.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/fiat_amount_bar.dart";
@@ -42,6 +39,7 @@ import "package:cake_wallet/new-ui/widgets/send_page/send_amount_input.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_memo_input.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_syncing_indicator.dart";
+import "package:cake_wallet/new-ui/widgets/send_page/transaction_priority_picker_sheet.dart";
 import "package:cake_wallet/reactions/wallet_connect.dart";
 import "package:cake_wallet/routes.dart" show Routes;
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
@@ -63,7 +61,6 @@ import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/lnurl.dart";
-import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/unspent_coin_type.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_type.dart";
@@ -1261,69 +1258,13 @@ class _NewSendPageState extends State<NewSendPage> {
     return isValid;
   }
 
-  Future<void> pickTransactionPriority(BuildContext pageContext, Output output) async {
-    final items = priorityForWalletType(widget.sendViewModel.walletType);
-    final selectedItem = items.indexOf(widget.sendViewModel.feesViewModel.transactionPriority);
-    final customItemIndex = widget.sendViewModel.feesViewModel.getCustomPriorityIndex(items);
-    final isBitcoinWallet = widget.sendViewModel.walletType == WalletType.bitcoin;
-    final maxCustomFeeRate = widget.sendViewModel.feesViewModel.maxCustomFeeRate?.toDouble();
-
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    await showCupertinoModalBottomSheet(
-      context: pageContext,
-      expand: false,
-      builder: (modalContext) {
-        int selectedIdx = selectedItem;
-        return Observer(
-          builder: (context) {
-            final customFeeRate = isBitcoinWallet
-                ? widget.sendViewModel.feesViewModel.customBitcoinFeeRate.toDouble()
-                : null;
-            return StatefulBuilder(
-              builder: (context, setState) => IntrinsicHeight(
-                // height: MediaQuery.of(context).size.height*0.4,
-                child: ModalNavigator(
-                  parentContext: modalContext,
-                  heightMode: ModalHeightModes.natural,
-                  rootPage: Material(
-                    child: NewPicker(
-                      title: S.of(context).set_fees,
-                      description: S.of(context).set_fees_desc,
-                      sliderPageTitle: S.of(context).custom_fee,
-                      sliderInitialValue: customFeeRate,
-                      sliderMaxValue: maxCustomFeeRate,
-                      sliderValueDescription: "sat/byte",
-                      items: items
-                          .map(
-                            (item) => PickerItem<TransactionPriority>(
-                              title: item.title,
-                              subtitle: item.description,
-                              hint: item.hint,
-                              value: item,
-                              isSliderItem: items.indexOf(item) == customItemIndex,
-                            ),
-                          )
-                          .toList(),
-                      onItemSelected: (priority) async {
-                        widget.sendViewModel.feesViewModel.setTransactionPriority(priority);
-                        setState(() => selectedIdx = items.indexOf(priority));
-                        await output.calculateEstimatedFee();
-                      },
-                      onSliderChanged: (value) {
-                        widget.sendViewModel.feesViewModel.customBitcoinFeeRate = value.round();
-                      },
-                      selectedIndex: selectedIdx,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
+  Future<void> pickTransactionPriority(BuildContext pageContext, Output output) =>
+      TransactionPriorityPickerSheet.show(
+        pageContext,
+        feesViewModel: widget.sendViewModel.feesViewModel,
+        walletType: widget.sendViewModel.walletType,
+        onPrioritySelected: output.calculateEstimatedFee,
+      );
 
   // TODO: make a separate variable for memo in payment request model
   void _applyNote(String note, int selectedOutput) {

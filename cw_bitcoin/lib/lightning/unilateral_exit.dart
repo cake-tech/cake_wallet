@@ -157,10 +157,9 @@ class UnilateralExitPlan {
         inMempoolTxids: inMempoolTxids ?? this.inMempoolTxids,
       );
 
-  /// One history row per step, and one per fee payment that went out with a step, so the
-  /// history shows what each transaction of the exit does and where it stands.
-  List<UnilateralExitHistoryEntry> get historyEntries {
+  List<UnilateralExitHistoryEntry> historyEntries({int? chainTip}) {
     final steps = this.steps;
+    final walletCoinSats = _walletCoinSats(steps);
 
     return [
       for (final (index, step) in steps.indexed) ...[
@@ -170,12 +169,12 @@ class UnilateralExitPlan {
           stepNumber: index + 1,
           stepCount: steps.length,
           state: _stateOf(step),
-          amountSat: _amountOf(step),
+          amountSat: step.kind == RecoveryTxKind.fanOut
+              ? _walletFeeSatOf(step.txHex, walletCoinSats, parentTxid: null)
+              : _amountOf(step),
           timelockBlocks: step.csvTimelockBlocks,
-          spendableAtHeight: switch (step.status) {
-            ExitTransactionStatus_WaitingForTimelock(:final spendableAtHeight) => spendableAtHeight,
-            _ => null,
-          },
+          spendableAtHeight: _spendableAtHeightOf(step),
+          blocksLeft: _blocksLeftOf(step, chainTip),
         ),
         if (step.cpfpTxid != null)
           UnilateralExitHistoryEntry(
@@ -185,12 +184,73 @@ class UnilateralExitPlan {
             stepCount: steps.length,
             // A fee payment only relays together with its step.
             state: _stateOf(step),
-            amountSat: 0,
+            amountSat: _walletFeeSatOf(step.cpfpTxHex!, walletCoinSats, parentTxid: step.txid),
             timelockBlocks: null,
             spendableAtHeight: null,
+            blocksLeft: null,
           ),
       ],
     ];
+  }
+
+  int? _spendableAtHeightOf(UnilateralExitStep step) => switch (step.status) {
+        ExitTransactionStatus_WaitingForTimelock(:final spendableAtHeight) => spendableAtHeight,
+        _ => null,
+      };
+
+  int? _blocksLeftOf(UnilateralExitStep step, int? chainTip) {
+    final spendableAtHeight = _spendableAtHeightOf(step);
+    if (spendableAtHeight == null || chainTip == null) {
+      return null;
+    }
+
+    return spendableAtHeight > chainTip ? spendableAtHeight - chainTip : 0;
+  }
+
+  /// Every coin of ours the exit can spend: the funding coins and the change it pays back.
+  Map<String, int> _walletCoinSats(List<UnilateralExitStep> steps) => {
+        for (final input in recovery.fundingInputs)
+          "${input.txid}:${input.vout}": input.valueSats.toInt(),
+        for (final step in steps) ...{
+          if (step.kind == RecoveryTxKind.fanOut) ..._outputSatsOf(step.txHex),
+          if (step.cpfpTxHex != null) ..._outputSatsOf(step.cpfpTxHex!),
+        },
+      };
+
+  Map<String, int> _outputSatsOf(String txHex) {
+    final transaction = BtcTransaction.fromRaw(txHex);
+    final txid = transaction.txId();
+
+    return {
+      for (final (vout, output) in transaction.outputs.indexed)
+        "$txid:$vout": output.amount.toInt(),
+    };
+  }
+
+  /// Null when it spends a coin this recovery did not create, as after a rebuild.
+  int? _walletFeeSatOf(
+    String txHex,
+    Map<String, int> walletCoinSats, {
+    required String? parentTxid,
+  }) {
+    final transaction = BtcTransaction.fromRaw(txHex);
+    var inputSat = 0;
+
+    for (final input in transaction.inputs) {
+      // The anchor of the step it pays for holds none of our money.
+      if (input.txId == parentTxid) {
+        continue;
+      }
+
+      final valueSat = walletCoinSats["${input.txId}:${input.txIndex}"];
+      if (valueSat == null) {
+        return null;
+      }
+
+      inputSat += valueSat;
+    }
+
+    return inputSat - transaction.outputs.fold(0, (sum, output) => sum + output.amount.toInt());
   }
 
   int _amountOf(UnilateralExitStep step) => switch (step.kind) {
@@ -271,6 +331,7 @@ class UnilateralExitHistoryEntry {
     required this.amountSat,
     required this.timelockBlocks,
     required this.spendableAtHeight,
+    required this.blocksLeft,
   });
 
   final String txid;
@@ -279,11 +340,15 @@ class UnilateralExitHistoryEntry {
   final int stepCount;
   final UnilateralExitStepState state;
 
-  /// What reaches this wallet: the swept or cooperatively recovered value, nothing for the
-  /// other steps.
-  final int amountSat;
+  /// The fee a fee-only step costs us, or else what reaches this wallet. Null when unknown.
+  final int? amountSat;
   final int? timelockBlocks;
   final int? spendableAtHeight;
+  final int? blocksLeft;
+
+  /// Sends our own coins back to us less a fee, so its row shows that fee going out.
+  bool get isFeeOnly =>
+      kind == UnilateralExitHistoryKind.fanOut || kind == UnilateralExitHistoryKind.fee;
 
   /// The tags the app reads to title and explain the row. The names are shared with
   /// `SparkExitHistory` in the app as plain strings.
@@ -295,6 +360,7 @@ class UnilateralExitHistoryEntry {
         "sparkExitState": state.name,
         if (timelockBlocks != null) "sparkExitTimelockBlocks": timelockBlocks,
         if (spendableAtHeight != null) "sparkExitSpendableAtHeight": spendableAtHeight,
+        if (blocksLeft != null) "sparkExitBlocksLeft": blocksLeft,
       };
 }
 

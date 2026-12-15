@@ -25,6 +25,7 @@ class NewSendAddressInput extends StatefulWidget {
     this.focusNode,
     this.displayName,
     this.hintText,
+    this.enabled = true,
   });
 
   final TextEditingController addressController;
@@ -39,6 +40,8 @@ class NewSendAddressInput extends StatefulWidget {
   final FormFieldValidator<String>? validator;
   final FocusNode? focusNode;
   final String? hintText;
+
+  final bool enabled;
 
   @override
   State<NewSendAddressInput> createState() => _NewSendAddressInputState();
@@ -92,6 +95,7 @@ class _NewSendAddressInputState extends State<NewSendAddressInput> {
                             identifier: TestId.fromKey(widget.key),
                             label: _fieldSemanticsLabel(context),
                             child: TextField(
+                              enabled: widget.enabled,
                               focusNode: widget.focusNode,
                               autocorrect: false,
                               enableSuggestions: false,
@@ -133,32 +137,33 @@ class _NewSendAddressInputState extends State<NewSendAddressInput> {
                       ],
                     ),
                   ),
-                  Row(
-                    spacing: 12,
-                    children: [
-                      SizedBox.shrink(),
-                      FloatingIconButton(
-                          iconPath: "assets/new-ui/paste.svg",
-                          semanticLabel: S.of(context).paste,
-                          onPressed: () async {
-                            _pasteAddress(context);
-                          }),
-                      FloatingIconButton(
-                          iconPath: "assets/new-ui/scan.svg",
-                          semanticLabel: S.of(context).scan_qr_code,
-                          onPressed: () {
-                            _presentQRScanner(context);
-                          }),
-                      FloatingIconButton(
-                          key: ValueKey("send_page_address_book_button_key"),
-                          iconPath: "assets/new-ui/contacts_outlined.svg",
-                          semanticLabel: S.of(context).address_book,
-                          onPressed: () {
-                            _presetAddressBookPicker(context);
-                          }),
-                      SizedBox.shrink()
-                    ],
-                  )
+                  if (widget.enabled)
+                    Row(
+                      spacing: 12,
+                      children: [
+                        SizedBox.shrink(),
+                        FloatingIconButton(
+                            iconPath: "assets/new-ui/paste.svg",
+                            semanticLabel: S.of(context).paste,
+                            onPressed: () async {
+                              _pasteAddress(context);
+                            }),
+                        FloatingIconButton(
+                            iconPath: "assets/new-ui/scan.svg",
+                            semanticLabel: S.of(context).scan_qr_code,
+                            onPressed: () {
+                              _presentQRScanner(context);
+                            }),
+                        FloatingIconButton(
+                            key: ValueKey("send_page_address_book_button_key"),
+                            iconPath: "assets/new-ui/contacts_outlined.svg",
+                            semanticLabel: S.of(context).address_book,
+                            onPressed: () {
+                              _presetAddressBookPicker(context);
+                            }),
+                        SizedBox.shrink()
+                      ],
+                    )
                 ],
               ),
             ),

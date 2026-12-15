@@ -18,6 +18,7 @@ class NewSendAmountInput extends StatefulWidget {
     required this.amountController,
     super.key,
     this.validator,
+    this.enabled = true,
   });
 
   final String currency;
@@ -27,6 +28,8 @@ class NewSendAmountInput extends StatefulWidget {
   final VoidCallback onPickerClicked;
   final TextEditingController amountController;
   final FormFieldValidator<String>? validator;
+
+  final bool enabled;
 
   @override
   State<NewSendAmountInput> createState() => _NewSendAmountInputState();
@@ -79,6 +82,7 @@ class _NewSendAmountInputState extends State<NewSendAmountInput> {
                           // named at all.
                           Expanded(
                             child: TestId.container(TestId.fromKey(widget.key), child: TextField(
+                              enabled: widget.enabled,
                               keyboardType: TextInputType.numberWithOptions(
                                 signed: false,
                                 decimal: widget.maxDecimals > 0,
@@ -96,20 +100,21 @@ class _NewSendAmountInputState extends State<NewSendAmountInput> {
                               onChanged: state.didChange,
                             )),
                           ),
-                          FloatingIconButton(
-                            iconPath: "assets/new-ui/paste.svg",
-                            semanticLabel: S.of(context).paste,
-                            onPressed: () async {
-                              final data = await Clipboard.getData(Clipboard.kTextPlain);
-                              if (data != null && data.text != null) {
-                                final text = data.text!;
-                                widget.amountController.value = TextEditingValue(
-                                  text: text,
-                                  selection: TextSelection.collapsed(offset: text.length),
-                                );
-                              }
-                            },
-                          ),
+                          if (widget.enabled)
+                            FloatingIconButton(
+                              iconPath: "assets/new-ui/paste.svg",
+                              semanticLabel: S.of(context).paste,
+                              onPressed: () async {
+                                final data = await Clipboard.getData(Clipboard.kTextPlain);
+                                if (data != null && data.text != null) {
+                                  final text = data.text!;
+                                  widget.amountController.value = TextEditingValue(
+                                    text: text,
+                                    selection: TextSelection.collapsed(offset: text.length),
+                                  );
+                                }
+                              },
+                            ),
                         ],
                       ),
                     ),
