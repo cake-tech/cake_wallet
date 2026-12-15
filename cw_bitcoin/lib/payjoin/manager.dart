@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
@@ -15,7 +14,6 @@ import 'package:cw_bitcoin/payjoin/payjoin_session_errors.dart';
 import 'package:cw_bitcoin/payjoin/storage.dart';
 import 'package:cw_bitcoin/psbt/signer.dart';
 import 'package:cw_bitcoin/psbt/utils.dart';
-import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:payjoin_flutter/common.dart';
 import 'package:payjoin_flutter/receive.dart';
@@ -42,47 +40,16 @@ class PayjoinManager {
 
   static const payjoinDirectoryUrl = 'https://payjo.in';
 
-  var _logStreamController = StreamController<String>.broadcast();
-  Stream<String> get logStream => _logStreamController.stream;
-  StreamSubscription<String>? _logSubscription;
 
   Future<void> initPayjoin() async {
-    await initLogging();
-
     await pj_config.PConfig.initializeApp();
   }
 
-  Future<void> initLogging() async {
-    _logSubscription?.cancel();
-    _logStreamController = StreamController<String>.broadcast();
-
-    try {
-      final path = await pathForWalletDir(name: _wallet.name, type: _wallet.type);
-      File("$path/payjoin.log")
-          .create()
-          .then(_subscribeToLogStream)
-          .onError((e, s) async => printV("$e\n$s"));
-    } catch (e) {
-      printV(e);
-    }
-  }
-
-  void _subscribeToLogStream(File logFile) {
-    _logSubscription = logStream.listen((logEntry) {
-      logFile.writeAsString("$logEntry\n", mode: FileMode.writeOnlyAppend);
-    });
-  }
-
   void writePayjoinLog(String message) {
-    if (_logStreamController.isClosed) return;
-
-    try {
-      _logStreamController.add(message);
-    } catch (_) {}
+    printV(message, file: "payjoin.log");
   }
 
   Future<void> resumeSessions() async {
-    await initLogging();
     final allSessions = _payjoinStorage.readAllOpenSessions(_wallet.id);
 
     final spawnedSessions = allSessions.map((session) {
@@ -373,8 +340,6 @@ class PayjoinManager {
       _cleanupSession(sessionId);
     }
 
-    _logSubscription?.cancel();
-    _logStreamController.close();
   }
 
   void _cleanupSession(String sessionId) {

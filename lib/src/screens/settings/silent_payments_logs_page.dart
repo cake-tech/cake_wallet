@@ -10,7 +10,7 @@ import 'package:cake_wallet/view_model/settings/silent_payments_settings_view_mo
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:cw_core/utils/print_verbose.dart';
 
 class SilentPaymentsLogPage extends BasePage {
   SilentPaymentsLogPage(this.silentPaymentsSettingsViewModelBase);
@@ -100,20 +100,20 @@ class SilentPaymentsLogPage extends BasePage {
   }
 
   Future<void> share(BuildContext context) async {
-    final inAppPath = "${(await getApplicationSupportDirectory()).path}/logs/debug.log";
-    await ShareUtil.shareFile(filePath: inAppPath, fileName: "debug.log", context: context);
+    final inAppPath = "${printV.logDirectory}/sp.log";
+    await ShareUtil.shareFile(filePath: inAppPath, fileName: "sp.log", context: context);
   }
 
   Future<void> _saveFile() async {
     String? outputFile = await FilePicker.platform.saveFile(
         dialogTitle: 'Save Your File to desired location',
-        fileName: "debug.log",
+        fileName: "sp.log",
         lockParentWindow: true);
 
     if (outputFile == null) return;
 
     try {
-      final filePath = (await getApplicationSupportDirectory()).path + "/debug.log";
+      final filePath = "${printV.logDirectory}/sp.log";
       File debugLogFile = File(filePath);
       await debugLogFile.copy(outputFile);
     } catch (exception, stackTrace) {

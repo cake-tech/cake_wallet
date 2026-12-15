@@ -1,29 +1,6 @@
-import 'dart:io';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
-
-enum LogLevel { info, debug, warn, error }
-
-/// Pass an optional [file] to also write the log to a file.
-void printV(
-  dynamic content, {
-  String? file,
-  LogLevel level = LogLevel.info,
-}) {
-  final programInfo = CustomTrace(StackTrace.current);
-  final logLine =
-      "[${level.name.toUpperCase()}] ${programInfo.fileName}#${programInfo.lineNumber}:${programInfo.columnNumber} ${programInfo.callerFunctionName}: $content";
-
-  print(logLine);
-
-  if (file != null) {
-    final logFile = File(file);
-    if (!logFile.existsSync()) {
-      logFile.createSync(recursive: true);
-    }
-    logFile.writeAsStringSync("$logLine\n", mode: FileMode.append, flush: true);
-  }
-}
 
 // https://stackoverflow.com/a/59386101
 

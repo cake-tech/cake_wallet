@@ -13,7 +13,6 @@ import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_bitcoin/locktime.dart';
 import 'package:cw_core/hardware/hardware_wallet_service.dart';
-import 'package:cw_core/root_dir.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_bitcoin/bitcoin_wallet.dart';
@@ -766,9 +765,6 @@ abstract class ElectrumWalletBase
       runningIsolate.kill(priority: Isolate.immediate);
     }
 
-    final appDir = await getAppDir();
-    String debugLogPath = "${appDir.path}/logs/debug.log";
-
     final receivePort = ReceivePort();
     _isolate = Isolate.spawn(
       _handleScanSilentPayments,
@@ -790,7 +786,7 @@ abstract class ElectrumWalletBase
             .map((addr) => addr.index)
             .toList(),
         isSingleScan: doSingleScan ?? false,
-        debugLogPath: debugLogPath,
+        logDirectory: printV.logDirectory,
         rescanHeights: rescanHeights,
       ),
     );
@@ -4733,7 +4729,7 @@ class ScanData {
   final Map<String, String> labels;
   final List<int> labelIndexes;
   final bool isSingleScan;
-  final String debugLogPath;
+  final String? logDirectory;
   final List<int>? rescanHeights;
 
   ScanData({
@@ -4749,7 +4745,7 @@ class ScanData {
     required this.labels,
     required this.labelIndexes,
     required this.isSingleScan,
-    required this.debugLogPath,
+    required this.logDirectory,
     required this.rescanHeights,
   });
 
@@ -4767,7 +4763,7 @@ class ScanData {
       labels: scanData.labels,
       labelIndexes: scanData.labelIndexes,
       isSingleScan: scanData.isSingleScan,
-      debugLogPath: scanData.debugLogPath,
+      logDirectory: scanData.logDirectory,
       rescanHeights: scanData.rescanHeights,
     );
   }
@@ -4783,12 +4779,16 @@ class SyncResponse {
 Future<void> _handleScanSilentPayments(ScanData scanData) async {
   final shouldUpdateSyncStatus = scanData.rescanHeights == null || scanData.rescanHeights!.isEmpty;
   final hasForcedRescanHeights = !shouldUpdateSyncStatus;
+  if (scanData.logDirectory != null) {
+    // this is set per-isolate, so the default log file becomes sp.log for the sp isolate only
+    printV.setLogDirectory(scanData.logDirectory!, defaultFile: "sp.log");
+  }
   CakeTor.instance = await CakeTorInstance.getInstance();
 
   var node = scanData.node?.uri ?? Uri.parse("tcp://electrs.cakewallet.com:50001");
 
   void log(String message, LogLevel level) {
-    printV("[Scanning] $message", file: scanData.debugLogPath, level: level);
+    printV("[Scanning] $message", level: level);
   }
 
   try {

@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import "package:cw_mweb/mweb_exceptions.dart";
 import 'package:cw_mweb/mweb_ffi.dart';
-import 'package:cw_mweb/print_verbose.dart';
+import 'package:cw_printv/cw_printv.dart';
 import 'package:grpc/grpc.dart';
 import 'package:path_provider/path_provider.dart';
 import 'mwebd.pbgrpc.dart';
@@ -29,7 +29,7 @@ class CwMweb {
 
   static void readFileWithTimer(String filePath) {
     final file = File(filePath);
-    int lastLength = 0;
+    int lastLength = file.existsSync() ? file.lengthSync() : 0;
 
     logTimer?.cancel();
     logTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
@@ -40,7 +40,7 @@ class CwMweb {
           final fileStream = file.openRead(lastLength, currentLength);
           final newLines = await fileStream.transform(utf8.decoder).join();
           lastLength = currentLength;
-          printV(newLines);
+          printV(newLines, file: "mweb.log");
         }
       } on GrpcError catch (e) {
         printV('Caught grpc error: ${e.message}');
