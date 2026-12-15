@@ -24,6 +24,7 @@ import 'package:cake_wallet/exchange/exchange_template.dart';
 import 'package:cake_wallet/exchange/trade_legacy.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/locales/locale.dart';
+import "package:cake_wallet/new-ui/widgets/call_scam_banner.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
 import 'package:cake_wallet/order/order.dart';
 import 'package:cake_wallet/reactions/bootstrap.dart';
@@ -230,6 +231,9 @@ Future<void> initializeAppAtRoot({bool reInitializing = false}) async {
 
 Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   setRootDirFromEnv();
+  if (db == null) {
+    await initDb();
+  }
   final appDir = await getAppDir();
   CakeHive.init(appDir.path);
 
@@ -324,7 +328,7 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     payjoinSessionSource: payjoinSessionSource,
     anonpayInvoiceInfo: anonpayInvoiceInfo,
     havenSeedStore: havenSeedStore,
-    initialMigrationVersion: 72,
+    initialMigrationVersion: 73,
   );
 }
 
@@ -436,7 +440,17 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
               debugShowCheckedModeBanner: false,
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
-                child: MoneySettingsProvider(settingsStore: settingsStore, child: child!),
+                child: MoneySettingsProvider(
+                  settingsStore: settingsStore,
+                  child: Observer(
+                    builder: (_) => CallScamBanner(
+                      navigatorKey: navigatorKey,
+                      enabled: settingsStore.shouldShowCallScamWarning,
+                      onDontShowAgain: () => settingsStore.shouldShowCallScamWarning = false,
+                      child: child!,
+                    ),
+                  ),
+                ),
               ),
               theme: theme,
               darkTheme: darkTheme,
@@ -533,7 +547,7 @@ class TopLevelErrorWidget extends StatelessWidget {
 
 @pragma('vm:entry-point')
 Future<void> backgroundSync() async {
-  bool shouldUnmark = false;
+  final daemon = FlutterDaemon();
   try {
     printV("Background sync triggered");
     printV("- WidgetsFlutterBinding.ensureInitialized()");
@@ -541,24 +555,18 @@ Future<void> backgroundSync() async {
     printV("- DartPluginRegistrant.ensureInitialized()");
     DartPluginRegistrant.ensureInitialized();
     printV("- FlutterDaemon.markBackgroundSync()");
-    final val = await FlutterDaemon().markBackgroundSync();
+    final val = await daemon.markBackgroundSync();
     if (val) {
       printV("Background sync already in progress");
       return;
     }
-    shouldUnmark = true;
     printV("Starting background sync");
     final backgroundSync = BackgroundSync();
     await initializeAppConfigs(loadWallet: false);
     await backgroundSync.sync();
     printV("Background sync completed");
   } finally {
-    if (shouldUnmark) {
-      printV("Unmarking background sync");
-      await FlutterDaemon().unmarkBackgroundSync();
-    } else {
-      printV("Not unmarking background sync");
-    }
+    await daemon.finishBackgroundSync();
   }
 }
 

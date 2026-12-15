@@ -1,18 +1,30 @@
 [
   {
-    "title": "Robinhood Chain",
-    "description": "Create Robinhood Chain wallets to send, receive and swap, with USDG and more tokens built in"
+    "title": "Lightning Upgrades",
+    "description": "Add memos to Lightning invoices and to payments that support them, and pay a Lightning address from an X profile using its @username"
   },
   {
-    "title": "Price Charts",
-    "description": "A new Charts tab to keep an eye on the prices of your assets"
+    "title": "Faster Swaps",
+    "description": "Rates now load faster when you swap, so you spend less time waiting"
   },
   {
-    "title": "Bitcoin Accounts & Faster Sync",
-    "description": "Split your Bitcoin wallet into multiple accounts, and get up to date faster while history loads in the background"
+    "title": "More Stablecoins",
+    "description": "Swap to and from more stablecoins like USDe, USD1, PYUSD, RLUSD and EURC, plus USDT and USDC on more networks"
+  },
+  {
+    "title": "More Actions",
+    "description": "Buying, selling, Cake Pay cards, Lightning deposits and withdrawals, and Contacts are now under the new + button"
+  },
+  {
+    "title": "Notes in Transaction History",
+    "description": "Your transaction notes now show right in your history list"
+  },
+  {
+    "title": "New Languages",
+    "description": "Use Cake Wallet in Bengali, Marathi, Tamil and Telugu, plus an improved Hindi translation"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "Lightning amounts in sats, more Tor nodes, Monero core update, smoother Bitcoin wallets and more"
+    "description": "An option to turn off the phone call warning, better screen reader support, a fix for renaming Litecoin wallets and more"
   }
 ]

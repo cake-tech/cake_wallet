@@ -9,10 +9,12 @@ import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
 import "package:cw_bitcoin/bitcoin_wallet_addresses.dart";
+import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_wallet_addresses.dart";
 import "package:cw_bitcoin/lightning/lightning_addres_type.dart";
 import "package:cw_bitcoin/payjoin/manager.dart";
 import "package:cw_bitcoin/utils.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
@@ -37,15 +39,9 @@ const List<BitcoinAddressType> _types = [
   SegwitAddresType.mweb,
 ];
 
-final Map<BitcoinAddressType, int> _purposes = {
-  P2pkhAddressType.p2pkh: 44,
-  SegwitAddresType.p2tr: 86,
-  SegwitAddresType.mweb: 1000,
-};
-
 /// The wallet's own receive chain of [type] and [account], or its change chain.
 Bip32Slip10Secp256k1 _chain(BitcoinAddressType type, {int account = 0, bool change = false}) =>
-    _hd("m/${_purposes[type] ?? 84}'/0'/$account'/${change ? 1 : 0}");
+    _hd("m/${purposeForType(type)}'/0'/$account'/${change ? 1 : 0}");
 
 final Bip32Slip10Secp256k1 _legacyReceiveHd = _hd("m/0'/0");
 final Bip32Slip10Secp256k1 _legacyChangeHd = _hd("m/0'/1");
@@ -118,6 +114,16 @@ class _NoPayjoin implements PayjoinManager {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
+ElectrumAccounts _accounts({required bool legacyIsSameChain}) => ElectrumAccounts(
+      primaryTypes: _types,
+      currency: CryptoCurrency.btc,
+      accountHd: legacyIsSameChain ? _hd("m/84'/0'/0'") : _hd("m/0'"),
+      masterHd: _master,
+      coinType: 0,
+    )
+      ..getOrCreate(0)
+      ..getOrCreate(1);
+
 class _Addresses extends BitcoinWalletAddresses {
   _Addresses(
     super.walletInfo, {
@@ -125,21 +131,7 @@ class _Addresses extends BitcoinWalletAddresses {
     required bool legacyIsSameChain,
     super.masterHd,
   }) : super(
-          mainHdByTypeAndAccount: {
-            0: {for (final type in _types) type: _chain(type)},
-            1: {SegwitAddresType.p2wpkh: _chain(SegwitAddresType.p2wpkh, account: 1)},
-          },
-          sideHdByTypeAndAccount: {
-            0: {for (final type in _types) type: _chain(type, change: true)},
-            1: {
-              SegwitAddresType.p2wpkh: _chain(SegwitAddresType.p2wpkh, account: 1, change: true),
-            },
-          },
-          accountIndexes: [0, 1],
-          currentAccountIndex: 0,
-          legacyMainHd: legacyIsSameChain ? _chain(SegwitAddresType.p2wpkh) : _legacyReceiveHd,
-          legacySideHd:
-              legacyIsSameChain ? _chain(SegwitAddresType.p2wpkh, change: true) : _legacyChangeHd,
+          accounts: _accounts(legacyIsSameChain: legacyIsSameChain),
           network: BitcoinNetwork.mainnet,
           isHardwareWallet: false,
           payjoinManager: _NoPayjoin(),

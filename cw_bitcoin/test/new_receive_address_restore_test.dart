@@ -60,12 +60,8 @@ class _NoUnspentsBox implements Box<UnspentCoinsInfo> {
 class _Addresses extends BitcoinWalletAddresses {
   _Addresses(super.walletInfo, ElectrumWallet wallet)
       : super(
-          mainHdByTypeAndAccount: wallet.mainHdByTypeAndAccount,
-          sideHdByTypeAndAccount: wallet.sideHdByTypeAndAccount,
-          accountIndexes: [wallet.currentAccountIndex],
+          accounts: wallet.accounts,
           currentAccountIndex: wallet.currentAccountIndex,
-          legacyMainHd: wallet.mainHd,
-          legacySideHd: wallet.sideHd,
           network: BitcoinNetwork.mainnet,
           masterHd: Bip32Slip10Secp256k1.fromSeed(_seed),
           isHardwareWallet: false,

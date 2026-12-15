@@ -80,16 +80,19 @@ class ChartsPage extends StatelessWidget implements PageOpenListener {
             child: CustomScrollView(
               physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
               slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
-                  sliver: CupertinoSliverRefreshControl(
-                    refreshTriggerPullDistance: 160,
-                    refreshIndicatorExtent: 90,
-                    onRefresh: () async => chartsBloc.add(PageRefreshed()),
+                Builder(
+                  builder: (context) => SliverPadding(
+                    padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+                    sliver: CupertinoSliverRefreshControl(
+                      refreshTriggerPullDistance: 160,
+                      refreshIndicatorExtent: 90,
+                      onRefresh: () async => chartsBloc.add(PageRefreshed()),
+                    ),
                   ),
                 ),
                 SliverToBoxAdapter(
                   child: SafeArea(
+                    minimum: EdgeInsets.only(top: _minimumTopPadding(context)),
                     child: Column(
                       spacing: 24,
                       children: [
@@ -121,4 +124,9 @@ class ChartsPage extends StatelessWidget implements PageOpenListener {
           );
         },
       );
+
+  double _minimumTopPadding(BuildContext context) =>
+      defaultTargetPlatform == TargetPlatform.iOS && MediaQuery.viewPaddingOf(context).top < 12
+      ? 24
+      : 0;
 }

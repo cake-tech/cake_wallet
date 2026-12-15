@@ -1,14 +1,26 @@
 [
   {
-    "title": "Safer sends",
-    "description": "Payments that would be split into several transactions are now stopped before sending"
+    "title": "More Actions",
+    "description": "Buying, selling, gift cards and Contacts are now under the new + button"
   },
   {
-    "title": "Price Charts",
-    "description": "A new Charts tab to keep an eye on prices"
+    "title": "Faster Swaps",
+    "description": "Rates now load faster when you swap, so you spend less time waiting"
+  },
+  {
+    "title": "Notes in Transaction History",
+    "description": "Your transaction notes now show right in your history list"
+  },
+  {
+    "title": "Hardware Wallet Fixes",
+    "description": "Trezor can now sync key images for larger wallets, and a banner tells you when your hardware wallet balance needs a resync"
+  },
+  {
+    "title": "New Languages",
+    "description": "Use Monero.com in Bengali, Marathi, Tamil and Telugu, plus an improved Hindi translation"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "New Cake Tor node, restore height filled in on Rescan, and more"
+    "description": "An option to turn off the phone call warning, Monero buy quotes in more countries, better screen reader support and more"
   }
 ]

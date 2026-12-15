@@ -10,7 +10,6 @@ import 'package:cw_core/payment_uris.dart';
 import 'package:cw_core/receive_page_option.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/utils/print_verbose.dart';
-import 'package:cw_core/wallet_info.dart';
 import 'package:mobx/mobx.dart';
 import 'package:payjoin_flutter/receive.dart' as payjoin;
 
@@ -22,13 +21,8 @@ class BitcoinWalletAddresses = BitcoinWalletAddressesBase with _$BitcoinWalletAd
 
 abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with Store {
   BitcoinWalletAddressesBase(
-    WalletInfo walletInfo, {
-    required super.mainHdByTypeAndAccount,
-    required super.sideHdByTypeAndAccount,
-    required super.accountIndexes,
-    required super.currentAccountIndex,
-    required super.legacySideHd,
-    required super.legacyMainHd,
+    super.walletInfo, {
+    required super.accounts,
     required super.network,
     required super.isHardwareWallet,
     required this.payjoinManager,
@@ -39,7 +33,8 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
     super.initialSilentAddressIndex = 0,
     super.masterHd,
     super.lightningWallet,
-  }) : super(walletInfo);
+    super.currentAccountIndex,
+      });
 
   final PayjoinManager payjoinManager;
 
@@ -124,14 +119,15 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
     return BitcoinURI(address: address, amount: amount, pjUri: payjoinEndpoint ?? '');
   }
 
-  Future<PaymentURI> getPaymentRequestUri(String amount) async {
+  @override
+  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) async {
     if (addressPageType is LightningAddressType && lightningWallet != null) {
       final amountSats = amount.isNotEmpty ? tryParseFixed(amount, 8) : null;
       final lnUrl = getLnurlOfLightningAddress(address);
       if (amountSats == null) {
         return LightningPaymentRequest(address: address, lnURL: lnUrl, amount: amount);
       }
-      final invoice = await lightningWallet!.getBolt11Invoice(amountSats, "Send to Cake Wallet");
+      final invoice = await lightningWallet!.getBolt11Invoice(amountSats, description);
       return LightningPaymentRequest(
           address: address, lnURL: lnUrl, amount: amount, bolt11Invoice: invoice);
     }

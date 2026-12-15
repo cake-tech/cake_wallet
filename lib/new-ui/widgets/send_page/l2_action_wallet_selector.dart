@@ -2,18 +2,19 @@ import "dart:async";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/generated/i18n.dart";
-import "package:cake_wallet/main.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
-import "package:cake_wallet/new-ui/widgets/send_page/l2_send_external_modal.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_address_input.dart";
+import "package:cake_wallet/new-ui/widgets/swap_page/swap_send_external_modal.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
 import "package:cake_wallet/view_model/contact_list/contact_list_view_model.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/view_model/wallet_switcher_view_model.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/payment_uris.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/cupertino.dart";
@@ -86,6 +87,7 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
       mainAxisSize: MainAxisSize.min,
       children: [
         ModalTopBar(
+          testId: "l2_action_wallet_selector_top_bar",
           title: widget.action == L2Actions.deposit
               ? "${S.of(context).send_from}..."
               : "${S.of(context).receive_to}...",
@@ -228,16 +230,27 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(16),
                               onTap: () {
+                                final output = widget.sendViewModel.outputs.first;
+                                final isLitecoin =
+                                    widget.sendViewModel.walletType == WalletType.litecoin;
                                 Navigator.of(context, rootNavigator: true).pop();
-                                showCupertinoModalBottomSheet(
-                                  context: navigatorKey.currentContext ?? context,
-                                  builder: (context) {
-                                    return Material(
-                                      child: L2SendExternalModal(
-                                        sendViewModel: widget.sendViewModel,
-                                      ),
-                                    );
-                                  },
+                                showMaterialModalBottomSheet(
+                                  context: context,
+                                  useRootNavigator: true,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (context) => SwapSendExternalModal(
+                                    pop:false,
+                                    title: S.of(context).bitcoin_lightning_deposit,
+                                    from: widget.sendViewModel.currency,
+                                    to: isLitecoin ? CryptoCurrency.ltcmweb : CryptoCurrency.btcln,
+                                    address: output.address,
+                                    amount: output.cryptoAmount,
+                                    uri: isLitecoin
+                                        ? LitecoinURI(
+                                            address: output.address, amount: output.cryptoAmount)
+                                        : BitcoinURI(
+                                            address: output.address, amount: output.cryptoAmount),
+                                  ),
                                 );
                               },
                               child: Padding(
@@ -279,8 +292,9 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
                               if (widget.action == L2Actions.deposit) {
                                 await _handleChangeWallet(items[_selectedWalletIndex]);
                               } else {
-                                if (items[_selectedWalletIndex].name !=
-                                    widget.sendViewModel.wallet.name) {
+                                if (addressController.text.isNotEmpty ||
+                                    items[_selectedWalletIndex].name !=
+                                        widget.sendViewModel.wallet.name) {
                                   widget.sendViewModel.outputs.first.address =
                                       addressController.text.isNotEmpty
                                           ? addressController.text
@@ -354,8 +368,7 @@ class WalletRow extends StatelessWidget {
   final bool? isSelected;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
+  Widget build(BuildContext context) => MergeSemantics(child: Container(
       height: isCurrent ? 64 : 48,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
@@ -397,15 +410,25 @@ class WalletRow extends StatelessWidget {
                 ),
                 isSelected != null
                     ? NewSimpleCheckbox(value: isSelected!, onChanged: (val) {})
-                    : Icon(
-                        Icons.chevron_right,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    : SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: Center(
+                          child: CakeImageWidget(
+                            imageUrl: "assets/new-ui/arrow_right.svg",
+                            width: 7,
+                            height: 12,
+                            colorFilter: ColorFilter.mode(
+                              Theme.of(context).colorScheme.onSurfaceVariant,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                        ),
                       )
               ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ));
 }

@@ -19,7 +19,11 @@ class SendSyncingIndicator extends StatelessWidget {
       eta = "";
     }
 
-    final statusText = "${S.of(context).synchronizing}... ${eta}";
+    final statusText = status is NotConnectedSyncStatus ? S
+        .of(context)
+        .sync_not_connected : "${S
+        .of(context)
+        .synchronizing}... ${eta}";
 
     // A single status node: progress ticks keep updating the value, and without a live
     // region they do not interrupt the user on every tick.
