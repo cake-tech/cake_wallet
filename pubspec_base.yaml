@@ -189,6 +189,10 @@ dev_dependencies:
 # These are required for the app to build.
 # Note that this comment is parsed by scripts/create_overrides.sh, so plz don't break/remove it.
 # dependency_overrides:
+#   toml:
+#     git:
+#       url: https://github.com/just95/toml.dart
+#       ref: 743536b80032143280ec8e0908339b3171d2f115
 #   bech32:
 #     git:
 #       url: https://github.com/cake-tech/bech32.git
