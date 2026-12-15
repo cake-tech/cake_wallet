@@ -1095,6 +1095,7 @@
   "select_backup_file": "Seleccionar archivo de copia de seguridad",
   "select_buy_provider_notice": "Selecciona un proveedor de compra arriba. Puedes omitir esta pantalla configurando tu proveedor de compra predeterminado en los ajustes de la aplicación.",
   "select_compatible_wallet": "Seleccione una de sus billeteras compatibles",
+  "select_csv_destination": "Elige dónde guardar el archivo CSV.",
   "select_destination": "Selecciona el destino del archivo de copia de seguridad.",
   "select_fiat_currency_title": "Seleccionar moneda",
   "select_hw_account_below": "Por favor, selecciona la cuenta que deseas restaurar a continuación:",

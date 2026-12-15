@@ -1094,6 +1094,7 @@
   "select_backup_file": "选择备份文件",
   "select_buy_provider_notice": "请在上方选择一个买入服务提供商。您可以在应用设置中设置默认买入服务提供商，以跳过此屏幕。",
   "select_compatible_wallet": "选择您的兼容钱包之一",
+  "select_csv_destination": "选择 CSV 文件的保存位置。",
   "select_destination": "请选择备份文件的保存位置。",
   "select_fiat_currency_title": "选择货币",
   "select_hw_account_below": "请在下方选择要恢复的账户：",

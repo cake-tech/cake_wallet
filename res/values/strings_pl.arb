@@ -1094,6 +1094,7 @@
   "select_backup_file": "Wybierz plik kopii zapasowej",
   "select_buy_provider_notice": "Wybierz powyżej dostawcę zakupu. Możesz pominąć ten ekran, ustawiając domyślnego dostawcę zakupu w ustawieniach aplikacji.",
   "select_compatible_wallet": "Wybierz jeden ze swoich kompatybilnych portfeli",
+  "select_csv_destination": "Wybierz miejsce zapisania pliku CSV.",
   "select_destination": "Wybierz miejsce docelowe dla pliku kopii zapasowej.",
   "select_fiat_currency_title": "Wybierz walutę",
   "select_hw_account_below": "Wybierz poniżej konto do przywrócenia:",

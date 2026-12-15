@@ -1094,6 +1094,7 @@
   "select_backup_file": "Odaberite datoteku sigurnosne kopije",
   "select_buy_provider_notice": "Odaberite gore pružatelja usluge kupnje. Ovaj zaslon možete preskočiti postavljanjem zadanog pružatelja usluge kupnje u postavkama aplikacije.",
   "select_compatible_wallet": "Odaberite jedan od svojih kompatibilnih novčanika",
+  "select_csv_destination": "Odaberite gdje želite spremiti CSV datoteku.",
   "select_destination": "Molimo odaberite odredište za datoteku sigurnosne kopije.",
   "select_fiat_currency_title": "Odaberite Valutu",
   "select_hw_account_below": "Molimo odaberite račun koji želite vratiti u nastavku:",

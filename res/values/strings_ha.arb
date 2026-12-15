@@ -1096,6 +1096,7 @@
   "select_backup_file": "Zaɓi fayil ɗin ajiyar baya",
   "select_buy_provider_notice": "Zaɓi mai ba da sabis na saye a sama. Za ka iya tsallake wannan allon ta hanyar saita tsohon mai ba da sabis na saye a cikin saitunan manhaja.",
   "select_compatible_wallet": "Zaɓi ɗaya daga cikin walat ɗin ku masu jituwa",
+  "select_csv_destination": "Zaɓi inda za a ajiye fayil ɗin CSV.",
   "select_destination": "Da fatan za a zaɓi wurin da za a ajiye fayil ɗin madadin.",
   "select_fiat_currency_title": "Zaɓi Kuɗi",
   "select_hw_account_below": "Da fatan za a zaɓi asusun da za a maido a ƙasa:",

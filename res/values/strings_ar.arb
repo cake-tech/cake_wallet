@@ -1094,6 +1094,7 @@
   "select_backup_file": "حدد ملف النسخ الاحتياطي",
   "select_buy_provider_notice": "حدّد مزوّد الشراء أعلاه. يمكنك تخطّي هذه الشاشة عبر تعيين مزوّد الشراء الافتراضي في إعدادات التطبيق.",
   "select_compatible_wallet": "اختر واحدة من محفظتك المتوافقة",
+  "select_csv_destination": "اختر مكان حفظ ملف CSV.",
   "select_destination": "يرجى تحديد وجهة ملف النسخ الاحتياطي.",
   "select_fiat_currency_title": "حدد العملة",
   "select_hw_account_below": "يرجى تحديد الحساب المراد استعادته أدناه:",

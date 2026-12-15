@@ -13,6 +13,18 @@ on:
       pr_number:
         required: true
         type: string
+      skip_slack:
+        required: false
+        type: boolean
+        default: false
+      skip_integration_tests:
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      arm64_artifact:
+        description: "Name of the uploaded arm64 APK artifact"
+        value: ${{ jobs.app.outputs.arm64_artifact }}
 
 defaults:
   run:
@@ -237,6 +249,7 @@ jobs:
         run: ./scripts/android/docker/build.sh --only final
 
   integration-test:
+    if: ${{ !inputs.skip_integration_tests }}
     needs: final
     uses: ./.github/workflows/reusable-integration-test.yml
     with:
@@ -249,10 +262,12 @@ jobs:
 
   app:
     needs: final
+    outputs:
+      arm64_artifact: ${{ steps.apks.outputs.branch }}.apk
     runs-on: puzl-ubuntu-latest
     timeout-minutes: 360
     container:
-      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-ruststablenightly
+      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-rust1.100
       env:
         STORE_PASS: test@cake_wallet
         KEY_PASS: test@cake_wallet
@@ -429,7 +444,7 @@ jobs:
           done
 
       - name: Post the build to slack
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.skip_slack }}
         env:
           SLACK_TOKEN: ${{ secrets.SLACK_APP_TOKEN }}
           SLACK_CHANNEL: ${{ secrets.SLACK_APK_CHANNEL }}

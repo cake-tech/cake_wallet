@@ -1097,6 +1097,7 @@
   "select_backup_file": "Pilih file cadangan",
   "select_buy_provider_notice": "Pilih penyedia beli di atas. Anda dapat melewati layar ini dengan mengatur penyedia beli default Anda di pengaturan aplikasi.",
   "select_compatible_wallet": "Pilih salah satu dompet Anda yang kompatibel",
+  "select_csv_destination": "Pilih tempat untuk menyimpan file CSV.",
   "select_destination": "Silakan pilih lokasi tujuan untuk file cadangan.",
   "select_fiat_currency_title": "Pilih Mata Uang",
   "select_hw_account_below": "Silakan pilih akun yang akan dipulihkan di bawah ini:",
