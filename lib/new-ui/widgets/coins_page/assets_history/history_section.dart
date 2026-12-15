@@ -246,8 +246,8 @@ class HistorySection extends StatelessWidget {
                               child: PayjoinHistoryTile(
                                   createdAt:
                                       _formatTransactionDate(session.inProgressSince!, localeName),
-                                  amount: session.amount,
-                                  amountFiat: _computeFiatAmount(session.amount.amount),
+                                  amount: item.amount,
+                                  amountFiat: _computeFiatAmount(item.amount.amount),
                                   direction: direction,
                                   pending: pending,
                                   roundedTop: roundedTop,

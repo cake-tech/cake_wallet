@@ -714,15 +714,13 @@ abstract class DashboardViewModelBase with Store {
             _payjoinTransactions.any((t) => t.session.txId == e.transaction.id)) {
           final payjoinItem =
               _payjoinTransactions.firstWhere((t) => t.session.txId == e.transaction.id);
-          if (payjoinItem.session.isSenderSession) {
-            e.transaction.amount = payjoinItem.session.amount;
-            if (payjoinItem.session.recipientAddress != null &&
-                payjoinItem.session.recipientAddress!.isNotEmpty) {
-              e.transaction.to = payjoinItem.session.recipientAddress;
-            }
-          } else {
-            e.transaction.direction = TransactionDirection.incoming;
-            e.transaction.amount = payjoinItem.session.amount;
+          // Amount and direction come from applyTransactionMetadata in the
+          // wallet, which skips zero session amounts. Don't write them here:
+          // this mutates the wallet's own transaction, which gets persisted.
+          if (payjoinItem.session.isSenderSession &&
+              payjoinItem.session.recipientAddress != null &&
+              payjoinItem.session.recipientAddress!.isNotEmpty) {
+            e.transaction.to = payjoinItem.session.recipientAddress;
           }
           payjoinItem.transaction = e.transaction;
         }
