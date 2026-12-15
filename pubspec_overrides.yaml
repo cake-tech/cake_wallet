@@ -155,7 +155,7 @@ dependency_overrides:
   build_daemon:
     git:
       url: https://github.com/dart-lang/build
-      ref: 565856b394c26a0d4c8cda88b69b6dcfaa2acd1f
+      ref: f20f2a24e0e1259f6ee53c6828d7c396d5b23bbf
       path: ./build_daemon
   build_runner:
     git:
@@ -992,6 +992,11 @@ dependency_overrides:
       url: https://github.com/dart-lang/native
       ref: 7dbb51d78534b3c037f3f063448cc45e5ca80a58
       path: ./pkgs/native_toolchain_c
+  native_toolchain_rust:
+    git:
+      url: https://github.com/GregoryConrad/native_toolchain_rust
+      ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      path: ./native_toolchain_rust
   nested:
     git:
       url: https://github.com/rrousselGit/nested
@@ -1492,7 +1497,10 @@ dependency_overrides:
     git:
       url: https://github.com/google/tuple.dart
       ref: 91bcce6e0672c4b071d270aafde5cd86103668dd
-  toml: 0.16.0
+  toml:
+    git:
+      url: https://github.com/just95/toml.dart
+      ref: 743536b80032143280ec8e0908339b3171d2f115
   typed_data:
     git:
       url: https://github.com/dart-lang/core
