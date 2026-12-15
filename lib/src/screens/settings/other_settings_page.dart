@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import "package:cake_wallet/ci_build_overlay.dart";
 import "package:cake_wallet/core/auth_service.dart";
@@ -18,6 +16,7 @@ import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/dev/moneroc_cache_debug.dart';
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
+import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
@@ -26,14 +25,12 @@ import 'package:cake_wallet/utils/show_pop_up.dart';
 import "package:cake_wallet/view_model/contact_list/contact_list_view_model.dart";
 import 'package:cake_wallet/view_model/settings/other_settings_view_model.dart';
 import "package:cake_wallet/view_model/wallet_switcher_view_model.dart";
-import 'package:cw_core/root_dir.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_core/db/sqlite.dart';
 import 'package:flutter/material.dart';
 import "package:flutter_mobx/flutter_mobx.dart";
-import 'package:path/path.dart' as p;
 
 class OtherSettingsPage extends BasePage {
   OtherSettingsPage(
@@ -181,19 +178,37 @@ class OtherSettingsPage extends BasePage {
                       onTap: () => onSparkUnilateralExit(context),
                     ),
                 ],
-                if (_otherSettingsViewModel.walletType == WalletType.bitcoin)
-                  "btc_logging": [
+                "logging": [
+                  if (_otherSettingsViewModel.isTrezorWallet)
+                    ListItemRegularRow(
+                      keyValue: "export_trezor_logs",
+                      label: S.of(context).export_trezor_logs,
+                      onTap: () => onExportTrezorLog(context),
+                    ),
+                  if (_otherSettingsViewModel.walletType == WalletType.bitcoin) ...[
                     if (_otherSettingsViewModel.hasLightning)
                       ListItemRegularRow(
-                          keyValue: "export_lightning_logs",
-                          label: S.of(context).export_lightning_logs,
-                          onTap: () => onExportLNLog(context)),
+                        keyValue: "export_lightning_logs",
+                        label: S.of(context).export_lightning_logs,
+                        onTap: () => onExportLNLog(context),
+                      ),
                     if (_otherSettingsViewModel.hasPayjoin)
                       ListItemRegularRow(
-                          keyValue: "export_payjoin_logs",
-                          label: S.of(context).export_payjoin_logs,
-                          onTap: () => onExportPJLog(context)),
+                        keyValue: "export_payjoin_logs",
+                        label: S.of(context).export_payjoin_logs,
+                        onTap: () => onExportPJLog(context),
+                      ),
                   ],
+                ],
+                "image_cache": [
+                  ListItemRegularRow(
+                  keyValue: "clear_image_cache",
+                  label: S.of(context).clear_image_cache,
+                  trailingText: _otherSettingsViewModel.imageCacheSizeText,
+                  showArrow: false,
+                  onTap: () => onClearImageCache(context),
+                  ),
+                ],
                 "dev": FeatureFlag.hasDevOptions == false
                     ? []
                     : [
@@ -245,11 +260,6 @@ class OtherSettingsPage extends BasePage {
                             label: '[dev] secure storage preferences',
                             onTap: () =>
                                 Navigator.of(context).pushNamed(Routes.devSecurePreferences)),
-                        ListItemRegularRow(
-                            keyValue: '[dev] background sync logs',
-                            label: '[dev] background sync logs',
-                            onTap: () =>
-                                Navigator.of(context).pushNamed(Routes.devBackgroundSyncLogs)),
                         ListItemRegularRow(
                             keyValue: '[dev] socket health logs',
                             label: '[dev] socket health logs',
@@ -343,10 +353,28 @@ class OtherSettingsPage extends BasePage {
     );
   }
 
+  Future<void> onClearImageCache(BuildContext context) async {
+    final confirmed = await showPopUp<bool>(
+      context: context,
+      builder: (dialogContext) => AlertWithTwoActions(
+        alertTitle: S.of(context).clear_image_cache,
+        alertContent: S.of(context).clear_image_cache_confirmation,
+        leftButtonText: S.of(context).cancel,
+        rightButtonText: S.of(context).clear,
+        actionLeftButton: () => Navigator.of(dialogContext).pop(false),
+        actionRightButton: () => Navigator.of(dialogContext).pop(true),
+      ),
+    );
+
+    if (confirmed == true) {
+      await _otherSettingsViewModel.clearImageCache();
+    }
+  }
+
   Future<void> onExportLNLog(BuildContext context) async {
     final file = await _otherSettingsViewModel.getLightningLog();
 
-    if (file != null) {
+    if (file != null && context.mounted) {
       await ShareUtil.shareFile(filePath: file.path, fileName: "Lightning.log", context: context);
     }
   }
@@ -354,8 +382,16 @@ class OtherSettingsPage extends BasePage {
   Future<void> onExportPJLog(BuildContext context) async {
     final file = await _otherSettingsViewModel.getPayjoinLog();
 
-    if (file != null) {
+    if (file != null && context.mounted) {
       await ShareUtil.shareFile(filePath: file.path, fileName: "Payjoin.log", context: context);
+    }
+  }
+
+  Future<void> onExportTrezorLog(BuildContext context) async {
+    final file = await _otherSettingsViewModel.getTrezorLog();
+
+    if (file != null && context.mounted) {
+      await ShareUtil.shareFile(filePath: file.path, fileName: "Trezor.log", context: context);
     }
   }
 }

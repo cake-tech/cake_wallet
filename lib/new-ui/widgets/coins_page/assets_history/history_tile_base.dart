@@ -5,6 +5,7 @@ class HistoryTileBase extends StatelessWidget {
   const HistoryTileBase({
     super.key,
     this.title,
+    this.titleFontWeight,
     this.titleWidget,
     required this.date,
     this.amount,
@@ -25,6 +26,7 @@ class HistoryTileBase extends StatelessWidget {
        );
 
   final String? title;
+  final FontWeight? titleFontWeight;
   final Widget? titleWidget;
   final String date;
   final String? amount;
@@ -106,6 +108,7 @@ class HistoryTileBase extends StatelessWidget {
                     padding: EdgeInsets.only(right: 4),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      spacing: 8,
                       children: [
                         Expanded(
                           child: Column(
@@ -116,7 +119,10 @@ class HistoryTileBase extends StatelessWidget {
                                   title!,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                    fontWeight: titleFontWeight,
+                                  ),
                                 )
                               else if (titleWidget != null)
                                 titleWidget!,

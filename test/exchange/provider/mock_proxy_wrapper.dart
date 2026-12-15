@@ -3,11 +3,12 @@ import "package:http/http.dart";
 
 /// One http call a provider made, so a test can assert what actually went out.
 class MockRequest {
-  const MockRequest({required this.method, required this.uri, this.body});
+  const MockRequest({required this.method, required this.uri, this.body, this.headers = const {}});
 
   final String method;
   final Uri uri;
   final String? body;
+  final Map<String, String> headers;
 
   String get path => uri.path;
 
@@ -24,16 +25,19 @@ class MockRequest {
 
 /// A canned answer for one route.
 class MockResponse {
-  const MockResponse(this.body, {this.statusCode = 200});
+  const MockResponse(this.body, {this.statusCode = 200, this.headers = const {}});
 
-  const MockResponse.created(this.body) : statusCode = 201;
+  const MockResponse.created(this.body) : statusCode = 201, headers = const {};
 
-  const MockResponse.notFound(this.body) : statusCode = 404;
+  const MockResponse.notFound(this.body) : statusCode = 404, headers = const {};
 
-  const MockResponse.badRequest(this.body) : statusCode = 400;
+  const MockResponse.badRequest(this.body) : statusCode = 400, headers = const {};
 
   final String body;
   final int statusCode;
+
+  /// lowercased names, as package:http hands them over
+  final Map<String, String> headers;
 }
 
 /// Base for the per-provider proxy wrappers under `mocks/`.
@@ -66,7 +70,7 @@ abstract class MockProxyWrapper implements ProxyWrapper {
     int? portOverride,
     Uri? clearnetUri,
     Uri? onionUri,
-  }) => _answer("GET", clearnetUri ?? onionUri, null);
+  }) => _answer("GET", clearnetUri ?? onionUri, null, headers);
 
   @override
   Future<Response> post({
@@ -77,7 +81,7 @@ abstract class MockProxyWrapper implements ProxyWrapper {
     String? body,
     bool allowMitmMoneroBypassSSLCheck = false,
     bool preferIPv6 = false,
-  }) => _answer("POST", clearnetUri ?? onionUri, body);
+  }) => _answer("POST", clearnetUri ?? onionUri, body, headers);
 
   @override
   Future<Response> put({
@@ -86,7 +90,7 @@ abstract class MockProxyWrapper implements ProxyWrapper {
     Uri? clearnetUri,
     Uri? onionUri,
     String? body,
-  }) => _answer("PUT", clearnetUri ?? onionUri, body);
+  }) => _answer("PUT", clearnetUri ?? onionUri, body, headers);
 
   @override
   Future<Response> delete({
@@ -94,14 +98,19 @@ abstract class MockProxyWrapper implements ProxyWrapper {
     int? portOverride,
     Uri? clearnetUri,
     Uri? onionUri,
-  }) => _answer("DELETE", clearnetUri ?? onionUri, null);
+  }) => _answer("DELETE", clearnetUri ?? onionUri, null, headers);
 
-  Future<Response> _answer(String method, Uri? uri, String? body) async {
+  Future<Response> _answer(
+    String method,
+    Uri? uri,
+    String? body,
+    Map<String, String>? headers,
+  ) async {
     if (uri == null) {
       throw ArgumentError("$runtimeType was called without a uri");
     }
 
-    final request = MockRequest(method: method, uri: uri, body: body);
+    final request = MockRequest(method: method, uri: uri, body: body, headers: headers ?? const {});
     requests.add(request);
 
     final response = route(request);
@@ -110,7 +119,7 @@ abstract class MockProxyWrapper implements ProxyWrapper {
       throw StateError("$runtimeType has no canned response for $request");
     }
 
-    return Response(response.body, response.statusCode);
+    return Response(response.body, response.statusCode, headers: response.headers);
   }
 
   @override

@@ -44,6 +44,27 @@ void main() {
     });
   });
 
+  group("SwapsXyzTokenListResponse", () {
+    test("parses every token in token_list", () {
+      final raw = fixtureMap("swapsxyz", "token_list");
+      final rawTokens = raw["tokens"] as List<dynamic>;
+      final tokens = SwapsXyzTokenListResponse.fromJson(raw).tokens;
+
+      expect(tokens, hasLength(rawTokens.length));
+
+      for (var i = 0; i < rawTokens.length; i++) {
+        final rawToken = rawTokens[i] as Map<String, dynamic>;
+
+        expect(tokens[i].chainId, rawToken["chainId"]);
+        expect(tokens[i].address, rawToken["address"]);
+        expect(tokens[i].name, rawToken["name"]);
+        expect(tokens[i].symbol, rawToken["symbol"]);
+        expect(tokens[i].decimals, rawToken["decimals"]);
+        expect(tokens[i].isNative, rawToken["isNative"]);
+      }
+    });
+  });
+
   group("SwapsXyzPathsResponse", () {
     test("parses paths field by field", () {
       final raw = fixtureMap("swapsxyz", "paths");
@@ -455,15 +476,19 @@ void main() {
       expect(json.values.whereType<String>(), hasLength(json.length));
     });
 
-    test("SwapsXyzTxRegistrationRequest carries the undocumented vmId and chainId too", () {
-      final json = const SwapsXyzTxRegistrationRequest(
-        txId: "0xtxid",
-        txHash: "0xhash",
-        vmId: "evm",
-        chainId: 1,
-      ).toJson();
+    test("SwapsXyzTxRegistrationRequest is the spec's TxRegistrationEvent and nothing more", () {
+      final json = const SwapsXyzTxRegistrationRequest(txId: "0xtxid", txHash: "0xhash").toJson();
 
-      expect(json, {"txId": "0xtxid", "txHash": "0xhash", "vmId": "evm", "chainId": 1});
+      expect(json, {"txId": "0xtxid", "txHash": "0xhash"});
+    });
+
+    test("SwapsXyzTxRegistrationRequest reads the array registerTxs answers with", () {
+      final results = const SwapsXyzTxRegistrationRequest(txId: "0xtxid", txHash: "0xhash").decode([
+        {"txId": "0xtxid", "success": false, "error": "Failed to register transaction"},
+      ]);
+
+      expect(results.single.success, isFalse);
+      expect(results.single.error, "Failed to register transaction");
     });
 
     test("SwapsXyzStatusRequest can look up by txId or by hash and chain", () {

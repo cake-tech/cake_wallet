@@ -14,8 +14,8 @@ if [ -n "$1" ]; then
 fi
 
 CAKEWALLET_NAME="Cake Wallet"
-CAKEWALLET_VERSION="6.5.4"
-CAKEWALLET_BUILD_NUMBER=86
+CAKEWALLET_VERSION="6.6.1"
+CAKEWALLET_BUILD_NUMBER=88
 
 if ! [[ " ${TYPES[*]} " =~ " ${APP_LINUX_TYPE} " ]]; then
     echo "Wrong app type."

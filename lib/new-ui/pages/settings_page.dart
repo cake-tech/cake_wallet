@@ -13,6 +13,7 @@ import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/src/widgets/picker.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
@@ -29,7 +30,8 @@ bool _hasMweb(DashboardViewModel vm) => vm.hasMweb;
 
 bool _hasWalletConnect(DashboardViewModel vm) => vm.hasWalletConnect;
 
-bool _hasAccounts(DashboardViewModel vm) => vm.wallet.hasAccountsSupport;
+bool _hasAccounts(DashboardViewModel vm) =>
+    vm.wallet is AccountWallet && vm.wallet.hasAccountsSupport;
 
 bool _hasCoinControl(DashboardViewModel vm) => vm.wallet.hasCoinControl;
 
@@ -286,7 +288,8 @@ class SettingsMainPage extends StatelessWidget {
             Expanded(
               child: ListView(
                 controller: ModalScrollController.of(context),
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 32) +
+                    MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                 children: [
                   for (final (index, section) in _sections(context).indexed) ...[
                     if (index > 0) ...[
@@ -419,7 +422,8 @@ class WalletSettingsPage extends StatelessWidget {
           Expanded(
             child: ListView(
               controller: ModalScrollController.of(context),
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 32) +
+                  MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
               children: [
                 for (var index = 0; index < sections.length; index++) ...[
                   if (index > 0) const SizedBox(height: 24),
