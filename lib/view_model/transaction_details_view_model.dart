@@ -341,8 +341,8 @@ abstract class TransactionDetailsViewModelBase with Store {
     };
   }
 
-  Money get _payjoinAmount {
-    final pjNetFlow = transactionInfo.additionalInfo['pjNetFlow'];
+  Money get _transactionAmount {
+    final pjNetFlow = transactionInfo.additionalInfo["pjNetFlow"];
     if (pjNetFlow is int) {
       if (pjNetFlow > 0) {
         return Money(BigInt.from(pjNetFlow), transactionInfo.amount.currency);
@@ -352,14 +352,16 @@ abstract class TransactionDetailsViewModelBase with Store {
     return transactionInfo.amount;
   }
 
-  TransactionDirection get _payjoinDirection {
-    final isPayjoin = transactionInfo.additionalInfo['isPayjoin'] == true;
-    if (!isPayjoin) return transactionInfo.direction;
-    final pjNetFlow = transactionInfo.additionalInfo['pjNetFlow'];
+  TransactionDirection get _transactionDirection {
+    final isPayjoin = transactionInfo.additionalInfo["isPayjoin"] == true;
+    if (!isPayjoin) {
+      return transactionInfo.direction;
+    }
+    final pjNetFlow = transactionInfo.additionalInfo["pjNetFlow"];
     if (pjNetFlow is int) {
       return pjNetFlow > 0 ? TransactionDirection.incoming : TransactionDirection.outgoing;
     }
-    final stored = transactionInfo.additionalInfo['payjoinDirection'];
+    final stored = transactionInfo.additionalInfo["payjoinDirection"];
     if (stored is String) {
       return TransactionDirection.values.byName(stored);
     }
@@ -368,14 +370,14 @@ abstract class TransactionDetailsViewModelBase with Store {
 
   @computed
   String get transactionAmount =>
-      _appStore.amountParsingProxy.asDisplayStringWithSymbol(_payjoinAmount);
+      _appStore.amountParsingProxy.asDisplayStringWithSymbol(_transactionAmount);
 
   @computed
   String get feeAmount =>
       _appStore.amountParsingProxy.asDisplayStringWithSymbol(transactionInfo.fee!);
 
   @computed
-  String get transactionCopyAmount => _appStore.amountParsingProxy.asDisplayString(_payjoinAmount);
+  String get transactionCopyAmount => _appStore.amountParsingProxy.asDisplayString(_transactionAmount);
 
   // TODO(malik1004x): integrate these getters with the TransactionInfo object
   String get formattedPendingStatus {
@@ -460,7 +462,7 @@ abstract class TransactionDetailsViewModelBase with Store {
     if (transactionInfo.additionalInfo['isAutoShield'] == true) {
       return S.current.shielding;
     }
-    if (_payjoinDirection == TransactionDirection.incoming) {
+    if (_transactionDirection == TransactionDirection.incoming) {
       return S.current.received;
     }
 
