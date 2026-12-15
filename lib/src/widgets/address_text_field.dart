@@ -3,6 +3,7 @@ import 'package:cake_wallet/entities/qr_scanner.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/permission_handler.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
@@ -125,7 +126,7 @@ class AddressTextField<T extends Currency> extends StatelessWidget {
                         onTap: () async => _pasteAddress(context),
                         child: Container(
                           padding: EdgeInsets.all(8),
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             color: Theme.of(context).colorScheme.surface,
                             borderRadius: BorderRadius.all(Radius.circular(6)),
                           ),
@@ -151,7 +152,7 @@ class AddressTextField<T extends Currency> extends StatelessWidget {
                         onTap: () async => _presentQRScanner(context),
                         child: Container(
                           padding: EdgeInsets.all(8),
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             color: Theme.of(context).colorScheme.surface,
                             borderRadius: BorderRadius.all(
                               Radius.circular(6),
@@ -178,7 +179,7 @@ class AddressTextField<T extends Currency> extends StatelessWidget {
                         onTap: () async => _presetAddressBookPicker(context),
                         child: Container(
                           padding: EdgeInsets.all(8),
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             color: Theme.of(context).colorScheme.surface,
                             borderRadius: BorderRadius.all(
                               Radius.circular(6),
@@ -205,7 +206,7 @@ class AddressTextField<T extends Currency> extends StatelessWidget {
                         onTap: () async => _presetWalletAddressPicker(context),
                         child: Container(
                           padding: EdgeInsets.all(8),
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             color: buttonColor ?? Theme.of(context).colorScheme.surfaceContainerLow,
                             borderRadius: BorderRadius.all(Radius.circular(6)),
                           ),

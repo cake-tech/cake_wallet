@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class BottomSheetListener extends StatefulWidget {
@@ -59,7 +60,7 @@ class BottomSheetListenerState extends State<BottomSheetListener> {
             }
             return Material(
               color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.all(Radius.circular(16)),
+              shape: const RoundedBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
               child: Padding(
                 padding: EdgeInsets.only(
                   top: 16,

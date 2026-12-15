@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
@@ -34,7 +35,7 @@ class FilteredListState extends State<FilteredList> {
           proxyDecorator: (child, index, animation) => Material(
             child: Container(
               //margin: EdgeInsets.symmetric(vertical: 5),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(20.0),
                 boxShadow: [

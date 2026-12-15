@@ -7,6 +7,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_searc
 import "package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header.dart";
 import "package:cake_wallet/reactions/wallet_utils.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/wallet_type.dart";
@@ -258,10 +259,10 @@ class _SendAnotherAssetButton extends StatelessWidget {
           button: true,
           child: Material(
             color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(16),
+            shape: RoundedBorder(borderRadius: BorderRadius.circular(16)),
             child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(16),
+              customBorder: RoundedBorder(borderRadius: BorderRadius.circular(16)),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

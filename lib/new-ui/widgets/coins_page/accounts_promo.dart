@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/settings_store.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
@@ -32,14 +33,14 @@ class AccountsPromo extends StatelessWidget {
               children: [
                 Material(
                   color: Theme.of(context).colorScheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(18),
+                  shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
+                    customBorder: RoundedBorder(borderRadius: BorderRadius.circular(18)),
                     onTap: onTap,
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 64),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                         borderRadius: BorderRadius.circular(18),
                       ),
@@ -87,7 +88,7 @@ class AccountsPromo extends StatelessWidget {
                 Semantics(
                   button: true,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
+                    customBorder: RoundedBorder(borderRadius: BorderRadius.circular(8)),
                     onTap: () => settingsStore.accountsHomePromoDismissed = true,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

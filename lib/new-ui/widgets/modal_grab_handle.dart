@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class ModalGrabHandle extends StatelessWidget {
@@ -8,7 +9,7 @@ class ModalGrabHandle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10.0),
       child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(9999999)),
           height: 5,

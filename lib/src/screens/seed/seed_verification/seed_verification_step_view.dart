@@ -1,4 +1,5 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cake_wallet/view_model/wallet_seed_view_model.dart';
 import 'package:flutter/material.dart';
@@ -90,7 +91,7 @@ class SeedVerificationStepView extends StatelessWidget {
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             borderRadius: BorderRadius.circular(16),
                             color: Theme.of(context).colorScheme.surfaceContainerHighest,
                           ),

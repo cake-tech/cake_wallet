@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
 import "package:cake_wallet/src/screens/wallet_connect/widgets/wc_warning_row.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import 'package:flutter/material.dart';
 import "package:reown_walletkit/reown_walletkit.dart";
@@ -29,7 +30,7 @@ class _WCMessageCardState extends State<WCMessageCard> {
     final colors = Theme.of(context).colorScheme;
 
     return DecoratedSliver(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
       ),

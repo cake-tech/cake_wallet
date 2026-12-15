@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/screens/base_page.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/dev/exchange_provider_logs_view_model.dart';
 import 'package:cake_wallet/utils/exchange_provider_logger.dart';
 import 'package:flutter/material.dart';
@@ -203,7 +204,7 @@ class _LogsHeader extends StatelessWidget {
               ],
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   border: Border.all(color: Theme.of(context).dividerColor),
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -337,7 +338,7 @@ class _LogEntryCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Colors.red.shade50,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Colors.red.shade200),
@@ -365,7 +366,7 @@ class _LogEntryCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Colors.grey.shade100,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Colors.grey.shade300),
@@ -393,7 +394,7 @@ class _LogEntryCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Colors.blue.shade50,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Colors.blue.shade200),
@@ -421,7 +422,7 @@ class _LogEntryCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Colors.green.shade50,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Colors.green.shade200),
@@ -449,7 +450,7 @@ class _LogEntryCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Colors.orange.shade50,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Colors.orange.shade200),

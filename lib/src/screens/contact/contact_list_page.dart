@@ -15,6 +15,7 @@ import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/gradient_background.dart';
 import 'package:cake_wallet/src/widgets/standard_list.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/address_formatter.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/show_bar.dart';
@@ -232,8 +233,8 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
                 expandedAlignment: Alignment.topLeft,
                 backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
                 collapsedBackgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-                collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                collapsedShape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
+                shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
                 children: groupContacts.map((contact) => generateRaw(context, contact)).toList(),
               ),
             );
@@ -267,7 +268,7 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
       },
       behavior: HitTestBehavior.opaque,
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.all(Radius.circular(18)),
           color: Theme.of(context).colorScheme.surfaceContainer,
         ),
@@ -402,7 +403,7 @@ class _ContactListBodyState extends State<ContactListBody> {
       children: [
         Container(
           key: Key('${contact.name}'),
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.all(Radius.circular(18)),
             color: Theme.of(context).colorScheme.surfaceContainer,
           ),

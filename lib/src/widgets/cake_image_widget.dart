@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:io";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/network_image_cache.dart";
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -129,7 +130,7 @@ class CakeImageWidget extends StatelessWidget {
     final Widget placeholder = Container(
       height: height,
       width: width,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
       ),

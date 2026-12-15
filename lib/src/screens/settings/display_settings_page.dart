@@ -12,6 +12,7 @@ import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
 import 'package:cake_wallet/src/widgets/standard_list.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
@@ -85,7 +86,7 @@ class DisplaySettingsPage extends StatelessWidget {
                       Container(
                         decoration: ShapeDecoration(
                           color: Theme.of(context).colorScheme.surfaceContainer,
-                          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+                          shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         child: Semantics(
                           label: S.of(context).color_theme,

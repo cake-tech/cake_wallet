@@ -1,6 +1,7 @@
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_history_section.dart';
 import 'package:cake_wallet/new-ui/widgets/line_tab_switcher.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:flutter/material.dart';
 
@@ -74,7 +75,7 @@ class AssetsTopBar extends StatelessWidget {
                           onTap: actionButton.onPressed,
                           child: Container(
                             height: 40,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               borderRadius: BorderRadius.circular(999999),
                               color: Theme.of(context).colorScheme.surfaceContainer,
                             ),

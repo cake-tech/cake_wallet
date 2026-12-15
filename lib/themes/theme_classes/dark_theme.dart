@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
 import 'package:cake_wallet/themes/core/custom_theme_colors.dart';
@@ -165,7 +166,7 @@ class DarkTheme extends MaterialThemeBase {
         cardTheme: CardThemeData(
           color: colorScheme.surface,
           elevation: 1,
-          shape: RoundedRectangleBorder(
+          shape: RoundedBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
@@ -174,7 +175,7 @@ class DarkTheme extends MaterialThemeBase {
             backgroundColor: colorScheme.primary,
             foregroundColor: colorScheme.onPrimary,
             elevation: 0,
-            shape: RoundedRectangleBorder(
+            shape: RoundedBorder(
               borderRadius: BorderRadius.circular(18),
             ),
           ),
@@ -183,7 +184,7 @@ class DarkTheme extends MaterialThemeBase {
           style: OutlinedButton.styleFrom(
             foregroundColor: colorScheme.primary,
             side: BorderSide(color: colorScheme.outline),
-            shape: RoundedRectangleBorder(
+            shape: RoundedBorder(
               borderRadius: BorderRadius.circular(18),
             ),
           ),
@@ -191,7 +192,7 @@ class DarkTheme extends MaterialThemeBase {
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
             foregroundColor: colorScheme.primary,
-            shape: RoundedRectangleBorder(
+            shape: RoundedBorder(
               borderRadius: BorderRadius.circular(18),
             ),
           ),

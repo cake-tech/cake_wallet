@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:flutter/material.dart';
 import "package:cake_wallet/utils/test_id.dart";
@@ -59,7 +60,7 @@ class StandardSlideButtonState extends State<StandardSlideButton> {
 
               return Container(
                 height: widget.height,
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   borderRadius: BorderRadius.circular(10),
                   color: (widget.isDisabled
                           ? widget.tileBackgroundColor?.withOpacity(0.5)
@@ -106,7 +107,7 @@ class StandardSlideButtonState extends State<StandardSlideButton> {
                           key: ValueKey('standard_slide_button_widget_slider_container_key'),
                           width: sliderWidth,
                           height: widget.height - 8,
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             borderRadius: BorderRadius.circular(10),
                             color: widget.knobColor ?? Theme.of(context).colorScheme.surface,
                           ),

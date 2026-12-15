@@ -1,4 +1,5 @@
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile_base.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class AnonpayHistoryTile extends StatelessWidget {
@@ -26,7 +27,7 @@ class AnonpayHistoryTile extends StatelessWidget {
         title: provider,
         date: createdAt,
         amount: amount + " " + currency,
-        leadingIcon: ClipRRect(
+        leadingIcon: RoundedClip(
             borderRadius: BorderRadius.circular(50),
             child: Image.asset('assets/images/trocador.png', width: 36, height: 36)),
         amountFiat: "",

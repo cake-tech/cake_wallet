@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/card_design.dart";
 import "package:flutter/material.dart";
@@ -69,7 +70,7 @@ class BalanceCard extends StatelessWidget {
       height: height,
       decoration: ShapeDecoration(
         gradient: gradient ?? design.gradient,
-        shape: RoundedSuperellipseBorder(
+        shape: RoundedBorder(
           side: const BorderSide(color: Color(0x44FFFFFF), width: 1),
           borderRadius: BorderRadiusGeometry.circular(borderRadius),
         ),
@@ -81,7 +82,7 @@ class BalanceCard extends StatelessWidget {
             switchInCurve: Curves.easeInOut,
             switchOutCurve: Curves.easeInOut,
             child: design.backgroundType == CardDesignBackgroundTypes.svgFull
-                ? ClipRSuperellipse(
+                ? RoundedClip(
                     borderRadius: BorderRadius.circular(borderRadius),
                     key: ValueKey(design.imagePath),
                     // Purely decorative card artwork.

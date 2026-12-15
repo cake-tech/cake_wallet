@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/section_divider.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 
@@ -135,7 +136,7 @@ class BaseAlertDialog extends StatelessWidget {
                 key: leftActionButtonKey,
                 onTap: actionLeft,
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                       borderRadius: BorderRadius.circular(999999),
                       color: leftButtonStyle.backgroundColor),
                   child: Padding(
@@ -161,7 +162,7 @@ class BaseAlertDialog extends StatelessWidget {
               key: rightActionButtonKey,
               onTap: actionRight,
               child: Container(
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                     borderRadius: BorderRadius.circular(999999),
                     color: rightButtonStyle.backgroundColor),
                 child: Padding(
@@ -214,9 +215,9 @@ class BaseAlertDialog extends StatelessWidget {
                 child: GestureDetector(
                   onTap: () => null,
                   child: Material(
-                    borderRadius: BorderRadius.circular(24),
+                    shape: RoundedBorder(borderRadius: BorderRadius.circular(24)),
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         borderRadius: BorderRadius.circular(24),
                         color: Theme.of(context).colorScheme.surface,
                       ),

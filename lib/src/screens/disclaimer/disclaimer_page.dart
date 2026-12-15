@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:cake_wallet/routes.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
@@ -158,7 +159,7 @@ class DisclaimerBodyState extends State<DisclaimerPageBody> {
                                   margin: EdgeInsets.only(
                                     right: 10.0,
                                   ),
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                       border: Border.all(
                                           color: Theme.of(context).colorScheme.outline, width: 1.0),
                                       borderRadius: BorderRadius.all(Radius.circular(8.0)),

@@ -1,6 +1,7 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class HardwareWalletTrezorParingSheet extends StatefulWidget {
@@ -19,7 +20,7 @@ class _HardwareWalletTrezorParingSheetState extends State<HardwareWalletTrezorPa
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
             color: Theme.of(context).colorScheme.surface,
           ),
@@ -51,7 +52,7 @@ class _HardwareWalletTrezorParingSheetState extends State<HardwareWalletTrezorPa
                           child: AnimatedContainer(
                             duration: Duration(milliseconds: 300),
                             height: 60,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: Theme.of(context).colorScheme.surfaceContainer,
                               borderRadius: BorderRadius.only(
                                 topLeft: Radius.circular(16),

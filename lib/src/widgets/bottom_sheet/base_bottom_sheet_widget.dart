@@ -1,5 +1,6 @@
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/standard_slide_button_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 enum FooterType { none, slideActionButton, singleActionButton, doubleActionButton }
@@ -50,7 +51,7 @@ abstract class BaseBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
-      child: ClipRRect(
+      child: RoundedClip(
         borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(30.0), topRight: Radius.circular(30.0)),
         child: Container(
@@ -76,7 +77,7 @@ abstract class BaseBottomSheet extends StatelessWidget {
           Container(
             width: 64,
             height: 5,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(4),
               color: Theme.of(context).colorScheme.onSurface,
             ),

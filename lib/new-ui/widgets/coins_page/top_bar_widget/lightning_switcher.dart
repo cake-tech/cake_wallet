@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -29,7 +30,7 @@ class LightningSwitcher extends StatelessWidget {
           child: Container(
             decoration: ShapeDecoration(
                 shape:
-                    RoundedSuperellipseBorder(borderRadius: BorderRadiusGeometry.circular(900.0)),
+                    RoundedBorder(borderRadius: BorderRadiusGeometry.circular(900.0)),
                 color: Theme.of(context).colorScheme.surfaceContainer),
             width: 63,
             height: 36,
@@ -43,7 +44,7 @@ class LightningSwitcher extends StatelessWidget {
                   curve: Curves.easeOutCubic,
                   width: 27,
                   height: 27,
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                       borderRadius: BorderRadius.all(Radius.circular(9999990.0)),
                       color: Theme.of(context).colorScheme.primary),
                 ),

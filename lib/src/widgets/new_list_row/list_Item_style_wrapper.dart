@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 
@@ -50,14 +51,14 @@ class ListItemStyleWrapper extends StatelessWidget {
       bottom: Radius.circular(isLastInSection ? 18 : 0),
     );
 
-    return ClipRSuperellipse(
+    return RoundedClip(
       borderRadius: radius,
       child: Column(
         children: [
           (mergeTestId ? TestId.merge : TestId.container)(testId, child: Container(
               height: height,
               decoration: ShapeDecoration(
-                shape: RoundedSuperellipseBorder(
+                shape: RoundedBorder(
                   borderRadius: radius,
                 ),
                 color: backgroundColor ?? theme.colorScheme.surfaceContainer,

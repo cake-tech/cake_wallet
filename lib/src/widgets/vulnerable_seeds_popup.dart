@@ -1,5 +1,6 @@
 import 'package:cake_wallet/src/widgets/alert_background.dart';
 import 'package:cake_wallet/src/widgets/alert_close_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class VulnerableSeedsPopup extends StatelessWidget {
@@ -17,9 +18,9 @@ class VulnerableSeedsPopup extends StatelessWidget {
             insetPadding: EdgeInsets.only(left: 16, right: 16, bottom: 48),
             elevation: 0.0,
             contentPadding: EdgeInsets.zero,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(30))),
+            shape: RoundedBorder(borderRadius: BorderRadius.all(Radius.circular(30))),
             content: Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                   borderRadius: BorderRadius.circular(30.0),
                   gradient: LinearGradient(colors: [
                     Theme.of(context).colorScheme.primaryContainer,

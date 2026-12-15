@@ -10,6 +10,7 @@ import "package:cake_wallet/new-ui/pages/send_page.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/screens/contact/contact_list_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
@@ -137,7 +138,7 @@ class MoreActionsModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
         ),
@@ -220,7 +221,7 @@ class ExtraActionButton extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: () => _openAction(context),
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(20),
             color: Theme.of(context).colorScheme.surfaceContainer,
           ),

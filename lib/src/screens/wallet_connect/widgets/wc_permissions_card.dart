@@ -1,5 +1,6 @@
 import 'package:cake_wallet/src/screens/wallet_connect/utils/wc_permissions_mapper.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class WCPermissionsCard extends StatelessWidget {
@@ -15,7 +16,7 @@ class WCPermissionsCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(20),
       ),

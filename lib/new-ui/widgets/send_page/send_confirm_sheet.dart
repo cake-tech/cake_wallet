@@ -14,6 +14,7 @@ import "package:cake_wallet/new-ui/widgets/send_page/generating_transaction_over
 import 'package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/address_formatter.dart';
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
@@ -66,7 +67,7 @@ class _SendConfirmSheetState extends State<SendConfirmSheet> {
         bottom: false,
         minimum: widget.isPage ? EdgeInsets.zero : const EdgeInsets.only(top: 64),
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
@@ -327,7 +328,7 @@ class SendTransactionDetails extends StatelessWidget {
                     ),
                     if (outputs.length == 1)
                       Container(
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                           color: Theme.of(context).colorScheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -388,7 +389,7 @@ class SendTransactionDetails extends StatelessWidget {
                       ),
                       Container(
                         width: double.infinity,
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                           color: Theme.of(context).colorScheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -412,7 +413,7 @@ class SendTransactionDetails extends StatelessWidget {
                   ),
                 ),
               Container(
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -655,7 +656,7 @@ class TransactionCommittedScreenActionButton extends StatelessWidget {
             child: GestureDetector(
                 onTap: isLoading ? null : onTap,
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                       borderRadius: BorderRadius.circular(16),
                       color: Theme.of(context).colorScheme.surfaceContainer),
                   child: Padding(

@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/wallet_info.dart';
 import 'package:flutter/material.dart';
 
@@ -19,7 +20,7 @@ class HardwareWalletProceedOnDeviceMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         border: Border.all(
           color: Theme.of(context).colorScheme.primary,
         ),

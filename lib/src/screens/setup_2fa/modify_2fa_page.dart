@@ -5,6 +5,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/settings/widgets/settings_choices_cell.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/settings/choices_list_item.dart';
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class _2FAControlsWidget extends StatelessWidget {
           Container(
             decoration: ShapeDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18))),
+                shape: RoundedBorder(borderRadius: BorderRadius.circular(18))),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

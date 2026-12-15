@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,7 +25,7 @@ class NewSendMemoInput extends StatelessWidget {
       spacing: 8,
       children: [
         Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(12),
             color: Theme.of(context).colorScheme.surfaceContainer,
           ),
@@ -93,7 +94,7 @@ class NewSendInvoiceMemo extends StatelessWidget {
         children: [
           ExcludeSemantics(child: Text(S.of(context).memo)),
           Container(
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(12),
               color: Theme.of(context).colorScheme.surfaceContainer,
             ),

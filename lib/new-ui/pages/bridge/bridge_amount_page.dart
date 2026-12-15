@@ -3,6 +3,7 @@ import 'package:cake_wallet/new-ui/pages/bridge/bridge_history_page.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/info_bottom_sheet_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/request_review_handler.dart';
 import 'package:cake_wallet/new-ui/widgets/modern_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
@@ -105,7 +106,7 @@ class _BridgeAmountPageState extends State<BridgeAmountPage> {
     final theme = Theme.of(context);
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: theme.colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -255,7 +256,7 @@ class _BridgeAmountPageState extends State<BridgeAmountPage> {
                                 },
                                 child: Container(
                                   height: 34,
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                       color: Theme.of(context).colorScheme.surfaceContainer,
                                       borderRadius: BorderRadius.circular(999999)),
                                   child: Center(

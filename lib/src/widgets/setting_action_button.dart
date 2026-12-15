@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class SettingActionButton extends StatelessWidget {
@@ -41,7 +42,7 @@ class SettingActionButton extends StatelessWidget {
             Theme.of(context).colorScheme.surfaceContainer,
           ),
           shape: WidgetStateProperty.all(
-            RoundedRectangleBorder(
+            RoundedBorder(
               borderRadius: BorderRadius.circular(18),
             ),
           ),

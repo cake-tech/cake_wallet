@@ -1,6 +1,7 @@
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
@@ -69,7 +70,7 @@ class CurrencyPickerRow extends StatelessWidget {
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
+                              decoration: RoundedDecoration(
                                 color: colors.surfaceContainerHigh,
                                 borderRadius: BorderRadius.circular(20),
                               ),
@@ -184,7 +185,7 @@ class _IconWithBadge extends StatelessWidget {
               width: 12,
               height: 12,
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 borderRadius: BorderRadius.circular(4),
                 color: Theme.of(context).colorScheme.onSurface,
               ),

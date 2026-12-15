@@ -3,6 +3,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/rounded_checkbox.dart';
 import 'package:cake_wallet/src/widgets/section_divider.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cake_wallet/view_model/dashboard/receive_option_view_model.dart';
 import 'package:cw_core/receive_page_option.dart';
@@ -62,7 +63,7 @@ class _ReceiveAddressTypeSelectorState extends State<ReceiveAddressTypeSelector>
     return SafeArea(
       child: Container(
           width: MediaQuery.of(context).size.width,
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20), bottom: Radius.zero),
           ),
@@ -82,7 +83,7 @@ class _ReceiveAddressTypeSelectorState extends State<ReceiveAddressTypeSelector>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(20),
                   ),
@@ -126,7 +127,7 @@ class _ReceiveAddressTypeSelectorState extends State<ReceiveAddressTypeSelector>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24.0),
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Theme.of(context).colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(20),
                     ),
@@ -134,9 +135,9 @@ class _ReceiveAddressTypeSelectorState extends State<ReceiveAddressTypeSelector>
                       children: [
                         Material(
                           color: Theme.of(context).colorScheme.surfaceContainer,
-                          borderRadius: BorderRadius.vertical(
+                          shape: RoundedBorder(borderRadius: BorderRadius.vertical(
                               top: Radius.circular(20),
-                              bottom: _otherOptionsExpanded ? Radius.zero : Radius.circular(20)),
+                              bottom: _otherOptionsExpanded ? Radius.zero : Radius.circular(20))),
                           child: MergeSemantics(
                             child: Semantics(
                               button: true,
@@ -144,11 +145,11 @@ class _ReceiveAddressTypeSelectorState extends State<ReceiveAddressTypeSelector>
                               child: InkWell(
                                 highlightColor:
                                     Theme.of(context).colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.vertical(
+                                customBorder: RoundedBorder(borderRadius: BorderRadius.vertical(
                                     top: Radius.circular(20),
                                     bottom: !_otherOptionsExpanded
                                         ? Radius.zero
-                                        : Radius.circular(20)),
+                                        : Radius.circular(20))),
                                 onTap: () {
                                   setState(() {
                                     _otherOptionsExpanded = !_otherOptionsExpanded;
@@ -280,10 +281,10 @@ class ReceiveAddressTypeRow extends StatelessWidget {
     }
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.vertical(
+      shape: RoundedBorder(borderRadius: BorderRadius.vertical(
         top: roundedTop ? Radius.circular(20) : Radius.zero,
         bottom: roundedBottom ? Radius.circular(20) : Radius.zero,
-      ),
+      )),
       // The row itself carries the selection state; the checkbox next to it is
       // only a visual echo of it and must not be announced separately.
       child: MergeSemantics(
@@ -295,7 +296,7 @@ class ReceiveAddressTypeRow extends StatelessWidget {
             onTap: onItemTap,
             child: Container(
               height: rowHeight,
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                   color: selected
                       ? Theme.of(context).colorScheme.surfaceContainerHighest
                       : Colors.transparent,

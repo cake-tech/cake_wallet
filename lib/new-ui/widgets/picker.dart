@@ -5,6 +5,7 @@ import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_svg/svg.dart';
@@ -69,7 +70,7 @@ class _NewPickerState<Item> extends State<NewPicker<Item>> {
   Widget build(BuildContext context) {
     return Observer(
       builder: (_) => Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         child: Column(
@@ -199,7 +200,7 @@ class PickerSliderButton<Item> extends StatelessWidget {
       child: Container(
         height: 64,
         width: MediaQuery.of(context).size.height * 0.9,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.vertical(
                 top: isFirst ? Radius.circular(16) : Radius.circular(0),
@@ -284,7 +285,7 @@ class PickerRow<Item> extends StatelessWidget {
       child: Container(
         height: 64,
         width: MediaQuery.of(context).size.height * 0.9,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.vertical(
                 top: isFirst ? Radius.circular(16) : Radius.circular(0),
@@ -379,7 +380,7 @@ class _PickerSliderPageState<Item> extends State<PickerSliderPage<Item>> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       child: SafeArea(

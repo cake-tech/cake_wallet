@@ -2,6 +2,7 @@ import "dart:math";
 
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/card_customizer/card_customizer_bloc.dart";
@@ -238,7 +239,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         child: Container(
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             color: Theme.of(context).colorScheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -268,7 +269,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                           child: AnimatedContainer(
                                             duration: const Duration(milliseconds: 300),
                                             decoration: ShapeDecoration(
-                                              shape: RoundedSuperellipseBorder(
+                                              shape: RoundedBorder(
                                                 side: BorderSide(
                                                   color: ((index == state.selectedDesignIndex)
                                                       ? Theme.of(context).colorScheme.onSurface
@@ -345,7 +346,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                                               const Duration(milliseconds: 200),
                                                           width: 48,
                                                           height: 48,
-                                                          decoration: BoxDecoration(
+                                                          decoration: RoundedDecoration(
                                                             borderRadius: BorderRadius.circular(18),
                                                             color: Theme.of(context).brightness ==
                                                                     Brightness.light
@@ -385,7 +386,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                               ),
                               const SizedBox(height: 8),
                               Container(
-                                decoration: BoxDecoration(
+                                decoration: RoundedDecoration(
                                   color: Theme.of(context).colorScheme.surfaceContainerHigh,
                                   borderRadius: BorderRadius.circular(16),
                                 ),
@@ -405,9 +406,13 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                           children: List.generate(
                                             state.availableColors.length,
                                             (index) => Material(
-                                              borderRadius: BorderRadius.circular(999999999),
-                                              child: InkWell(
+                                              shape: RoundedBorder(
                                                 borderRadius: BorderRadius.circular(999999999),
+                                              ),
+                                              child: InkWell(
+                                                customBorder: RoundedBorder(
+                                                  borderRadius: BorderRadius.circular(999999999),
+                                                ),
                                                 onTap: () {
                                                   context
                                                       .read<CardCustomizerBloc>()
@@ -422,7 +427,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                                       child: Container(
                                                         width: 32,
                                                         height: 32,
-                                                        decoration: BoxDecoration(
+                                                        decoration: RoundedDecoration(
                                                           borderRadius:
                                                               BorderRadius.circular(99999999),
                                                           border: Border.all(
@@ -441,7 +446,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                                       child: Container(
                                                         width: 32,
                                                         height: 32,
-                                                        decoration: BoxDecoration(
+                                                        decoration: RoundedDecoration(
                                                           borderRadius:
                                                               BorderRadius.circular(99999999),
                                                           gradient: state.availableColors[index],

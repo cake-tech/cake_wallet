@@ -21,6 +21,7 @@ import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/gradient_background.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/store/settings_store.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/exception_handler.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
@@ -290,7 +291,7 @@ class WalletListBodyState extends State<WalletListBody> {
                                               height: 35,
                                               width: 6,
                                               margin: EdgeInsets.only(right: 16),
-                                              decoration: BoxDecoration(
+                                              decoration: RoundedDecoration(
                                                 borderRadius: BorderRadius.only(
                                                   topRight: Radius.circular(18),
                                                   bottomRight: Radius.circular(18),

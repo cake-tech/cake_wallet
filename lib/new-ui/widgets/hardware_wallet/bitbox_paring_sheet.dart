@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:flutter/material.dart";
 
 class HardwareWalletBitboxParingSheet extends StatelessWidget {
@@ -11,7 +12,7 @@ class HardwareWalletBitboxParingSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
             color: Theme.of(context).colorScheme.surface,
           ),
@@ -45,7 +46,7 @@ class HardwareWalletBitboxParingSheet extends StatelessWidget {
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(16),
                       ),

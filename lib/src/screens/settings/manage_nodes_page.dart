@@ -6,6 +6,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/nodes/widgets/node_list_row.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cake_wallet/view_model/node_list/node_list_view_model.dart';
@@ -91,10 +92,10 @@ class _ManageNodesPageState extends State<ManageNodesPage> {
       content: Column(
         children: [
           Container(
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(18)),
-            child: ClipRRect(
+            child: RoundedClip(
               borderRadius: BorderRadius.circular(18),
               child: Observer(
                 builder: (BuildContext context) {

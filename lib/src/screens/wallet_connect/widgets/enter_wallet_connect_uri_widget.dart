@@ -1,6 +1,7 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/base_alert_dialog.dart';
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -84,7 +85,7 @@ class EnterWalletConnectURIWidget extends BaseAlertDialog {
                   onTap: () => _pasteWalletConnectURI(),
                   child: Container(
                     padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       borderRadius: BorderRadius.all(Radius.circular(6)),
                     ),
                     child: Image.asset(

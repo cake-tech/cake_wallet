@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
 
@@ -83,11 +84,11 @@ class _PillCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      customBorder: RoundedBorder(borderRadius: BorderRadius.circular(20)),
       child: Container(
         height: 36,
         padding: const EdgeInsets.only(left: 6, right: 8),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: colors.surfaceContainer,
           borderRadius: BorderRadius.circular(20),
           border: isSelected ? Border.all(color: colors.primary, width: 1.5) : null,

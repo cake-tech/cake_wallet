@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:flutter/material.dart';
 
@@ -22,7 +23,7 @@ class ManufacturerOptionTile extends StatelessWidget {
           child: Container(
             width: double.infinity,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(12),
               gradient: LinearGradient(
                 colors: [
@@ -49,7 +50,7 @@ class ManufacturerOptionTile extends StatelessWidget {
                           Container(height: 25, child: image),
                           if (tag != null)
                             Container(
-                                decoration: BoxDecoration(
+                                decoration: RoundedDecoration(
                                     border: Border.all(color: Colors.transparent),
                                     borderRadius: BorderRadius.circular(20),
                                     color: Theme.of(context).colorScheme.surfaceContainerLow),

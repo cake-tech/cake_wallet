@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/copy_wrapper.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/list_Item_style_wrapper.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -107,7 +108,7 @@ class ListItemRegularRowWidget extends StatelessWidget {
                           child: Container(
                             width: 16,
                             height: 16,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
                                 color: theme.colorScheme.surfaceContainerHigh,

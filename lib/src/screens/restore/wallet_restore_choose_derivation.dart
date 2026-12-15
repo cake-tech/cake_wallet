@@ -1,4 +1,5 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/wallet_restore_choose_derivation_view_model.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:flutter/material.dart';
@@ -43,11 +44,11 @@ class WalletRestoreChooseDerivationPage extends BasePage {
                 return Card(
                   margin: const EdgeInsets.all(8),
                   elevation: 3,
-                  shape: RoundedRectangleBorder(
+                  shape: RoundedBorder(
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(15),
+                    customBorder: RoundedBorder(borderRadius: BorderRadius.circular(15)),
                     onTap: () async {
                       Navigator.pop(context, derivation);
                     },

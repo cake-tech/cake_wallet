@@ -3,6 +3,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/integrations/deuro/widgets/numpad.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/amount/money.dart';
 import 'package:flutter/material.dart';
 
@@ -187,7 +188,7 @@ class AssetBalanceRow extends StatelessWidget {
                 child: InkWell(
                   onTap: onAllPressed,
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       borderRadius: BorderRadius.circular(20),
                       color: Theme.of(context).colorScheme.surfaceContainer,
                     ),

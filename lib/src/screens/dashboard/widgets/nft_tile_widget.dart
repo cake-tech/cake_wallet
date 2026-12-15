@@ -2,6 +2,7 @@ import 'package:cake_wallet/entities/wallet_nft_response.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/dashboard/pages/nft_details_page.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class NFTTileWidget extends StatelessWidget {
@@ -22,7 +23,7 @@ class NFTTileWidget extends StatelessWidget {
       child: Container(
         width: double.infinity,
         margin: const EdgeInsets.only(left: 16, right: 16),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.circular(30.0),
           border: Border.all(
             color: Theme.of(context).colorScheme.outline,
@@ -37,7 +38,7 @@ class NFTTileWidget extends StatelessWidget {
               width: 100,
               clipBehavior: Clip.hardEdge,
               margin: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 borderRadius: BorderRadius.circular(24.0),
                 border: Border.all(
                   color: Theme.of(context).colorScheme.outline,

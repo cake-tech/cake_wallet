@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 
@@ -89,7 +90,7 @@ class _ConfirmSwiperState extends State<ConfirmSwiper> {
                   child: Container(
                     height: pillSize + pillHorizontalPadding * 2,
                     width: areaWidth,
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Theme.of(context).colorScheme.surfaceContainerLowest,
                       borderRadius: BorderRadius.circular(99999),
                     ),

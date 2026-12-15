@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class AnonpayTransactionRow extends StatelessWidget {
@@ -68,7 +69,7 @@ class AnonpayTransactionRow extends StatelessWidget {
     );
   }
 
-  Widget _getImage() => ClipRRect(
+  Widget _getImage() => RoundedClip(
       borderRadius: BorderRadius.circular(50),
       child: Image.asset('assets/images/trocador.png', width: 36, height: 36));
 }

@@ -1,6 +1,7 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -28,7 +29,7 @@ class MwebAd extends StatelessWidget {
                   onTap: () => Navigator.of(context).pushNamed(Routes.mwebSettings),
                   child: Container(
                     height: 64,
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                         borderRadius: BorderRadius.circular(18),
                         color: Theme.of(context).colorScheme.surfaceContainer),
                     child: Padding(

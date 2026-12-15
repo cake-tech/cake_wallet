@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -79,7 +80,7 @@ class ModernButton extends StatelessWidget {
           spacing: 8,
           children: [
             Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: resolvedBackgroundColor,
                 borderRadius: BorderRadius.circular(size),
               ),

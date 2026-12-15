@@ -1,6 +1,7 @@
 import "dart:ui";
 
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:flutter/material.dart";
 
 class LongPressMenuItem {
@@ -46,12 +47,12 @@ class _LongPressMenuState extends State<LongPressMenu> {
         alignment: Alignment.topCenter,
         child: SizedBox(
           height: _isVisible ? null : 0,
-          child: ClipRRect(
+          child: RoundedClip(
             borderRadius: BorderRadius.circular(20),
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   borderRadius: BorderRadius.circular(20),
                   color: Theme.of(context).colorScheme.primary.withAlpha(60),
                 ),

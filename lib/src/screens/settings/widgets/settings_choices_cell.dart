@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cake_wallet/view_model/settings/choices_list_item.dart';
 import 'package:flutter/material.dart';
@@ -38,7 +39,7 @@ class SettingsChoicesCell extends StatelessWidget {
           ],
           Center(
             child: Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 borderRadius: BorderRadius.circular(12),
                 border: useGenericColor
                     ? null
@@ -63,7 +64,7 @@ class SettingsChoicesCell extends StatelessWidget {
                           bottom: 0,
                           width: itemWidth,
                           child: Container(
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               borderRadius: BorderRadius.circular(12),
                               color: Theme.of(context).colorScheme.primary,
                             ),

@@ -1,4 +1,5 @@
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:flutter/material.dart";
 
 class LongPressFooter extends StatelessWidget {
@@ -10,7 +11,7 @@ class LongPressFooter extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(12),
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(20),
             color: Theme.of(context).colorScheme.primary.withAlpha(60),
           ),

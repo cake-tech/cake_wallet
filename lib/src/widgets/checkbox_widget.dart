@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class CheckboxWidget extends StatefulWidget {
@@ -33,7 +34,7 @@ class CheckboxWidgetState extends State<CheckboxWidget> {
             height: 24.0,
             width: 24.0,
             margin: EdgeInsets.only(right: 10.0),
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               border: Border.all(
                 color: Theme.of(context).colorScheme.outline,
                 width: 1.0,

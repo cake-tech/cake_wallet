@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 
@@ -30,7 +31,7 @@ class DigitInputPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: 51,
         height: 84,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(16),
           border: highlighted

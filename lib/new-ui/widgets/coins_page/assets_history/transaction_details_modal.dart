@@ -9,6 +9,7 @@ import "package:cake_wallet/src/screens/transaction_details/address_list_item.da
 import "package:cake_wallet/src/screens/transaction_details/confirmations_list_item.dart";
 import "package:cake_wallet/src/screens/transaction_details/transaction_details_list_item.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/address_formatter.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:cake_wallet/view_model/transaction_details_view_model.dart";
@@ -60,7 +61,7 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
           child: GestureDetector(
             onTap: FocusScope.of(context).unfocus,
             child: Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
               ),
@@ -147,7 +148,7 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
                                   },
                                 ),
                                 Container(
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                     borderRadius: BorderRadius.circular(20),
                                     color: Theme.of(context).colorScheme.surfaceContainer,
                                   ),

@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class WCHeroCard extends StatelessWidget {
@@ -11,13 +12,13 @@ class WCHeroCard extends StatelessWidget {
     final colors = theme.colorScheme;
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         children: [
-          ClipRRect(
+          RoundedClip(
             borderRadius: BorderRadius.circular(12),
             child: CakeImageWidget(
               imageUrl: 'assets/new-ui/walletconnect_icon.svg',

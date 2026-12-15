@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class NewSimpleCheckbox extends StatelessWidget {
@@ -23,7 +24,7 @@ class NewSimpleCheckbox extends StatelessWidget {
         onChanged(!value);
       },
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: value
               ? Theme.of(context).colorScheme.primary
               : Theme.of(context).brightness == Brightness.light

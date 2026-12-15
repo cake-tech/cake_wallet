@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -13,7 +14,7 @@ class ReceiveLabelWidget extends StatelessWidget {
     return AnimatedContainer(
         duration: Duration(milliseconds: 200),
         height: largeQrMode || name.isEmpty ? 0 : 36,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(999)),
         child: Padding(

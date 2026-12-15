@@ -15,6 +15,7 @@ import "package:cake_wallet/new-ui/widgets/swap_page/swap_send_external_modal.da
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/screens/connect_device/connect_device_page.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/list_extension.dart";
 import "package:cake_wallet/view_model/send/send_view_model_state.dart";
 import "package:cw_core/crypto_amount_format.dart";
@@ -45,7 +46,7 @@ class SwapConfirmSheet extends StatelessWidget {
                 Navigator.of(context, rootNavigator: true).pop();
               },
               child: Container(
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   color: Theme
                       .of(context)
                       .colorScheme

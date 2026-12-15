@@ -11,6 +11,7 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header
 import 'package:cake_wallet/new-ui/widgets/currency_picker/pill_grid.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/select_network_page.dart';
 import "package:cake_wallet/new-ui/widgets/currency_picker/stablecoins_page.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/wallet_types.g.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
@@ -643,11 +644,11 @@ class _RecentPill extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(80),
+      customBorder: RoundedBorder(borderRadius: BorderRadius.circular(80)),
       child: Container(
         height: 36,
         padding: const EdgeInsets.only(left: 6, right: 10),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: colors.surfaceContainer,
           borderRadius: BorderRadius.circular(80),
           border: isSelected ? Border.all(color: colors.primary, width: 1.5) : null,

@@ -1,6 +1,7 @@
 import 'package:cake_wallet/core/seed_validator.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/validable_annotated_editable_text.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -84,7 +85,7 @@ class SeedWidgetState extends State<SeedWidget> {
         children: [
           Container(
             decoration: ShapeDecoration(
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
               color: Theme.of(context).colorScheme.surfaceContainer,
             ),
             child: Stack(
@@ -157,7 +158,7 @@ class SeedWidgetState extends State<SeedWidget> {
                             padding: EdgeInsets.all(6),
                             decoration: ShapeDecoration(
                               color: Theme.of(context).colorScheme.surface,
-                              shape: RoundedSuperellipseBorder(
+                              shape: RoundedBorder(
                                   borderRadius: BorderRadius.circular(18)),
                             ),
                             child: Image.asset(

@@ -9,6 +9,7 @@ import "package:cake_wallet/new-ui/widgets/send_page/l2_action_wallet_selector.d
 import "package:cake_wallet/new-ui/widgets/send_page/send_address_input.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/wallet_info.dart";
@@ -78,7 +79,7 @@ class _SwapAddressSelectionModalState extends State<SwapAddressSelectionModal> {
                 ? s.payoutAmount.currency
                 : s.depositAmount.currency;
             return Container(
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                     color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
                 child: SafeArea(
@@ -184,7 +185,7 @@ class _SwapAddressSelectionModalState extends State<SwapAddressSelectionModal> {
                           },
                           child: Container(
                             height: 55,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                                 color: Theme.of(context).colorScheme.surfaceContainer,
                                 borderRadius: BorderRadius.circular(16)),
                             child: Row(
@@ -287,7 +288,7 @@ class _SwapAddressSelectionModalRowState extends State<SwapAddressSelectionModal
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(16)),
       child: Padding(

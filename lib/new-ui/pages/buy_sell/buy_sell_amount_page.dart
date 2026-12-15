@@ -16,6 +16,7 @@ import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/token_chain_display.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
@@ -76,7 +77,7 @@ class _NewBuySellAmountPageState extends State<NewBuySellAmountPage> {
   Widget build(BuildContext context) => SafeArea(
     bottom: false,
     child: Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
             gradient: LinearGradient(
               colors: [
@@ -405,7 +406,7 @@ class BuySellAmountPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.circular(9999999999),
           border: Border.all(
             width: 1,
@@ -422,9 +423,9 @@ class BuySellAmountPill extends StatelessWidget {
         ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(9999999999),
+          shape: RoundedBorder(borderRadius: BorderRadius.circular(9999999999)),
           child: InkWell(
-            borderRadius: BorderRadius.circular(9999999999),
+            customBorder: RoundedBorder(borderRadius: BorderRadius.circular(9999999999)),
             onTap: onTap,
             child: isLoading
                 ? const CupertinoActivityIndicator()
@@ -491,7 +492,7 @@ class BuySellCurrencyPickerPill extends StatelessWidget {
             child: Container(
               width: MediaQuery.sizeOf(context).width,
               height: 62,
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(18),
               ),

@@ -2,6 +2,7 @@ import 'package:cake_wallet/entities/bridge_transfer.dart';
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/themes/core/custom_theme_colors.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -60,7 +61,7 @@ class TransferHistoryRow extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 16),
         width: double.infinity,
         height: 72,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           gradient: LinearGradient(
             colors: [
               Theme.of(context).colorScheme.surfaceContainerHigh,
@@ -82,7 +83,7 @@ class TransferHistoryRow extends StatelessWidget {
             Container(
               height: 42,
               width: 42,
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Stack(
@@ -142,7 +143,7 @@ class TransferHistoryRow extends StatelessWidget {
                           Container(
                             height: 8,
                             width: 8,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: _statusColor(context, transfer.status),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(

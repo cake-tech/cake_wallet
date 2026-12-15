@@ -1,4 +1,5 @@
 import "package:cake_wallet/new-ui/model/charts/util/chart_range.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:flutter/material.dart";
 
@@ -27,7 +28,7 @@ class ChartRangeSelector extends StatelessWidget {
           child: Container(
             height: optionSize,
             width: optionSize,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.onSurface.withAlpha(25),
               borderRadius: BorderRadius.circular(999999),
             ),

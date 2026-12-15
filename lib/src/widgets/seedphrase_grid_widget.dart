@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 
@@ -40,7 +41,7 @@ class SeedPhraseGridWidget extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(8),
               color: Theme.of(context).colorScheme.surfaceContainer),
           child: Row(

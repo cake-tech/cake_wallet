@@ -28,6 +28,7 @@ import 'package:cake_wallet/src/widgets/bottom_sheet/confirm_sending_bottom_shee
 import 'package:cake_wallet/src/widgets/bottom_sheet/info_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/standard_checkbox.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/typography.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
@@ -135,7 +136,7 @@ class CakePayBuyCardPage extends BasePage {
                     Expanded(
                       flex: 7,
                       child: Container(
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                           borderRadius: BorderRadius.circular(10),
                           boxShadow: [
                             BoxShadow(
@@ -144,7 +145,7 @@ class CakePayBuyCardPage extends BasePage {
                                 offset: const Offset(0, 2))
                           ],
                         ),
-                        child: ClipRRect(
+                        child: RoundedClip(
                           borderRadius: BorderRadius.circular(10),
                           child: Image.network(
                             card.cardImageUrl ?? '',
@@ -234,7 +235,7 @@ class CakePayBuyCardPage extends BasePage {
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Center(
                           child: Container(
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: Theme.of(context).primaryColor,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: Colors.white.withAlpha(50)),

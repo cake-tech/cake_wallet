@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/generate_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -72,7 +73,7 @@ class NetworkPathPill extends StatelessWidget {
         return showBackground
             ? Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(80),
                 ),

@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile_base.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class PayjoinHistoryTile extends StatelessWidget {
@@ -29,7 +30,7 @@ class PayjoinHistoryTile extends StatelessWidget {
         title: "${isSending ? S.of(context).outgoing : S.of(context).incoming} Payjoin",
         date: createdAt,
         amount: amount + " " + currency,
-        leadingIcon: ClipRRect(
+        leadingIcon: RoundedClip(
           borderRadius: BorderRadius.circular(50),
           child: Image.asset(
             'assets/images/payjoin.png',

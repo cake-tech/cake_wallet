@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:flutter/material.dart';
 
@@ -29,7 +30,7 @@ class WarningBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: padding ?? EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: context.customColors.warningContainerColor,
         borderRadius: BorderRadius.all(Radius.circular(12)),
         border: showBorder

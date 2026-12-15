@@ -1,4 +1,5 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:dotted_border/dotted_border.dart';
@@ -45,8 +46,8 @@ class PrimaryButton extends StatelessWidget {
             backgroundColor: WidgetStateProperty.all(
               isDisabled ? color.withOpacity(0.5) : color,
             ),
-            shape: WidgetStateProperty.all<RoundedRectangleBorder>(
-              RoundedRectangleBorder(
+            shape: WidgetStateProperty.all<RoundedBorder>(
+              RoundedBorder(
                 borderRadius: borderRadius ?? BorderRadius.circular(18.0),
               ),
             ),
@@ -131,8 +132,8 @@ class LoadingPrimaryButton extends StatelessWidget {
             style: ButtonStyle(
                 backgroundColor:
                     WidgetStateProperty.all(isDisabled ? color.withOpacity(0.5) : color),
-                shape: WidgetStateProperty.all<RoundedRectangleBorder>(
-                  RoundedRectangleBorder(
+                shape: WidgetStateProperty.all<RoundedBorder>(
+                  RoundedBorder(
                     borderRadius: BorderRadius.circular(18.0),
                   ),
                 )),
@@ -190,8 +191,8 @@ class PrimaryIconButton extends StatelessWidget {
             onPressed: onPressed,
             style: ButtonStyle(
                 backgroundColor: WidgetStateProperty.all(color),
-                shape: WidgetStateProperty.all<RoundedRectangleBorder>(
-                  RoundedRectangleBorder(
+                shape: WidgetStateProperty.all<RoundedBorder>(
+                  RoundedBorder(
                     borderRadius: BorderRadius.circular(radius),
                   ),
                 )),
@@ -259,8 +260,8 @@ class PrimaryImageButton extends StatelessWidget {
           onPressed: onPressed,
           style: ButtonStyle(
               backgroundColor: WidgetStateProperty.all(color),
-              shape: WidgetStateProperty.all<RoundedRectangleBorder>(
-                RoundedRectangleBorder(
+              shape: WidgetStateProperty.all<RoundedBorder>(
+                RoundedBorder(
                   borderRadius: BorderRadius.circular(18.0),
                 ),
               )),

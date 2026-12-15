@@ -2,6 +2,7 @@ import "package:cake_wallet/buy/sell_buy_states.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
 import "package:flutter/material.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
@@ -34,7 +35,7 @@ class _BuySellRedirectingPageState extends State<BuySellRedirectingPage> {
   Widget build(BuildContext context) => PopScope(
         canPop: false,
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
             gradient: LinearGradient(
               colors: [

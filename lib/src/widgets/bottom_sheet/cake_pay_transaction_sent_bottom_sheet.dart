@@ -1,6 +1,7 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/rounded_icon_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:flutter/material.dart';
@@ -55,7 +56,7 @@ class CakePayTransactionSentBottomSheet extends StatelessWidget {
           Container(
             width: 64,
             height: 5,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(4),
               color: Theme.of(ctx).colorScheme.onSurface,
             ),
@@ -151,7 +152,7 @@ class CakePayTransactionSentBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.of(context).size.height * 0.9;
 
-    return ClipRRect(
+    return RoundedClip(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
       child: Material(
         color: Theme.of(context).colorScheme.surface,
@@ -202,7 +203,7 @@ class _StandardTile extends StatelessWidget {
       label: itemTitle,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(10),
             color: Theme.of(context).colorScheme.surfaceContainerLowest.withAlpha(80)),
         child: Row(
@@ -216,7 +217,7 @@ class _StandardTile extends StatelessWidget {
                   if (imagePath != null)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ClipRRect(
+                      child: RoundedClip(
                         borderRadius: BorderRadius.circular(12),
                         child: ImageUtil.getImageFromPath(
                             imagePath: imagePath!, height: 40, width: 40),
@@ -238,7 +239,7 @@ class _StandardTile extends StatelessWidget {
                     RoundedIconButton(
                       icon: Icons.copy_all_outlined,
                       onPressed: copyButtonOnPressed ?? () {},
-                      shape: RoundedRectangleBorder(
+                      shape: RoundedBorder(
                         borderRadius: BorderRadius.circular(5),
                       ),
                     ),

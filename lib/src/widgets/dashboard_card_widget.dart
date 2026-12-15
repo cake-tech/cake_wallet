@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -41,7 +42,7 @@ class DashBoardRoundedCardWidget extends StatelessWidget {
         Container(
           margin: EdgeInsets.symmetric(horizontal: marginH ?? 20, vertical: marginV ?? 5),
           width: double.infinity,
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(15),
             gradient: LinearGradient(
               colors: [
@@ -67,7 +68,7 @@ class DashBoardRoundedCardWidget extends StatelessWidget {
           child: TextButton(
             onPressed: onTap,
             style: TextButton.styleFrom(
-              shape: RoundedRectangleBorder(
+              shape: RoundedBorder(
                 borderRadius: BorderRadius.circular(15),
                 side: BorderSide(
                     width: 1.25, color: Theme.of(context).colorScheme.surfaceContainerHigh),

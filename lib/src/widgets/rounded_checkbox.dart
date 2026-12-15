@@ -1,4 +1,5 @@
 import 'dart:ui';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -15,7 +16,7 @@ class RoundedCheckbox extends StatelessWidget {
         ? Container(
             height: 20.0,
             width: 20.0,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.all(Radius.circular(50.0)),
               color: Theme.of(context).colorScheme.primary,
             ),

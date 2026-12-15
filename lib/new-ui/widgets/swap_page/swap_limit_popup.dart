@@ -2,6 +2,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/rates/rate_cubit.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_amount.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:flutter/material.dart";
@@ -56,7 +57,7 @@ class SwapLimitPopup extends StatelessWidget {
                       opacity: show ? 1 : 0,
                       child: Container(
                         height: show ? null : 0,
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                             color: backgroundColor, borderRadius: BorderRadius.circular(99999)),
                         width: double.infinity,
                         child: Padding(

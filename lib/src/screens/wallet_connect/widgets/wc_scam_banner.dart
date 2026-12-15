@@ -1,4 +1,5 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class WCScamBanner extends StatelessWidget {
@@ -10,7 +11,7 @@ class WCScamBanner extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: colors.errorContainer,
         border: Border.all(color: colors.onError, width: 2),
         borderRadius: BorderRadius.circular(20),

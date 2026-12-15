@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/amount/amount_sanitizer.dart';
 import 'package:cw_core/crypto_amount_format.dart';
 import 'package:flutter/material.dart';
@@ -113,7 +114,7 @@ class CurrencyAmountTextField extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 3.0),
             child: Container(
               height: 32,
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: tagBackgroundColor ?? Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: const BorderRadius.all(Radius.circular(6)),
               ),
@@ -154,7 +155,7 @@ class CurrencyAmountTextField extends StatelessWidget {
                   child: _prefixContent,
                   padding: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                   margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                     border: Border.all(
                       color: textColor,
                     ),
@@ -221,7 +222,7 @@ class CurrencyAmountTextField extends StatelessWidget {
                   Container(
                     height: 32,
                     width: 32,
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Theme.of(context).colorScheme.surface,
                       borderRadius: const BorderRadius.all(Radius.circular(6)),
                     ),

@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/hardware/device_connection_type.dart';
 import 'package:flutter/material.dart';
 
@@ -70,7 +71,7 @@ class SelectButton extends StatelessWidget {
         width: double.infinity,
         height: height,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: borderRadius ?? BorderRadius.all(Radius.circular(18)),
           color: backgroundColor,
           border: borderColor != null ? Border.all(color: borderColor!, width: 2) : null,

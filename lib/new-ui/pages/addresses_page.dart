@@ -10,6 +10,7 @@ import 'package:cake_wallet/new-ui/widgets/long_press_menu/long_press_menu.dart'
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/address_formatter.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
@@ -122,7 +123,7 @@ class _NewAddressesPageState extends State<NewAddressesPage> {
     }).toList();
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       child: Column(
@@ -242,12 +243,12 @@ class AddressSearchBox extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 30.0, vertical: 18.0),
-        child: ClipRRect(
+        child: RoundedClip(
           borderRadius: BorderRadius.circular(999999),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
             child: Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHigh.withAlpha(128),
                   border: Border.all(
                       color: Theme.of(context).colorScheme.surfaceContainerHighest, width: 1),
@@ -296,7 +297,7 @@ class AccountPreviewHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
       height: 64,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(16)),
       child: Padding(
@@ -435,7 +436,7 @@ class AddressRow extends StatelessWidget {
               ),
               child: AnimatedContainer(
                 duration: Duration(milliseconds: 150),
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   color: selected
                       ? Theme.of(context).colorScheme.surfaceContainerHighest
                       : Theme.of(context).colorScheme.surfaceContainer,
@@ -536,7 +537,7 @@ class ShowHiddenButton extends StatelessWidget {
                   },
                   child: Container(
                     height: 48,
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: Theme.of(context).colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                     ),

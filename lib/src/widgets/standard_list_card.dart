@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
 
@@ -25,7 +26,7 @@ class TradeDetailsStandardListCard extends StatelessWidget {
       child: GestureDetector(
         onTap: () => onTap(context),
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(15.0),
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
           ),

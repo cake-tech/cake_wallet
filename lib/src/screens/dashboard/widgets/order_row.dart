@@ -1,5 +1,6 @@
 import 'package:cake_wallet/exchange/trade_state.dart';
 import 'package:cake_wallet/palette.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:flutter/material.dart';
 
@@ -50,7 +51,7 @@ class OrderRow extends StatelessWidget {
                     child: Container(
                       height: 8,
                       width: 8,
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         color: _statusColor(context, state!),
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -143,7 +144,7 @@ class _ProviderIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (path.isNotEmpty) {
-      return ClipRRect(
+      return RoundedClip(
         borderRadius: BorderRadius.circular(50),
         child: ImageUtil.getImageFromPath(imagePath: path, height: 36, width: 36),
       );
@@ -151,7 +152,7 @@ class _ProviderIcon extends StatelessWidget {
     return Container(
       height: 36,
       width: 36,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: BorderRadius.circular(50),
         color: Theme.of(context).colorScheme.surfaceVariant,
       ),

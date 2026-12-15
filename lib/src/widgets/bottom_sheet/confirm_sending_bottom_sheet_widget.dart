@@ -3,6 +3,7 @@ import 'package:cake_wallet/core/address_validator.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/send_syncing_indicator.dart';
 import 'package:cake_wallet/src/widgets/rounded_icon_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:cake_wallet/utils/address_formatter.dart';
 import 'package:cake_wallet/utils/image_utill.dart';
@@ -286,7 +287,7 @@ class StandardTile extends StatelessWidget {
       label: itemTitle,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.circular(10),
           color: tileBackgroundColor,
         ),
@@ -328,7 +329,7 @@ class StandardInfoTile extends StatelessWidget {
         label: value,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(10),
             color: tileBackgroundColor,
           ),
@@ -371,7 +372,7 @@ class AddressTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: BorderRadius.circular(10),
         color: tileBackgroundColor,
       ),
@@ -387,7 +388,7 @@ class AddressTile extends StatelessWidget {
                     if (imagePath != null)
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: ClipRRect(
+                        child: RoundedClip(
                           borderRadius: BorderRadius.circular(12),
                           child: ImageUtil.getImageFromPath(
                               imagePath: imagePath!, height: 40, width: 40),
@@ -433,7 +434,7 @@ class AddressTile extends StatelessWidget {
                             icon: Icons.copy_all_outlined,
                             onPressed: () async =>
                                 await Clipboard.setData(ClipboardData(text: address)),
-                            shape: RoundedRectangleBorder(
+                            shape: RoundedBorder(
                               borderRadius: BorderRadius.circular(5),
                             ),
                           ),
@@ -483,7 +484,7 @@ class ExpansionAddressTile extends StatelessWidget {
       container: true,
       label: name,
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.all(Radius.circular(10)),
           color: tileBackgroundColor,
         ),

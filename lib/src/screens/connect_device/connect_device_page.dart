@@ -11,6 +11,7 @@ import "package:cake_wallet/src/widgets/bottom_sheet/info_steps_bottom_sheet_wid
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/primary_button.dart";
 import "package:cake_wallet/themes/core/material_base_theme.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/responsive_layout_util.dart";
 import "package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart";
 import "package:cw_core/utils/print_verbose.dart";
@@ -299,7 +300,7 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
                         ),
                       ),
                       Container(
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                           color: Theme.of(context).colorScheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(18),
                         ),

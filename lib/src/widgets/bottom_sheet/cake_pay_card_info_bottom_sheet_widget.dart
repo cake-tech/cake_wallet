@@ -2,6 +2,7 @@ import 'package:cake_wallet/cake_pay/src/widgets/cake_pay_alert_modal.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/flip_card_widget.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/link_extractor.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:flutter/material.dart';
@@ -154,8 +155,10 @@ class _HowToUseTile extends StatelessWidget {
       onTap: () => _showHowToUseCard(context: context, howToUse: howToUse),
       child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration:
-              BoxDecoration(borderRadius: BorderRadius.circular(10), color: tileBackgroundColor),
+          decoration: RoundedDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: tileBackgroundColor,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -196,7 +199,7 @@ class CakePayInfoTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration:
-            BoxDecoration(borderRadius: BorderRadius.circular(10), color: tileBackgroundColor),
+            RoundedDecoration(borderRadius: BorderRadius.circular(10), color: tileBackgroundColor),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -213,7 +216,7 @@ class CakePayInfoTile extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                 child: Text(isReloadable ? 'Top Up Balance' : 'Manually update Balance',
                     style: itemTitleTextStyle.copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                     borderRadius: BorderRadius.circular(18),
                     color: Theme.of(context).dialogBackgroundColor)),
             const SizedBox(height: 4),
@@ -252,12 +255,12 @@ Widget _buildCardImage(BuildContext ctx, String path, bool addShadow) {
 
   return Container(
     decoration: addShadow
-        ? BoxDecoration(
+        ? RoundedDecoration(
             borderRadius: border,
             boxShadow: [BoxShadow(color: Colors.black.withAlpha(150), blurRadius: 5)],
           )
         : null,
-    child: ClipRRect(
+    child: RoundedClip(
       borderRadius: border,
       child: Stack(
         fit: StackFit.expand,
@@ -277,7 +280,7 @@ Widget _buildBarcodeSide(BuildContext context, {required String cardNumber, requ
     SizedBox.expand(
       child: Container(
         padding: const EdgeInsets.only(top: 16, left: 24, right: 24, bottom: 34),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).cardColor.withAlpha(200),
           borderRadius: BorderRadius.circular(10),
           boxShadow: [BoxShadow(color: Colors.black.withAlpha(150), blurRadius: 5)],

@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/entities/solana_nft_asset_model.dart';
 import "package:cake_wallet/generated/i18n.dart";
@@ -42,7 +43,7 @@ class SolanaNFTTileWidget extends StatelessWidget {
           width: double.infinity,
           margin: const EdgeInsets.symmetric(horizontal: 16),
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(16.0),
             border: Border.all(
               color: Theme.of(context).colorScheme.outline,
@@ -57,7 +58,7 @@ class SolanaNFTTileWidget extends StatelessWidget {
                 width: 100,
                 margin: const EdgeInsets.all(8),
                 clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   borderRadius: BorderRadius.circular(24.0),
                   border: Border.all(
                     color: Theme.of(context).colorScheme.outline,
@@ -111,7 +112,7 @@ class _WatchingBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.circular(8.0),
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
         ),

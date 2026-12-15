@@ -7,6 +7,7 @@ import 'package:cake_wallet/src/widgets/base_alert_dialog.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/clipboard_util.dart';
 import 'package:cake_wallet/utils/exception_handler.dart';
 import 'package:cake_wallet/utils/share_util.dart';
@@ -219,12 +220,12 @@ class PersistentActionOverlay extends StatelessWidget {
     return Center(
       child: Padding(
         padding: EdgeInsets.all(20),
-        child: ClipRRect(
+        child: RoundedClip(
             borderRadius: BorderRadius.circular(20),
             child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                       borderRadius: BorderRadius.circular(20),
                       color: Theme.of(context).colorScheme.surfaceContainer.withAlpha(80)),
                   child: Padding(
