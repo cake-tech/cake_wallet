@@ -7,6 +7,7 @@ import 'package:cake_wallet/entities/wallet_edit_page_arguments.dart';
 import 'package:cake_wallet/entities/wallet_list_order_types.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/monero/monero.dart';
+import "package:cake_wallet/new-ui/page_open_listener.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/auth/auth_page.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
@@ -37,7 +38,7 @@ import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 
-class WalletListPage extends BasePage {
+class WalletListPage extends BasePage implements PageOpenListener {
   WalletListPage({
     required this.walletListViewModel,
     required this.authService,
@@ -53,6 +54,11 @@ class WalletListPage extends BasePage {
 
   @override
   String get title => S.current.wallets;
+
+  @override
+  void onPageOpen() {
+    walletListViewModel.updateList();
+  }
 
   @override
   Widget body(BuildContext context) => Observer(builder: (_) {
