@@ -1,0 +1,146 @@
+import "dart:io";
+
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/error_report/log_file_viewer_page.dart";
+import "package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart";
+import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
+import "package:cake_wallet/themes/core/theme_extension.dart";
+import "package:cake_wallet/utils/log_files.dart";
+import "package:flutter/material.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
+
+enum ErrorReportMethod { email, save }
+
+class ErrorReportPage extends StatefulWidget {
+  const ErrorReportPage({required this.message, required this.files, required this.onSend, super.key});
+
+  final String message;
+
+  final List<File> files;
+  final Future<void> Function(ErrorReportMethod method) onSend;
+
+  @override
+  State<ErrorReportPage> createState() => _ErrorReportPageState();
+}
+
+class _ErrorReportPageState extends State<ErrorReportPage> {
+  var _method = ErrorReportMethod.email;
+  var _isSending = false;
+
+  Future<void> _send() async {
+    setState(() => _isSending = true);
+    try {
+      await widget.onSend(_method);
+    } finally {
+      if (mounted) {
+        setState(() => _isSending = false);
+      }
+    }
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _openLog(File file) => showCupertinoModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        expand: true,
+        builder: (_) => LogFileViewerPage(file: file),
+      );
+
+  ListItemRegularRow _methodRow(ErrorReportMethod method, String label, String subtitle, String icon) =>
+      ListItemRegularRow(
+        keyValue: method.name,
+        label: label,
+        subtitle: subtitle,
+        subtitleColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        iconPath: icon,
+        iconColor: Theme.of(context).colorScheme.onSurface,
+        trailingWidget: _method == method
+            ? Icon(Icons.check, size: 24, color: Theme.of(context).colorScheme.primary)
+            : null,
+        showArrow: false,
+        onTap: () => setState(() => _method = method),
+      );
+
+  @override
+  Widget build(BuildContext context) => ModalPageWrapper(
+        topBar: ModalTopBar(
+          title: S.of(context).send_report,
+          leadingIcon: const Icon(Icons.close),
+          leadingSemanticLabel: S.of(context).close,
+          onLeadingPressed: () => Navigator.of(context).pop(),
+        ),
+        content: Column(
+          spacing: 24,
+          children: [
+            Column(
+              spacing: 12,
+              children: [
+                CakeImageWidget(
+                  imageUrl: "assets/images/warning.svg",
+                  width: 50,
+                  height: 50,
+                  color: context.currentTheme.customColors.warningOutlineColor,
+                ),
+                Text(
+                  widget.message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: context.currentTheme.customColors.warningOutlineColor,
+                      ),
+                ),
+                Text(
+                  S.of(context).send_report_description,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
+            ),
+            NewListSections(
+              sections: {
+                "logs": [
+                  for (final file in widget.files)
+                    ListItemRegularRow(
+                      keyValue: file.path,
+                      label: logDisplayName(file),
+                      iconPath: logIconPath(file),
+                      iconColor: logIconPath(file) == defaultLogIconPath
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                      onTap: () => _openLog(file),
+                    ),
+                ],
+                "methods": [
+                  _methodRow(
+                    ErrorReportMethod.email,
+                    S.of(context).email,
+                    S.of(context).send_report_email_description,
+                    "assets/new-ui/error_report/email.svg",
+                  ),
+                  _methodRow(
+                    ErrorReportMethod.save,
+                    S.of(context).save_to_device,
+                    S.of(context).save_reports_description,
+                    "assets/new-ui/error_report/save.svg",
+                  ),
+                ],
+              },
+            ),
+          ],
+        ),
+        bottomContent: NewPrimaryButton(
+          onPressed: _send,
+          isLoading: _isSending,
+          text: S.of(context).continue_text,
+          color: Theme.of(context).colorScheme.primary,
+          textColor: Theme.of(context).colorScheme.onPrimary,
+        ),
+      );
+}

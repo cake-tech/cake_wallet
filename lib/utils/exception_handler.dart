@@ -4,6 +4,8 @@ import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/main.dart';
+import 'package:cake_wallet/new-ui/widgets/error_report/error_report_page.dart';
+import 'package:cake_wallet/new-ui/widgets/error_report/error_report_popup.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
 import 'package:cake_wallet/store/app_store.dart';
@@ -18,6 +20,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mailer/flutter_mailer.dart';
+import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,11 +35,7 @@ class ExceptionHandler {
 
   static Future<void> _saveException(String? error, StackTrace? stackTrace,
       {String? library}) async {
-    final appDocDir = await getAppDir();
-
-    if (_file == null) {
-      _file = File('${appDocDir.path}/error.txt');
-    }
+    await _errorFile();
 
     String? walletType;
     CustomTrace? programInfo;
@@ -74,61 +74,97 @@ class ExceptionHandler {
     );
   }
 
-  static void _sendExceptionFile() async {
+  static Future<File> _errorFile() async => _file ??= File('${(await getAppDir()).path}/error.txt');
+
+  static String _messageOf(Object exception) {
     try {
-      if (_file == null) {
-        final appDocDir = await getAppDir();
+      final message = (exception as dynamic).message;
+      if (message is String && message.isNotEmpty) return message;
+    } catch (_) {}
+    return S.current.an_error_occurred;
+  }
 
-        _file = File('${appDocDir.path}/error.txt');
-      }
+  static Future<void> _showReportSheet(String message) async {
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
 
-      await _addDeviceInfo(_file!);
+    final files = [
+      await _prepareReport(),
+      ...printV.logFiles..sort((a, b) => a.path.compareTo(b.path)),
+    ];
 
+    await showCupertinoModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      expand: true,
+      builder: (_) => ErrorReportPage(
+        message: message,
+        files: files,
+        onSend: (method) => switch (method) {
+          ErrorReportMethod.email => _sendReportByEmail(files),
+          ErrorReportMethod.save => _saveReport(files),
+        },
+      ),
+    );
+  }
+
+  static Future<File> _prepareReport() async {
+    final source = await _errorFile();
+    final report = File('${(await getTemporaryDirectory()).path}/error.txt');
+    await report.writeAsString(source.existsSync() ? await source.readAsString() : "");
+    await _addDeviceInfo(report);
+    return report;
+  }
+
+  static Future<void> _clearErrorFile() async =>
+      (await _errorFile()).writeAsString("", mode: FileMode.write);
+
+  static Future<void> _sendReportByEmail(List<File> files) async {
+    try {
       // Check if a mail client is available
       final bool canSend = await FlutterMailer.canSendMail();
 
       if (Platform.isIOS && !canSend) {
         printV("Mail app is not available, falling back to the share sheet");
-        await _shareExceptionFile();
+        await _saveReport(files, toSupport: true);
         return;
       }
 
-      final MailOptions mailOptions = MailOptions(
+      final result = await FlutterMailer.send(MailOptions(
         subject: _reportSubject,
         recipients: [_supportEmail],
-        attachments: [_file!.path],
-      );
-
-      final result = await FlutterMailer.send(mailOptions);
+        attachments: files.map((file) => file.path).toList(),
+      ));
 
       // Clear file content if the error was sent or saved.
       // On android we can't know if it was sent or saved
       if (result.name == MailerResponse.sent.name ||
           result.name == MailerResponse.saved.name ||
           result.name == MailerResponse.android.name) {
-        _file!.writeAsString("", mode: FileMode.write);
+        await _clearErrorFile();
       }
     } catch (e, s) {
       _saveException(e.toString(), s);
     }
   }
 
-  static Future<void> _shareExceptionFile() async {
+  static Future<void> _saveReport(List<File> files, {bool toSupport = false}) async {
     final context = navigatorKey.currentContext;
     if (context == null) {
       return;
     }
 
+    final zip = await CakeLogger.zip(files);
     final result = await ShareUtil.shareFile(
-      filePath: _file!.path,
-      fileName: "error.txt",
+      filePath: zip.path,
+      fileName: "logs.zip",
       context: context,
-      subject: _reportSubject,
-      text: _supportEmail,
+      subject: toSupport ? _reportSubject : null,
+      text: toSupport ? _supportEmail : null,
     );
 
     if (result.status == ShareResultStatus.success) {
-      await _file!.writeAsString("", mode: FileMode.write);
+      await _clearErrorFile();
     }
   }
 
@@ -192,29 +228,14 @@ class ExceptionHandler {
     //   (timeStamp) async {
     await Future.delayed(Duration.zero);
     if (navigatorKey.currentContext != null) {
-      await showPopUp<void>(
+      final message = _messageOf(errorDetails.exception);
+      final sendReport = await showPopUp<bool>(
         context: navigatorKey.currentContext!,
-        builder: (context) {
-          return AlertWithTwoActions(
-            isDividerExist: true,
-            alertTitle: S.of(context).error,
-            alertContent: S.of(context).error_dialog_content,
-            rightButtonText: S.of(context).send,
-            leftButtonText: S.of(context).do_not_send,
-            actionRightButton: () {
-              if (Navigator.canPop(context)) {
-                Navigator.of(context).pop();
-              }
-              _sendExceptionFile();
-            },
-            actionLeftButton: () {
-              if (Navigator.canPop(context)) {
-                Navigator.of(context).pop();
-              }
-            },
-          );
-        },
+        builder: (context) => ErrorReportPopup(message: message),
       );
+      if (sendReport == true) {
+        await _showReportSheet(message);
+      }
     }
 
     _hasError = false;
