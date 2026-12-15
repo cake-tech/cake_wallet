@@ -218,7 +218,7 @@ class PayjoinManager {
         await _payjoinStorage.markReceiverSessionComplete(
           sessionId,
           txId,
-          stored?.rawAmount ?? "0",
+          _receiverNetAmountFromEvents(sessionId) ?? stored?.rawAmount ?? "0",
         );
         writePayjoinLog("Receiver($sessionId) resume: proposal already posted, txId=$txId");
         return;
@@ -1091,9 +1091,6 @@ class PayjoinManager {
         } else {
           continue;
         }
-        if (psbtBase64 == null || psbtBase64.isEmpty) {
-          continue;
-        }
 
         // The amount sum needs parsed outputs, but the PSBT store does not:
         // a missing/empty `unsigned_tx` must never block storing the only
@@ -1102,20 +1099,15 @@ class PayjoinManager {
         if (outputs != null && outputs.isNotEmpty) {
           int sum = 0;
           for (final output in outputs) {
-            final scriptPubkey = output["script_pubkey"] as String?;
-            if (scriptPubkey == null || scriptPubkey.isEmpty) {
-              continue;
-            }
-            final script = Script.fromRaw(
-              byteData: BytesUtils.fromHexString(scriptPubkey),
-            );
-            if (_wallet.isMine(script)) {
-              sum += (output["value"] as num).toInt();
-            }
+            sum += _ownedTxOutValue(output);
           }
           if (sum > 0) {
             total = sum;
           }
+        }
+        final hasPsbt = psbtBase64 != null && psbtBase64.isNotEmpty;
+        if (total == null && !hasPsbt) {
+          continue;
         }
 
         await _payjoinStorage.mutateReceiver(sessionId, (session) {
@@ -1131,7 +1123,7 @@ class PayjoinManager {
           // transaction (broadcasting it settles the original, non-payjoin
           // payment). Store it as soon as the payload arrives so the UI can
           // offer fallback broadcast while the session is still in progress.
-          if ((session.originalPsbt ?? "").isEmpty) {
+          if (hasPsbt && (session.originalPsbt ?? "").isEmpty) {
             session.originalPsbt = psbtBase64;
             writePayjoinLog(
               "Receiver($sessionId) fallback PSBT stored "
@@ -1173,6 +1165,56 @@ class PayjoinManager {
       writePayjoinLog("[WARNING] Receiver($sessionId) original-from-events: $e");
     }
     return null;
+  }
+
+  /// Net amount (sats, as a string) this wallet receives in the proposal the
+  /// receiver posted, read from the last [FinalizedProposal] event in the
+  /// receiver event log: owned outputs minus owned inputs, the same as
+  /// [getReceiverNetAmountFromPsbt] on the PSBT the worker returns.
+  ///
+  /// Events hold the PSBT as rust-bitcoin's serde JSON, not base64:
+  /// `unsigned_tx.output[i]` and `inputs[i].witness_utxo` are both
+  /// `{value, script_pubkey}`. Returns null when there is no proposal event,
+  /// it can't be parsed, or the net amount isn't positive.
+  String? _receiverNetAmountFromEvents(String sessionId) {
+    try {
+      Map<dynamic, dynamic>? proposal;
+      for (final event in _eventStore.loadReceiver(sessionId)) {
+        final map = jsonDecode(event);
+        if (map is Map && map["FinalizedProposal"] is Map) {
+          proposal = map["FinalizedProposal"] as Map<dynamic, dynamic>;
+        }
+      }
+      if (proposal == null) {
+        return null;
+      }
+      var net = 0;
+      for (final output in (proposal["unsigned_tx"]?["output"] as List?) ?? const []) {
+        net += _ownedTxOutValue(output);
+      }
+      for (final input in (proposal["inputs"] as List?) ?? const []) {
+        net -= _ownedTxOutValue(input is Map ? input["witness_utxo"] : null);
+      }
+      return net > 0 ? net.toString() : null;
+    } catch (e) {
+      writePayjoinLog("[WARNING] Receiver($sessionId) proposal-amount-from-events: $e");
+      return null;
+    }
+  }
+
+  /// Value of a serde-JSON `TxOut` (`{value, script_pubkey}`) if it pays this
+  /// wallet, else 0.
+  int _ownedTxOutValue(dynamic txOut) {
+    if (txOut is! Map) {
+      return 0;
+    }
+    final scriptPubkey = txOut["script_pubkey"];
+    final value = txOut["value"];
+    if (scriptPubkey is! String || scriptPubkey.isEmpty || value is! num) {
+      return 0;
+    }
+    final script = Script.fromRaw(byteData: BytesUtils.fromHexString(scriptPubkey));
+    return _wallet.isMine(script) ? value.toInt() : 0;
   }
 
   /// `cancel()` → `PendingFallback` → `fallbackTx()`, stores the raw

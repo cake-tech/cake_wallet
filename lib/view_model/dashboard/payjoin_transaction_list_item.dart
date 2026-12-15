@@ -18,14 +18,8 @@ class PayjoinTransactionListItem extends ActionListItem {
   @override
   DateTime get date => session.inProgressSince!;
 
-  /// A receiver session completed on resume (from its Monitor state) can have
-  /// amount 0; fall back to the amount derived from the actual transaction.
-  Money get amount {
-    final sessionAmount = session.amount;
-    final tx = transaction;
-    if (sessionAmount.isZero && tx != null) return tx.amount;
-    return sessionAmount;
-  }
+  Money get amount =>
+      session.amount.isZero && transaction != null ? transaction!.amount : session.amount;
 
   String get status {
     switch (session.status) {
