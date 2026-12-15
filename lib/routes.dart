@@ -95,6 +95,7 @@ class Routes {
   static const otherSettingsPage = '/other_settings_page';
   static const logFilesPage = "/log_files_page";
   static const logSessionPage = "/log_session_page";
+  static const logExportPage = "/log_export_page";
   static const advancedPrivacySettings = '/advanced_privacy_settings';
   static const sweepingWalletPage = '/sweeping_wallet_page';
   static const walletPasswordUnlock = '/wallet_password_unlock';

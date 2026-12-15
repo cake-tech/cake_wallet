@@ -5,6 +5,9 @@ import 'package:cake_wallet/error_flash_overlay.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/main.dart';
+import 'package:cake_wallet/core/secure_storage.dart';
+import 'package:cake_wallet/routes.dart';
+import 'package:cake_wallet/src/screens/support_chat/chatwoot_api.dart';
 import 'package:cake_wallet/new-ui/widgets/error_report/error_report_page.dart';
 import 'package:cake_wallet/new-ui/widgets/error_report/error_report_popup.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
@@ -22,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mailer/flutter_mailer.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
+import "package:path/path.dart" as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -94,19 +98,36 @@ class ExceptionHandler {
       ...printV.logFiles..sort((a, b) => a.path.compareTo(b.path)),
     ];
 
-    await showCupertinoModalBottomSheet<void>(
+    final method = await showCupertinoModalBottomSheet<ErrorReportMethod>(
       context: context,
       backgroundColor: Colors.transparent,
       expand: true,
       builder: (_) => ErrorReportPage(
         message: message,
         files: files,
-        onSend: (method) => switch (method) {
-          ErrorReportMethod.email => _sendReportByEmail(files),
-          ErrorReportMethod.save => _saveReport(files),
-        },
+        onSend: (method) => sendLogs(files, method, isErrorReport: true),
       ),
     );
+
+    if (method == ErrorReportMethod.support && context.mounted) {
+      await openSupportChat(context);
+    }
+  }
+
+  static Future<void> openSupportChat(BuildContext context) =>
+      Navigator.of(context, rootNavigator: true).pushNamed(Routes.supportLiveChat);
+
+  static Future<bool> sendLogs(List<File> files, ErrorReportMethod method,
+      {bool isErrorReport = false}) async {
+    final sent = switch (method) {
+      ErrorReportMethod.support => await _sendReportToSupport(files),
+      ErrorReportMethod.email => await _sendReportByEmail(files),
+      ErrorReportMethod.save => await _saveReport(files),
+    };
+    if (sent && isErrorReport) {
+      await _clearErrorFile();
+    }
+    return sent || method != ErrorReportMethod.support;
   }
 
   static Future<File> _prepareReport() async {
@@ -120,15 +141,14 @@ class ExceptionHandler {
   static Future<void> _clearErrorFile() async =>
       (await _errorFile()).writeAsString("", mode: FileMode.write);
 
-  static Future<void> _sendReportByEmail(List<File> files) async {
+  static Future<bool> _sendReportByEmail(List<File> files) async {
     try {
       // Check if a mail client is available
       final bool canSend = await FlutterMailer.canSendMail();
 
       if (Platform.isIOS && !canSend) {
         printV("Mail app is not available, falling back to the share sheet");
-        await _saveReport(files, toSupport: true);
-        return;
+        return await _shareReportToSupport(files);
       }
 
       final result = await FlutterMailer.send(MailOptions(
@@ -137,22 +157,63 @@ class ExceptionHandler {
         attachments: files.map((file) => file.path).toList(),
       ));
 
-      // Clear file content if the error was sent or saved.
-      // On android we can't know if it was sent or saved
-      if (result.name == MailerResponse.sent.name ||
+      // Sent or saved as a draft. On android we can't know if it was sent or saved
+      return result.name == MailerResponse.sent.name ||
           result.name == MailerResponse.saved.name ||
-          result.name == MailerResponse.android.name) {
-        await _clearErrorFile();
-      }
+          result.name == MailerResponse.android.name;
     } catch (e, s) {
       _saveException(e.toString(), s);
+      return false;
     }
   }
 
-  static Future<void> _saveReport(List<File> files, {bool toSupport = false}) async {
+  static Future<bool> _sendReportToSupport(List<File> files) async {
+    try {
+      // chatwoot doesn't accept plain text attachments, so even a single log goes zipped
+      final api = ChatwootApi(getIt.get<SecureStorage>());
+      if (files.length == 1 && files.single.path.endsWith(".zip")) {
+        await api.sendAttachment(files.single, fileName: p.basename(files.single.path));
+      } else {
+        await api.sendAttachment(
+          await CakeLogger.zip(files),
+          fileName: files.length == 1
+              ? "${p.basename(files.single.path)}.zip"
+              : "logs.zip",
+        );
+      }
+      return true;
+    } catch (e, s) {
+      printV("Sending the report to support failed: $e\n$s");
+    }
+
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      await showPopUp<void>(
+        context: context,
+        builder: (context) => AlertWithOneAction(
+          alertTitle: S.of(context).error,
+          alertContent: S.of(context).send_report_support_failed,
+          buttonText: S.of(context).ok,
+          buttonAction: () => Navigator.of(context).pop(),
+        ),
+      );
+    }
+    return false;
+  }
+
+  static Future<(File, String)> _attachment(List<File> files) async => files.length == 1
+      ? (files.single, p.basename(files.single.path))
+      : (await CakeLogger.zip(files), "logs.zip");
+
+  static Future<bool> _saveReport(List<File> files) async {
+    final (file, fileName) = await _attachment(files);
+    return ShareUtil.saveFile(filePath: file.path, fileName: fileName);
+  }
+
+  static Future<bool> _shareReportToSupport(List<File> files) async {
     final context = navigatorKey.currentContext;
     if (context == null) {
-      return;
+      return false;
     }
 
     final zip = await CakeLogger.zip(files);
@@ -160,13 +221,10 @@ class ExceptionHandler {
       filePath: zip.path,
       fileName: "logs.zip",
       context: context,
-      subject: toSupport ? _reportSubject : null,
-      text: toSupport ? _supportEmail : null,
+      subject: _reportSubject,
+      text: _supportEmail,
     );
-
-    if (result.status == ShareResultStatus.success) {
-      await _clearErrorFile();
-    }
+    return result.status == ShareResultStatus.success;
   }
 
   static Future<void> resetLastPopupDate() async {

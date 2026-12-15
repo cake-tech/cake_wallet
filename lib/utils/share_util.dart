@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +35,20 @@ class ShareUtil {
       text: text,
       sharePositionOrigin: _sharePosition(context),
     ).catchError((Object _) => ShareResult.unavailable, test: _isAlreadyPresenting);
+  }
+
+  static Future<bool> saveFile({required String filePath, required String fileName}) async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      return await FilePicker.platform
+              .saveFile(fileName: fileName, bytes: await File(filePath).readAsBytes()) !=
+          null;
+    }
+
+    final outputPath =
+        await FilePicker.platform.saveFile(fileName: fileName, lockParentWindow: true);
+    if (outputPath == null) return false;
+    await File(filePath).copy(outputPath);
+    return true;
   }
 
   // _sharePosition always gives a valid anchor, so on iOS this only means something is already

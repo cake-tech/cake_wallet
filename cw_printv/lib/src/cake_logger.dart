@@ -87,6 +87,16 @@ class CakeLogger {
     return File(zipPath);
   }
 
+  Future<File> zipAll() async {
+    final zipPath = "${(await getTemporaryDirectory()).path}/all_logs.zip";
+    final encoder = ZipFileEncoder()..create(zipPath);
+    if (_logDirectory != null) {
+      await encoder.addDirectory(Directory(_logDirectory!).parent, includeDirName: false);
+    }
+    await encoder.close();
+    return File(zipPath);
+  }
+
   // StackTrace.current must be taken here: CustomTrace reads the caller from the frame right above call()
   void call(
     dynamic content, {
