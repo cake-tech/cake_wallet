@@ -106,13 +106,12 @@ import 'dart:typed_data';
 import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:cake_wallet/view_model/hardware_wallet/ledger_view_model.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
-import "package:cw_core/account.dart";
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/hardware/hardware_account_data.dart';
 import 'package:cw_core/hardware/hardware_wallet_service.dart';
 import 'package:cw_core/node.dart';
-import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/output_info.dart';
+import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/receive_page_option.dart';
 import 'package:cw_core/transaction_info.dart';
@@ -164,7 +163,8 @@ import 'package:cw_bitcoin/hardware/litecoin_ledger_service.dart';
 import 'package:cw_bitcoin/hardware/bitbox_service.dart';
 import 'package:cw_bitcoin/hardware/litecoin_trezor_service.dart';
 import 'package:cw_bitcoin/hardware/trezor_service.dart';
-import 'package:cw_bitcoin/electrum_balance.dart';
+import 'package:cw_bitcoin/payjoin/payjoin_event_store.dart';
+import 'package:cw_bitcoin/payjoin/storage.dart';
 import 'package:mobx/mobx.dart';
 import "package:breez_sdk_spark_flutter/src/rust/errors.dart";
 """;
@@ -217,7 +217,7 @@ abstract class Bitcoin {
   int getFeeRate(Object wallet, TransactionPriority priority);
   Future<void> generateNewAddress(Object wallet, String label);
   Future<void> updateAddress(Object wallet,String address, String label);
-  Object createBitcoinTransactionCredentials(List<Output> outputs, {required TransactionPriority priority, int? feeRate, UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any, String? payjoinUri});
+  Object createBitcoinTransactionCredentials(List<Output> outputs, {required TransactionPriority priority, int? feeRate, UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any, String? payjoinUri, bool shouldSaveRecipientAddress = false});
 
   String getAddress(Object wallet);
   List<ElectrumSubAddress> getSilentPaymentAddresses(Object wallet);
@@ -234,7 +234,7 @@ abstract class Bitcoin {
   List<Unspent> getUnspents(Object wallet, {UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any});
   Future<void> updateUnspents(Object wallet);
   WalletService createBitcoinWalletService(
-      Box<UnspentCoinsInfo> unspentCoinSource, Box<PayjoinSession> payjoinSessionSource, bool isDirect);
+      Box<UnspentCoinsInfo> unspentCoinSource, bool isDirect);
   WalletService createLitecoinWalletService(Box<UnspentCoinsInfo> unspentCoinSource, bool isDirect);
   TransactionPriority getBitcoinTransactionPriorityMedium();
   TransactionPriority getBitcoinTransactionPriorityCustom();
@@ -296,8 +296,19 @@ abstract class Bitcoin {
 
   void updatePayjoinState(Object wallet, bool state);
   String getPayjoinEndpoint(Object wallet);
+  Future<void> ensurePayjoinSession(Object wallet, {bool shouldSaveRecipientAddress = false});
+  void cancelPayjoinSession(Object wallet, String sessionId);
+  Future<void> fallbackBroadcastPayjoin(Object wallet, String sessionId);
   void resumePayjoinSessions(Object wallet);
   void stopPayjoinSessions(Object wallet);
+  Future<bool> isSelfSendPayjoinUri(Object wallet, String? pjUriString);
+  Future<PayjoinEndpointUse?> getPayjoinEndpointUse(Object wallet, String? pjUriString);
+  void configurePayjoinMailroom(Object wallet, List<String> relays, List<String> directories);
+  Future<List<PayjoinSession>> getAllPayjoinSessions();
+  Future<List<String>> getPayjoinSessionEvents(PayjoinSession session);
+  Stream<void> getPayjoinSessionChanges();
+  Future<List<MapEntry<String, PayjoinSession>>> getAllPayjoinSessionsWithKeys();
+  Future<PayjoinSession?> getPayjoinSessionByKey(String key);
   Map<String, String> getSilentPaymentKeys(Object wallet);
   List<String>? getTransactionAddresses(Object wallet, TransactionInfo tx);
   String getNetworkName(Object wallet);
@@ -307,11 +318,6 @@ abstract class Bitcoin {
   Future<String?> getLightningUsername(Object wallet);
   Future<String?> getLightningInvoice(Object wallet, BigInt amount);
   String? getBreezSdkError(Object exception);
-  Future<Account> getCurrentAccount(Object wallet);
-  Money balanceForAccount(Object wallet, int accountIndex);
-  Map<int, Object> accountBalancesSnapshot(Object wallet);
-  Future<void> setCurrentAccount(Object wallet, int accountIndex);
-  List<TransactionInfo> getCurrentAccountBitcoinTransactions(Object wallet);
 }
   """;
 
@@ -356,7 +362,6 @@ import 'package:trezor_flutter/trezor_flutter.dart' as trezor;
 import "package:cw_core/hardware/hardware_wallet_service.dart";
 import 'package:polyseed/polyseed.dart';""";
   const moneroCWHeaders = """
-import 'package:cw_core/account.dart' as monero_account;
 import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/get_height_by_date.dart';
 import 'package:cw_core/monero_amount_format.dart';
@@ -423,10 +428,6 @@ abstract class MoneroWalletDetails {
 }
 
 abstract class Monero {
-  MoneroAccountList getAccountList(Object wallet);
-
-  Money getAccountFullBalance(int accountIndex);
-
   MoneroSubaddressList getSubaddressList(Object wallet);
 
   TransactionHistoryBase getTransactionHistory(Object wallet);
@@ -479,10 +480,8 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   String formatterMoneroAmountToString({required int amount});
   double formatterMoneroAmountToDouble({required int amount});
   int formatterMoneroParseAmount({required String amount});
-  Account getCurrentAccount(Object wallet);
   void monerocCheck();
   bool isViewOnly();
-  void setCurrentAccount(Object wallet, int id, String label, String? balance);
   void onStartup();
   int getTransactionInfoAccountId(TransactionInfo tx);
   WalletService createMoneroWalletService(Box<UnspentCoinsInfo> unspentCoinSource);
@@ -514,15 +513,6 @@ abstract class MoneroSubaddressList {
   Future<void> addSubaddress(Object wallet, {required int accountIndex, required String label});
   Future<void> setLabelSubaddress(Object wallet,
       {required int accountIndex, required int addressIndex, required String label});
-}
-
-abstract class MoneroAccountList {
-  ObservableList<Account> get accounts;
-  void update(Object wallet);
-  void refresh(Object wallet);
-  List<Account> getAll(Object wallet);
-  Future<void> addAccount(Object wallet, {required String label});
-  Future<void> setLabelAccount(Object wallet, {required int accountIndex, required String label});
 }
   """;
 
@@ -904,6 +894,7 @@ abstract class NanoUtil {
   Future<List<DerivationInfo>> getDerivationsFromMnemonic({
     String? mnemonic,
     String? seedKey,
+    String? passphrase,
     required Node node,
   });
 }
@@ -1004,6 +995,7 @@ abstract class Solana {
   );
   Future<void> deleteSPLToken(WalletBase wallet, CryptoCurrency token);
   Future<CryptoCurrency?> getSPLToken(WalletBase wallet, String contractAddress);
+  Future<List<List<int>?>?> getAccountsData(WalletBase wallet, List<String> addresses);
 
   CryptoCurrency assetOfTransaction(WalletBase wallet, TransactionInfo transaction);
   String getTokenAddress(CryptoCurrency asset);

@@ -3,6 +3,7 @@ import "package:cake_wallet/new-ui/model/charts/price_api_client.dart";
 import "package:cake_wallet/new-ui/model/charts/price_data.dart";
 import "package:cake_wallet/new-ui/model/charts/util/chart_range.dart";
 import "package:cake_wallet/store/settings_store.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/currency.dart";
 import "package:cw_core/utils/print_verbose.dart";
 
@@ -15,6 +16,13 @@ abstract class PriceSource {
     Currency from,
     Currency to,
     Duration interval,
+    {required bool torOnly,}
+  );
+
+  Future<PriceData?> getLatest(
+    DateTime time,
+    Currency from,
+    Currency to,
     {required bool torOnly,}
   );
 }
@@ -38,6 +46,15 @@ class DatabasePriceSource extends PriceSource with UpdatablePriceSource {
       PriceData.get(from, to, start, end);
 
   @override
+  Future<PriceData?> getLatest(
+    DateTime time,
+    Currency from,
+    Currency to,
+    {required bool torOnly,}
+  ) async =>
+      (await PriceData.get(from, to, time, time)).firstOrNull;
+
+  @override
   Future<void> update(Iterable<PriceData> newData) async {
     await PriceData.insertMany(newData);
   }
@@ -59,6 +76,27 @@ class ApiPriceSource extends PriceSource {
         torOnly: torOnly,
         PriceRequest(beginTime: start, interval: interval, from: from, to: to),
       );
+
+  @override
+  Future<PriceData?> getLatest(
+    DateTime time,
+    Currency from,
+    Currency to,
+    {required bool torOnly,}
+  ) async {
+    final latest = await PriceApiClient.getLatestPrice(
+      LatestPriceRequest(from: to, to: from),
+      torOnly: torOnly,
+    );
+    if (latest == null) {
+      return null;
+    }
+    return PriceData(
+      time: time,
+      base: from,
+      quote: Money(latest.quote.amount, to, latest.quote.decimals),
+    );
+  }
 }
 
 class PriceStore {
@@ -102,6 +140,38 @@ class PriceStore {
     }
 
     return _alignedData(alignedStart, end, data, range.dataPrecision);
+  }
+
+  static const latestPricePrecision = Duration(minutes: 5);
+
+  Future<Money?> getLatestPrice(Currency fiat, Currency crypto) async {
+    final bucket = _alignedStart(DateTime.now(), latestPricePrecision);
+
+    for (final (index, source) in priceSources.indexed) {
+      final PriceData? datum;
+      try {
+        datum = await source.getLatest(bucket, fiat, crypto,
+            torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly,);
+      } catch (e) {
+        printV("failed to fetch latest price for ${crypto.apiString}: $e");
+        continue;
+      }
+      if (datum == null) {
+        continue;
+      }
+
+      try {
+        for (final preferred in priceSources.take(index)) {
+          if (preferred case final UpdatablePriceSource s) {
+            await s.update([datum]);
+          }
+        }
+      } catch (e) {
+        printV("failed to cache latest price for ${crypto.apiString}: $e");
+      }
+      return datum.quote;
+    }
+    return null;
   }
 
   static List<PriceData> _alignedData(

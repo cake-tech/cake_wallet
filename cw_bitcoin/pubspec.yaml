@@ -23,7 +23,7 @@ dependencies:
   blockchain_utils:
     git:
       url: https://github.com/cake-tech/blockchain_utils
-      ref: 59fdf29d72068e0522a96a8953ed7272833a9f57
+      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
   cw_mweb:
     path: ../cw_mweb
   grpc: 4.0.1
@@ -31,10 +31,7 @@ dependencies:
     git:
       url: https://github.com/cake-tech/sp_scanner
       ref: sp_v4.0.1
-  payjoin_flutter:
-    git:
-      url: https://github.com/konstantinullrich/payjoin-flutter
-      ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
+  payjoin: ^0.25.1
   ledger_flutter_plus: ^1.4.1
   ledger_bitcoin:
     git:
@@ -51,7 +48,7 @@ dependencies:
   trezor_flutter:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: 591d4b8c821b9c10561f848b866324a9a8dcb489
+      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       path: trezor-flutter
   bitbox_flutter:
     git:

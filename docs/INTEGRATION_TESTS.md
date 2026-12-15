@@ -154,7 +154,7 @@ Twenty eight suites. Add a line here when you add one.
 
 | Suite | What it proves |
 | --- | --- |
-| `send_dry_run_test` | Every funded chain builds and signs a transaction, then throws it away without broadcasting |
+| `send_dry_run_test` | Every funded chain builds and signs both fixed-amount and send-all (max) transactions, then throws them away without broadcasting |
 | `send_funds_test` | A real self transaction is broadcast on every funded chain |
 | `swap_dry_run_test` | A real deposit is priced end to end, stopping before the trade is created |
 | `swap_funds_test` | A swap is created and its deposit broadcast |
