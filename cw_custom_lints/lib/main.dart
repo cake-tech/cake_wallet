@@ -12,6 +12,7 @@ import "package:cw_custom_lints/test_key_interpolation/test_key_interpolation_ru
 import "package:cw_custom_lints/test_key_semantics/test_key_semantics_fix.dart";
 import "package:cw_custom_lints/test_key_semantics/test_key_semantics_rule.dart";
 import "package:cw_custom_lints/use_cake_exception/use_cake_exception_rule.dart";
+import "package:cw_custom_lints/wallet_identity_in_ui/wallet_identity_in_ui_rule.dart";
 
 final plugin = CwCustomLintsPlugin();
 
@@ -30,6 +31,7 @@ class CwCustomLintsPlugin extends Plugin {
     registry.registerWarningRule(TestKeySemanticsRule());
     registry.registerWarningRule(TestKeyInterpolationRule());
     registry.registerWarningRule(UseCakeExceptionRule());
+    registry.registerWarningRule(WalletIdentityInUiRule());
 
     registry.registerFixForRule(PrintVerboseRule.code, ReplaceWithPrintV.new);
     registry.registerFixForRule(MoneyAmountToStringRule.code, ReplaceWithMoneyToString.new);
