@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cake_wallet/di.dart';
+import 'package:cake_wallet/error_flash_overlay.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/main.dart';
@@ -181,6 +182,8 @@ class ExceptionHandler {
           _ignoreError(errorDetails.stack.toString()) ||
           _flutterErrorIgnore(errorDetails)) {
         printV("(BELOW ERROR IS IGNORED AND WILL NOT TRIGGER POPUP IN PROD)");
+      } else {
+        ErrorFlashOverlay.flash();
       }
       FlutterError.presentError(errorDetails);
       errorDetails.toString().split("\n").forEach(printV);
