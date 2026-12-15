@@ -138,7 +138,7 @@ class _NewSendAddressInputState extends State<NewSendAddressInput> {
   bool _isTokenTransfer(Uri uri) => uri.path.contains('/transfer');
 
   bool _isPaymentUri(String input) {
-    if (!input.contains(':')) return false;
+    if (!input.contains(":") || input.toUpperCase().startsWith("LIGHTNING:")) return false;
     try {
       final uri = Uri.parse(input);
       return uri.scheme.isNotEmpty && uri.path.isNotEmpty;

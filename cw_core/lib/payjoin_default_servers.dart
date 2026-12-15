@@ -1,11 +1,12 @@
 const payjoinDefaultRelays = [
-  "https://ohttp.cakewallet.com",
+  "https://pj.pow.plan-b.foundation",
+  "https://payjoin.lab.vinteum.org",
   "https://pj.bobspacebkk.com",
-  "https://ohttp.achow101.com",
+  "https://payjoin.achow101.com",
 ];
-
 const payjoinDefaultDirectories = [
-  "https://payjo.in",
-  "https://lets.payjo.in",
-  "https://pj.benalleng.com",
+  "https://pj.pow.plan-b.foundation",
+  "https://payjoin.lab.vinteum.org",
+  "https://pj.bobspacebkk.com",
+  "https://payjoin.achow101.com",
 ];
