@@ -778,7 +778,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
               .saveBeforeRegister ||
           (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
               .supportsExternalSend && s.source is ExternalSwapSource) {
-        await _creator.persistTrade(trade);
+        await _creator.persistTrade(trade, isExternal: s.source is ExternalSwapSource);
       }
 
       final depositFiatAmount =
@@ -928,7 +928,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       var registered = trade;
       if (p.saveBeforeRegister) {
         registered = trade.copyWith(txId: txHash);
-        await _creator.persistTrade(registered);
+        await _creator.persistTrade(registered, isExternal: false);
       }
 
       registered = await p.registerTransaction(trade, txHash).catchError((Object e, StackTrace st) {
@@ -942,7 +942,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         return trade;
       });
 
-      await _creator.persistTrade(registered);
+      await _creator.persistTrade(registered, isExternal: false);
       return registered;
     }
 

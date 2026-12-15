@@ -78,7 +78,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 16,
+    version: 17,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -215,6 +215,20 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
       }
       if(oldVersion <= 15) {
         await migrateTradeTableToNewSchema(db);
+      }
+      if (oldVersion <= 16) {
+        await _addColumnIfNotExists(
+          db,
+          table: "Trade",
+          column: "isExternal",
+          definition: "BOOLEAN DEFAULT FALSE",
+        );
+        await _addColumnIfNotExists(
+          db,
+          table: "Trade",
+          column: "note",
+          definition: "TEXT",
+        );
       }
     },
     onCreate: (Database db, int version) async {
@@ -434,7 +448,9 @@ CREATE TABLE Trade (
     txId TEXT,
     isRefund INTEGER,
     chainId INTEGER,
-    fromWalletAddress TEXT
+    fromWalletAddress TEXT,
+    isExternal BOOLEAN DEFAULT FALSE,
+    note TEXT
 );
 """);
 }

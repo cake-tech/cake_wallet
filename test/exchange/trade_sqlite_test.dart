@@ -138,6 +138,15 @@ void main() {
       expect(updated.providerName, "Swapter");
     });
 
+    test("the note survives a save and a status update", () async {
+      await _trade("abc").copyWith(note: "my swap").save();
+      final stored = (await Trade.getByTradeId("abc"))!;
+
+      await stored.copyWith(state: TradeState.completed).save();
+
+      expect((await Trade.getByTradeId("abc"))!.note, "my swap");
+    });
+
     test("different ids are separate rows", () async {
       await _trade("a").save();
       await _trade("b").save();

@@ -1,3 +1,4 @@
+import "package:cake_wallet/exchange/trade_display_status.dart";
 import 'package:cw_core/enumerable_item.dart';
 
 class TradeState extends EnumerableItem<String> with Serializable<String> {
@@ -41,6 +42,47 @@ class TradeState extends EnumerableItem<String> with Serializable<String> {
   static const exchanging = TradeState(raw: 'exchanging', title: 'Exchanging');
   static const sending = TradeState(raw: 'sending', title: 'Sending');
   static const success = TradeState(raw: 'success', title: 'Success');
+
+  TradeDisplayStatus get displayStatus => switch (raw) {
+    "created" ||
+    "new" ||
+    "TO_BE_CREATED" ||
+    "pending" ||
+    "waiting" ||
+    "wait" ||
+    "waitingPayment" ||
+    "waitingAuthorization" ||
+    "UNPAID" ||
+    "awaiting" => .waitingForDeposit,
+    "confirming" ||
+    "confirmation" ||
+    "confirmed" ||
+    "PAID_UNCONFIRMED" ||
+    "PAID" => .waitingForConfirmation,
+    "processing" ||
+    "exchanging" ||
+    "trading" ||
+    "traded" ||
+    "sending" ||
+    "BTC_SENT" ||
+    "settling" => .sending,
+    "finished" ||
+    "success" ||
+    "completed" ||
+    "complete" ||
+    "settled" ||
+    "fallback_delivered" => .done,
+    "failed" ||
+    "expired" ||
+    "TIMED_OUT" ||
+    "overdue" ||
+    "UNDERPAID" ||
+    "refund" ||
+    "refunded" ||
+    "NOT_FOUND" ||
+    "halted" => .failed,
+    _ => .waitingForDeposit,
+  };
 
   static TradeState deserialize({required String raw}) {
     switch (raw) {

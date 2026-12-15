@@ -1,5 +1,7 @@
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
+import "package:cake_wallet/exchange/trade_display_status.dart";
 import 'package:cake_wallet/exchange/trade_state.dart';
+import "package:cake_wallet/generated/i18n.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile_base.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cw_core/crypto_amount_format.dart';
@@ -29,7 +31,7 @@ class HistoryTradeTile extends StatelessWidget {
   final bool roundedTop;
   final bool roundedBottom;
   final bool bottomSeparator;
-  final TradeState swapState;
+  final TradeDisplayStatus swapState;
 
   Widget _getLeadingStack(BuildContext context) {
     if (from == null || to == null) {
@@ -76,7 +78,9 @@ class HistoryTradeTile extends StatelessWidget {
       titleWidget: Row(
         spacing: 4,
         children: [
-          Text(swapState.title),
+          Text(swapState == .done ? S
+              .of(context)
+              .swapped : swapState.text?.call(S.of(context)) ?? ""),
           CakeImageWidget(imageUrl: provider.image, width: 14, height: 14)
         ],
       ),
