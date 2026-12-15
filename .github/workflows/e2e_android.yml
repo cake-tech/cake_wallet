@@ -257,6 +257,7 @@ jobs:
         uses: ./.github/actions/qa-llm-health
         with:
           glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          soft_fail: ${{ needs.resolve.outputs.suite == 'tests/generated/no-funds.e2e.ts' }}
 
       - name: Setup QA environment
         id: setup_qa
@@ -385,7 +386,7 @@ jobs:
         uses: ./.github/actions/qa-encrypt-trace
         with:
           pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
-          trace_entries: report.json junit.xml results artifacts
+          trace_entries: report.json junit.xml results artifacts infra-retry
           output_filename: e2e-trace.tgz.gpg
           artifact_name: e2e-trace-${{ steps.redact.outputs.shard_id }}
 
