@@ -12,6 +12,8 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
 
   final String apiKey;
 
+  static const _maxPages = 10;
+
   late final client = ProxyWrapper().getHttpIOClient();
 
   // From https://docs.moralis.com/supported-chains (pulled 2026-09-25)
@@ -43,6 +45,30 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
     String path,
     Map<String, String> params,
   ) async {
+    final rows = <Map<String, dynamic>>[];
+    String? cursor;
+
+    for (int page = 0; page < _maxPages; page++) {
+      final answer = await _fetchPage(path, {
+        ...params,
+        if (cursor != null) "cursor": cursor,
+      });
+
+      rows.addAll(answer.rows);
+      cursor = answer.nextCursor;
+
+      if (cursor == null || cursor.isEmpty) {
+        break;
+      }
+    }
+
+    return rows;
+  }
+
+  Future<({List<Map<String, dynamic>> rows, String? nextCursor})> _fetchPage(
+    String path,
+    Map<String, String> params,
+  ) async {
     final int statusCode;
     final dynamic decoded;
 
@@ -63,7 +89,10 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
       throw ServerResponseException("$name failed: $statusCode");
     }
 
-    return result.whereType<Map<String, dynamic>>().toList();
+    return (
+      rows: result.whereType<Map<String, dynamic>>().toList(),
+      nextCursor: (decoded as Map<String, dynamic>)["cursor"] as String?,
+    );
   }
 
   List<EVMChainTransactionModel> _parseRows(
@@ -117,12 +146,25 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
     int chainId,
     String address,
     String contractAddress,
+  ) =>
+      tokenTransfersForContracts(chainId, address, [contractAddress]);
+
+  @override
+  Future<List<EVMChainTransactionModel>> tokenTransfersForContracts(
+    int chainId,
+    String address,
+    List<String> contractAddresses,
   ) async {
     final chain = EVMChainUtils.hexChainId(chainId);
-    final rows = await _fetchResultRows("/$address/erc20/transfers", {
-      "chain": chain,
-      "contract_addresses[0]": contractAddress,
-    });
+    final rowsByContract = await Future.wait(
+      contractAddresses.map(
+        (contractAddress) => _fetchResultRows("/$address/erc20/transfers", {
+          "chain": chain,
+          "contract_addresses[0]": contractAddress,
+        }),
+      ),
+    );
+    final rows = rowsByContract.expand((contractRows) => contractRows).toList();
 
     final hasOutgoing = rows.any(
       (row) => (row["from_address"] as String?)?.toLowerCase() == address.toLowerCase(),
@@ -130,7 +172,7 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
     final transactionsByHash = hasOutgoing
         ? {
             for (final row in await _fetchResultRows("/$address", {"chain": chain}))
-              row["hash"]: row
+              row["hash"]: row,
           }
         : const <Object?, Map<String, dynamic>>{};
 
@@ -148,7 +190,7 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
           amount: BigInt.parse(row["value"] as String? ?? "0"),
           gasUsed: int.tryParse(transaction?["receipt_gas_used"] as String? ?? "") ?? 0,
           gasPrice: BigInt.tryParse(transaction?["gas_price"] as String? ?? "") ?? BigInt.zero,
-          contractAddress: row["address"] as String? ?? contractAddress,
+          contractAddress: row["address"] as String? ?? "",
           confirmations: 1,
           blockNumber: int.tryParse(row["block_number"] as String? ?? "") ?? 0,
           tokenSymbol: row["token_symbol"] as String?,
@@ -159,21 +201,6 @@ class MoralisHistoryProvider implements EvmHistoryProvider {
         );
       },
     );
-  }
-
-  @override
-  Future<List<EVMChainTransactionModel>> tokenTransfersForContracts(
-    int chainId,
-    String address,
-    List<String> contractAddresses,
-  ) async {
-    final transfers = await Future.wait(
-      contractAddresses.map(
-        (contractAddress) => tokenTransfers(chainId, address, contractAddress),
-      ),
-    );
-
-    return transfers.expand((transfer) => transfer).toList();
   }
 
   @override
