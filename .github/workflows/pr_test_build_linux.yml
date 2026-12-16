@@ -205,7 +205,7 @@ jobs:
     runs-on: puzl-ubuntu-latest
     timeout-minutes: 360
     container:
-      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-ruststablenightly
+      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-rust1.100
       env:
         STORE_PASS: test@cake_wallet
         KEY_PASS: test@cake_wallet
@@ -240,6 +240,10 @@ jobs:
           git config --global user.name "CakeWallet CI"
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
+
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
+
       - name: Add secrets
         run: |
           touch cw_bitcoin/lib/.secrets.g.dart
@@ -285,7 +289,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate localization
         run: |
@@ -316,7 +320,7 @@ jobs:
     runs-on: puzl-ubuntu-latest
     timeout-minutes: 90
     container:
-      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-ruststablenightly
+      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-rust1.100
       volumes:
         - /var/run/docker.sock:/var/run/docker.sock
     steps:
@@ -347,6 +351,9 @@ jobs:
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
 
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
+
       - name: Extract native dependencies
         run: ./scripts/linux/docker/build.sh --extract
 
@@ -369,7 +376,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate localization
         run: |

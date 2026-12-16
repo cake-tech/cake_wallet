@@ -1,9 +1,7 @@
-import "package:cake_wallet/anonpay/anonpay_donation_link_info.dart";
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/utilities.dart";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
-import "package:cake_wallet/entities/preferences_key.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/payjoin_copy_modal.dart";
@@ -37,7 +35,6 @@ import "package:flutter/services.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
 import "package:mobx/mobx.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
-import "package:shared_preferences/shared_preferences.dart";
 
 class NewReceivePage extends StatefulWidget {
   NewReceivePage({
@@ -63,6 +60,8 @@ class NewReceivePage extends StatefulWidget {
 }
 
 class _NewReceivePageState extends State<NewReceivePage> {
+  late final ReactionDisposer _disposeAddressReaction;
+  late final ReactionDisposer _disposeReceiveOptionReaction;
   bool _largeQrMode = false;
   late WalletAddressListItem? _addressItemWithLabel;
 
@@ -86,20 +85,25 @@ class _NewReceivePageState extends State<NewReceivePage> {
               ReceivePageOption.mainnet,
         );
         widget.addressListViewModel.selectedCurrency = CryptoCurrency.btc;
+        _ensurePayjoinSession();
       }
     });
 
-    reaction((_) => widget.addressListViewModel.uri, _reloadAddressWithLabel);
+    _disposeAddressReaction =
+        reaction((_) => widget.addressListViewModel.uri, _reloadAddressWithLabel);
 
     _addressItemWithLabel = widget.addressListViewModel.forceRecomputeItems.firstWhereOrNull(
       (item) =>
           item is WalletAddressListItem && item.address == widget.addressListViewModel.uri.address,
     ) as WalletAddressListItem?;
 
-    reaction((_) => widget.receiveOptionViewModel.selectedReceiveOption, (option) {
+    _disposeReceiveOptionReaction =
+        reaction((_) => widget.receiveOptionViewModel.selectedReceiveOption, (option) {
       // The infobox depends on the selected address type, so the page has to be
       // rebuilt when it changes.
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+      }
 
       if (widget.dashboardViewModel.type == WalletType.bitcoin &&
           bitcoin!.isBitcoinReceivePageOption(option)) {
@@ -109,6 +113,8 @@ class _NewReceivePageState extends State<NewReceivePage> {
         } else {
           widget.addressListViewModel.selectedCurrency = CryptoCurrency.btc;
         }
+
+        _ensurePayjoinSession();
         return;
       }
       if (widget.dashboardViewModel.type == WalletType.zcash) {
@@ -119,12 +125,35 @@ class _NewReceivePageState extends State<NewReceivePage> {
       if ([WalletType.bitcoin, WalletType.litecoin]
           .contains(widget.addressListViewModel.type)) {
         widget.addressListViewModel.setAddressType(bitcoin!.getBitcoinAddressType(option));
+
+        _ensurePayjoinSession();
       }
       if (widget.addressListViewModel.type == WalletType.zcash) {
         printV("help me i'll kms if that wont work: ${zcash!.getZcashAddressType(option)}");
         widget.addressListViewModel.setAddressType(zcash!.getZcashAddressType(option));
       }
     });
+  }
+
+  void _ensurePayjoinSession() {
+    if (!widget.dashboardViewModel.settingsStore.usePayjoin) {
+      return;
+    }
+    final wallet = widget.addressListViewModel.wallet;
+    if (wallet.type == WalletType.bitcoin) {
+      bitcoin!.ensurePayjoinSession(
+        wallet,
+        shouldSaveRecipientAddress:
+            widget.dashboardViewModel.settingsStore.shouldSaveRecipientAddress,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeReceiveOptionReaction();
+    _disposeAddressReaction();
+    super.dispose();
   }
 
   @override
@@ -164,6 +193,7 @@ class _NewReceivePageState extends State<NewReceivePage> {
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
             ModalTopBar(
+              testId: "receive_page_top_bar",
               title: _largeQrMode ? "" : S.of(context).receive,
               leadingIcon: const Icon(Icons.close),
               leadingSemanticLabel: S.of(context).close,
@@ -183,6 +213,9 @@ class _NewReceivePageState extends State<NewReceivePage> {
                                   .contains("mweb")
                       ? ModernButton(
                           key: ValueKey(_largeQrMode),
+                          testId: _largeQrMode
+                              ? "receive_page_share_button_key"
+                              : "receive_page_rotate_button_key",
                           size: 36,
                           icon: _largeQrMode
                               ? const Icon(Icons.share)
@@ -192,7 +225,7 @@ class _NewReceivePageState extends State<NewReceivePage> {
                           semanticLabel: _largeQrMode
                               ? S.of(context).share_address
                               : S.of(context).rotate_address,
-                          onPressed: () {
+                          onPressed: () async {
                             if (_largeQrMode) {
                               ShareUtil.share(
                                 text: widget.addressListViewModel.uri.toString(),
@@ -200,7 +233,8 @@ class _NewReceivePageState extends State<NewReceivePage> {
                               );
                             } else {
                               if (widget.addressListViewModel.hasAddressRotation) {
-                                widget.addressListViewModel.rotateAddress();
+                                await widget.addressListViewModel.rotateAddress();
+                                _ensurePayjoinSession();
                               }
                             }
                           },
@@ -247,6 +281,7 @@ class _NewReceivePageState extends State<NewReceivePage> {
                     excluding: _largeQrMode || !hasLabel,
                     child: MergeSemantics(
                       child: Semantics(
+                        identifier: "receive_page_label_chip_key",
                         button: true,
                         hint: S.of(context).set_label,
                         child: GestureDetector(
@@ -270,12 +305,13 @@ class _NewReceivePageState extends State<NewReceivePage> {
                           : ClipboardData(
                               text: widget.addressListViewModel.displayAmount.isEmpty
                                   ? widget.addressListViewModel.uri.address
-                                  : widget.addressListViewModel.uri.toString(),
+                                  : _copyText(widget.addressListViewModel.uri),
                             ),
                       onCopyButtonPressed: () {
                         if (widget.addressListViewModel.hasPayjoin) {
                           showModalBottomSheet(
                             isScrollControlled: true,
+                            useRootNavigator: true,
                             context: context,
                             builder: (context) =>
                                 PayjoinCopyModal(uri: widget.addressListViewModel.uri),
@@ -348,6 +384,11 @@ class _NewReceivePageState extends State<NewReceivePage> {
       _reloadAddressWithLabel(widget.addressListViewModel.uri);
     });
   }
+
+  /// Lightning invoices are copied without the `lightning:` scheme so they can
+  /// be pasted anywhere; the QR code keeps the scheme for deep links.
+  String _copyText(PaymentURI uri) =>
+      uri is LightningPaymentRequest ? uri.paymentRequest : uri.toString();
 
   void _reloadAddressWithLabel(PaymentURI newAddress) {
     // FIXME: viewmodel doesn't want to load address name here, so we make it. investigate why later
