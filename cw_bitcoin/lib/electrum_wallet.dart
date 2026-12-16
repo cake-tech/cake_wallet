@@ -979,9 +979,9 @@ abstract class ElectrumWalletBase
       await updateAllUnspents();
       await updateBalance();
 
-      if (alwaysScan == true) {
+      if (alwaysScan == true && electrumClient.isConnected) {
         setSilentPaymentsScanning(true);
-      } else if (syncStatus is LostConnectionSyncStatus) {
+      } else if (syncStatus is LostConnectionSyncStatus || !electrumClient.isConnected) {
         _syncBenchmarkStartTime = null;
       } else {
         final syncEnd = DateTime.now();
