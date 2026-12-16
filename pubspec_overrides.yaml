@@ -1486,12 +1486,12 @@ dependency_overrides:
   trezor_flutter:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: 9c7395506fe712cbc19819c76d6cb56688a2cd22
+      ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
       path: ./trezor-flutter
   trezor_usb_transport:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: 9c7395506fe712cbc19819c76d6cb56688a2cd22
+      ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
       path: ./trezor_usb_transport
   tuple:
     git:
