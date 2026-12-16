@@ -1,30 +1,22 @@
 [
   {
-    "title": "Lightning Upgrades",
-    "description": "Add memos to Lightning invoices and to payments that support them, and pay a Lightning address from an X profile using its @username"
+    "title": "Zcash Update",
+    "description": "Zcash network fees are now 5 times lower, and Zcash wallets are ready for the upcoming NU8 network upgrade"
   },
   {
-    "title": "Faster Swaps",
-    "description": "Rates now load faster when you swap, so you spend less time waiting"
+    "title": "Payjoin Upgrade",
+    "description": "Bitcoin Payjoin now uses the latest Payjoin version and new servers, for more reliable private payments"
   },
   {
-    "title": "More Stablecoins",
-    "description": "Swap to and from more stablecoins like USDe, USD1, PYUSD, RLUSD and EURC, plus USDT and USDC on more networks"
+    "title": "Clearer WalletConnect Requests",
+    "description": "See the tokens, amounts and recipients of a WalletConnect request before you approve it, and get warnings about risky requests"
   },
   {
-    "title": "More Actions",
-    "description": "Buying, selling, Cake Pay cards, Lightning deposits and withdrawals, and Contacts are now under the new + button"
-  },
-  {
-    "title": "Notes in Transaction History",
-    "description": "Your transaction notes now show right in your history list"
-  },
-  {
-    "title": "New Languages",
-    "description": "Use Cake Wallet in Bengali, Marathi, Tamil and Telugu, plus an improved Hindi translation"
+    "title": "Nano Passphrases",
+    "description": "Add an optional passphrase when you create or restore a Nano wallet with a BIP39 recovery phrase"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "An option to turn off the phone call warning, better screen reader support, a fix for renaming Litecoin wallets and more"
+    "description": "A fix that stops Monero and Wownero from using Tor after Tor is turned off, a clearer display of very small crypto amounts, bigger buttons on the PIN screen in small windows and more"
   }
 ]
