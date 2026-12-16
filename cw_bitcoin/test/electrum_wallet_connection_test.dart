@@ -43,6 +43,12 @@ class _NoUnspentsBox implements Box<UnspentCoinsInfo> {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
+/// Holds no coins, so a sync can run to its end.
+class _EmptyUnspentsBox extends _NoUnspentsBox {
+  @override
+  Iterable<UnspentCoinsInfo> get values => const [];
+}
+
 ElectrumAccounts _accounts() => ElectrumAccounts(
   primaryTypes: [SegwitAddresType.p2wpkh],
   currency: CryptoCurrency.btc,
@@ -76,28 +82,41 @@ class _Addresses extends BitcoinWalletAddresses {
 }
 
 /// Electrum server stand-in: answers requests with a null result (a block height for
-/// blockchain.headers.subscribe, so a sync gets past its first step), leaves batch requests
-/// unanswered, and counts address subscriptions.
+/// blockchain.headers.subscribe, so a sync gets past its first step, and a zero balance, which
+/// a sync needs to finish), leaves batch requests unanswered (or, with [dropOnBatch], closes the
+/// connection on one, as electrs does), and counts address subscriptions and batch requests.
 class _FakeNode {
-  _FakeNode._(this._server);
+  _FakeNode._(this._server, this.dropOnBatch);
 
   final ServerSocket _server;
+  final bool dropOnBatch;
   int subscribes = 0;
+  int batches = 0;
 
-  static Future<_FakeNode> start({int port = 0}) async {
-    final node = _FakeNode._(await ServerSocket.bind(InternetAddress.loopbackIPv4, port));
+  static Future<_FakeNode> start({int port = 0, bool dropOnBatch = false}) async {
+    final node = _FakeNode._(
+      await ServerSocket.bind(InternetAddress.loopbackIPv4, port),
+      dropOnBatch,
+    );
     node._server.listen((c) {
       c.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).listen(
         (line) {
           final request = json.decode(line);
           if (request is! Map) {
+            node.batches++;
+            if (node.dropOnBatch) {
+              c.destroy();
+            }
             return;
           }
           if (request["method"] == "blockchain.scripthash.subscribe") {
             node.subscribes++;
           }
-          final result =
-              request["method"] == "blockchain.headers.subscribe" ? '{"height":800000}' : "null";
+          final result = switch (request["method"]) {
+            "blockchain.headers.subscribe" => '{"height":800000}',
+            "blockchain.scripthash.get_balance" => '{"confirmed":0,"unconfirmed":0}',
+            _ => "null",
+          };
           c.write('{"jsonrpc":"2.0","result":$result,"id":${json.encode(request['id'])}}\n');
         },
         onDone: () => c.destroy(),
@@ -160,7 +179,7 @@ Future<ServerSocket> _fakeTor(int targetPort, {required void Function() onConnec
 Node _node(int port, {bool useSSL = false}) =>
     Node(uri: "127.0.0.1:$port", type: WalletType.bitcoin, useSSL: useSSL);
 
-ElectrumWallet _wallet() {
+ElectrumWallet _wallet({Box<UnspentCoinsInfo>? unspentCoinsInfo}) {
   final walletInfo = WalletInfo.external(
     id: "connection_test",
     name: "connection_test",
@@ -179,7 +198,7 @@ ElectrumWallet _wallet() {
       derivationType: DerivationType.bip39,
       derivationPath: "m/84'/0'/0'",
     ),
-    unspentCoinsInfo: _NoUnspentsBox(),
+    unspentCoinsInfo: unspentCoinsInfo ?? _NoUnspentsBox(),
     network: BitcoinNetwork.mainnet,
     encryptionFileUtils: encryptionFileUtilsFor(false),
     seedBytes: Uint8List.fromList(List<int>.generate(64, (i) => i)),
@@ -417,5 +436,36 @@ void main() {
       await b.close();
     },
     timeout: const Timeout(Duration(seconds: 30)),
+  );
+
+  test(
+    "a node that drops the connection on the batch check is reconnected, not shown as synced",
+    () async {
+      final node = await _FakeNode.start(dropOnBatch: true);
+      final wallet = _wallet(unspentCoinsInfo: _EmptyUnspentsBox());
+      final syncedWhileDisconnected = <bool>[];
+      // The app starts a sync on every Connected status (on_wallet_sync_status_change.dart).
+      final dispose = reaction((_) => wallet.syncStatus, (status) {
+        if (status is ConnectedSyncStatus) {
+          unawaited(wallet.startSync());
+        }
+        if (status is SyncedSyncStatus) {
+          syncedWhileDisconnected.add(!wallet.electrumClient.isConnected);
+        }
+      });
+
+      await wallet.connectToNode(node: _node(node.port));
+      await _waitFor(
+        () => wallet.syncStatus is SyncedSyncStatus && wallet.electrumClient.isConnected,
+        const Duration(seconds: 30),
+      );
+
+      dispose();
+      expect(syncedWhileDisconnected, [false]);
+      expect(node.batches, 1);
+      await wallet.close();
+      await node.close();
+    },
+    timeout: const Timeout(Duration(seconds: 45)),
   );
 }
