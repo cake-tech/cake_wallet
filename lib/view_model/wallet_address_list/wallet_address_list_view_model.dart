@@ -652,6 +652,8 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   void setAddress(WalletAddressListItem address) =>
       wallet.walletAddresses.address = address.address;
 
+  bool get isNewAddressBeyondGap => isElectrumWallet && bitcoin!.isNewAddressBeyondGap(wallet);
+
   @observable
   bool isRotatingAddress = false;
 

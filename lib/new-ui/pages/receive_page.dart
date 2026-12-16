@@ -18,7 +18,9 @@ import "package:cake_wallet/new-ui/widgets/receive_page/receive_qr_code.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_token_display.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
+import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
 import "package:cake_wallet/utils/share_util.dart";
+import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/receive_option_view_model.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_item.dart";
@@ -149,6 +151,21 @@ class _NewReceivePageState extends State<NewReceivePage> {
     }
   }
 
+  Future<bool> _confirmNewAddress() async =>
+      !widget.addressListViewModel.isNewAddressBeyondGap ||
+      await showPopUp<bool>(
+            context: context,
+            builder: (dialogContext) => AlertWithTwoActions(
+              alertTitle: S.of(dialogContext).warning,
+              alertContent: S.of(dialogContext).rotate_address_gap_warning,
+              leftButtonText: S.of(dialogContext).cancel,
+              rightButtonText: S.of(dialogContext).continue_text,
+              actionLeftButton: () => Navigator.of(dialogContext).pop(false),
+              actionRightButton: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ) ==
+          true;
+
   @override
   void dispose() {
     _disposeReceiveOptionReaction();
@@ -232,7 +249,8 @@ class _NewReceivePageState extends State<NewReceivePage> {
                                 context: context,
                               );
                             } else {
-                              if (widget.addressListViewModel.hasAddressRotation) {
+                              if (widget.addressListViewModel.hasAddressRotation &&
+                                  await _confirmNewAddress()) {
                                 await widget.addressListViewModel.rotateAddress();
                                 _ensurePayjoinSession();
                               }

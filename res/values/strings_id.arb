@@ -1029,6 +1029,7 @@
   "robinhood_option_description": "Beli dan transfer secara instan menggunakan kartu debit, rekening bank, atau saldo Robinhood Anda. Hanya untuk AS.",
   "robinhoodscan_history": "Sejarah Robinhood",
   "rotate_address": "Dapatkan alamat baru",
+  "rotate_address_gap_warning": "Anda sudah memiliki 20 alamat yang belum digunakan secara berurutan. Dompet yang dipulihkan dari frasa pemulihan Anda mungkin tidak menemukan dana yang dikirim ke alamat berikutnya. Tetap dapatkan alamat baru?",
   "router_no_route": "Tidak ada rute yang ditentukan untuk ${name}",
   "salary": "Gaji",
   "save": "Simpan",

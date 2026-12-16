@@ -5,8 +5,6 @@ import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_type.dart';
 
-/// Creates a receive address. Returns it for Electrum wallets, which may hand out an address they
-/// already had instead of appending one, and null for the other wallet types.
 Future<String?> createNewAddress(WalletBase wallet, String label) async {
   final isElectrum = wallet.type == WalletType.bitcoin ||
       wallet.type == WalletType.bitcoinCash ||

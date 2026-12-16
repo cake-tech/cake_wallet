@@ -143,30 +143,7 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
       walletInfo: walletInfo,
       derivationInfo: await walletInfo.getDerivationInfo(),
       unspentCoinsInfo: unspentCoinsInfo,
-      initialAddresses: snp?.addresses.map((addr) {
-        try {
-          BitcoinCashAddress(addr.address);
-          return BitcoinAddressRecord(
-            addr.address,
-            index: addr.index,
-            isHidden: addr.isHidden,
-            isHiddenChecked: addr.isHiddenChecked,
-            name: addr.name,
-            type: P2pkhAddressType.p2pkh,
-            network: BitcoinCashNetwork.mainnet,
-          );
-        } catch (_) {
-          return BitcoinAddressRecord(
-            AddressUtils.getCashAddrFormat(addr.address),
-            index: addr.index,
-            isHidden: addr.isHidden,
-            isHiddenChecked: addr.isHiddenChecked,
-            name: addr.name,
-            type: P2pkhAddressType.p2pkh,
-            network: BitcoinCashNetwork.mainnet,
-          );
-        }
-      }).toList(),
+      initialAddresses: snp?.addresses.map(cashAddressRecord).toList(),
       initialBalance: snp?.balance,
       seedBytes: keysData.mnemonic == null
           ? null
@@ -176,6 +153,29 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
       initialChangeAddressIndex: snp?.changeAddressIndex,
       addressPageType: P2pkhAddressType.p2pkh,
       passphrase: keysData.passphrase,
+    );
+  }
+
+  @visibleForTesting
+  static BitcoinAddressRecord cashAddressRecord(BitcoinAddressRecord record) {
+    var address = record.address;
+    try {
+      BitcoinCashAddress(address);
+    } catch (_) {
+      address = AddressUtils.getCashAddrFormat(address);
+    }
+
+    return BitcoinAddressRecord(
+      address,
+      index: record.index,
+      isHidden: record.isHidden,
+      isHiddenChecked: record.isHiddenChecked,
+      isUsed: record.isUsed,
+      txCount: record.txCount,
+      balance: record.balance,
+      name: record.name,
+      type: P2pkhAddressType.p2pkh,
+      network: BitcoinCashNetwork.mainnet,
     );
   }
 

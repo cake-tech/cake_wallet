@@ -1,8 +1,6 @@
-// "New address" on the Receive page (WalletAddressListViewModel.rotateAddress, which calls
-// ElectrumWalletAddresses.generateNewAddress) hands out the unused addresses sync already derived,
-// in order, before deriving new ones. Deriving after all of them, as it did, jumped past the gap a
-// seed restore scans (BIP44: 20 unused addresses past the last used one). It never shows the same
-// address twice.
+// "New address" on the Receive page: WalletAddressListViewModel.rotateAddress, which calls
+// ElectrumWalletAddresses.generateNewAddress.
+import "dart:convert";
 import "dart:math";
 
 import "package:bitcoin_base/bitcoin_base.dart";
@@ -39,7 +37,6 @@ const List<BitcoinAddressType> _types = [
   SegwitAddresType.mweb,
 ];
 
-/// The wallet's own receive chain of [type] and [account], or its change chain.
 Bip32Slip10Secp256k1 _chain(BitcoinAddressType type, {int account = 0, bool change = false}) =>
     _hd("m/${purposeForType(type)}'/0'/$account'/${change ? 1 : 0}");
 
@@ -56,7 +53,6 @@ String _addressOn(Bip32Slip10Secp256k1 hd, BitcoinAddressType type, int index) {
   return generateP2WPKHAddress(hd: hd, index: index, network: BitcoinNetwork.mainnet);
 }
 
-/// The receive address the wallet derives at [index].
 String _receiveAddress(
   int index, {
   BitcoinAddressType type = SegwitAddresType.p2wpkh,
@@ -70,13 +66,12 @@ BitcoinAddressRecord _record(
   int account = 0,
   bool isChange = false,
   bool isLegacyDerivation = false,
-  bool legacyOnSameChain = false,
   bool isUsed = false,
   String name = "",
 }) =>
     BitcoinAddressRecord(
       _addressOn(
-        isLegacyDerivation && !legacyOnSameChain
+        isLegacyDerivation
             ? (isChange ? _legacyChangeHd : _legacyReceiveHd)
             : _chain(type, account: account, change: isChange),
         type,
@@ -92,7 +87,6 @@ BitcoinAddressRecord _record(
       network: BitcoinNetwork.mainnet,
     );
 
-/// Receive addresses 0 to [count] - 1 as sync leaves them: the [used] ones have history.
 List<BitcoinAddressRecord> _receiveBranch(
   int count, {
   Set<int> used = const {},
@@ -109,17 +103,44 @@ List<BitcoinAddressRecord> _changeBranch(int count, {Set<int> used = const {}}) 
       for (var i = 0; i < count; i++) _record(i, isChange: true, isUsed: used.contains(i)),
     ];
 
+/// Receive addresses 0 to 21 of [accountPath], the first one used, as a wallet file saved before
+/// 6.1.0 holds them: without the legacy derivation flag.
+List<BitcoinAddressRecord> _oldReceiveBranch(
+  String accountPath, {
+  BitcoinAddressType type = P2pkhAddressType.p2pkh,
+}) =>
+    [
+      for (var i = 0; i < 22; i++)
+        BitcoinAddressRecord.fromJSON(
+          json.encode({
+            "address": _addressOn(_hd("$accountPath/0"), type, i),
+            "index": i,
+            "isUsed": i == 0,
+            "type": type.toString(),
+          }),
+          network: BitcoinNetwork.mainnet,
+        ),
+    ];
+
 class _NoPayjoin implements PayjoinManager {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
-ElectrumAccounts _accounts({required bool legacyIsSameChain}) => ElectrumAccounts(
-      primaryTypes: _types,
+/// A wallet's accounts: with [coinType] every address type has its own path, without it they all
+/// share [accountPath], and without [hasSeed] it is view-only.
+ElectrumAccounts _accounts({
+  String accountPath = "m/0'",
+  int? coinType = 0,
+  bool hasSeed = true,
+  List<BitcoinAddressType> types = _types,
+}) =>
+    ElectrumAccounts(
+      primaryTypes: types,
       currency: CryptoCurrency.btc,
-      accountHd: legacyIsSameChain ? _hd("m/84'/0'/0'") : _hd("m/0'"),
-      masterHd: _master,
-      coinType: 0,
+      accountHd: _hd(accountPath),
+      masterHd: hasSeed ? _master : null,
+      coinType: coinType,
     )
       ..getOrCreate(0)
       ..getOrCreate(1);
@@ -128,10 +149,9 @@ class _Addresses extends BitcoinWalletAddresses {
   _Addresses(
     super.walletInfo, {
     required List<BitcoinAddressRecord> records,
-    required bool legacyIsSameChain,
+    required super.accounts,
     super.masterHd,
   }) : super(
-          accounts: _accounts(legacyIsSameChain: legacyIsSameChain),
           network: BitcoinNetwork.mainnet,
           isHardwareWallet: false,
           payjoinManager: _NoPayjoin(),
@@ -147,7 +167,7 @@ Future<_Addresses> _wallet(
   BitcoinAddressType page = SegwitAddresType.p2wpkh,
   WalletType walletType = WalletType.bitcoin,
   bool withSilentPayments = false,
-  bool legacyIsSameChain = false,
+  ElectrumAccounts? accounts,
 }) async {
   final WalletInfo walletInfo = WalletInfo.external(
     id: "new_receive_address_test",
@@ -164,7 +184,7 @@ Future<_Addresses> _wallet(
   final _Addresses addresses = _Addresses(
     walletInfo,
     records: records,
-    legacyIsSameChain: legacyIsSameChain,
+    accounts: accounts ?? _accounts(),
     masterHd: withSilentPayments ? _master : null,
   );
   // The constructor loads the used, hidden and manual addresses; let that finish first.
@@ -177,6 +197,9 @@ void _openReceivePage(_Addresses addresses) => addresses.address = addresses.lat
 
 BitcoinAddressRecord _onScreen(_Addresses addresses) =>
     addresses.allAddresses.firstWhere((record) => record.address == addresses.address);
+
+/// What picking an address in the address list does.
+void _pick(_Addresses addresses, int index) => addresses.address = _receiveAddress(index);
 
 /// What the Receive page's rotate button does (WalletAddressListViewModel.rotateAddress): create an
 /// address, wait for the wallet to save, which lets a derived address join the list, then show the
@@ -191,6 +214,19 @@ Future<BitcoinAddressRecord> _tapNewAddress(_Addresses addresses) async {
 Future<List<int>> _tap(_Addresses addresses, int times) async => [
       for (var i = 0; i < times; i++) (await _tapNewAddress(addresses)).index,
     ];
+
+/// The indexes, out of [times] taps, that the wallet said beforehand go past the gap.
+Future<List<int>> _tapsPastGap(_Addresses addresses, int times) async {
+  final List<int> pastGap = [];
+  for (var i = 0; i < times; i++) {
+    final bool isBeyondGap = addresses.isNewAddressBeyondGap;
+    final int index = (await _tapNewAddress(addresses)).index;
+    if (isBeyondGap) {
+      pastGap.add(index);
+    }
+  }
+  return pastGap;
+}
 
 /// What saving a new address with a label does (WalletAddressEditOrCreateViewModel): create it
 /// without showing it.
@@ -290,7 +326,7 @@ void main() {
       _openReceivePage(addresses);
       expect(await _tap(addresses, 4), [2, 3, 4, 5]);
 
-      addresses.address = _receiveAddress(2); // picked in the address list
+      _pick(addresses, 2);
 
       expect(await _tap(addresses, 2), [6, 7]);
     });
@@ -330,7 +366,7 @@ void main() {
       _openReceivePage(addresses);
       expect(await _tap(addresses, 3), [2, 3, 4]);
 
-      addresses.address = _receiveAddress(2); // picked in the address list
+      _pick(addresses, 2);
 
       expect(await _tap(addresses, 1), [5]);
     });
@@ -411,9 +447,8 @@ void main() {
     });
 
     test("after switching the address type, starts from the address shown for that type", () async {
-      // Switching type (setAddressType) leaves the address set last as it was. The test database
-      // has no table for setAddressType to save the wallet to, so open the Taproot page with a
-      // SegWit address set instead.
+      // setAddressType leaves the address set last as it was, and saves the wallet, which the
+      // test database has no table for.
       final _Addresses addresses = await _wallet(
         [
           ..._receiveBranch(42, used: {0}),
@@ -421,7 +456,7 @@ void main() {
         ],
         page: SegwitAddresType.p2tr,
       );
-      addresses.address = _receiveAddress(5);
+      _pick(addresses, 5);
       expect(_onScreen(addresses).type, SegwitAddresType.p2tr);
       expect(_onScreen(addresses).index, 1);
 
@@ -451,7 +486,6 @@ void main() {
       expect(record.index, 2);
       expect(record.address, _receiveAddress(2, account: 1));
 
-      // Back on the first account, it goes on after the addresses handed out there.
       addresses.currentAccountIndex = 0;
       expect(await _tap(addresses, 1), [5]);
     });
@@ -482,7 +516,6 @@ void main() {
       final int silentAddressCount = addresses.silentAddresses.length;
 
       final BaseBitcoinAddressRecord record = addresses.generateNewAddress();
-      // The rotate button now shows the address that came back.
       addresses.address = record.address;
 
       expect(record, isA<BitcoinSilentPaymentAddressRecord>());
@@ -516,22 +549,222 @@ void main() {
       expect(record.index, 2);
       expect(record.address, _receiveAddress(2, type: P2pkhAddressType.p2pkh));
     });
+  });
 
-    test("legacy addresses with the same keys aren't handed out, and new indexes skip them",
-        () async {
-      // With the same keys, the legacy derivation's records are the same addresses.
-      final _Addresses addresses = await _wallet(
-        [
-          ..._receiveBranch(3, used: {0}),
-          for (var i = 3; i <= 25; i++)
-            _record(i, isLegacyDerivation: true, legacyOnSameChain: true, isUsed: i == 25),
-        ],
-        legacyIsSameChain: true,
-      );
+  group("goes on from the address the page shows", () {
+    test("after a payment to the address on screen", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(42));
       _openReceivePage(addresses);
 
-      expect(await _tap(addresses, 2), [2, 26]);
-      expect(addresses.address, _receiveAddress(26));
+      _onScreen(addresses).setAsUsed();
+
+      expect(_onScreen(addresses).index, 1);
+      expect(await _tap(addresses, 2), [2, 3]);
+    });
+
+    test("after the address on screen is hidden", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(42, used: {0}));
+      _openReceivePage(addresses);
+
+      addresses.hiddenAddresses.add(_receiveAddress(1));
+
+      expect(_onScreen(addresses).index, 2);
+      expect(await _tap(addresses, 2), [3, 4]);
+    });
+
+    for (final picked in [0, 22]) {
+      test("after a payment to the used address receive/$picked picked in the list", () async {
+        final _Addresses addresses = await _wallet(_receiveBranch(42, used: {0, 22}));
+        _openReceivePage(addresses);
+        _pick(addresses, picked);
+        expect(_onScreen(addresses).index, picked);
+
+        // What a payment to it does (ElectrumWalletBase._markUsedAndSplitHistory).
+        addresses.clearLockIfMatches(SegwitAddresType.p2wpkh, _receiveAddress(picked));
+
+        expect(_onScreen(addresses).index, 1);
+        expect(await _tap(addresses, 2), [2, 3]);
+      });
+    }
+
+    test("when a hidden address is picked in the list, which the page doesn't show", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(42, used: {0}));
+      addresses.hiddenAddresses.add(_receiveAddress(30));
+      _openReceivePage(addresses);
+
+      _pick(addresses, 30);
+
+      expect(_onScreen(addresses).index, 1);
+      expect(await _tap(addresses, 2), [2, 3]);
+    });
+
+    test("with automatic new addresses off", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(42, used: {0}));
+      addresses.isEnabledAutoGenerateSubaddress = false;
+      expect(_onScreen(addresses).index, 0);
+
+      expect(await _tap(addresses, 2), [1, 2]);
+      expect(_onScreen(addresses).index, 2);
+    });
+
+    test("with every stored address used, the page shows a new one", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(3, used: {0, 1, 2}));
+
+      expect(addresses.address, _receiveAddress(3));
+      await Future<void>.delayed(Duration.zero);
+      expect(_onScreen(addresses).index, 3);
+      expect(await _tap(addresses, 1), [4]);
+    });
+
+    test("a new labelled address doesn't take the address on screen", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(42));
+      _openReceivePage(addresses);
+      _onScreen(addresses).setAsUsed();
+
+      final BitcoinAddressRecord labelled = await _createLabelledAddress(addresses, "Carol");
+
+      expect(labelled.index, 2);
+      expect(_onScreen(addresses).index, 1);
+      expect(_onScreen(addresses).name, isEmpty);
+    });
+  });
+
+  group("tells when the 20 addresses before the next one are unused", () {
+    test("new wallet: from receive/20 on", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(22));
+      _openReceivePage(addresses);
+
+      expect(await _tapsPastGap(addresses, 25), [20, 21, 22, 23, 24, 25]);
+    });
+
+    test("receive/0 and 22 used: receive/21, then from receive/43 on", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(62, used: {0, 22}));
+      _openReceivePage(addresses);
+
+      expect(await _tapsPastGap(addresses, 45), [21, 43, 44, 45, 46, 47]);
+    });
+
+    test("a payment to one of them ends it", () async {
+      final _Addresses addresses = await _wallet(_receiveBranch(22));
+      _openReceivePage(addresses);
+      await _tap(addresses, 19);
+      expect(addresses.isNewAddressBeyondGap, isTrue);
+
+      _onScreen(addresses).setAsUsed();
+
+      expect(addresses.isNewAddressBeyondGap, isFalse);
+    });
+
+    test("never on the MWEB and Silent Payments pages", () async {
+      final _Addresses mweb = await _wallet(
+        _receiveBranch(42, type: SegwitAddresType.mweb),
+        page: SegwitAddresType.mweb,
+        walletType: WalletType.litecoin,
+      );
+      final _Addresses silentPayments = await _wallet(
+        _receiveBranch(42),
+        page: SilentPaymentsAddresType.p2sp,
+        withSilentPayments: true,
+      );
+
+      expect(mweb.isNewAddressBeyondGap, isFalse);
+      expect(silentPayments.isNewAddressBeyondGap, isFalse);
+    });
+  });
+
+  group("wallet files saved before 6.1.0, whose addresses load as legacy derivation", () {
+    Iterable<BitcoinAddressRecord> receive(_Addresses addresses, {required bool isLegacy}) =>
+        addresses.allAddresses.where(
+          (record) =>
+              !record.isHidden &&
+              record.type == addresses.addressPageType &&
+              record.isLegacyDerivation == isLegacy,
+        );
+
+    for (final (wallet, walletType, accountPath, coinType) in <(String, WalletType, String, int?)>[
+      ("Dogecoin", WalletType.dogecoin, "m/44'/3'/0'", 3),
+      ("Bitcoin from an Electrum seed, Legacy page", WalletType.bitcoin, "m/0'", null),
+      ("Bitcoin restored on m/44'/0'/0', Legacy page", WalletType.bitcoin, "m/44'/0'/0'", 0),
+    ]) {
+      test("$wallet: receive/2 and 3 after receive/1, not 22 and 23", () async {
+        final _Addresses addresses = await _wallet(
+          _oldReceiveBranch(accountPath),
+          page: P2pkhAddressType.p2pkh,
+          walletType: walletType,
+          accounts: _accounts(
+            accountPath: accountPath,
+            coinType: coinType,
+            types: [SegwitAddresType.p2wpkh, P2pkhAddressType.p2pkh],
+          ),
+        );
+        expect(receive(addresses, isLegacy: true), hasLength(22));
+
+        await addresses.init();
+
+        expect(receive(addresses, isLegacy: true), isEmpty);
+        _openReceivePage(addresses);
+        expect(_onScreen(addresses).index, 1);
+        expect(await _tap(addresses, 2), [2, 3]);
+        expect(receive(addresses, isLegacy: false), hasLength(22));
+      });
+    }
+
+    test("legacy addresses on other keys keep the flag and aren't handed out", () async {
+      final _Addresses addresses = await _wallet(
+        _oldReceiveBranch("m/84'/0'/0'"),
+        page: P2pkhAddressType.p2pkh,
+        accounts: _accounts(
+          accountPath: "m/84'/0'/0'",
+          types: [SegwitAddresType.p2wpkh, P2pkhAddressType.p2pkh],
+        ),
+      );
+
+      await addresses.init();
+
+      expect(receive(addresses, isLegacy: true), hasLength(22));
+      _openReceivePage(addresses);
+      expect(_onScreen(addresses).address, _receiveAddress(0, type: P2pkhAddressType.p2pkh));
+      expect(
+        (await _tapNewAddress(addresses)).address,
+        _receiveAddress(1, type: P2pkhAddressType.p2pkh),
+      );
+    });
+
+    test("a view-only wallet keeps the flag, derives after its addresses, and says so", () async {
+      final _Addresses addresses = await _wallet(
+        _oldReceiveBranch("m/84'/0'/0'"),
+        page: P2pkhAddressType.p2pkh,
+        accounts: _accounts(
+          accountPath: "m/84'/0'/0'",
+          coinType: null,
+          hasSeed: false,
+          types: [SegwitAddresType.p2wpkh, P2pkhAddressType.p2pkh],
+        ),
+      );
+
+      await addresses.init();
+
+      expect(receive(addresses, isLegacy: true), hasLength(22));
+      _openReceivePage(addresses);
+      expect(_onScreen(addresses).index, 1);
+      expect(await _tapsPastGap(addresses, 2), [22, 23]);
+    });
+
+    test("MWEB addresses keep the flag", () async {
+      final _Addresses addresses = await _wallet(
+        _oldReceiveBranch("m/84'/2'/0'", type: SegwitAddresType.mweb),
+        page: SegwitAddresType.mweb,
+        walletType: WalletType.litecoin,
+        accounts: _accounts(
+          accountPath: "m/84'/2'/0'",
+          coinType: 2,
+          types: [SegwitAddresType.p2wpkh, SegwitAddresType.mweb],
+        ),
+      );
+
+      await addresses.init();
+
+      expect(receive(addresses, isLegacy: true), hasLength(22));
     });
   });
 
@@ -561,7 +794,6 @@ void main() {
       final Random random = Random(seed);
       final _Addresses addresses = await _wallet(_receiveBranch(42, used: {0}));
       _openReceivePage(addresses);
-      var onScreen = _onScreen(addresses).index;
       var highestHandedOut = -1;
       final Set<String> handedOut = {};
       var labels = 0;
@@ -570,7 +802,7 @@ void main() {
       // The address the wallet should hand out next: the lowest free stored one past both the
       // address on screen and every one handed out, or null when a new index has to be derived.
       BitcoinAddressRecord? expectedNext() {
-        final int after = max(onScreen, highestHandedOut);
+        final int after = max(_onScreen(addresses).index, highestHandedOut);
         final List<BitcoinAddressRecord> free = addresses.allAddresses
             .where(
               (record) =>
@@ -613,7 +845,7 @@ void main() {
         final String where = "seed $seed, step $step";
         final int roll = random.nextInt(20);
         if (roll < 10) {
-          onScreen = (await handOut(where)).index;
+          await handOut(where);
         } else if (roll < 13) {
           _onScreen(addresses).setAsUsed();
         } else if (roll < 15) {
@@ -621,9 +853,7 @@ void main() {
               .where((record) => handedOut.contains(record.address) && !record.isUsed)
               .toList();
           if (older.isNotEmpty) {
-            final BitcoinAddressRecord picked = older[random.nextInt(older.length)];
-            addresses.address = picked.address;
-            onScreen = picked.index;
+            addresses.address = older[random.nextInt(older.length)].address;
           }
         } else if (roll == 15 && labels < 3) {
           labels++;
@@ -635,7 +865,7 @@ void main() {
               addresses.allAddresses.where((record) => !record.isUsed).toList();
           addresses.hiddenAddresses.add(unused[random.nextInt(unused.length)].address);
         } else {
-          onScreen = (await handOut(where)).index;
+          await handOut(where);
         }
       }
     }

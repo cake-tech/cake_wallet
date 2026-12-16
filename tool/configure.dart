@@ -216,6 +216,7 @@ abstract class Bitcoin {
   TransactionPriority deserializeLitecoinTransactionPriority(int raw);
   int getFeeRate(Object wallet, TransactionPriority priority);
   Future<String> generateNewAddress(Object wallet, String label);
+  bool isNewAddressBeyondGap(Object wallet);
   Future<void> updateAddress(Object wallet,String address, String label);
   Object createBitcoinTransactionCredentials(List<Output> outputs, {required TransactionPriority priority, int? feeRate, UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any, String? payjoinUri, bool shouldSaveRecipientAddress = false});
 

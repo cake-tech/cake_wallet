@@ -1026,6 +1026,7 @@
   "robinhood_option_description": "Kupite i prenesite odmah pomoću svoje debitne kartice, bankovnog računa ili Robinhood salda. Samo za SAD.",
   "robinhoodscan_history": "Povijest Robinhooda",
   "rotate_address": "Nađi novu adresu",
+  "rotate_address_gap_warning": "Već imate 20 nekorištenih adresa zaredom. Novčanik vraćen iz fraze za oporavak možda neće pronaći sredstva poslana na sljedeću adresu. Želite li svejedno novu adresu?",
   "router_no_route": "Nije definirana ruta za ${name}",
   "salary": "Plaća",
   "save": "Spremi",

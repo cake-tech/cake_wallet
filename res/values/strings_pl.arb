@@ -1026,6 +1026,7 @@
   "robinhood_option_description": "Kup i natychmiast przelej, używając karty debetowej, konta bankowego lub salda Robinhood. Tylko USA.",
   "robinhoodscan_history": "Historia Robinhooda",
   "rotate_address": "Uzyskaj nowy adres",
+  "rotate_address_gap_warning": "Masz już 20 nieużywanych adresów z rzędu. Portfel przywrócony z frazy odzyskiwania może nie znaleźć środków wysłanych na kolejny adres. Mimo to uzyskać nowy adres?",
   "router_no_route": "Nie zdefiniowano ścieżki dla ${name}",
   "salary": "Wynagrodzenie",
   "save": "Zapisz",

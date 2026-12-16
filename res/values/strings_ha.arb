@@ -1028,6 +1028,7 @@
   "robinhood_option_description": "Sayi kuma canja wurin nan take ta amfani da katin debit, asusun banki, ko ma'aunin Robinhood. Amurka kawai.",
   "robinhoodscan_history": "Tarihin Robinhood",
   "rotate_address": "Samu sabon adireshin",
+  "rotate_address_gap_warning": "Kun riga kuna da adireshi 20 da ba a yi amfani da su ba a jere. Walat da aka dawo da shi daga Jumlar farfadowa naku ƙila ba zai sami kuɗin da aka aika zuwa adireshin na gaba ba. Kuna so ku sami sabon adireshi duk da haka?",
   "router_no_route": "Ba a ayyana wata hanya don ${name} ba",
   "salary": "Albashi",
   "save": "Ajiye",

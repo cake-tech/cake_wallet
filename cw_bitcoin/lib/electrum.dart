@@ -259,7 +259,7 @@ class ElectrumClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getHistory(String scriptHash) =>
+  Future<List<Map<String, dynamic>>?> getHistory(String scriptHash) =>
       call(method: 'blockchain.scripthash.get_history', params: [scriptHash])
           .then((dynamic result) {
         if (result is List) {
@@ -272,7 +272,7 @@ class ElectrumClient {
           }).toList();
         }
 
-        return [];
+        return null;
       });
 
   Future<List<Map<String, dynamic>>?> getListUnspent(String scriptHash) async {
@@ -351,24 +351,15 @@ class ElectrumClient {
 
     final historyMap = <String, List<Map<String, dynamic>>>{};
 
-    for (int i = 0; i < scriptHashes.length; i++) {
-      final sh = scriptHashes[i];
-
-      if (i >= batchResults.length) {
-        historyMap[sh] = const [];
-        continue;
-      }
-
+    for (int i = 0; i < scriptHashes.length && i < batchResults.length; i++) {
       final result = batchResults[i];
 
       if (result is List) {
-        historyMap[sh] = result
+        historyMap[scriptHashes[i]] = result
             .whereType<Map<dynamic, dynamic>>()
             .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
             .cast<Map<String, dynamic>>()
             .toList();
-      } else {
-        historyMap[sh] = const [];
       }
     }
 

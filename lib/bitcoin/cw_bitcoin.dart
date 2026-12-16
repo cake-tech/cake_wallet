@@ -131,10 +131,14 @@ class CWBitcoin extends Bitcoin {
   @override
   Future<String> generateNewAddress(Object wallet, String label) async {
     final bitcoinWallet = wallet as ElectrumWallet;
-    final newAddress = await bitcoinWallet.walletAddresses.generateNewAddress(label: label);
+    final newAddress = bitcoinWallet.walletAddresses.generateNewAddress(label: label);
     await wallet.save();
     return newAddress.address;
   }
+
+  @override
+  bool isNewAddressBeyondGap(Object wallet) =>
+      (wallet as ElectrumWallet).walletAddresses.isNewAddressBeyondGap;
 
   @override
   Future<void> updateAddress(Object wallet, String address, String label) async {
@@ -457,7 +461,7 @@ class CWBitcoin extends Bitcoin {
           final balance = await electrumClient.getBalance(sh);
           dInfoCopy.balance = balance.entries.firstOrNull?.value.toString() ?? "0";
           dInfoCopy.address = address;
-          dInfoCopy.transactionsCount = history.length;
+          dInfoCopy.transactionsCount = history?.length ?? 0;
 
           list.add(dInfoCopy);
         } catch (e, s) {

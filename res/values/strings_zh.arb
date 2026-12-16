@@ -1026,6 +1026,7 @@
   "robinhood_option_description": "使用您的借记卡、银行账户或 Robinhood 余额即可即时购买并转账。仅限美国。",
   "robinhoodscan_history": "罗宾汉历史",
   "rotate_address": "获取新地址",
+  "rotate_address_gap_warning": "您已有连续 20 个未使用的地址。通过恢复短语恢复的钱包可能找不到发送到下一个地址的资金。仍要获取新地址吗？",
   "router_no_route": "未为 ${name} 定义路由",
   "salary": "薪资",
   "save": "保存",

@@ -83,6 +83,8 @@ class ElectrumAccounts {
 
   bool contains(int index) => _byIndex.containsKey(index);
 
+  bool get hasMasterKey => _masterHd != null;
+
   void remove(int index) {
     _hdByIndex.remove(index);
     final removed = runInAction(() => _byIndex.remove(index));

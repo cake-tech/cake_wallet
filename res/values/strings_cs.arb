@@ -1026,6 +1026,7 @@
   "robinhood_option_description": "Nakupujte a převádějte okamžitě pomocí debetní karty, bankovního účtu nebo zůstatku Robinhood. Pouze v USA.",
   "robinhoodscan_history": "Historie Robinhood",
   "rotate_address": "Získejte novou adresu",
+  "rotate_address_gap_warning": "Už máte 20 nepoužitých adres v řadě. Peněženka obnovená z fráze obnovení nemusí najít prostředky odeslané na další adresu. Přesto získat novou adresu?",
   "router_no_route": "Pro ${name} není definována žádná trasa",
   "salary": "Plat",
   "save": "Uložit",

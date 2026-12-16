@@ -2958,6 +2958,10 @@ abstract class ElectrumWalletBase
             : fetchTransactionsForAddressType(historiesWithDetails, type)));
       }
 
+      if (walletInfo.isRecovery) {
+        await _discoverAddressesBeyondGap();
+      }
+
       printV('[QUICK_SYNC] deferred ${_missingHistoryQueue.length} transactions to background');
 
       transactionHistory.transactions.values.forEach((tx) async {
@@ -2982,6 +2986,28 @@ abstract class ElectrumWalletBase
     } catch (e) {
       printV("fetchTransactions $e");
       return {};
+    }
+  }
+
+  Future<void> _discoverAddressesBeyondGap() async {
+    final tip = await getCurrentChainTip();
+
+    final isComplete = await walletAddresses.discoverAddressesBeyondGap((addresses) async {
+      final scan = await _scanAddressHistories(addresses, addressHistoryChunkSize);
+      if (scan.hadFailures) {
+        return false;
+      }
+
+      final history = await _markUsedAndSplitHistory(scan, addresses, tip);
+      _enqueueMissingHistory(history.missingHistoryItems);
+      return !history.hadFailures;
+    });
+
+    if (isComplete) {
+      // Saved first: once this is marked done, the wallet never looks this far again.
+      await save();
+      walletInfo.isRecovery = false;
+      await walletInfo.save();
     }
   }
 
@@ -3118,7 +3144,7 @@ abstract class ElectrumWalletBase
 
       return AddressHistoryScan(
         historyByScriptHash: historyByScriptHash,
-        hadFailures: hadFailures,
+        hadFailures: hadFailures || !scriptHashes.every(historyByScriptHash.containsKey),
       );
     }
 
@@ -3126,7 +3152,12 @@ abstract class ElectrumWalletBase
       final scriptHash = addressRecord.getScriptHash(network);
 
       try {
-        historyByScriptHash[scriptHash] = await electrumClient.getHistory(scriptHash);
+        final history = await electrumClient.getHistory(scriptHash);
+        if (history == null) {
+          hadFailures = true;
+        } else {
+          historyByScriptHash[scriptHash] = history;
+        }
       } catch (e) {
         hadFailures = true;
         printV('address history scan failed for ${addressRecord.address}: $e');
@@ -3423,6 +3454,8 @@ abstract class ElectrumWalletBase
 
       // If the account has history, add it to the wallet (if it's not the first account).
       if (isAccountProbe) {
+        // fetchTransactions then looks past the gap on this account too.
+        walletInfo.isRecovery = true;
         final persisted = await walletInfo.getAccounts();
         if (!persisted.any((a) => a.accountIndex == accountIndex)) {
           await walletInfo.addAccount(

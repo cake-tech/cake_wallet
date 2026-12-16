@@ -156,6 +156,7 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
   static const defaultReceiveAddressesCount = 22;
   static const defaultChangeAddressesCount = 17;
   static const gap = 20;
+  static const restoreGap = 100;
 
   final ObservableList<BitcoinAddressRecord> _addresses;
   final ObservableList<BaseBitcoinAddressRecord> addressesByReceiveType;
@@ -231,6 +232,10 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
       return "";
     }
 
+    return _shownReceiveAddress ?? generateNewAddress().address;
+  }
+
+  String? get _shownReceiveAddress {
     final typeMatchingAddressesAll = _addresses
         .where((addr) =>
             _isCurrentAccountAddress(addr) && !addr.isHidden && _isAddressPageTypeMatch(addr))
@@ -256,15 +261,11 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
         return previousAddressRecord!.address;
       }
 
-      if (typeMatchingAddresses.isNotEmpty) {
-        return typeMatchingAddresses.first.address;
-      }
-
-      return generateNewAddress().address;
+      return typeMatchingAddresses.firstOrNull?.address;
     }
 
     if (typeMatchingAddresses.isEmpty || typeMatchingReceiveAddresses.isEmpty) {
-      return generateNewAddress().address;
+      return null;
     }
 
     final locked = lockedReceiveAddressByType[addressPageType];
@@ -378,8 +379,6 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
   @observable
   BitcoinAddressRecord? previousAddressRecord;
 
-  /// The highest receive index "new address" handed out in this session, by address type and
-  /// account, so it never hands out the same address twice.
   final Map<String, int> _highestHandedOutReceiveIndex = {};
 
   @computed
@@ -400,6 +399,21 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
   @override
   Future<void> init() async {
+    // View-only wallets keep the flag: for them it also picks the path a signer is given.
+    if (accounts.hasMasterKey) {
+      for (final record in _addresses) {
+        if (record.isLegacyDerivation &&
+            record.type != SegwitAddresType.mweb &&
+            _legacyIsSameChain(
+              isHidden: record.isHidden,
+              type: record.type,
+              accountIndex: record.accountIndex,
+            )) {
+          record.isLegacyDerivation = false;
+        }
+      }
+    }
+
     if (walletInfo.type == WalletType.bitcoinCash) {
       await _generateInitialAddresses(type: P2pkhAddressType.p2pkh);
     } else if (walletInfo.type == WalletType.litecoin) {
@@ -546,24 +560,18 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
       return address;
     }
 
-    final newAddressIndex = firstFreeIndex(
-      _takenStandardIndexes(
-        isHidden: false,
-        type: addressPageType,
-        accountIndex: currentAccountIndex,
-      ),
-    );
-
-    final freeAddress = _nextFreeReceiveAddress(accountIndex: currentAccountIndex);
+    final freeAddress = _nextFreeReceiveAddress();
     if (freeAddress != null) {
-      _noteHandedOut(currentAccountIndex, freeAddress.index);
+      _noteHandedOut(freeAddress.index);
       if (label.isNotEmpty) {
         freeAddress.setNewName(label);
         updateAddressesByMatch();
       }
       return freeAddress;
     }
-    _noteHandedOut(currentAccountIndex, newAddressIndex);
+
+    final newAddressIndex = _firstFreeReceiveIndex;
+    _noteHandedOut(newAddressIndex);
 
     final hd = _hdForAddressGeneration(
       isHidden: false,
@@ -897,6 +905,39 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     return [...newAddresses, ...moreNewAddresses];
   }
 
+  Future<bool> discoverAddressesBeyondGap(
+    Future<bool> Function(List<BitcoinAddressRecord>) fetchHistory,
+  ) async {
+    final chains = groupBy(
+      _addresses.where((record) => !record.isHidden && record.type != SegwitAddresType.mweb),
+      (record) => (record.type, record.accountIndex, record.isLegacyDerivation),
+    ).values;
+
+    for (final chain in chains) {
+      while (true) {
+        final probe = await _createNewAddresses(
+          restoreGap,
+          startIndex: nextIndexOf(chain),
+          type: chain.first.type,
+          isLegacyDerivation: chain.first.isLegacyDerivation,
+          accountIndex: chain.first.accountIndex,
+        );
+        if (!await fetchHistory(probe)) {
+          return false;
+        }
+
+        final found = probe.sublist(0, probe.lastIndexWhere((record) => record.isUsed) + 1);
+        if (found.isEmpty) {
+          break;
+        }
+        addAddresses(found);
+        chain.addAll(found);
+      }
+    }
+
+    return true;
+  }
+
   Future<void> _generateInitialAddresses({
     BitcoinAddressType type = SegwitAddresType.p2wpkh,
     bool isLegacyDerivation = false,
@@ -1158,10 +1199,18 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     return hd;
   }
 
-  /// The indexes taken on the standard [type] chain of [accountIndex]: its own records, and the
-  /// legacy ones too when the legacy derivation has the same keys, since then they are the same
-  /// addresses.
   Set<int> _takenStandardIndexes({
+    required bool isHidden,
+    required BitcoinAddressType type,
+    required int accountIndex,
+  }) =>
+      _standardChain(isHidden: isHidden, type: type, accountIndex: accountIndex)
+          .map((record) => record.index)
+          .toSet();
+
+  /// The records on the standard [type] chain of [accountIndex]: its own, and the legacy ones too
+  /// when the legacy derivation has the same keys, since then they are the same addresses.
+  Iterable<BitcoinAddressRecord> _standardChain({
     required bool isHidden,
     required BitcoinAddressType type,
     required int accountIndex,
@@ -1169,18 +1218,15 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     final legacyIsSameChain =
         _legacyIsSameChain(isHidden: isHidden, type: type, accountIndex: accountIndex);
 
-    return {
-      for (final record in _addresses)
-        if (record.isHidden == isHidden &&
-            record.type == type &&
-            (walletInfo.type != WalletType.bitcoin || record.accountIndex == accountIndex) &&
-            (!record.isLegacyDerivation || legacyIsSameChain))
-          record.index,
-    };
+    return _addresses.where(
+      (record) =>
+          record.isHidden == isHidden &&
+          record.type == type &&
+          (walletInfo.type != WalletType.bitcoin || record.accountIndex == accountIndex) &&
+          (!record.isLegacyDerivation || legacyIsSameChain),
+    );
   }
 
-  /// Whether the legacy derivation of this chain has the same keys as the standard one, which
-  /// makes its records the same addresses.
   bool _legacyIsSameChain({
     required bool isHidden,
     required BitcoinAddressType type,
@@ -1206,60 +1252,60 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     }
   }
 
-  /// The next free receive address to hand out as a new one, or null when none is left and a new
-  /// index has to be derived.
-  ///
-  /// Sync keeps 20 or more unused addresses derived past the last used one. Deriving after all of
-  /// them put a new address beyond the gap a restore scans (BIP44: 20 unused addresses after the
-  /// last used one), so funds sent to it were missed when the seed was restored. Handing those
-  /// addresses out first, in order, keeps a new address right after the last used one. It goes on
-  /// from the address on screen and from the highest one handed out before, so no address is shown
-  /// twice. Labelled, hidden and legacy-derivation addresses are never handed out. MWEB addresses
-  /// aren't discovered by the gap, so they keep deriving.
-  BitcoinAddressRecord? _nextFreeReceiveAddress({required int accountIndex}) {
-    final type = addressPageType;
-    if (type == SegwitAddresType.mweb) {
+  Iterable<BitcoinAddressRecord> get _receiveChain =>
+      _standardChain(isHidden: false, type: addressPageType, accountIndex: currentAccountIndex);
+
+  int get _firstFreeReceiveIndex => firstFreeIndex(
+        _takenStandardIndexes(
+          isHidden: false,
+          type: addressPageType,
+          accountIndex: currentAccountIndex,
+        ),
+      );
+
+  /// Sync keeps unused addresses derived past the last used one, so deriving after all of them
+  /// puts a new address beyond the gap a restore scans. They are handed out first, in order, going
+  /// on from the address on screen. MWEB addresses aren't found by a gap scan and always derive.
+  BitcoinAddressRecord? _nextFreeReceiveAddress() {
+    if (addressPageType == SegwitAddresType.mweb) {
       return null;
     }
 
-    final legacyIsSameChain =
-        _legacyIsSameChain(isHidden: false, type: type, accountIndex: accountIndex);
-    final chain = _addresses
-        .where(
-          (record) =>
-              !record.isHidden &&
-              record.type == type &&
-              (walletInfo.type != WalletType.bitcoin || record.accountIndex == accountIndex) &&
-              (!record.isLegacyDerivation || legacyIsSameChain),
-        )
-        .toList();
+    final shown = _shownReceiveAddress;
+    final after = max(
+      _receiveChain.firstWhereOrNull((record) => record.address == shown)?.index ?? -1,
+      _highestHandedOut,
+    );
 
-    // What the address getter shows: standard derivation, unused, not hidden by the user.
-    bool isShowable(BitcoinAddressRecord record) =>
-        !record.isLegacyDerivation && !record.isUsed && !hiddenAddresses.contains(record.address);
-
-    // The address on screen: the one last set, or, when that one belongs to another address type
-    // or account, the one the address getter falls back to.
-    final previous = previousAddressRecord;
-    final onScreen = previous != null && chain.contains(previous)
-        ? previous
-        : chain.firstWhereOrNull(isShowable);
-    final after = max(onScreen?.index ?? -1, _highestHandedOut(accountIndex));
-
-    // A labelled address stays with whoever it was labelled for.
-    return chain
-        .where((record) => isShowable(record) && record.name.isEmpty && record.index > after)
-        .sortedBy<num>((record) => record.index)
-        .firstOrNull;
+    return minBy(
+      _receiveChain.where(
+        (record) =>
+            !record.isLegacyDerivation &&
+            !record.isUsed &&
+            record.name.isEmpty &&
+            !hiddenAddresses.contains(record.address) &&
+            record.index > after,
+      ),
+      (record) => record.index,
+    );
   }
 
-  int _highestHandedOut(int accountIndex) =>
-      _highestHandedOutReceiveIndex["$addressPageType/$accountIndex"] ?? -1;
+  bool get isNewAddressBeyondGap {
+    if (addressPageType == SegwitAddresType.mweb) {
+      return false;
+    }
 
-  void _noteHandedOut(int accountIndex, int index) {
-    _highestHandedOutReceiveIndex["$addressPageType/$accountIndex"] =
-        max(_highestHandedOut(accountIndex), index);
+    final next = _nextFreeReceiveAddress()?.index ?? _firstFreeReceiveIndex;
+    return next >=
+        nextIndexOf(_receiveChain.where((record) => record.isUsed && record.index < next)) + gap;
   }
+
+  int get _highestHandedOut =>
+      _highestHandedOutReceiveIndex["$addressPageType/$currentAccountIndex"] ?? -1;
+
+  void _noteHandedOut(int index) =>
+      _highestHandedOutReceiveIndex["$addressPageType/$currentAccountIndex"] =
+          max(_highestHandedOut, index);
 
   @action
   Future<void> setLightningAddress(String walletName, {String newAddress = ""}) async {
