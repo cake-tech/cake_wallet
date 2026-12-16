@@ -419,7 +419,7 @@ class EvmChainServiceImpl {
     EVMSupportedMethods.addChain,
     unsupportedChainCode: 4200,
     unsupportedChainMessage: S.current.wc_warning_add_chain_not_supported,
-    unsupportedChainReply: "The wallet only has its built-in chains, this one was not added.",
+    unsupportedChainReply: "The wallet does not add chains from dApps, this one was not added.",
   );
 
   Future<void> _switchOrAddChain(

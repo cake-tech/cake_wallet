@@ -28,14 +28,11 @@ class StandardSwitchState extends State<StandardSwitch> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final knobSize = widget.isCompact ? 20.0 : 24.0;
-    final offColor = widget.isCompact
-        ? widget.backgroundColor ?? colors.surfaceContainerHighest
-        : widget.backgroundColor ?? context.currentTheme.customColors.toggleColorOffState;
-    final knobColor = widget.isCompact
-        ? colors.onPrimary
-        : context.currentTheme.isDark
-            ? colors.surface
-            : context.currentTheme.customColors.toggleKnobStateColor;
+    final offColor =
+        widget.backgroundColor ?? context.currentTheme.customColors.toggleColorOffState;
+    final knobColor = context.currentTheme.isDark
+        ? colors.surface
+        : context.currentTheme.customColors.toggleKnobStateColor;
 
     return Semantics(
       identifier: widget.testId ?? TestId.fromKey(widget.key),

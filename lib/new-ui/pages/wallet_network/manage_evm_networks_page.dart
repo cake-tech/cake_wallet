@@ -10,6 +10,7 @@ import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/wallet_network/chainlist_info_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/wallet_network/enable_network_dialog.dart";
 import "package:cake_wallet/new-ui/widgets/wallet_network/evm_networks_explainer_sheet.dart";
+import "package:cake_wallet/new-ui/widgets/wallet_network/evm_networks_image.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
@@ -228,11 +229,7 @@ class _Hero extends StatelessWidget {
       child: Column(
         spacing: 4,
         children: [
-          const CakeImageWidget(
-            imageUrl: "assets/new-ui/evm_network.svg",
-            width: 75,
-            height: 62.337,
-          ),
+          const EvmNetworksImage(width: 75, height: 62.337),
           const AboutEvmNetworksLink(),
           if (chainListStatus is ChainListSavedCopy)
             Text(

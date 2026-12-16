@@ -997,7 +997,7 @@ void main() {
       expectRefusal(
         await onlyReply(),
         code: 4200,
-        told: "The wallet only has its built-in chains, this one was not added.",
+        told: "The wallet does not add chains from dApps, this one was not added.",
         shown: S.current.wc_warning_add_chain_not_supported,
       );
     });

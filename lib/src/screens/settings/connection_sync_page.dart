@@ -8,9 +8,9 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/modal_header.dart';
 import 'package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/new-ui/widgets/wallet_network/evm_networks_image.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
-import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
@@ -125,11 +125,7 @@ class ConnectionSyncPage extends BasePage {
                   ListItemRegularRow(
                     keyValue: "connection_sync_custom_evm_networks",
                     label: S.of(context).custom_evm_networks,
-                    leadingWidget: const CakeImageWidget(
-                      imageUrl: "assets/new-ui/evm_network.svg",
-                      width: 24,
-                      height: 24,
-                    ),
+                    leadingWidget: const EvmNetworksImage(width: 24, height: 24),
                     foregroundColor: Theme.of(context).colorScheme.primary,
                     onTap: () => _openEvmNetworks(context),
                   ),

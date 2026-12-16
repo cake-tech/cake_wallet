@@ -5,6 +5,7 @@ import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/currency_groups.dart";
 import "package:cw_core/erc20_token.dart";
+import "package:cw_core/evm_network.dart";
 import "package:cw_core/spl_token.dart";
 import "package:cw_core/tron_token.dart";
 import "package:cw_core/wallet_type.dart";
@@ -44,6 +45,16 @@ String chainNameForCurrency(CryptoCurrency c) {
 String? externalChainIconPath(CryptoCurrency c) {
   final icon = _externalChains[c.network]?.icon;
   return icon == null ? null : "assets/new-ui/crypto_full_icons/$icon.svg";
+}
+
+String? chainBadgePathForCurrency(CryptoCurrency c) {
+  if (c is AddedNetworkCurrency) {
+    return c.usesNetworkIcon ? null : c.chainIconPath;
+  }
+
+  return c.chainIconPath ??
+      WalletNetwork.tryFromCurrency(c)?.nativeCurrency.chainIconPath ??
+      (c.tag == null ? null : externalChainIconPath(c));
 }
 
 int? externalChainId(CryptoCurrency c) => _externalChains[c.network]?.chainId;

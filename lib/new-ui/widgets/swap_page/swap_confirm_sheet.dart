@@ -1,5 +1,4 @@
 import "package:cake_wallet/core/utilities.dart";
-import "package:cake_wallet/core/wallet_network.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/generated/i18n.dart";
@@ -22,7 +21,6 @@ import "package:cake_wallet/view_model/send/send_view_model_state.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/evm_network.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
@@ -141,7 +139,7 @@ class SwapTransactionDetails extends StatelessWidget {
                                 isOutlined: true,
                                 fallbackName: depositNetwork.networkName,
                               ),
-                        badgeIconPath: _resolveChainBadgePath(state.depositAmount.currency),
+                        badgeIconPath: chainBadgePathForCurrency(state.depositAmount.currency),
                         trailingText: state.depositAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
                       ListItemRegularRow(
@@ -179,7 +177,7 @@ class SwapTransactionDetails extends StatelessWidget {
                                 isOutlined: true,
                                 fallbackName: payoutNetwork.networkName,
                               ),
-                        badgeIconPath: _resolveChainBadgePath(state.payoutAmount.currency),
+                        badgeIconPath: chainBadgePathForCurrency(state.payoutAmount.currency),
                         trailingText: state.payoutAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
                       ListItemRegularRow(
@@ -260,30 +258,4 @@ class SwapTransactionDetails extends StatelessWidget {
 );
 
 
-}
-
-String? _resolveChainBadgePath(CryptoCurrency currency) {
-  if (currency is AddedNetworkCurrency) {
-    return currency.usesNetworkIcon ? null : currency.chainIconPath;
-  }
-
-  try {
-    if (currency.chainIconPath != null) return currency.chainIconPath;
-
-    final network = WalletNetwork.tryFromCurrency(currency);
-    if (network != null && network.type == WalletType.evm) {
-      return network.nativeCurrency.chainIconPath;
-    }
-
-    final tag = currency.tag;
-    if (tag != null && tag.isNotEmpty) {
-      final byTag = CryptoCurrency.fromString(tag);
-      if (byTag.chainIconPath != null) return byTag.chainIconPath;
-    }
-
-    if (network != null) {
-      return network.nativeCurrency.chainIconPath;
-    }
-  } catch (_) {}
-  return null;
 }

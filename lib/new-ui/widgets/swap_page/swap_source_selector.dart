@@ -55,9 +55,7 @@ class SwapSourceSelector extends StatelessWidget {
 
         final currency = state.depositAmount.currency;
         final addedNetwork = AddedNetworkCurrency.tryWithNetworkIcon(currency);
-        // A native shown with its network's logo already says the network, so it gets no badge
-        final chainIconPath =
-            currency is AddedNetworkCurrency && currency.usesNetworkIcon ? null : currency.chainIconPath;
+        final chainIconPath = chainBadgePathForCurrency(currency);
         final isGlyphBadge = CryptoCurrency.isGlyphChainBadge(chainIconPath ?? "");
 
         return Column(

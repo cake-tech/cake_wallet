@@ -778,6 +778,9 @@ class CWEVM extends EVM {
               (!hasMoralisPrice && !hasFiatApiPrice);
 
           token.isPotentialScam = isSpam;
+          if (item.verifiedContract && !isSpam) {
+            token.iconPath = Erc20Token.bundledIconPath(token.symbol) ?? token.iconPath;
+          }
           token.enabled =
               hasMoralisPrice && hasFiatApiPrice && (moralisValue >= _minTokenUsdValue) && !isSpam;
 

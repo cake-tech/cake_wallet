@@ -89,8 +89,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
       );
       final Currency inputCurrency = _fiatInputMode ? widget.bloc.fiat : amount.currency;
       final addedNetwork = AddedNetworkCurrency.tryWithNetworkIcon(amount.currency);
-      // A native shown with its network's logo already says the network, so it gets no badge
-      final chainIconPath = addedNetwork != null ? null : amount.currency.chainIconPath;
+      final chainIconPath = chainBadgePathForCurrency(amount.currency);
       final isGlyphBadge = CryptoCurrency.isGlyphChainBadge(chainIconPath ?? "");
       return Column(
         spacing: 12,

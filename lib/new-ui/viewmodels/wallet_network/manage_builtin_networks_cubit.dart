@@ -9,9 +9,15 @@ part "manage_builtin_networks_state.dart";
 class ManageBuiltinNetworksCubit extends Cubit<ManageBuiltinNetworksState>
     with BlocPresentationMixin<ManageBuiltinNetworksState, ManageBuiltinNetworksPresentation> {
   ManageBuiltinNetworksCubit(this._settingsStore)
-    : super(ManageBuiltinNetworksState(hiddenNetworks: {..._settingsStore.hiddenBuiltinNetworks}));
+    : _networksHiddenOnOpen = {..._settingsStore.hiddenBuiltinNetworks},
+      super(ManageBuiltinNetworksState(hiddenNetworks: {..._settingsStore.hiddenBuiltinNetworks}));
 
   final SettingsStore _settingsStore;
+  final Set<WalletType> _networksHiddenOnOpen;
+
+  List<WalletType> get networksToHide => state.networks
+      .where((type) => !state.isVisible(type) && !_networksHiddenOnOpen.contains(type))
+      .toList();
 
   void toggleVisibility(WalletType type) {
     final hidden = {...state.hiddenNetworks};
@@ -25,7 +31,12 @@ class ManageBuiltinNetworksCubit extends Cubit<ManageBuiltinNetworksState>
       hidden.add(type);
     }
 
-    _settingsStore.setHiddenBuiltinNetworks(hidden);
+    if (_networksHiddenOnOpen.contains(type)) {
+      _settingsStore.setHiddenBuiltinNetworks(hidden.intersection(_networksHiddenOnOpen));
+    }
+
     emit(ManageBuiltinNetworksState(hiddenNetworks: hidden));
   }
+
+  void confirmHiding() => _settingsStore.setHiddenBuiltinNetworks(state.hiddenNetworks);
 }

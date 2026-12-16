@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
+import "package:cake_wallet/new-ui/widgets/wallet_network/evm_networks_image.dart";
 import "package:cake_wallet/new-ui/widgets/wallet_network/popular_networks_strip.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
@@ -144,11 +145,7 @@ class _TechnologyPage extends StatelessWidget {
         child: Column(
           spacing: 32,
           children: [
-            const CakeImageWidget(
-              imageUrl: "assets/new-ui/evm_network.svg",
-              width: 100,
-              height: 83.116,
-            ),
+            const EvmNetworksImage(width: 100, height: 83.116),
             Column(
               spacing: 12,
               children: [

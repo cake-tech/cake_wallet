@@ -33,7 +33,7 @@ void main() {
       expect(cubit.state.isVisible(WalletType.bitcoin), isTrue);
     });
 
-    test("hiding a visible network writes the grown set to the store", () {
+    test("hiding a visible network is stored only once it is confirmed", () {
       when(
         () => settingsStore.hiddenBuiltinNetworks,
       ).thenReturn(ObservableSet.of({WalletType.tron}));
@@ -42,9 +42,56 @@ void main() {
       cubit.toggleVisibility(WalletType.solana);
 
       expect(cubit.state.hiddenNetworks, {WalletType.tron, WalletType.solana});
+      expect(cubit.networksToHide, [WalletType.solana]);
+      verifyNever(() => settingsStore.setHiddenBuiltinNetworks(any()));
+
+      cubit.confirmHiding();
+
       verify(
         () => settingsStore.setHiddenBuiltinNetworks({WalletType.tron, WalletType.solana}),
       ).called(1);
+    });
+
+    test("hiding a network and showing it again leaves nothing to confirm", () {
+      when(() => settingsStore.hiddenBuiltinNetworks).thenReturn(ObservableSet<WalletType>());
+      final cubit = ManageBuiltinNetworksCubit(settingsStore);
+
+      cubit.toggleVisibility(WalletType.solana);
+      cubit.toggleVisibility(WalletType.solana);
+
+      expect(cubit.networksToHide, isEmpty);
+      expect(cubit.state.isVisible(WalletType.solana), isTrue);
+      verifyNever(() => settingsStore.setHiddenBuiltinNetworks(any()));
+    });
+
+    test("a network hidden before the page opened is not confirmed again", () {
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.tron}));
+      final cubit = ManageBuiltinNetworksCubit(settingsStore);
+
+      cubit.toggleVisibility(WalletType.tron);
+      cubit.toggleVisibility(WalletType.tron);
+
+      expect(cubit.state.hiddenNetworks, {WalletType.tron});
+      expect(cubit.networksToHide, isEmpty);
+      verifyInOrder([
+        () => settingsStore.setHiddenBuiltinNetworks({}),
+        () => settingsStore.setHiddenBuiltinNetworks({WalletType.tron}),
+      ]);
+    });
+
+    test("showing a hidden network does not store a hide still waiting for an answer", () {
+      when(
+        () => settingsStore.hiddenBuiltinNetworks,
+      ).thenReturn(ObservableSet.of({WalletType.tron}));
+      final cubit = ManageBuiltinNetworksCubit(settingsStore);
+
+      cubit.toggleVisibility(WalletType.solana);
+      cubit.toggleVisibility(WalletType.tron);
+
+      expect(cubit.networksToHide, [WalletType.solana]);
+      verify(() => settingsStore.setHiddenBuiltinNetworks({})).called(1);
     });
 
     test("showing a hidden network removes it from the stored set", () {

@@ -981,6 +981,20 @@ abstract class EVMChainWalletBase
       if (currencyBalance.available < totalAmount) {
         throw EVMChainTransactionCreationException(transactionCurrency);
       }
+
+      if (!paysFeeInNativeCoin) {
+        final fee = EVMChainUtils.feeInSentToken(estimatedFeesForTransaction.amount);
+        final spendable = currencyBalance.available - Money(fee, transactionCurrency);
+
+        if (output.sendAll) {
+          totalAmount = spendable;
+        }
+
+        if (spendable.amount <= BigInt.zero || totalAmount > spendable) {
+          throw EVMChainTransactionFeesException.fromCurrency(transactionCurrency.title);
+        }
+      }
+
       if (transactionCurrency is! Erc20Token &&
           totalAmount + estimatedFeesForTransaction > currencyBalance.available) {
         throw EVMChainTransactionFeesException.fromCurrency(currency.title);

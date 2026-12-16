@@ -187,7 +187,7 @@ class PopularEvmTokens {
         symbol: token.symbol,
         contractAddress: token.contractAddress.toLowerCase(),
         decimal: token.decimals,
-        iconPath: token.logoUrl,
+        iconPath: Erc20Token.bundledIconPath(token.symbol) ?? token.logoUrl,
         enabled:
             checks.contains(TokenCheckResult.safe) && !checks.contains(TokenCheckResult.failed),
       ),

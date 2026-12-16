@@ -137,6 +137,7 @@ class _SwapAddressSelectionModalState extends State<SwapAddressSelectionModal> {
                                   child: TestId.merge("swap_wallet_picker_wallet_${index}_key",
                                       child: WalletRow(
                                     currencyIconPath: currencyIconPath,
+                                    chainId: item.chainId,
                                     walletName: item.name,
                                     onTap: () {
                                       widget.bloc.add(SourceChanged(InternalSwapSource(item)));
