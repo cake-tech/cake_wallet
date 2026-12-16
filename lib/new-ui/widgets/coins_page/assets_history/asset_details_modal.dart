@@ -93,7 +93,7 @@ class AssetDetailsModal extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(99999)),
                               child: Center(
                                   child: Text(
-                                title.substring(0, 2),
+                                title.characters.take(2).toString(),
                                 style: TextStyle(
                                     fontSize: 28, color: Theme.of(context).colorScheme.onPrimary),
                               )),
@@ -127,12 +127,16 @@ class AssetDetailsModal extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           spacing: 4,
                           children: [
-                            Text(
-                              title,
-                              style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w500,
-                                  color: Theme.of(context).colorScheme.onSurface),
+                            Flexible(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w500,
+                                    color: Theme.of(context).colorScheme.onSurface),
+                              ),
                             ),
                             if (asset != null)
                               Container(
@@ -169,6 +173,26 @@ class AssetDetailsModal extends StatelessWidget {
                                 style: TextStyle(
                                     fontSize: 16,
                                     color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        if (asset?.isPotentialScam ?? false)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            spacing: 4,
+                            children: [
+                              CakeImageWidget(
+                                imageUrl: "assets/new-ui/warning.svg",
+                                width: 16,
+                                height: 16,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                              Text(
+                                S.of(context).potential_scam,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: Theme.of(context).colorScheme.error),
                               ),
                             ],
                           ),

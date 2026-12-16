@@ -99,11 +99,18 @@ class CWTron extends Tron {
   @override
   CryptoCurrency assetOfTransaction(WalletBase wallet, TransactionInfo transaction) {
     transaction as TronTransactionInfo;
+    wallet as TronWallet;
+    final contractAddress = transaction.tokenContractAddress;
+
+    if (contractAddress != null) {
+      return wallet.tronTokenCurrencies
+          .firstWhere((token) => token.contractAddress == contractAddress);
+    }
+
     if (transaction.amount.currency.symbol == CryptoCurrency.trx.title) {
       return CryptoCurrency.trx;
     }
 
-    wallet as TronWallet;
     return wallet.tronTokenCurrencies.firstWhere((element) =>
         transaction.amount.currency.symbol.toLowerCase() == element.symbol.toLowerCase());
   }
@@ -136,9 +143,19 @@ class CWTron extends Tron {
   }
 
   @override
-  List<String> getDefaultTokenSymbols() {
-    return DefaultTronTokens().initialTronTokens.map((e) => e.symbol.toUpperCase()).toList();
-  }
+  bool isTokenPropertiesSuspicious(
+    WalletBase wallet,
+    CryptoCurrency token,
+    String contractAddress,
+  ) =>
+      (wallet as TronWallet).isTokenPropertiesSuspicious(
+        TronToken(
+          name: token.name,
+          symbol: token.title,
+          contractAddress: contractAddress,
+          decimal: token.decimals,
+        ),
+      );
 
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
@@ -157,14 +174,19 @@ class CWTron extends Tron {
     String? to,
     String? from,
     required bool isPending,
-  }) =>
-      TronTransactionInfo(
-          id: id,
-          amount: amount,
-          fee: fee,
-          direction: direction,
-          blockTime: blockTime,
-          to: to,
-          from: from,
-          isPending: isPending);
+  }) {
+    final currency = amount.currency;
+
+    return TronTransactionInfo(
+      id: id,
+      amount: amount,
+      fee: fee,
+      direction: direction,
+      blockTime: blockTime,
+      to: to,
+      from: from,
+      isPending: isPending,
+      tokenContractAddress: currency is TronToken ? currency.contractAddress : null,
+    );
+  }
 }

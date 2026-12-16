@@ -14,6 +14,7 @@ class TronTransactionInfo extends TransactionInfo {
     required this.to,
     required this.from,
     required this.isPending,
+    this.tokenContractAddress,
   });
 
   @override
@@ -39,6 +40,8 @@ class TronTransactionInfo extends TransactionInfo {
 
   final DateTime blockTime;
 
+  final String? tokenContractAddress;
+
   factory TronTransactionInfo.fromJson(Map<String, dynamic> data) {
     final tokenSymbol = data['tokenSymbol'] as String;
     final decimals = data['decimals'] as int? ?? CryptoCurrency.trx.decimals;
@@ -53,6 +56,7 @@ class TronTransactionInfo extends TransactionInfo {
       to: data['to'] as String?,
       from: data['from'] as String?,
       isPending: data['isPending'] as bool,
+      tokenContractAddress: data["tokenContractAddress"] as String?,
     );
   }
 
@@ -66,7 +70,8 @@ class TronTransactionInfo extends TransactionInfo {
         'from': from,
         'isPending': isPending,
         'tokenSymbol': amount.currency.symbol,
-        'decimals': amount.currency.decimals
+        "decimals": amount.currency.decimals,
+        "tokenContractAddress": tokenContractAddress,
       };
 
   @override

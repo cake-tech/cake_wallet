@@ -1,8 +1,8 @@
-import 'dart:math' show min;
-
+import "package:cake_wallet/generated/i18n.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/utils/string_parsing.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -108,8 +108,7 @@ class AssetTile extends StatelessWidget {
                                     ),
                                     child: Center(
                                       child: Text(
-                                        balance.asset.name
-                                            .substring(0, min(2, balance.asset.name.length)),
+                                        balance.asset.name.characters.take(2).toString(),
                                         style: TextStyle(
                                           fontSize: 20,
                                           color: Theme.of(context).colorScheme.onPrimary,
@@ -128,10 +127,22 @@ class AssetTile extends StatelessWidget {
                                 Row(
                                   spacing: 4,
                                   children: [
-                                    Text(
-                                      title ?? balance.asset.fullName ?? balance.asset.name,
-                                      style: TextStyle(fontWeight: FontWeight.w500),
+                                    Flexible(
+                                      child: Text(
+                                        title ?? balance.asset.fullName ?? balance.asset.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontWeight: FontWeight.w500),
+                                      ),
                                     ),
+                                    if (balance.asset.isPotentialScam)
+                                      CakeImageWidget(
+                                        imageUrl: "assets/new-ui/warning.svg",
+                                        width: 16,
+                                        height: 16,
+                                        color: Theme.of(context).colorScheme.error,
+                                        semanticsLabel: S.of(context).potential_scam,
+                                      ),
                                     if (trailingText != null)
                                       Text(
                                         trailingText!,

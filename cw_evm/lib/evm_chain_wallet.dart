@@ -18,6 +18,7 @@ import "package:cw_core/transaction_dust.dart";
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import "package:cw_core/utils/suspicious_token_text.dart";
 import 'package:cw_core/wallet_addresses.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
@@ -262,8 +263,23 @@ abstract class EVMChainWalletBase
   Future<void> initErc20Tokens() async {
     _erc20Tokens = await Erc20Token.getAllForWallet(walletInfo.name, selectedChainId);
 
+    await _clearIconsPickedBySymbol();
     await addInitialTokens();
   }
+
+  Future<void> _clearIconsPickedBySymbol() async {
+    for (final token in _erc20Tokens.toList()) {
+      final hasBuiltInIcon = token.iconPath?.startsWith("assets/") ?? false;
+
+      if (hasBuiltInIcon && _defaultIconPath(token) == null) {
+        token.iconPath = null;
+        await token.save();
+      }
+    }
+  }
+
+  String? _defaultIconPath(Erc20Token token) =>
+      EVMChainDefaultTokens.getDefaultIconPathByAddress(selectedChainId, token.contractAddress);
 
   Erc20Token? _findCachedToken(String contractAddress) {
     final lowerAddress = contractAddress.toLowerCase();
@@ -447,24 +463,7 @@ abstract class EVMChainWalletBase
 
   static const _maxTokenDecimals = 255;
 
-  static const _urlLikeSuspiciousMarkers = [
-    't.me',
-    '.me',
-    'telegram',
-    'http',
-    'https',
-    '.com',
-    '.org',
-    '.top',
-    '.live',
-    '.xyz',
-    'www',
-    '🎁',
-    'airdrop',
-    'distribution',
-  ];
-
-  static final _suspiciousWordPattern = RegExp(r'\b(bot|claim|reward)\b', caseSensitive: false);
+  static const _minSecurityScore = 40;
 
   static const _knownNonEvmNativeSymbols = {
     'ICP',
@@ -485,14 +484,9 @@ abstract class EVMChainWalletBase
     'KAS',
   };
 
-  static bool _hasSuspiciousData(String normalized) {
-    final lower = normalized.toLowerCase();
-    if (_urlLikeSuspiciousMarkers.any(lower.contains)) return true;
-    return _suspiciousWordPattern.hasMatch(lower);
-  }
-
   bool isTokenPropertiesSuspicious(
     Erc20Token token, {
+    bool isVerified = false,
     Set<String>? cachedWhitelistLower,
     Set<String>? cachedDefaultSymbolsUpper,
   }) {
@@ -503,13 +497,10 @@ abstract class EVMChainWalletBase
 
     final isTokenWhitelisted = whitelistLower.contains(token.contractAddress.toLowerCase());
 
-    final normalizedName = normalizeHomoglyphs(token.name.trim().toUpperCase());
     final normalizedSymbol = normalizeHomoglyphs(token.symbol.trim().toUpperCase());
-    final normalizedTitle = normalizeHomoglyphs(token.title.trim().toUpperCase());
 
-    final hasSuspiciousData = _hasSuspiciousData(normalizedName) ||
-        _hasSuspiciousData(normalizedSymbol) ||
-        _hasSuspiciousData(normalizedTitle);
+    final hasSuspiciousData =
+        hasSuspiciousTokenText(token.name) || hasSuspiciousTokenText(token.symbol);
 
     final nativeSymbol = currency.title.toUpperCase();
     final hasSuspiciousNativeSymbol = normalizedSymbol == nativeSymbol && !isTokenWhitelisted;
@@ -517,8 +508,9 @@ abstract class EVMChainWalletBase
     final hasSuspiciousDefaultTokenSymbol =
         defaultSymbolsUpper.contains(normalizedSymbol) && !isTokenWhitelisted;
 
-    final hasSuspiciousNonEvmNativeSymbol =
-        _knownNonEvmNativeSymbols.contains(normalizedSymbol) && !isTokenWhitelisted;
+    final hasSuspiciousNonEvmNativeSymbol = _knownNonEvmNativeSymbols.contains(normalizedSymbol) &&
+        !isTokenWhitelisted &&
+        !isVerified;
 
     return hasSuspiciousData ||
         hasSuspiciousNativeSymbol ||
@@ -545,24 +537,12 @@ abstract class EVMChainWalletBase
 
       if (suspicious && !token.isPotentialScam) {
         token.isPotentialScam = true;
-        token.iconPath = null;
         await token.save();
         continue;
       }
 
       if (!suspicious && token.isPotentialScam) {
         token.isPotentialScam = false;
-
-        if (token.iconPath == null || token.iconPath!.isEmpty) {
-          try {
-            token.iconPath = CryptoCurrency.all
-                .firstWhere((e) => e.title.toUpperCase() == token.symbol.toUpperCase())
-                .iconPath;
-          } catch (_) {
-            printV("Token ${token.symbol} does not have an icon path");
-          }
-        }
-
         await token.save();
       }
     }
@@ -597,10 +577,16 @@ abstract class EVMChainWalletBase
 
         final existingToken = existingTokenAddresses[addr];
         if (existingToken != null) {
-          if (whitelistedTokenAddresses.contains(addr) && !existingToken.enabled) {
+          final isWhitelisted = whitelistedTokenAddresses.contains(addr);
+
+          if (isWhitelisted && !existingToken.enabled) {
             existingToken.enabled = true;
             await existingToken.save();
             await addErc20Token(existingToken);
+          }
+
+          if (!isWhitelisted) {
+            await _recheckSavedToken(existingToken, token);
           }
           continue;
         }
@@ -630,6 +616,43 @@ abstract class EVMChainWalletBase
     } catch (e) {
       printV('Error discovering tokens from Moralis: ${e.toString()}');
       return MoralisDiscoveryResult.empty;
+    }
+  }
+
+  Future<void> _recheckSavedToken(
+    Erc20Token token,
+    MoralisWalletTokenBalance moralisToken,
+  ) async {
+    final isSuspicious = moralisToken.possibleSpam ||
+        isTokenPropertiesSuspicious(token, isVerified: moralisToken.verifiedContract);
+
+    final isTrusted = moralisToken.verifiedContract &&
+        (moralisToken.usdPrice ?? 0) > 0 &&
+        (moralisToken.securityScore ?? _minSecurityScore) >= _minSecurityScore;
+    final isPotentialScam = isSuspicious || (token.isPotentialScam && !isTrusted);
+
+    final hasFlagChanged = isPotentialScam != token.isPotentialScam;
+
+    token.isPotentialScam = isPotentialScam;
+
+    final needsIcon = !isPotentialScam &&
+        (token.iconPath?.isEmpty ?? true) &&
+        (moralisToken.iconUrl?.isNotEmpty ?? false);
+
+    if (!hasFlagChanged && !needsIcon) {
+      return;
+    }
+
+    if (needsIcon) {
+      token.iconPath = moralisToken.iconUrl;
+    }
+
+    await token.save();
+
+    final tokenBalance = balance.remove(token);
+
+    if (tokenBalance != null) {
+      balance[token] = tokenBalance;
     }
   }
 
@@ -1473,36 +1496,21 @@ abstract class EVMChainWalletBase
   List<Erc20Token> get erc20Currencies => _erc20Tokens.toList();
 
   Future<void> addErc20Token(Erc20Token token) async {
-    final isSuspicious = isTokenPropertiesSuspicious(token);
-    token.isPotentialScam = token.isPotentialScam || isSuspicious;
-
-    String? iconPath;
-
-    if ((token.iconPath == null || token.iconPath!.isEmpty) && !token.isPotentialScam) {
-      iconPath = EVMChainDefaultTokens.getDefaultIconPathByAddress(
-        selectedChainId,
-        token.contractAddress,
-      );
-
-      if (iconPath == null || iconPath.isEmpty) {
-        try {
-          iconPath = CryptoCurrency.all
-              .firstWhere((element) => element.title.toUpperCase() == token.symbol.toUpperCase())
-              .iconPath;
-        } catch (_) {}
-      }
-    } else if (!token.isPotentialScam) {
-      iconPath = token.iconPath;
-    }
-
-    final newToken = createNewErc20TokenObject(token, iconPath);
+    final hasIcon = token.iconPath?.isNotEmpty ?? false;
+    final newToken =
+        createNewErc20TokenObject(token, hasIcon ? token.iconPath : _defaultIconPath(token));
 
     if (newToken.enabled && newToken.decimal <= _maxTokenDecimals) {
+      EVMChainERC20Balance tokenBalance;
+
       try {
-        balance[newToken] = await _client.fetchERC20Balances(_evmChainPrivateKey.address, newToken);
+        tokenBalance = await _client.fetchERC20Balances(_evmChainPrivateKey.address, newToken);
       } catch (_) {
-        balance[newToken] = EVMChainERC20Balance(Money.zero(newToken));
+        tokenBalance = EVMChainERC20Balance(Money.zero(newToken));
       }
+
+      balance.remove(newToken);
+      balance[newToken] = tokenBalance;
 
       await newToken.save();
     } else {

@@ -92,16 +92,18 @@ class CWSolana extends Solana {
     CryptoCurrency token,
     String contractAddress,
   ) async {
-    final splToken = SPLToken(
-      name: token.name,
-      symbol: token.title,
-      mintAddress: contractAddress,
-      decimal: token.decimals,
-      mint: token.name.toUpperCase(),
-      enabled: token.enabled,
-      iconPath: token.iconPath,
-      isPotentialScam: token.isPotentialScam,
-    );
+    final splToken = token is SPLToken
+        ? token
+        : SPLToken(
+            name: token.name,
+            symbol: token.title,
+            mintAddress: contractAddress,
+            decimal: token.decimals,
+            mint: token.name.toUpperCase(),
+            enabled: token.enabled,
+            iconPath: token.iconPath,
+            isPotentialScam: token.isPotentialScam,
+          );
 
     await (wallet as SolanaWallet).addSPLToken(splToken);
   }
@@ -185,9 +187,16 @@ class CWSolana extends Solana {
   }
 
   @override
-  List<String> getDefaultTokenSymbols() {
-    return DefaultSPLTokens().initialSPLTokens.map((e) => e.symbol.toUpperCase()).toList();
-  }
+  Future<bool> isPotentialScam(WalletBase wallet, CryptoCurrency token, String mintAddress) =>
+      (wallet as SolanaWallet).isPotentialScam(
+        SPLToken(
+          name: token.name,
+          symbol: token.title,
+          mintAddress: mintAddress,
+          decimal: token.decimals,
+          mint: token.name,
+        ),
+      );
 
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
@@ -444,11 +453,10 @@ class CWSolana extends Solana {
         tokenChecks.add((() async {
           final token = item.token;
 
-          final isPropertiesSuspicious = wallet.isTokenPropertiesSuspicious(token);
-
           final fiatResult = await _getTokenUsdValueAndFiatCheck(token, item.balance);
 
-          final isSpam = isPropertiesSuspicious || !fiatResult.hasValidFiatPrice;
+          final isSpam =
+              token.isPotentialScam || (!fiatResult.hasValidFiatPrice && !item.isVerified);
 
           token.isPotentialScam = isSpam;
           token.enabled = (fiatResult.usdValue >= _minTokenUsdValue) && !isSpam;

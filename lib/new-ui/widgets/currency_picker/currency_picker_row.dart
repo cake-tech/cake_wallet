@@ -163,7 +163,7 @@ class _IconWithBadge extends StatelessWidget {
         height: 28,
         child: Center(
           child: Text(
-            currency.title.length >= 2 ? currency.title.substring(0, 2) : currency.title,
+            currency.title.characters.take(2).toString(),
           ),
         ),
       ),

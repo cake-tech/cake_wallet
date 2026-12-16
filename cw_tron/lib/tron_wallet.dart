@@ -15,7 +15,9 @@ import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import "package:cw_core/transaction_dust.dart";
 import 'package:cw_core/transaction_priority.dart';
+import "package:cw_core/utils/homoglyph_normalizer.dart";
 import "package:cw_core/utils/print_verbose.dart";
+import "package:cw_core/utils/suspicious_token_text.dart";
 import 'package:cw_core/wallet_addresses.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
@@ -207,6 +209,38 @@ abstract class TronWalletBase
 
   Future<void> initTronTokens() async {
     _tronTokens = await TronToken.getAllForWallet(walletInfo.name);
+
+    for (final token in _tronTokens) {
+      if (_defaultTokens.containsKey(token.contractAddress)) {
+        continue;
+      }
+
+      final isNewlyFlagged = !token.isPotentialScam && isTokenPropertiesSuspicious(token);
+      final hasIconPickedBySymbol = token.iconPath?.startsWith("assets/") ?? false;
+
+      if (isNewlyFlagged || hasIconPickedBySymbol) {
+        token.isPotentialScam = token.isPotentialScam || isNewlyFlagged;
+        token.iconPath = null;
+        await token.save();
+      }
+    }
+  }
+
+  static final _defaultTokens = {
+    for (final token in DefaultTronTokens().initialTronTokens) token.contractAddress: token,
+  };
+
+  bool isTokenPropertiesSuspicious(TronToken token) {
+    if (_defaultTokens.containsKey(token.contractAddress)) {
+      return false;
+    }
+
+    final normalizedSymbol = normalizeHomoglyphs(token.symbol.trim().toUpperCase());
+
+    return normalizedSymbol == currency.title ||
+        _defaultTokens.values.any((token) => token.title == normalizedSymbol) ||
+        hasSuspiciousTokenText(token.name) ||
+        hasSuspiciousTokenText(token.symbol);
   }
 
   TronToken? _findCachedToken(String contractAddress) {
@@ -452,10 +486,12 @@ abstract class TronWalletBase
 
         // Only a TRC20 transfer moves tokens, any other contract call is a TRX transaction.
         var txCurrency = currency;
+        String? tokenContractAddress;
         if (transactionModel.isTrc20TransferCall) {
           final contractAddress = transactionModel.contractAddress!;
           txCurrency = trc20Currencies[contractAddress] ??=
               await _getTrc20Currency(contractAddress, contract, ownerAddress);
+          tokenContractAddress = TronAddress(contractAddress, visible: false).toAddress();
         }
 
         result[transactionModel.hash] = TronTransactionInfo(
@@ -468,6 +504,7 @@ abstract class TronWalletBase
           to: transactionModel.to,
           from: transactionModel.from,
           isPending: false,
+          tokenContractAddress: tokenContractAddress,
         );
       } catch (e) {
         printV("Skipping Tron transaction ${transactionModel.txID}: $e");
@@ -576,6 +613,7 @@ abstract class TronWalletBase
           to: transactionModel.to,
           from: transactionModel.from,
           isPending: false,
+          tokenContractAddress: transactionModel.tokenContractAddress,
         );
       } catch (e) {
         printV("Skipping Tron TRC20 transaction ${transactionModel.transactionId}: $e");
@@ -761,17 +799,6 @@ abstract class TronWalletBase
   List<TronToken> get tronTokenCurrencies => _tronTokens.toList();
 
   Future<void> addTronToken(TronToken token) async {
-    String? iconPath;
-    if ((token.iconPath == null || token.iconPath!.isEmpty) && !token.isPotentialScam) {
-      try {
-        iconPath = CryptoCurrency.all
-            .firstWhere((element) => element.title.toUpperCase() == token.symbol.toUpperCase())
-            .iconPath;
-      } catch (_) {}
-    } else if (!token.isPotentialScam) {
-      iconPath = token.iconPath;
-    }
-
     final newToken = TronToken(
       name: token.name,
       symbol: token.symbol,
@@ -779,8 +806,8 @@ abstract class TronWalletBase
       decimal: token.decimal,
       enabled: token.enabled,
       tag: token.tag ?? "TRX",
-      iconPath: iconPath,
-      isPotentialScam: token.isPotentialScam,
+      iconPath: token.iconPath ?? _defaultTokens[token.contractAddress]?.iconPath,
+      isPotentialScam: token.isPotentialScam || isTokenPropertiesSuspicious(token),
       walletName: walletInfo.name,
     );
 
@@ -788,8 +815,11 @@ abstract class TronWalletBase
     _upsertCachedToken(newToken);
 
     if (newToken.enabled) {
-      balance[newToken] = await _client
+      final tokenBalance = await _client
           .fetchTronTokenBalances(_tronAddress, newToken.contractAddress, currency: token);
+
+      balance.remove(newToken);
+      balance[newToken] = tokenBalance;
     } else {
       balance.remove(newToken);
     }

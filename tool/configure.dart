@@ -989,9 +989,9 @@ abstract class Solana {
   Money? getEstimateFees(WalletBase wallet);
   List<SPLToken> getDefaultSPLTokens();
   List<String> getDefaultTokenContractAddresses();
-  List<String> getDefaultTokenSymbols();
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress);
   Future<bool?> isTokenVerifiedOnJupiter(WalletBase wallet, String mintAddress);
+  Future<bool> isPotentialScam(WalletBase wallet, CryptoCurrency token, String mintAddress);
   
   // Jupiter swap transaction handling
   // Signs and prepares a base64-encoded unsigned transaction for sending
@@ -1158,8 +1158,8 @@ abstract class Tron {
   void updateTronGridUsageState(WalletBase wallet, bool isEnabled);
   List<TronToken> getDefaultTronTokens();
   List<String> getDefaultTokenContractAddresses();
-  List<String> getDefaultTokenSymbols();
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress);
+  bool isTokenPropertiesSuspicious(WalletBase wallet, CryptoCurrency token, String contractAddress);
   TransactionInfo getTransactionInfo({
     required String id,
     required Money amount,
@@ -1575,8 +1575,13 @@ abstract class EVM {
   // Utility methods
   List<Erc20Token> getDefaultTokensByChainId(int chainId);
   List<String> getDefaultTokenContractAddresses(WalletBase wallet);
-  List<String> getDefaultTokenSymbols(WalletBase wallet);
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress);
+  bool isTokenPropertiesSuspicious(
+    WalletBase wallet,
+    CryptoCurrency token,
+    String contractAddress, {
+    bool isVerified = false,
+  });
   String? getEVMNativeEstimatedFee(WalletBase wallet);
   String? getEVMERC20EstimatedFee(WalletBase wallet);
   

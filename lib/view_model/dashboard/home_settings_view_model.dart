@@ -15,7 +15,6 @@ import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/erc20_token.dart';
-import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:mobx/mobx.dart';
@@ -184,32 +183,46 @@ abstract class HomeSettingsViewModelBase with Store {
     }
   }
 
-  Future<bool> checkIfERC20TokenContractAddressIsAPotentialScamAddress(
-    String contractAddress,
-  ) async {
+  Future<bool> isPotentialScam(CryptoCurrency token, String contractAddress) async {
+    if (checkIfTokenIsWhitelisted(contractAddress)) {
+      return false;
+    }
+
+    final wallet = _balanceViewModel.wallet;
+
     try {
       isValidatingContractAddress = true;
 
-      if (!isEVMCompatibleChain(_balanceViewModel.wallet.type)) {
-        return false;
+      if (isEVMCompatibleChain(wallet.type)) {
+        return await _isPotentialScamERC20Contract(token, contractAddress);
       }
 
-      final moralisChainName = evm!.getMoralisChainName(_balanceViewModel.wallet);
+      if (wallet.type == WalletType.solana) {
+        return await solana!.isPotentialScam(wallet, token, contractAddress);
+      }
 
-      final isPotentialScamViaMoralis = moralisChainName != null &&
-          await _isPotentialScamTokenViaMoralis(contractAddress, moralisChainName);
+      if (wallet.type == WalletType.tron) {
+        return tron!.isTokenPropertiesSuspicious(wallet, token, contractAddress);
+      }
 
-      bool isUnverifiedContract = await _isContractUnverified(
-        contractAddress,
-        chainId: evm!.getSelectedChainId(_balanceViewModel.wallet).toString(),
-      );
-
-      final showWarningForContractAddress = isPotentialScamViaMoralis || isUnverifiedContract;
-
-      return showWarningForContractAddress;
+      return false;
     } finally {
       isValidatingContractAddress = false;
     }
+  }
+
+  Future<bool> _isPotentialScamERC20Contract(CryptoCurrency token, String contractAddress) async {
+    final moralisChainName = evm!.getMoralisChainName(_balanceViewModel.wallet);
+
+    final isPotentialScam = moralisChainName == null
+        ? evm!.isTokenPropertiesSuspicious(_balanceViewModel.wallet, token, contractAddress)
+        : await _isPotentialScamTokenViaMoralis(token, contractAddress, moralisChainName);
+
+    return isPotentialScam ||
+        await _isContractUnverified(
+          contractAddress,
+          chainId: evm!.getSelectedChainId(_balanceViewModel.wallet).toString(),
+        );
   }
 
   bool checkIfTokenIsWhitelisted(String contractAddress) {
@@ -252,46 +265,8 @@ abstract class HomeSettingsViewModelBase with Store {
     return isInWhitelist;
   }
 
-  bool checkIfTokenSymbolMatchesDefaultToken(String symbol) {
-    final normalizedSymbol = normalizeHomoglyphs(symbol.trim().toUpperCase());
-    if (normalizedSymbol.isEmpty) return false;
-
-    List<String> defaultTokenSymbols = [];
-    switch (_balanceViewModel.wallet.type) {
-      case WalletType.ethereum:
-      case WalletType.polygon:
-      case WalletType.base:
-      case WalletType.arbitrum:
-      case WalletType.bsc:
-      case WalletType.robinhood:
-        defaultTokenSymbols = evm!.getDefaultTokenSymbols(_balanceViewModel.wallet);
-        break;
-      case WalletType.solana:
-        defaultTokenSymbols = solana!.getDefaultTokenSymbols();
-        break;
-      case WalletType.tron:
-        defaultTokenSymbols = tron!.getDefaultTokenSymbols();
-        break;
-      case WalletType.zano:
-      case WalletType.banano:
-      case WalletType.monero:
-      case WalletType.none:
-      case WalletType.bitcoin:
-      case WalletType.litecoin:
-      case WalletType.haven:
-      case WalletType.nano:
-      case WalletType.wownero:
-      case WalletType.bitcoinCash:
-      case WalletType.decred:
-      case WalletType.dogecoin:
-      case WalletType.zcash:
-        return false;
-    }
-
-    return defaultTokenSymbols.any((s) => s.toUpperCase() == normalizedSymbol);
-  }
-
   Future<bool> _isPotentialScamTokenViaMoralis(
+    CryptoCurrency token,
     String contractAddress,
     String chainName,
   ) async {
@@ -316,6 +291,15 @@ abstract class HomeSettingsViewModelBase with Store {
       final decodedResponse = jsonDecode(response.body);
 
       final tokenInfo = Erc20TokenInfoMoralis.fromJson(decodedResponse[0] as Map<String, dynamic>);
+
+      if (evm!.isTokenPropertiesSuspicious(
+        _balanceViewModel.wallet,
+        token,
+        contractAddress,
+        isVerified: tokenInfo.verifiedContract ?? false,
+      )) {
+        return true;
+      }
 
       // Based on analysis using Moralis internal metrics
       if (tokenInfo.possibleSpam == true) {
