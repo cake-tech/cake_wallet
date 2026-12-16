@@ -13,7 +13,7 @@ Future<ServerSocket> _server(List<String> Function(dynamic request) pieces) asyn
     c.setOption(SocketOption.tcpNoDelay, true);
     c.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).listen((l) async {
       for (final piece in pieces(json.decode(l))) {
-        c.write(piece);
+        c.add(latin1.encode(piece));
         await c.flush();
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
@@ -56,6 +56,18 @@ void main() {
     final client = await _connect(server);
 
     expect(await client.getTransactionHex(hash: "aa"), "a942c01b");
+    await client.close();
+    await server.close();
+  });
+
+  test("a reply that starts behind an undecodable line is complete", () async {
+    final server = await _server((r) => [
+          '\xff\n{"jsonrpc":"2.0","id":"${r["id"]}","result":"a9',
+          '42"}\n',
+        ]);
+    final client = await _connect(server);
+
+    expect(await client.getTransactionHex(hash: "aa"), "a942");
     await client.close();
     await server.close();
   });

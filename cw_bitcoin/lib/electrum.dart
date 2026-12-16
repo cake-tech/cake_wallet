@@ -129,8 +129,9 @@ class ElectrumClient {
             return;
           }
           pending.add(Uint8List.sublistView(event, 0, end));
-          final messagesList = utf8.decode(pending.takeBytes()).split("\n");
+          final complete = pending.takeBytes();
           pending.add(Uint8List.sublistView(event, end));
+          final messagesList = utf8.decode(complete).split("\n");
           for (var message in messagesList) {
             if (message.isEmpty) {
               continue;
