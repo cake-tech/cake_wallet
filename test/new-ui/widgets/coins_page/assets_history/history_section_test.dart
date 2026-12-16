@@ -112,7 +112,6 @@ void main() {
                 dashboardViewModel: dashboardViewModel,
                 short: false,
                 roundedTopSection: true,
-                detailsAsPage: false,
               ),
             ],
           ),

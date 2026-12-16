@@ -992,6 +992,11 @@ dependency_overrides:
       url: https://github.com/dart-lang/native
       ref: 7dbb51d78534b3c037f3f063448cc45e5ca80a58
       path: ./pkgs/native_toolchain_c
+  native_toolchain_rust:
+    git:
+      url: https://github.com/GregoryConrad/native_toolchain_rust
+      ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      path: ./native_toolchain_rust
   nested:
     git:
       url: https://github.com/rrousselGit/nested
@@ -1080,10 +1085,6 @@ dependency_overrides:
     git:
       url: https://github.com/llucax/pausable_timer
       ref: 41e21b6444749a5d8cdb720128c9be66168b83cf
-  payjoin_flutter:
-    git:
-      url: https://github.com/konstantinullrich/payjoin-flutter
-      ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
   pedantic:
     git:
       url: https://github.com/google/pedantic
@@ -1244,7 +1245,7 @@ dependency_overrides:
   rlz:
     git:
       url: https://github.com/cake-tech/zkool2.git
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: 69a83bb52637f6032739d7b55cdb53223cc66351
       path: ./rust_builder
   rxdart:
     git:
@@ -1496,6 +1497,10 @@ dependency_overrides:
     git:
       url: https://github.com/google/tuple.dart
       ref: 91bcce6e0672c4b071d270aafde5cd86103668dd
+  toml:
+    git:
+      url: https://github.com/just95/toml.dart
+      ref: 743536b80032143280ec8e0908339b3171d2f115
   typed_data:
     git:
       url: https://github.com/dart-lang/core
@@ -1685,4 +1690,4 @@ dependency_overrides:
   zkool:
     git:
       url: https://github.com/cake-tech/zkool2.git
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: 69a83bb52637f6032739d7b55cdb53223cc66351

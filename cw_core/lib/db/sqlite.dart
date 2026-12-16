@@ -78,7 +78,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 17,
+    version: 18,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -217,6 +217,9 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
         await migrateTradeTableToNewSchema(db);
       }
       if (oldVersion <= 16) {
+        await _createPayjoinTables(db);
+      }
+      if (oldVersion <= 17) {
         await _createEvmNetworkTable(db);
         await _addColumnIfNotExists(
           db,
@@ -339,9 +342,71 @@ CREATE TABLE BalanceCardStyleSettings (
       await _createTronTokenTable(db);
       await _createImportedNFTTable(db);
       await _createWalletInfoAccountTable(db);
+      await _createPayjoinTables(db);
       await _createEvmNetworkTable(db);
     },
   );
+}
+
+Future<void> _createPayjoinTables(Database db) async {
+  await db.execute("""
+  CREATE TABLE IF NOT EXISTS PayjoinSession (
+    sessionId TEXT NOT NULL PRIMARY KEY,
+    walletId TEXT NOT NULL,
+    sender TEXT,
+    receiver TEXT,
+    pjUri TEXT,
+    status TEXT NOT NULL,
+    inProgressSince INTEGER,
+    txId TEXT,
+    rawAmount TEXT,
+    error TEXT,
+    originalPsbt TEXT,
+    usedFallback INTEGER NOT NULL DEFAULT 0,
+    recipientAddress TEXT,
+    contributedInputs TEXT,
+    contributedAt INTEGER,
+    originalTxId TEXT
+  );
+  """);
+  await _addColumnIfNotExists(
+    db,
+    table: "PayjoinSession",
+    column: "contributedInputs",
+    definition: "TEXT",
+  );
+  await _addColumnIfNotExists(
+    db,
+    table: "PayjoinSession",
+    column: "contributedAt",
+    definition: "INTEGER",
+  );
+  await _addColumnIfNotExists(
+    db,
+    table: "PayjoinSession",
+    column: "originalTxId",
+    definition: "TEXT",
+  );
+  await db.execute("""
+  CREATE INDEX IF NOT EXISTS idx_payjoinsession_wallet
+  ON PayjoinSession (walletId);
+  """);
+  await db.execute("""
+  CREATE INDEX IF NOT EXISTS idx_payjoinsession_txid
+  ON PayjoinSession (txId);
+  """);
+  await db.execute("""
+  CREATE INDEX IF NOT EXISTS idx_payjoinsession_originaltxid
+  ON PayjoinSession (originalTxId);
+  """);
+  await db.execute("""
+  CREATE TABLE IF NOT EXISTS PayjoinSessionEvents (
+    sessionKey TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    event TEXT NOT NULL,
+    PRIMARY KEY (sessionKey, seq)
+  );
+  """);
 }
 
 Future<void> _createChartsTables(Database db) async {

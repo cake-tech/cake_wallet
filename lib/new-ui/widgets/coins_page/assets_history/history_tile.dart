@@ -27,6 +27,7 @@ class HistoryTile extends StatelessWidget {
     this.chainIconPath,
     this.asset,
     this.addedNetwork,
+    this.badgeIconPath,
   });
 
   final String title;
@@ -43,6 +44,7 @@ class HistoryTile extends StatelessWidget {
   final TransactionDirection direction;
   final bool pending;
   final CryptoCurrency? asset;
+  final String? badgeIconPath;
 
   final ChainInfo? addedNetwork;
 
@@ -167,9 +169,37 @@ class HistoryTile extends StatelessWidget {
       );
     }
 
-    return CakeImageWidget(
+    final baseIcon = CakeImageWidget(
         imageUrl: _getDirectionIcon(),
+        width: 34,
+        height: 34,
         colorFilter: ColorFilter.mode(directionColor, BlendMode.srcIn));
+
+    if (badgeIconPath != null) {
+      return Stack(
+        children: [
+          baseIcon,
+          Positioned(
+            top: 20,
+            left: 20,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onInverseSurface,
+                  shape: BoxShape.circle),
+              child: CakeImageWidget(
+                imageUrl: badgeIconPath!,
+                height: 14,
+                width: 14,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return baseIcon;
   }
 
   @override

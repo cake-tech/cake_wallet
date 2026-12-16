@@ -10,10 +10,13 @@ import 'package:cw_core/wallet_type.dart';
 abstract class WalletConnectKeyService {
   List<ChainKeyModel> getKeys(WalletBase wallet);
   List<ChainKeyModel> getKeysForChain(WalletBase wallet);
+
+  String getPrivateKey(WalletBase wallet);
 }
 
 class KeyServiceImpl implements WalletConnectKeyService {
-  static String _getPrivateKeyForWallet(WalletBase wallet) {
+  @override
+  String getPrivateKey(WalletBase wallet) {
     if (isEVMCompatibleChain(wallet.type)) {
       return evm!.getPrivateKey(wallet);
     }
@@ -52,7 +55,6 @@ class KeyServiceImpl implements WalletConnectKeyService {
         ChainKeyModel(
           chains:
               evm!.getAllChains().map((chain) => evm!.getCaip2ByChainId(chain.chainId)).toList(),
-          privateKey: _getPrivateKeyForWallet(wallet),
           publicKey: _getPublicKeyForWallet(wallet),
         ),
       ];
@@ -65,7 +67,6 @@ class KeyServiceImpl implements WalletConnectKeyService {
             'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', // main-net
             'solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ', // legacy main-net id older dapps still use
           ],
-          privateKey: _getPrivateKeyForWallet(wallet),
           publicKey: _getPublicKeyForWallet(wallet),
         ),
       ];
@@ -75,7 +76,6 @@ class KeyServiceImpl implements WalletConnectKeyService {
       return [
         ChainKeyModel(
           chains: [TronChainId.mainnet.chain()],
-          privateKey: _getPrivateKeyForWallet(wallet),
           publicKey: _getPublicKeyForWallet(wallet),
         ),
       ];

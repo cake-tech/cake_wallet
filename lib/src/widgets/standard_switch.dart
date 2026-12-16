@@ -8,12 +8,14 @@ class StandardSwitch extends StatefulWidget {
     required this.onTapped,
     this.backgroundColor,
     this.isCompact = false,
+    this.backgroundColorActive,
     this.testId,
     super.key,
   });
 
   final bool value;
   final Color? backgroundColor;
+  final Color? backgroundColorActive;
   final VoidCallback onTapped;
   final bool isCompact;
   final String? testId;
@@ -47,7 +49,7 @@ class StandardSwitchState extends State<StandardSwitch> {
           width: widget.isCompact ? 40 : 50,
           height: widget.isCompact ? 24 : 28,
           decoration: BoxDecoration(
-            color: widget.value ? colors.primary : offColor,
+            color: widget.value ? widget.backgroundColorActive ?? colors.primary : offColor,
             borderRadius: BorderRadius.all(Radius.circular(widget.isCompact ? 12 : 14)),
           ),
           child: Container(

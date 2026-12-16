@@ -1,7 +1,6 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
-import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cw_core/amount/money.dart";
 import "package:flutter/material.dart";
 
@@ -95,28 +94,23 @@ class FiatAmountBar extends StatelessWidget {
                         foregroundElementColor ??
                         Theme.of(context).colorScheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(99999),
-                    child: Semantics(
-                      button: true,
-                      enabled: onAllButtonPressed != null,
-                      label: S.of(context).max,
-                      value: allAmount!.toLocalStringWithPrecision(
-                        fractionalDigits: 8,
-                        useBaseUnit: BaseUnit.useBaseUnitOf(context, allAmount!.currency),
-                        locale: Localizations.localeOf(context).toString(),
-                      ),
-                      onTap: onAllButtonPressed,
-                      excludeSemantics: true,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(99999),
-                        onTap: onAllButtonPressed,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          child: MoneyText(
-                            allAmount!,
-                            showSymbol: false,
-                            isHiddenAmount: false,
-                            style: TextStyle(
-                              color: allAmountTextColor ?? Theme.of(context).colorScheme.primary,
+                    child: MergeSemantics(
+                      child: Semantics(
+                        button: true,
+                        enabled: onAllButtonPressed != null,
+                        label: S.of(context).max,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(99999),
+                          onTap: onAllButtonPressed,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            child: MoneyText(
+                              allAmount!,
+                              showSymbol: false,
+                              isHiddenAmount: false,
+                              style: TextStyle(
+                                color: allAmountTextColor ?? Theme.of(context).colorScheme.primary,
+                              ),
                             ),
                           ),
                         ),

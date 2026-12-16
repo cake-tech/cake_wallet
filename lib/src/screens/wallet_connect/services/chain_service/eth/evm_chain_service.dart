@@ -1,10 +1,6 @@
 import "dart:async";
-import 'dart:convert';
 
-import 'package:cake_wallet/di.dart';
-import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
 import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/store/dashboard/fiat_conversion_store.dart';
 import 'package:cw_core/crypto_currency.dart';
 import "package:cw_core/utils/print_verbose.dart";
 import 'package:cw_core/utils/proxy_wrapper.dart';
@@ -13,661 +9,815 @@ import 'package:eth_sig_util/util/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:reown_walletkit/reown_walletkit.dart';
 
+import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/erc20_token_resolver.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/evm_request_decoder.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/typed_data_decoder.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/wallet_admin_decoder.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
+import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
 import 'package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_supported_methods.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/services/key_service/wallet_connect_key_service.dart';
-import 'package:cake_wallet/src/screens/wallet_connect/models/wc_connection_model.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/utils/eth_utils.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/utils/method_utils.dart';
 import "package:cake_wallet/src/screens/wallet_connect/widgets/bottom_sheet/bottom_sheet_message_display_widget.dart";
 import 'package:cake_wallet/store/app_store.dart';
-import 'package:cake_wallet/.secrets.g.dart' as secrets;
+import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import 'package:cake_wallet/evm/evm.dart';
-
-JsonRpcError unsupportedChainError(String caip2ChainId) {
-  final error = Errors.getSdkError(
-    Errors.UNSUPPORTED_CHAINS,
-    context: "The chain $caip2ChainId is not supported",
-  );
-  return JsonRpcError(code: error.code, message: error.message);
-}
 
 class EvmChainServiceImpl {
   Map<String, dynamic Function(String, dynamic)> get sessionRequestHandlers => {
         EVMSupportedMethods.ethSign.name: ethSign,
         EVMSupportedMethods.ethSignTransaction.name: ethSignTransaction,
         EVMSupportedMethods.ethSignTypedData.name: ethSignTypedData,
+        EVMSupportedMethods.ethSignTypedDataV3.name: ethSignTypedDataV3,
         EVMSupportedMethods.ethSignTypedDataV4.name: ethSignTypedDataV4,
       };
 
   Map<String, dynamic Function(String, dynamic)> get methodRequestHandlers => {
         EVMSupportedMethods.personalSign.name: personalSign,
         EVMSupportedMethods.ethSendTransaction.name: ethSendTransaction,
+        EVMSupportedMethods.switchChain.name: walletSwitchEthereumChain,
+        EVMSupportedMethods.addChain.name: walletAddEthereumChain,
       };
 
   EvmChainServiceImpl({
+    required this.chainId,
     required this.appStore,
     required this.wcKeyService,
     required this.bottomSheetService,
     required this.walletKit,
-  });
-
-  final AppStore appStore;
-  final ReownWalletKit walletKit;
-  final WalletConnectKeyService wcKeyService;
-  final BottomSheetService bottomSheetService;
-
-  static final _walletNotConnectedError =
-      JsonRpcError.serverError("The wallet is not connected to a node");
-
-  void registerChain(String caip2ChainId) {
+    required FiatConversionStore fiatConversionStore,
+    Web3Client? web3Client,
+  })  : _web3Client = web3Client,
+        decoder = EvmRequestDecoder(appStore, fiatConversionStore: fiatConversionStore),
+        typedDataDecoder = TypedDataDecoder(Erc20TokenResolver(appStore)),
+        walletAdminDecoder = WalletAdminDecoder() {
     for (final event in EventsConstants.allEvents) {
       walletKit.registerEventEmitter(
-        chainId: caip2ChainId,
+        chainId: getChainId(),
         event: event,
       );
     }
 
     for (var handler in methodRequestHandlers.entries) {
       walletKit.registerRequestHandler(
-        chainId: caip2ChainId,
+        chainId: getChainId(),
         method: handler.key,
         handler: handler.value,
       );
     }
     for (var handler in sessionRequestHandlers.entries) {
       walletKit.registerRequestHandler(
-        chainId: caip2ChainId,
+        chainId: getChainId(),
         method: handler.key,
         handler: handler.value,
       );
     }
   }
 
-  int? _requestChainId(SessionRequest request) => int.tryParse(request.chainId.split(":").last);
+  final AppStore appStore;
+  final int chainId;
+  final Web3Client? _web3Client;
+  final ReownWalletKit walletKit;
+  final WalletConnectKeyService wcKeyService;
+  final BottomSheetService bottomSheetService;
+  final EvmRequestDecoder decoder;
+  final TypedDataDecoder typedDataDecoder;
+  final WalletAdminDecoder walletAdminDecoder;
 
-  bool _isCurrentWalletChain(int chainId) => appStore.wallet?.chainId == chainId;
+  String getChainId() => evm!.getCaip2ByChainId(chainId);
 
-  Future<void> personalSign(String topic, dynamic parameters) async {
-    debugPrint("personalSign request: $parameters");
-
-    final pRequest = _pendingRequest(topic, EVMSupportedMethods.personalSign.name);
-    if (pRequest == null) {
-      return;
+  Web3Client get ethClient {
+    final wallet = appStore.wallet!;
+    final walletClient = _web3Client ?? evm?.getWeb3Client(wallet);
+    if (walletClient != null) {
+      return walletClient;
     }
 
-    final address = EthUtils.getAddressFromSessionRequest(pRequest);
-
-    if (!_isRequestAuthorized(topic, requestAddress: address)) {
-      await _rejectUnauthorizedRequest(topic, pRequest.id);
-      return;
-    }
-
-    final data = EthUtils.getDataFromSessionRequest(pRequest);
-    final message = EthUtils.getUtf8Message(data.toString());
-    var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
-
-    final isApproved = await MethodsUtils.requestApproval(
-      message,
-      method: pRequest.method,
-      chainId: pRequest.chainId,
-      address: address,
-      topic: topic,
-      transportType: pRequest.transportType.name,
-      verifyContext: pRequest.verifyContext,
-    );
-
-    if (isApproved) {
-      try {
-        final keys = wcKeyService.getKeysForChain(appStore.wallet!);
-        final credentials = EthPrivateKey.fromHex(keys[0].privateKey);
-
-        final signature = credentials.signPersonalMessageToUint8List(
-          utf8.encode(message),
-        );
-        final signedTx = bytesToHex(signature, include0x: true);
-
-        isValidSignature(signedTx, message, credentials.address.hex);
-
-        response = response.copyWith(result: signedTx);
-      } catch (e) {
-        debugPrint('personalSign error $e');
-        final error = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
-        response = response.copyWith(
-          error: JsonRpcError(code: error.code, message: error.message),
-        );
-      }
-    } else {
-      final error = Errors.getSdkError(Errors.USER_REJECTED);
-      response = response.copyWith(
-        error: JsonRpcError(code: error.code, message: error.message),
-      );
-    }
-
-    _handleResponseForTopic(topic, response);
+    return _ownClient;
   }
 
-  Future<void> ethSign(String topic, dynamic parameters) async {
-    debugPrint('ethSign request: $parameters');
+  late final _ownClient = Web3Client(
+    appStore.settingsStore
+        .getCurrentNode(appStore.wallet!.type, chainId: chainId)
+        .uri
+        .toString(),
+    ProxyWrapper().getHttpIOClient(),
+  );
 
-    final pRequest = _pendingRequest(topic, EVMSupportedMethods.ethSign.name);
+  Future<void> personalSign(String topic, dynamic parameters) =>
+      _signMessage(topic, parameters, EVMSupportedMethods.personalSign);
+
+  Future<void> ethSign(String topic, dynamic parameters) =>
+      _signMessage(topic, parameters, EVMSupportedMethods.ethSign);
+
+  Future<void> _signMessage(String topic, dynamic parameters, EVMSupportedMethods method) async {
+    printV("${method.name} request: $parameters");
+
+    final pRequest = MethodsUtils.pendingRequestFor(topic, method.name, getChainId(), parameters);
     if (pRequest == null) {
       return;
     }
 
     final address = EthUtils.getAddressFromSessionRequest(pRequest);
-
-    if (!_isRequestAuthorized(topic, requestAddress: address)) {
-      await _rejectUnauthorizedRequest(topic, pRequest.id);
+    if (!await _authorizeRequest(topic, pRequest.id, requestAddress: address)) {
       return;
     }
 
-    final data = EthUtils.getDataFromSessionRequest(pRequest);
-    final message = EthUtils.getUtf8Message(data.toString());
     var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
 
+    final payload = EthUtils.getDataFromSessionRequest(pRequest);
+    if (payload is! String) {
+      await _respondMalformed(topic, response);
+      return;
+    }
+
+    final message = EthUtils.getUtf8Message(payload);
+    final isBinary = message == payload && payload.startsWith("0x");
+
+    final decoded = WCDecodedRequest.signMessage(message).copyWith(
+      warnings: [if (isBinary) S.current.wc_warning_typed_data_unrecognized],
+    );
+
     final isApproved = await MethodsUtils.requestApproval(
-      message,
+      decoded,
+      topic: topic,
       method: pRequest.method,
       chainId: pRequest.chainId,
-      address: address,
-      topic: topic,
+      address: _walletAddress(),
       transportType: pRequest.transportType.name,
       verifyContext: pRequest.verifyContext,
     );
 
+    if (isApproved && !await _isRequestStillValid(topic, pRequest.id, requestAddress: address)) {
+      return;
+    }
+
     if (isApproved) {
       try {
-        final keys = wcKeyService.getKeysForChain(appStore.wallet!);
-        final credentials = EthPrivateKey.fromHex(keys[0].privateKey);
-
+        final credentials = EthPrivateKey.fromHex(wcKeyService.getPrivateKey(appStore.wallet!));
         final signature = credentials.signPersonalMessageToUint8List(
-          utf8.encode(message),
+          EthUtils.getMessageBytes(payload),
         );
-        final signedTx = bytesToHex(signature, include0x: true);
-
-        isValidSignature(signedTx, message, credentials.address.hex);
-
-        response = response.copyWith(result: signedTx);
+        response = response.copyWith(result: bytesToHex(signature, include0x: true));
       } catch (e) {
-        debugPrint('ethSign error $e');
-        final error = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
-        response = response.copyWith(
-          error: JsonRpcError(code: error.code, message: error.message),
-        );
+        printV("${method.name} error $e");
+        response = response.copyWith(error: _malformedError());
       }
     } else {
-      final error = Errors.getSdkError(Errors.USER_REJECTED).toSignError();
-      response = response.copyWith(
-        error: JsonRpcError(code: error.code, message: error.message),
-      );
+      response = response.copyWith(error: MethodsUtils.userRejectedError);
     }
 
-    _handleResponseForTopic(topic, response);
+    await MethodsUtils.respondForTopic(topic, response);
   }
 
-  Future<void> ethSignTypedData(String topic, dynamic parameters) async {
-    debugPrint('ethSignTypedData request: $parameters');
+  Future<void> ethSignTypedData(String topic, dynamic parameters) =>
+      _signTypedData(topic, parameters, EVMSupportedMethods.ethSignTypedData);
 
-    final pRequest = _pendingRequest(topic, EVMSupportedMethods.ethSignTypedData.name);
+  Future<void> ethSignTypedDataV3(String topic, dynamic parameters) =>
+      _signTypedData(topic, parameters, EVMSupportedMethods.ethSignTypedDataV3);
+
+  Future<void> ethSignTypedDataV4(String topic, dynamic parameters) =>
+      _signTypedData(topic, parameters, EVMSupportedMethods.ethSignTypedDataV4);
+
+  Future<void> _signTypedData(String topic, dynamic parameters, EVMSupportedMethods method) async {
+    printV("${method.name} request: $parameters");
+
+    final pRequest = MethodsUtils.pendingRequestFor(topic, method.name, getChainId(), parameters);
     if (pRequest == null) {
       return;
     }
 
     final address = EthUtils.getAddressFromSessionRequest(pRequest);
-
-    if (!_isRequestAuthorized(topic, requestAddress: address)) {
-      await _rejectUnauthorizedRequest(topic, pRequest.id);
+    if (!await _authorizeRequest(topic, pRequest.id, requestAddress: address)) {
       return;
     }
 
-    final data = EthUtils.getDataFromSessionRequest(pRequest) as String;
     var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
 
+    if (!await _isWalletOnNetwork(topic, response, chainId)) {
+      return;
+    }
+
+    final data = EthUtils.stringifyTypedData(EthUtils.getDataFromSessionRequest(pRequest));
+    if (data == null) {
+      await _respondMalformed(topic, response);
+      return;
+    }
+
+    TypedDataVersion version;
+    if (method == EVMSupportedMethods.ethSignTypedDataV3) {
+      version = TypedDataVersion.V3;
+    } else if (method == EVMSupportedMethods.ethSignTypedDataV4) {
+      version = TypedDataVersion.V4;
+    } else {
+      version = data.trimLeft().startsWith("[") ? TypedDataVersion.V1 : TypedDataVersion.V4;
+    }
+
+    final int? domainChainId;
+    final bool authorizesWallet;
+    try {
+      TypedDataDecoder.validate(data, version);
+      domainChainId = TypedDataDecoder.domainChainId(data);
+      authorizesWallet = TypedDataDecoder.authorizesSigner(data, _walletAddress());
+    } catch (e) {
+      printV("${method.name} refused, typed data does not match its declared types: $e");
+      await _refuse(
+        topic,
+        response,
+        code: _malformed.code,
+        message: S.current.wc_warning_typed_data_invalid,
+        reply: _typedDataInvalidReply,
+      );
+      return;
+    }
+
+    if (domainChainId != null && domainChainId != chainId) {
+      await _refuse(
+        topic,
+        response,
+        code: _malformed.code,
+        message: S.current.wc_typed_data_wrong_chain(domainChainId.toString()),
+        reply: "The typed data is for chain $domainChainId, not for the chain of this request.",
+      );
+      return;
+    }
+
+    if (authorizesWallet) {
+      await _refuse(
+        topic,
+        response,
+        code: _malformed.code,
+        message: S.current.wc_typed_data_self_authorization,
+        reply: "Signature requests cannot authorize this wallet's own account.",
+      );
+      return;
+    }
+
+    final WCDecodedRequest decoded;
+    try {
+      decoded = await typedDataDecoder.decode(
+        data,
+        walletAddress: _walletAddress(),
+        chainId: chainId,
+        nativeSymbol: evm?.getChainInfoByChainId(chainId)?.currency.title ?? "ETH",
+      );
+    } catch (e, s) {
+      printV("${method.name} refused, validated typed data could not be decoded: $e\n$s");
+      await _refuse(
+        topic,
+        response,
+        code: _malformed.code,
+        message: S.current.wc_warning_typed_data_invalid,
+        reply: _typedDataInvalidReply,
+      );
+      return;
+    }
+
     final isApproved = await MethodsUtils.requestApproval(
-      data,
+      decoded,
+      topic: topic,
       method: pRequest.method,
       chainId: pRequest.chainId,
-      address: address,
-      topic: topic,
+      address: _walletAddress(),
       transportType: pRequest.transportType.name,
       verifyContext: pRequest.verifyContext,
     );
 
+    if (isApproved && !await _isRequestStillValid(topic, pRequest.id, requestAddress: address)) {
+      return;
+    }
+
+    if (isApproved && !await _isWalletOnNetwork(topic, response, chainId)) {
+      return;
+    }
+
     if (isApproved) {
       try {
-        final keys = wcKeyService.getKeysForChain(appStore.wallet!);
-
         final signature = EthSigUtil.signTypedData(
-          privateKey: keys[0].privateKey,
+          privateKey: wcKeyService.getPrivateKey(appStore.wallet!),
           jsonData: data,
-          version: TypedDataVersion.V4,
+          version: version,
         );
-
         response = response.copyWith(result: signature);
       } catch (e) {
-        debugPrint('ethSignTypedData error $e');
-        final error = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
-        response = response.copyWith(
-          error: JsonRpcError(code: error.code, message: error.message),
-        );
+        printV("${method.name} error $e");
+        response = response.copyWith(error: _malformedError());
       }
     } else {
-      final error = Errors.getSdkError(Errors.USER_REJECTED).toSignError();
-      response = response.copyWith(
-        error: JsonRpcError(code: error.code, message: error.message),
-      );
+      response = response.copyWith(error: MethodsUtils.userRejectedError);
     }
 
-    _handleResponseForTopic(topic, response);
+    await MethodsUtils.respondForTopic(topic, response);
   }
 
-  Future<void> ethSignTypedDataV4(String topic, dynamic parameters) async {
-    debugPrint('ethSignTypedDataV4 request: $parameters');
+  Future<void> ethSignTransaction(String topic, dynamic parameters) =>
+      _signTransaction(topic, parameters, EVMSupportedMethods.ethSignTransaction);
 
-    final permitRequestMessage = await extractPermitData(parameters);
+  Future<void> ethSendTransaction(String topic, dynamic parameters) =>
+      _signTransaction(topic, parameters, EVMSupportedMethods.ethSendTransaction);
 
-    final pRequest = _pendingRequest(topic, EVMSupportedMethods.ethSignTypedDataV4.name);
-    if (pRequest == null) {
-      return;
-    }
+  Future<void> _signTransaction(
+    String topic,
+    dynamic parameters,
+    EVMSupportedMethods method,
+  ) async {
+    printV("${method.name} request: $parameters");
 
-    final address = EthUtils.getAddressFromSessionRequest(pRequest);
-
-    if (!_isRequestAuthorized(topic, requestAddress: address)) {
-      await _rejectUnauthorizedRequest(topic, pRequest.id);
-      return;
-    }
-
-    final data = EthUtils.getDataFromSessionRequest(pRequest) as String;
-    var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
-
-    final isApproved = await MethodsUtils.requestApproval(
-      permitRequestMessage,
-      method: pRequest.method,
-      chainId: pRequest.chainId,
-      address: address,
-      topic: topic,
-      transportType: pRequest.transportType.name,
-      verifyContext: pRequest.verifyContext,
-    );
-
-    if (isApproved) {
-      try {
-        final keys = wcKeyService.getKeysForChain(appStore.wallet!);
-
-        final signature = EthSigUtil.signTypedData(
-          privateKey: keys[0].privateKey,
-          jsonData: data,
-          version: TypedDataVersion.V4,
-        );
-
-        response = response.copyWith(result: signature);
-      } catch (e) {
-        debugPrint('ethSignTypedDataV4 error $e');
-        final error = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
-        response = response.copyWith(
-          error: JsonRpcError(code: error.code, message: error.message),
-        );
-      }
-    } else {
-      response = response.copyWith(
-        error: JsonRpcError(code: 5002, message: S.current.user_rejected_method),
-      );
-    }
-
-    _handleResponseForTopic(topic, response);
-  }
-
-  Future<void> ethSignTransaction(String topic, dynamic parameters) async {
-    debugPrint('ethSignTransaction request: $parameters');
-
-    final pRequest = _pendingRequest(topic, EVMSupportedMethods.ethSignTransaction.name);
+    final pRequest = MethodsUtils.pendingRequestFor(topic, method.name, getChainId(), parameters);
     if (pRequest == null) {
       return;
     }
 
     final data = EthUtils.getTransactionFromSessionRequest(pRequest);
+    var response = JsonRpcResponse(id: pRequest.id, jsonrpc: "2.0");
 
     if (data == null) {
-      _respondMalformedRequest(topic, pRequest.id);
+      await _respondMalformed(topic, response);
       return;
     }
 
-    if (!_isRequestAuthorized(topic, requestAddress: data['from']?.toString())) {
-      await _rejectUnauthorizedRequest(topic, pRequest.id);
-      return;
-    }
-
-    final chainId = _requestChainId(pRequest);
-    if (chainId == null || !_isCurrentWalletChain(chainId)) {
-      await _rejectOtherNetworkRequest(topic, pRequest);
-      return;
-    }
-
-    final address = EthUtils.getAddressFromSessionRequest(pRequest);
-    var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
-
-    final transaction = await _approveTransaction(
-      data,
-      method: pRequest.method,
-      chainId: pRequest.chainId,
-      address: address,
-      topic: topic,
-      transportType: pRequest.transportType.name,
-      verifyContext: pRequest.verifyContext,
-    );
-
-    if (transaction is Transaction) {
-      if (!_isCurrentWalletChain(chainId)) {
-        await _rejectOtherNetworkRequest(topic, pRequest);
-        return;
-      }
-
-      try {
-        final keys = wcKeyService.getKeysForChain(appStore.wallet!);
-        final credentials = EthPrivateKey.fromHex(keys[0].privateKey);
-
-        final client = evm!.getWeb3Client(appStore.wallet!);
-        final signature = await client?.signTransaction(
-          credentials,
-          transaction,
-          chainId: chainId,
-        );
-
-        response = signature == null
-            ? response.copyWith(error: _walletNotConnectedError)
-            : response.copyWith(result: bytesToHex(signature, include0x: true));
-      } on RPCError catch (e) {
-        debugPrint('ethSignTransaction error $e');
-        response = response.copyWith(
-          error: JsonRpcError(code: e.errorCode, message: e.message),
-        );
-      } catch (e) {
-        debugPrint('ethSignTransaction error $e');
-        final error = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
-        response = response.copyWith(
-          error: JsonRpcError(code: error.code, message: error.message),
-        );
-      }
-    } else {
-      response = response.copyWith(error: transaction as JsonRpcError);
-    }
-
-    _handleResponseForTopic(topic, response);
-  }
-
-  Future<void> ethSendTransaction(String topic, dynamic parameters) async {
-    debugPrint('ethSendTransaction request: $parameters');
-    final pRequest = _pendingRequest(topic, EVMSupportedMethods.ethSendTransaction.name);
-    if (pRequest == null) {
-      return;
-    }
-
-    final data = EthUtils.getTransactionFromSessionRequest(pRequest);
-    if (data == null) {
-      _respondMalformedRequest(topic, pRequest.id);
-      return;
-    }
-
-    if (!_isRequestAuthorized(topic, requestAddress: data['from']?.toString())) {
-      await _rejectUnauthorizedRequest(topic, pRequest.id);
-      return;
-    }
-
-    final chainId = _requestChainId(pRequest);
-    if (chainId == null || !_isCurrentWalletChain(chainId)) {
-      await _rejectOtherNetworkRequest(topic, pRequest);
-      return;
-    }
-
-    var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
-
-    final transaction = await _approveTransaction(
-      data,
-      method: pRequest.method,
-      chainId: pRequest.chainId,
-      topic: topic,
-      transportType: pRequest.transportType.name,
-      verifyContext: pRequest.verifyContext,
-    );
-    if (transaction is Transaction) {
-      if (!_isCurrentWalletChain(chainId)) {
-        await _rejectOtherNetworkRequest(topic, pRequest);
-        return;
-      }
-
-      try {
-        final keys = wcKeyService.getKeysForChain(appStore.wallet!);
-        final credentials = EthPrivateKey.fromHex(keys[0].privateKey);
-
-        final client = evm!.getWeb3Client(appStore.wallet!);
-        final signedTx = await client?.sendTransaction(
-          credentials,
-          transaction,
-          chainId: chainId,
-        );
-
-        response = signedTx == null
-            ? response.copyWith(error: _walletNotConnectedError)
-            : response.copyWith(result: signedTx);
-      } on RPCError catch (e) {
-        debugPrint('ethSendTransaction error $e');
-        response = response.copyWith(
-          error: JsonRpcError(code: e.errorCode, message: e.message),
-        );
-      } catch (e) {
-        debugPrint('ethSendTransaction error $e');
-        final error = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
-        response = response.copyWith(
-          error: JsonRpcError(code: error.code, message: error.message),
-        );
-      }
-    } else {
-      response = response.copyWith(error: transaction as JsonRpcError);
-    }
-
-    _handleResponseForTopic(topic, response);
-  }
-
-  void _respondMalformedRequest(String topic, int requestId) {
-    final error = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
-    _handleResponseForTopic(
+    if (!await _authorizeRequest(
       topic,
-      JsonRpcResponse(
-        id: requestId,
-        jsonrpc: "2.0",
-        error: JsonRpcError(code: error.code, message: error.message),
-      ),
-    );
-  }
-
-  SessionRequest? _pendingRequest(String topic, String method) {
-    final matches = walletKit.pendingRequests
-        .getAll()
-        .where((request) => request.topic == topic && request.method == method);
-
-    return matches.isEmpty ? null : matches.last;
-  }
-
-  bool _isRequestAuthorized(String topic, {String? requestAddress}) {
-    final wallet = appStore.wallet;
-    if (wallet == null) {
-      return false;
-    }
-
-    final keys = wcKeyService.getKeysForChain(wallet);
-    if (keys.isEmpty) {
-      return false;
-    }
-
-    final walletAddress = keys.first.publicKey;
-
-    if (!MethodsUtils.isSessionOwnedByWallet(walletKit.sessions.get(topic), walletAddress)) {
-      return false;
-    }
-
-    if (requestAddress != null && !MethodsUtils.isSameAccount(requestAddress, walletAddress)) {
-      return false;
-    }
-
-    return true;
-  }
-
-  Future<void> _rejectUnauthorizedRequest(String topic, int requestId) async {
-    unawaited(
-      bottomSheetService.queueBottomSheet(
-        isModalDismissible: true,
-        widget: BottomSheetMessageDisplayWidget(
-          message: S.current.wc_request_for_different_wallet,
-        ),
-      ),
-    );
-
-    try {
-      await walletKit.respondSessionRequest(
-        topic: topic,
-        response: JsonRpcResponse(
-          id: requestId,
-          jsonrpc: "2.0",
-          error: const JsonRpcError(
-            code: 4100,
-            message: "The requested account has not been authorized by the user.",
-          ),
-        ),
-      );
-    } catch (e) {
-      printV("rejectUnauthorizedRequest: $e");
-    }
-  }
-
-  Future<void> _rejectOtherNetworkRequest(String topic, SessionRequest request) async {
-    final chainId = _requestChainId(request);
-    final chainInfo = chainId == null ? null : evm!.getChainInfoByChainId(chainId);
-    final networkName = chainInfo?.name ?? request.chainId;
-    unawaited(
-      bottomSheetService.queueBottomSheet(
-        isModalDismissible: true,
-        widget: BottomSheetMessageDisplayWidget(
-          message: S.current.wc_request_for_other_network(networkName),
-        ),
-      ),
-    );
-
-    try {
-      await walletKit.respondSessionRequest(
-        topic: topic,
-        response: JsonRpcResponse(
-          id: request.id,
-          jsonrpc: "2.0",
-          error: unsupportedChainError(request.chainId),
-        ),
-      );
-    } catch (e) {
-      printV("rejectOtherNetworkRequest: $e");
-    }
-  }
-
-  void _handleResponseForTopic(String topic, JsonRpcResponse<dynamic> response) async {
-    final session = walletKit.sessions.get(topic);
-
-    try {
-      await walletKit.respondSessionRequest(
-        topic: topic,
-        response: response,
-      );
-
-      if (session == null) {
-        return;
-      }
-
-      MethodsUtils.handleRedirect(
-        topic,
-        session.peer.metadata.redirect,
-        response.error?.message,
-        response.error == null,
-      );
-    } on ReownSignError catch (error) {
-      if (session == null) {
-        return;
-      }
-
-      MethodsUtils.handleRedirect(
-        topic,
-        session.peer.metadata.redirect,
-        error.message,
-      );
-    }
-  }
-
-  Future<dynamic> _approveTransaction(
-    Map<String, dynamic> transactionJson, {
-    String? title,
-    String? method,
-    String? chainId,
-    String? address,
-    String? topic,
-    VerifyContext? verifyContext,
-    required String transportType,
-  }) async {
-    final nativeCurrency = appStore.wallet!.currency;
-
-    final client = evm!.getWeb3Client(appStore.wallet!);
-    if (client == null) {
-      return _walletNotConnectedError;
-    }
-
-    Transaction transaction = transactionJson.toTransaction();
-
-    if (transactionJson.containsKey('gas') && transaction.maxGas == null) {
-      final gasHex = transactionJson['gas'].toString();
-      try {
-        final gasValue = int.parse(
-          gasHex.replaceFirst('0x', '').replaceFirst('0X', ''),
-          radix: 16,
-        );
-        transaction = transaction.copyWith(maxGas: gasValue);
-      } catch (e) {
-        debugPrint('Failed to parse gas value: $gasHex, error: $e');
-      }
-    }
-
-    try {
-      transaction = await _ensureWCTransactionHasGasLimit(transaction, client);
-    } on RPCError catch (e) {
-      return JsonRpcError(code: e.errorCode, message: e.message);
-    }
-
-    transaction = await _applyWCBufferedFees(transaction, client);
-
-    final nativeSymbol = nativeCurrency.title;
-
-    final amount = (transaction.value?.getInWei ?? BigInt.zero) / BigInt.from(1e18);
-
-    final txMessageText = '${S.current.value}: ${amount.toStringAsFixed(9)} $nativeSymbol\n'
-        '${S.current.from}: ${transaction.from?.hex}\n'
-        '${S.current.to}: ${transaction.to?.hex}';
-
-    final feeRows = _buildFeeExtraModels(transaction, nativeCurrency, nativeSymbol);
-
-    if (await MethodsUtils.requestApproval(
-      txMessageText,
-      title: title,
-      method: method,
-      chainId: chainId,
-      address: address ?? transaction.from?.hex ?? '',
-      topic: topic,
-      transportType: transportType,
-      verifyContext: verifyContext,
-      extraModels: feeRows,
+      pRequest.id,
+      requestAddress: data["from"]?.toString(),
     )) {
-      return transaction;
+      return;
     }
 
-    return JsonRpcError(code: 5002, message: S.current.user_rejected_method);
+    if (!await _isWalletOnNetwork(topic, response, chainId)) {
+      return;
+    }
+
+    if (data["chainId"] != null &&
+        !await _isWalletOnNetwork(topic, response, walletAdminDecoder.extractChainId(data))) {
+      return;
+    }
+
+    final transaction = await _approveTransaction(data, pRequest);
+    if (transaction == null) {
+      return;
+    }
+
+    try {
+      final credentials = EthPrivateKey.fromHex(wcKeyService.getPrivateKey(appStore.wallet!));
+      if (method == EVMSupportedMethods.ethSendTransaction) {
+        final transactionHash = await ethClient.sendTransaction(
+          credentials,
+          transaction,
+          chainId: chainId,
+        );
+        response = response.copyWith(result: transactionHash);
+      } else {
+        final signature = await ethClient.signTransaction(
+          credentials,
+          transaction,
+          chainId: chainId,
+        );
+        final signedTx = transaction.isEIP1559
+            ? prependTransactionType(0x02, signature)
+            : signature;
+        response = response.copyWith(result: bytesToHex(signedTx, include0x: true));
+      }
+    } on RPCError catch (e) {
+      printV("${method.name} error $e");
+      response = response.copyWith(
+        error: JsonRpcError(code: e.errorCode, message: e.message),
+      );
+    } catch (e) {
+      printV("${method.name} error $e");
+      response = response.copyWith(
+        error: JsonRpcError(
+          code: -32603,
+          message: method == EVMSupportedMethods.ethSendTransaction
+              ? "The wallet could not send the transaction."
+              : "The wallet could not sign the transaction.",
+        ),
+      );
+    }
+
+    await MethodsUtils.respondForTopic(
+      topic,
+      response,
+      isBroadcast: method == EVMSupportedMethods.ethSendTransaction,
+    );
   }
 
-  List<WCConnectionModel> _buildFeeExtraModels(
+  Future<void> walletSwitchEthereumChain(String topic, dynamic parameters) => _switchOrAddChain(
+    topic,
+    parameters,
+    EVMSupportedMethods.switchChain,
+    unsupportedChainCode: 4902,
+    unsupportedChainMessage: S.current.wc_warning_chain_not_supported,
+    unsupportedChainReply: "The wallet does not support this chain.",
+  );
+
+  Future<void> walletAddEthereumChain(String topic, dynamic parameters) => _switchOrAddChain(
+    topic,
+    parameters,
+    EVMSupportedMethods.addChain,
+    unsupportedChainCode: 4200,
+    unsupportedChainMessage: S.current.wc_warning_add_chain_not_supported,
+    unsupportedChainReply: "The wallet only has its built-in chains, this one was not added.",
+  );
+
+  Future<void> _switchOrAddChain(
+    String topic,
+    dynamic parameters,
+    EVMSupportedMethods method, {
+    required int unsupportedChainCode,
+    required String unsupportedChainMessage,
+    required String unsupportedChainReply,
+  }) async {
+    printV("${method.name} request: $parameters");
+
+    final pRequest = MethodsUtils.pendingRequestFor(topic, method.name, getChainId(), parameters);
+    if (pRequest == null) {
+      return;
+    }
+
+    if (!await _authorizeRequest(topic, pRequest.id)) {
+      return;
+    }
+
+    final response = JsonRpcResponse(id: pRequest.id, jsonrpc: "2.0");
+
+    final targetChain = _registeredChain(walletAdminDecoder.extractChainId(parameters));
+    if (targetChain == null) {
+      await _refuse(
+        topic,
+        response,
+        code: unsupportedChainCode,
+        message: unsupportedChainMessage,
+        reply: unsupportedChainReply,
+      );
+      return;
+    }
+
+    if (!await _isWalletOnNetwork(topic, response, targetChain.chainId)) {
+      return;
+    }
+
+    final switched = response.copyWith(result: "0x${targetChain.chainId.toRadixString(16)}");
+
+    if (_isChainInSession(topic, targetChain.chainId)) {
+      await MethodsUtils.respondForTopic(topic, switched, isUserDecision: false);
+      return;
+    }
+
+    if (!await _approveNewChain(pRequest, targetChain)) {
+      return;
+    }
+
+    await MethodsUtils.respondForTopic(topic, switched);
+    await _emitChainChanged(topic, targetChain.chainId);
+  }
+
+  Future<bool> _approveNewChain(SessionRequest request, ChainInfo chain) async {
+    final response = JsonRpcResponse(id: request.id, jsonrpc: "2.0");
+
+    final isApproved = await MethodsUtils.requestApproval(
+      walletAdminDecoder.decodeSwitchChain(chain),
+      topic: request.topic,
+      method: request.method,
+      chainId: request.chainId,
+      address: _walletAddress(),
+      transportType: request.transportType.name,
+      verifyContext: request.verifyContext,
+    );
+
+    if (!isApproved) {
+      await MethodsUtils.respondForTopic(
+        request.topic,
+        response.copyWith(error: MethodsUtils.userRejectedError),
+      );
+      return false;
+    }
+
+    if (!await _isRequestStillValid(request.topic, request.id)) {
+      return false;
+    }
+
+    if (!await _isWalletOnNetwork(request.topic, response, chain.chainId)) {
+      return false;
+    }
+
+    try {
+      await _addChainToSession(request.topic, chain.chainId);
+      return true;
+    } catch (e) {
+      printV("adding chain ${chain.chainId} to the session failed: $e");
+      await _refuse(
+        request.topic,
+        response,
+        code: 4901,
+        message: S.current.wc_switch_chain_failed,
+        reply: "The wallet could not switch to the requested chain.",
+      );
+      return false;
+    }
+  }
+
+  ChainInfo? _registeredChain(int? chainId) =>
+      chainId == null ? null : evm!.getChainInfoByChainId(chainId);
+
+  bool _isChainInSession(String topic, int chainId) {
+    final chain = evm!.getCaip2ByChainId(chainId);
+    final accounts = walletKit.sessions.get(topic)?.namespaces["eip155"]?.accounts ?? const [];
+
+    return accounts.any((account) => account.startsWith("$chain:"));
+  }
+
+  Future<void> _addChainToSession(String topic, int chainId) async {
+    if (_isChainInSession(topic, chainId)) {
+      return;
+    }
+
+    final session = walletKit.sessions.get(topic)!;
+    final namespace = session.namespaces["eip155"]!;
+    final chain = evm!.getCaip2ByChainId(chainId);
+    final address = _walletAddress();
+    try {
+      await walletKit
+          .updateSession(
+            topic: topic,
+            namespaces: {
+              ...session.namespaces,
+              "eip155": namespace.copyWith(
+                chains: namespace.chains == null ? null : [...namespace.chains!, chain],
+                accounts: [...namespace.accounts, "$chain:$address"],
+              ),
+            },
+          )
+          .timeout(const Duration(seconds: 3));
+    } on TimeoutException catch (e) {
+      printV("session update was not acknowledged: $e");
+    }
+  }
+
+  Future<void> _emitChainChanged(String topic, int chainId) async {
+    try {
+      await walletKit
+          .emitSessionEvent(
+            topic: topic,
+            chainId: evm!.getCaip2ByChainId(chainId),
+            event: SessionEventParams(name: "chainChanged", data: chainId),
+          )
+          .timeout(const Duration(seconds: 3));
+    } catch (e) {
+      printV("chainChanged event failed: $e");
+    }
+  }
+
+  Future<bool> _isRequestStillValid(String topic, int requestId, {String? requestAddress}) async {
+    if (!await MethodsUtils.isRequestStillPending(topic, requestId)) {
+      _showMessage(S.current.wc_request_expired);
+      return false;
+    }
+
+    return _authorizeRequest(topic, requestId, requestAddress: requestAddress);
+  }
+
+  Future<bool> _authorizeRequest(String topic, int requestId, {String? requestAddress}) async {
+    final wallet = appStore.wallet;
+    if (wallet != null) {
+      final keys = wcKeyService.getKeysForChain(wallet);
+      if (keys.isNotEmpty &&
+          keys.first.chains.contains(getChainId()) &&
+          MethodsUtils.isSessionOwnedByWallet(
+            walletKit.sessions.get(topic),
+            keys.first.publicKey,
+          ) &&
+          (requestAddress == null ||
+              MethodsUtils.isSameAccount(requestAddress, keys.first.publicKey))) {
+        return true;
+      }
+    }
+
+    _showMessage(S.current.wc_request_for_different_wallet);
+    await MethodsUtils.respondUnauthorized(topic, requestId);
+
+    return false;
+  }
+
+  String _walletAddress() => wcKeyService.getKeysForChain(appStore.wallet!).first.publicKey;
+
+  Future<bool> _isWalletOnNetwork(
+    String topic,
+    JsonRpcResponse<dynamic> response,
+    int? chainId,
+  ) async {
+    if (evm!.getSelectedChainId(appStore.wallet!) == chainId) {
+      return true;
+    }
+
+    final chain = _registeredChain(chainId);
+    await _refuse(
+      topic,
+      response,
+      code: 4901,
+      message: chain == null
+          ? S.current.wc_warning_chain_not_supported
+          : S.current.wc_request_for_other_network(
+              chain.name,
+              evm!.getCurrentChain(appStore.wallet!)!.name,
+            ),
+      reply: "The wallet is not on the chain of this request.",
+    );
+    return false;
+  }
+
+  void _showMessage(String message) {
+    unawaited(
+      bottomSheetService.queueBottomSheet(
+        isModalDismissible: true,
+        widget: BottomSheetMessageDisplayWidget(message: message),
+      ),
+    );
+  }
+
+  Future<void> _refuse(
+    String topic,
+    JsonRpcResponse<dynamic> response, {
+    required int code,
+    required String message,
+    required String reply,
+  }) async {
+    _showMessage(message);
+    await MethodsUtils.respondForTopic(
+      topic,
+      response.copyWith(
+        error: JsonRpcError(code: code, message: reply),
+      ),
+      isUserDecision: false,
+    );
+  }
+
+  static final _malformed = Errors.getSdkError(Errors.MALFORMED_REQUEST_PARAMS);
+  static const _typedDataInvalidReply = "The typed data is malformed and could not be read.";
+
+  Future<void> _respondMalformed(String topic, JsonRpcResponse<dynamic> response) async {
+    _showMessage(S.current.wc_request_malformed);
+    await MethodsUtils.respondForTopic(
+      topic,
+      response.copyWith(error: _malformedError()),
+      isUserDecision: false,
+    );
+  }
+
+  JsonRpcError _malformedError() =>
+      JsonRpcError(code: _malformed.code, message: _malformed.message);
+
+  Future<WCDecodedRequest> _safeDecodeTransaction({
+    required String? rawData,
+    required String? toAddress,
+    required String? fromAddress,
+    required String nativeSymbol,
+    required BigInt valueWei,
+  }) async {
+    try {
+      return await decoder.decodeTransaction(
+        rawData: rawData,
+        toAddress: toAddress,
+        fromAddress: fromAddress,
+        nativeSymbol: nativeSymbol,
+        valueWei: valueWei,
+        chainId: chainId,
+      );
+    } catch (e, s) {
+      printV("decodeTransaction threw, falling back to the contract-call view: $e\n$s");
+      return WCDecodedRequest(
+        actionTitle: S.current.wc_contract_call,
+        rows: [
+          if (toAddress != null)
+            WCDecodedRow(label: S.current.to, value: toAddress, kind: WCDecodedRowKind.address),
+        ],
+        warnings: [S.current.wc_warning_unknown_contract],
+      );
+    }
+  }
+
+  Future<Transaction?> _approveTransaction(
+    Map<String, dynamic> transactionJson,
+    SessionRequest request,
+  ) async {
+    final topic = request.topic;
+    final response = JsonRpcResponse(id: request.id, jsonrpc: "2.0");
+
+    if (EthUtils.hasConflictingCalldata(transactionJson) ||
+        EthUtils.hasMalformedQuantity(transactionJson)) {
+      await _respondMalformed(topic, response);
+      return null;
+    }
+
+    Transaction transaction;
+    try {
+      transaction = transactionJson.toTransaction();
+    } catch (e) {
+      printV("WalletConnect transaction could not be parsed: $e");
+      await _respondMalformed(topic, response);
+      return null;
+    }
+
+    final Object? gas = transactionJson["gas"];
+    if (gas != null && transaction.maxGas == null) {
+      final gasLimit = int.tryParse(gas.toString().substring(2), radix: 16);
+      if (gasLimit == null) {
+        await _respondMalformed(topic, response);
+        return null;
+      }
+      transaction = transaction.copyWith(maxGas: gasLimit);
+    }
+
+    try {
+      transaction = await _ensureWCTransactionHasGasLimit(transaction);
+      transaction = await _applyWCBufferedFees(transaction);
+    } catch (e) {
+      printV("WalletConnect transaction could not be prepared: $e");
+      _showMessage(
+        e is RPCError
+            ? S.current.wc_transaction_network_error
+            : S.current.wc_transaction_prepare_failed,
+      );
+      await MethodsUtils.respondForTopic(
+        topic,
+        response.copyWith(
+          error: e is RPCError
+              ? JsonRpcError(code: e.errorCode, message: e.message)
+              : const JsonRpcError(
+                  code: -32603,
+                  message: "The wallet could not prepare the transaction.",
+                ),
+        ),
+        isUserDecision: false,
+      );
+      return null;
+    }
+
+    final nativeCurrency = evm?.getChainInfoByChainId(chainId)?.currency;
+    final nativeSymbol = nativeCurrency?.title ?? 'ETH';
+
+    final valueWei = transaction.value?.getInWei ?? BigInt.zero;
+    final calldata = transaction.data;
+    final rawData =
+        calldata == null || calldata.isEmpty ? null : bytesToHex(calldata, include0x: true);
+
+    final decoded = await _safeDecodeTransaction(
+      rawData: rawData,
+      toAddress: transaction.to?.hex,
+      fromAddress: transaction.from?.hex,
+      nativeSymbol: nativeSymbol,
+      valueWei: valueWei,
+    );
+
+    final mergedRows = <WCDecodedRow>[
+      ...decoded.rows,
+      if (!decoded.isValueShown && valueWei > BigInt.zero)
+        WCDecodedRow(
+          label: S.current.wc_value,
+          value: "${decoder.tokenResolver.formatNativeAmount(valueWei)} $nativeSymbol",
+          kind: WCDecodedRowKind.amount,
+        ),
+    ];
+
+    final finalDecoded = decoded.copyWith(
+      rows: mergedRows,
+      rawFallback: decoded.rawFallback ?? rawData,
+    );
+    final feeRows = _buildFeeRows(transaction, nativeCurrency, nativeSymbol);
+
+    final isApproved = await MethodsUtils.requestApproval(
+      finalDecoded,
+      topic: topic,
+      method: request.method,
+      chainId: request.chainId,
+      address: transaction.from?.hex ?? "",
+      transportType: request.transportType.name,
+      verifyContext: request.verifyContext,
+      extraRows: feeRows,
+    );
+
+    if (!isApproved) {
+      await MethodsUtils.respondForTopic(
+        topic,
+        response.copyWith(error: MethodsUtils.userRejectedError),
+      );
+      return null;
+    }
+
+    if (!await _isRequestStillValid(topic, request.id, requestAddress: transaction.from?.hex)) {
+      return null;
+    }
+
+    if (!await _isWalletOnNetwork(topic, response, chainId)) {
+      return null;
+    }
+
+    return transaction;
+  }
+
+  List<WCDecodedRow> _buildFeeRows(
     Transaction transaction,
     CryptoCurrency? nativeCurrency,
     String nativeSymbol,
@@ -686,73 +836,31 @@ class EvmChainServiceImpl {
     }
 
     final feeWei = gasLimitBig * perGasWei;
-    final feeNative = feeWei.toDouble() / 1e18;
+    final feeText = decoder.tokenResolver.formatNativeAmount(feeWei);
 
-    final label = isEip1559 ? S.current.wc_max_network_fee : S.current.wc_network_fee;
+    final cryptoPart = "$feeText $nativeSymbol";
+    final fiat =
+        nativeCurrency == null ? null : decoder.tokenResolver.fiatFor(nativeCurrency, feeText);
 
     return [
-      WCConnectionModel(
-        title: label,
-        elements: [_formatFeeLine(feeNative, nativeSymbol, nativeCurrency)],
+      WCDecodedRow(
+        label: isEip1559 ? S.current.wc_max_network_fee : S.current.wc_network_fee,
+        value: cryptoPart,
+        kind: WCDecodedRowKind.amount,
+        fiatValue: fiat,
       ),
     ];
   }
 
-  String _formatFeeLine(
-    double feeNative,
-    String nativeSymbol,
-    CryptoCurrency? nativeCurrency,
-  ) {
-    final cryptoPart = '${_formatNativeAmount(feeNative)} $nativeSymbol';
-
-    if (nativeCurrency == null) {
-      return cryptoPart;
-    }
-
-    try {
-      final fiatStore = getIt.get<FiatConversionStore>();
-      final price = fiatStore.prices[nativeCurrency];
-      if (price == null || price <= 0) {
-        return cryptoPart;
-      }
-
-      final fiatSymbol = appStore.settingsStore.fiatCurrency.title;
-      final fiatValue = calculateFiatAmount(
-        price: price,
-        cryptoAmount: feeNative.toString(),
-      );
-      if (fiatValue.isEmpty || fiatValue == '0.00') {
-        return cryptoPart;
-      }
-
-      return '$cryptoPart (~ $fiatValue $fiatSymbol)';
-    } catch (_) {
-      return cryptoPart;
-    }
-  }
-
-  String _formatNativeAmount(double value) {
-    if (value == 0) {
-      return '0';
-    }
-    if (value >= 0.0001) {
-      return value.toStringAsFixed(6);
-    }
-    return value.toStringAsExponential(4);
-  }
-
-  Future<Transaction> _ensureWCTransactionHasGasLimit(
-    Transaction transaction,
-    Web3Client client,
-  ) async {
+  Future<Transaction> _ensureWCTransactionHasGasLimit(Transaction transaction) async {
     final hasGasLimit = transaction.maxGas != null && transaction.maxGas! > 0;
     if (hasGasLimit) {
       return transaction;
     }
 
-    final hint = transaction.gasPrice ?? transaction.maxFeePerGas ?? await client.getGasPrice();
+    final hint = transaction.gasPrice ?? transaction.maxFeePerGas ?? await ethClient.getGasPrice();
 
-    final gasLimit = await client.estimateGas(
+    final gasLimit = await ethClient.estimateGas(
       sender: transaction.from,
       to: transaction.to,
       value: transaction.value,
@@ -770,14 +878,13 @@ class EvmChainServiceImpl {
     );
   }
 
-  Future<Transaction> _applyWCBufferedFees(Transaction transaction, Web3Client client) async {
+  Future<Transaction> _applyWCBufferedFees(Transaction transaction) async {
     try {
-      final wallet = appStore.wallet!;
       final storedPriority =
-          appStore.settingsStore.getPriority(wallet.type, chainId: wallet.chainId);
+          appStore.settingsStore.getPriority(appStore.wallet!.type, chainId: chainId);
       final priority = storedPriority ?? evm!.getDefaultTransactionPriority();
 
-      final quote = await evm!.getWCBufferedFeeQuote(wallet, priority);
+      final quote = await evm!.getWCBufferedFeeQuote(appStore.wallet!, priority);
       if (quote != null) {
         return _mergeWCBufferedFees(transaction, quote);
       }
@@ -786,7 +893,11 @@ class EvmChainServiceImpl {
     }
 
     if (!transaction.isEIP1559 && transaction.gasPrice == null) {
-      return transaction.copyWith(gasPrice: await client.getGasPrice());
+      return transaction.copyWith(gasPrice: await ethClient.getGasPrice());
+    }
+
+    if (transaction.isEIP1559 && transaction.maxFeePerGas == null) {
+      throw StateError("no fee quote for an EIP-1559 transaction without maxFeePerGas");
     }
 
     return transaction;
@@ -829,133 +940,5 @@ class EvmChainServiceImpl {
     final floor = BigInt.from(quote.maxFeePerGasWei);
     final newPriceWei = dPrice > floor ? dPrice : floor;
     return transaction.copyWith(gasPrice: EtherAmount.inWei(newPriceWei));
-  }
-
-  bool isValidSignature(String hexSignature, String message, String hexAddress) {
-    try {
-      debugPrint('isValidSignature: $hexSignature, $message, $hexAddress');
-      final recoveredAddress = EthSigUtil.recoverPersonalSignature(
-        signature: hexSignature,
-        message: utf8.encode(message),
-      );
-      debugPrint('recoveredAddress: $recoveredAddress');
-
-      final recoveredAddress2 = EthSigUtil.recoverSignature(
-        signature: hexSignature,
-        message: utf8.encode(message),
-      );
-      debugPrint('recoveredAddress2: $recoveredAddress2');
-
-      final isValid = recoveredAddress == hexAddress;
-      return isValid;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  Future<String> extractPermitData(dynamic data) async {
-    if (data is List && data.length >= 2) {
-      final typedData = jsonDecode(data[1] as String) as Map<String, dynamic>;
-
-      // Extracting domain details.
-      final domain = typedData['domain'] as Map<String, dynamic>? ?? {};
-      final domainName = domain['name']?.toString() ?? '';
-      final version = domain['version']?.toString() ?? '';
-      final chainId = domain['chainId']?.toString() ?? '';
-      final verifyingContract = domain['verifyingContract']?.toString() ?? '';
-
-      // Get the primary type and types
-      final primaryType = typedData['primaryType']?.toString() ?? '';
-      final types = typedData['types'] as Map<String, dynamic>? ?? {};
-      final message = typedData['message'] as Map<String, dynamic>? ?? {};
-
-      // Build a readable message based on the primary type and its structure
-      String messageDetails = '';
-
-      if (types.containsKey(primaryType)) {
-        final typeFields = types[primaryType] as List<dynamic>;
-        messageDetails = _formatMessageFields(message, typeFields, types);
-      } else {
-        // For unknown types, show the raw message
-        messageDetails = message.toString();
-      }
-
-      return '''Domain Name: $domainName
-Version: $version
-Chain ID: $chainId
-Verifying Contract: $verifyingContract
-Primary Type: $primaryType\n
-Message:
-$messageDetails''';
-    }
-    return 'Invalid typed data format';
-  }
-
-  String _formatMessageFields(
-      Map<String, dynamic> message, List<dynamic> fields, Map<String, dynamic> types) {
-    final buffer = StringBuffer();
-
-    for (var field in fields) {
-      final fieldName = _toCamelCase(field['name'] as String);
-      final fieldType = field['type'] as String;
-      final value = message[field['name'] as String];
-
-      if (value == null) {
-        continue;
-      }
-
-      if (types.containsKey(fieldType)) {
-        final nestedFields = types[fieldType] as List<dynamic>;
-        if (fieldType == 'Person') {
-          // Special formatting for Person type
-          final name = value['name'] as String;
-          final wallet = value['wallet'] as String;
-          buffer.writeln('$fieldName: $name ($wallet)');
-        } else {
-          // For other nested types, format each field
-          final formattedValue =
-              _formatMessageFields(value as Map<String, dynamic>, nestedFields, types);
-          buffer.writeln('$fieldName: $formattedValue');
-        }
-      } else {
-        // Handle primitive types
-        buffer.writeln('$fieldName: $value');
-      }
-    }
-
-    return buffer.toString();
-  }
-
-  String _toCamelCase(String input) {
-    if (input.isEmpty) {
-      return input;
-    }
-    return input[0].toUpperCase() + input.substring(1).toLowerCase();
-  }
-
-  Future<String> getTokenDetails(String contractAddress, String chainName) async {
-    final uri = Uri.https(
-      'deep-index.moralis.io',
-      '/api/v2.2/erc20/metadata',
-      {
-        "chain": chainName,
-        "addresses": contractAddress,
-      },
-    );
-
-    final response = await ProxyWrapper().get(
-      clearnetUri: uri,
-      headers: {
-        "Accept": "application/json",
-        "X-API-Key": secrets.moralisApiKey,
-      },
-    );
-
-    final decodedResponse = jsonDecode(response.body)[0] as Map<String, dynamic>;
-
-    final symbol = (decodedResponse['symbol'] ?? '') as String;
-
-    final name = decodedResponse['name'] ?? '';
-    return '$name ($symbol)';
   }
 }

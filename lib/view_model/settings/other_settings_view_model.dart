@@ -216,13 +216,6 @@ abstract class OtherSettingsViewModelBase with Store {
     return logFile.existsSync() ? logFile : null;
   }
 
-  Future<File?> getPayjoinLog() async {
-    final path = await pathForWalletDir(name: _wallet.name, type: walletType);
-    final logFile = File("$path/payjoin.log");
-
-    return logFile.existsSync() ? logFile : null;
-  }
-
   Future<File?> getTrezorLog() async {
     final logFile = File(await TrezorConnectViewModelBase.logFile);
     return logFile.existsSync() ? logFile : null;

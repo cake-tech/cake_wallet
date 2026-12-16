@@ -485,9 +485,9 @@ isDefault BOOLEAN DEFAULT FALSE
         }
       });
 
-      test("upgrades to version 17 with the EvmNetwork table", () async {
+      test("upgrades to version 18 with the EvmNetwork table", () async {
         final version = await db!.rawQuery("PRAGMA user_version");
-        expect(version.single.values.single, 17);
+        expect(version.single.values.single, 18);
 
         final tables = await db!.rawQuery(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'EvmNetwork'");
