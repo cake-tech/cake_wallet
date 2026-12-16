@@ -1289,7 +1289,7 @@ abstract class ElectrumWalletBase
       final address = RegexUtils.addressTypeFromStr(utx.address, network);
       ECPrivate? privkey;
       bool? isSilentPayment = false;
-      final hd = _hdForAddressRecord(record: utx.bitcoinAddressRecord);
+      final hd = hdForAddressRecord(record: utx.bitcoinAddressRecord);
 
       if (utx.bitcoinAddressRecord is BitcoinSilentPaymentAddressRecord) {
         final unspentAddress = utx.bitcoinAddressRecord as BitcoinSilentPaymentAddressRecord;
@@ -1557,7 +1557,7 @@ abstract class ElectrumWalletBase
         "/${changeAddress.isHidden ? "1" : "0"}"
         "/${changeAddress.index}";
     final changeHd =
-        _hdForAddressRecord(record: changeAddress).childKey(Bip32KeyIndex(changeAddress.index));
+        hdForAddressRecord(record: changeAddress).childKey(Bip32KeyIndex(changeAddress.index));
     final changePubKeyHex = changeHd.publicKey.toHex();
 
     utxoDetails.publicKeys[address.pubKeyHash()] =
@@ -2571,7 +2571,7 @@ abstract class ElectrumWalletBase
             walletAddresses.allAddresses.firstWhere((element) => element.address == address);
         final btcAddress = RegexUtils.addressTypeFromStr(addressRecord.address, network);
 
-        final hd = _hdForAddressRecord(record: addressRecord);
+        final hd = hdForAddressRecord(record: addressRecord);
 
         final privkey = generateECPrivate(hd: hd, index: addressRecord.index, network: network);
 
@@ -2660,7 +2660,7 @@ abstract class ElectrumWalletBase
         for (final utxo in unusedUtxos) {
           final address = RegexUtils.addressTypeFromStr(utxo.address, network);
 
-          final hd = _hdForAddressRecord(record: utxo.bitcoinAddressRecord);
+          final hd = hdForAddressRecord(record: utxo.bitcoinAddressRecord);
 
           final privkey = generateECPrivate(
             hd: hd,
@@ -2888,6 +2888,12 @@ abstract class ElectrumWalletBase
     );
   }
 
+  Future<bool> applyTransactionMetadata(
+    ElectrumTransactionInfo info, {
+    required String txId,
+  }) async =>
+      false;
+
   Future<ElectrumTransactionInfo?> fetchTransactionInfo(
       {required String hash, int? height, bool? retryOnFailure}) async {
     try {
@@ -2903,6 +2909,10 @@ abstract class ElectrumWalletBase
         height: height,
       );
       info.accountIndex = owner;
+      info.id = hash;
+
+      await applyTransactionMetadata(info, txId: hash);
+
       return info;
     } catch (e) {
       if (e is FormatException && retryOnFailure == true) {
@@ -3211,6 +3221,11 @@ abstract class ElectrumWalletBase
                 transactionHistory.addOne(storedTx);
                 didUpdateHistory = true;
               }
+            }
+
+            if (await applyTransactionMetadata(storedTx, txId: txid)) {
+              transactionHistory.addOne(storedTx);
+              didUpdateHistory = true;
             }
 
             transactions[txid] = storedTx;
@@ -3656,6 +3671,9 @@ abstract class ElectrumWalletBase
           );
           info.id = txId;
           info.accountIndex = owner;
+
+          await applyTransactionMetadata(info, txId: txId);
+
           result[txId] = info;
         } catch (_) {
           result[txId] = null;
@@ -4269,7 +4287,7 @@ abstract class ElectrumWalletBase
     }
 
     final hd = addressRecord != null
-        ? _hdForAddressRecord(record: addressRecord).childKey(Bip32KeyIndex(addressRecord.index))
+        ? hdForAddressRecord(record: addressRecord).childKey(Bip32KeyIndex(addressRecord.index))
         : mainHd;
 
     return signMessageWithKey(message, hd);
@@ -4703,7 +4721,7 @@ abstract class ElectrumWalletBase
     }
   }
 
-  Bip32Slip10Secp256k1 _hdForAddressRecord({required BaseBitcoinAddressRecord record}) =>
+  Bip32Slip10Secp256k1 hdForAddressRecord({required BaseBitcoinAddressRecord record}) =>
       accounts.hdFor(
         accountIndex: record.accountIndex,
         type: record.type,

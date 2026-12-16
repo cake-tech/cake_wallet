@@ -204,7 +204,7 @@ class CsvExportService {
   String _payjoinRow(PayjoinTransactionListItem item) {
     final session = item.session;
     final type = session.isSenderSession ? 'send' : 'receive';
-    final amount = session.rawAmount ?? '0';
+    final amount = item.amount.toStringWithPrecision(useBaseUnit: true);
 
     return _row([
       'payjoin',
