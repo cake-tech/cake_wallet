@@ -766,7 +766,12 @@ abstract class SolanaWalletBase
   }
 
   @override
-  Future<void>? updateBalance() async => await updateTokenBalance();
+  Future<void>? updateBalance() async {
+    await Future.wait([
+      updateTokenBalance(),
+      if (estimatedFee?.isZero ?? true) _getEstimatedFees(),
+    ]);
+  }
 
   @override
   Future<bool> checkNodeHealth() async {
