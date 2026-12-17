@@ -1,19 +1,3 @@
-import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
-import 'package:cw_bitcoin/bitcoin_transaction_priority.dart';
-import 'package:cw_bitcoin/electrum_transaction_info.dart';
-import "package:cw_bitcoin/exceptions.dart";
-import 'package:cw_bitcoin/lightning/pending_lightning_transaction.dart';
-import "package:cw_bitcoin/lightning/utils.dart";
-import 'package:cw_core/amount/money.dart';
-import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/currency.dart';
-import 'package:cw_core/transaction_direction.dart';
-import 'package:cw_core/utils/print_verbose.dart';
-import 'package:cw_core/wallet_type.dart';
 import "dart:async";
 import "dart:io";
 import "dart:typed_data";
@@ -21,7 +5,10 @@ import "dart:typed_data";
 import "package:breez_sdk_spark_flutter/breez_sdk_spark.dart";
 import "package:cw_bitcoin/bitcoin_transaction_priority.dart";
 import "package:cw_bitcoin/electrum_transaction_info.dart";
+import "package:cw_bitcoin/exceptions.dart";
+import "package:cw_bitcoin/lightning/breez_file_logger.dart";
 import "package:cw_bitcoin/lightning/pending_lightning_transaction.dart";
+import "package:cw_bitcoin/lightning/utils.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency.dart";
@@ -30,8 +17,17 @@ import "package:cw_core/transaction_direction.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_type.dart";
 
-bool _breezSdkSparkLibUninitialized = true;
-Stream<LogEntry>? _logStream;
+bool _loggingInitialized = false;
+
+
+class _SdkEventListener implements EventListener {
+  _SdkEventListener(this.handler);
+
+  final Future<void> Function(SdkEvent event) handler;
+
+  @override
+  Future<void> onEvent(SdkEvent event) => handler(event);
+}
 
 class LightningWallet {
   LightningWallet({
@@ -62,51 +58,12 @@ class LightningWallet {
 
   BreezSdk get sdk => _sdk!;
 
-  StreamSubscription<SdkEvent>? _eventSubscription;
-  Stream<SdkEvent>? _eventStream;
+  String? _eventListenerId;
 
-  StreamSubscription<LogEntry>? _logSubscription;
-
-  bool get isInitialized => _eventStream != null;
-
-  void _subscribeToLogStream(File logFile) {
-    _logSubscription = _logStream?.listen((logEntry) {
-      try {
-        // Check if file exists before writing (optional, but safer)
-        if (!logFile.existsSync()) {
-          logFile.createSync(recursive: true);
-        }
-        final line = redactPaymentComments(logEntry.line);
-        logFile.writeAsStringSync(
-          "${DateTime.now().toUtc().toIso8601String()} [${logEntry.level}] $line\n",
-          mode: FileMode.append,
-        );
-      } catch (e) {
-        // Silently fail or use printV(e) so it doesn't crash the app
-        printV("Failed to write to log: $e");
-      }
-    }, onError: (e) {
-      try {
-        if (!logFile.existsSync()) {
-          logFile.createSync(recursive: true);
-        }
-        logFile.writeAsStringSync(
-          "${DateTime.now().toUtc().toIso8601String()} [ERROR] $e\n",
-          mode: FileMode.append,
-        );
-      } catch (err) {
-        printV("Failed to write error to log: $err");
-      }
-    });
-  }
+  bool get isInitialized => _sdk != null;
 
   Future<bool> init(String appPath) async {
     try {
-      if (_breezSdkSparkLibUninitialized) {
-        await BreezSdkSparkLib.init();
-        _breezSdkSparkLibUninitialized = false;
-      }
-
       final seed = seedBytes != null
           ? Seed.entropy(seedBytes!)
           : Seed.mnemonic(mnemonic: mnemonic, passphrase: passphrase);
@@ -125,12 +82,12 @@ class LightningWallet {
 
       _sdk = await connect(request: connectRequest);
 
-      _eventStream ??= sdk.addEventListener().asBroadcastStream();
-      _logStream ??= initLogging().asBroadcastStream();
-
       try {
         final logFile = File("$appPath/lightning.log")..createSync();
-        _subscribeToLogStream(logFile);
+        if (!_loggingInitialized) {
+          initLogging(logDir: null, appLogger: BreezFileLogger(logFile), logFilter: null);
+          _loggingInitialized = true;
+        }
       } catch (e) {
         printV(e);
       }
@@ -145,11 +102,13 @@ class LightningWallet {
   }
 
   Future<void> close() async {
-    unawaited(_eventSubscription?.cancel());
     try {
+      if (_eventListenerId != null) {
+        await _sdk?.removeEventListener(id: _eventListenerId!);
+      }
+      _eventListenerId = null;
       await _sdk?.disconnect();
     } catch (_) {}
-    unawaited(_logSubscription?.cancel());
   }
 
   Future<String?> getAddress() async {
@@ -234,8 +193,8 @@ class LightningWallet {
   Future<PendingLightningTransaction> createTransaction(
     String address,
     BigInt? amountSats,
-    BitcoinTransactionPriority? priority,
-    bool feesIncluded, {
+    BitcoinTransactionPriority? priority, {
+    required bool feesIncluded,
     String? comment,
   }) async {
     final inputType = await sdk.parse(input: address);
@@ -352,8 +311,7 @@ class LightningWallet {
           amount: Money(prepareResponse.amount, currency),
           fee: Money(fee, currency),
           commitOverride: () async {
-            final options =
-                SendPaymentOptions.bitcoinAddress(onchainConfirmationSpeed);
+            final options = SendPaymentOptions.bitcoinAddress(onchainConfirmationSpeed);
             final res = await sdk.sendPayment(
               request: SendPaymentRequest(prepareResponse: prepareResponse, options: options),
             );
@@ -436,10 +394,11 @@ class LightningWallet {
       ),
     );
 
-    if (response.payment == null) {
-      return null;
+    final outcome = response.outcome;
+    if (outcome is SettledClaimDepositOutcome) {
+      return _getElectrumTransactionInfoFromPayment(outcome.payment);
     }
-    return _getElectrumTransactionInfoFromPayment(response.payment!);
+    return null;
   }
 
   Future<String> refundDeposit(
@@ -460,13 +419,13 @@ class LightningWallet {
     return response.txHex;
   }
 
-  void setEventListener({
+  Future<void> setEventListener({
     required Function(ElectrumTransactionInfo) onTransactionEvent,
     required Function onBalanceChangedEvent,
     required Function(Map<String, ElectrumTransactionInfo>) onCreateDepositTransactionEvent,
     required Function(List<ElectrumTransactionInfo>) onUpdateDepositTransactionEvent,
-  }) {
-    _eventSubscription = _eventStream?.listen((sdkEvent) {
+  }) async {
+    Future<void> handler(SdkEvent sdkEvent) async {
       if (sdkEvent is PaymentSucceededSdkEvent) {
         onTransactionEvent(_getElectrumTransactionInfoFromPayment(sdkEvent.payment));
       } else if (sdkEvent is PaymentPendingSdkEvent) {
@@ -485,7 +444,11 @@ class LightningWallet {
 
         onCreateDepositTransactionEvent(unclaimedDeposits);
       }
-    });
+    }
+
+    if (_sdk != null) {
+      _eventListenerId ??= await sdk.addEventListener(listener: _SdkEventListener(handler));
+    }
   }
 
   ElectrumTransactionInfo _getElectrumTransactionInfoFromPayment(Payment payment) {
