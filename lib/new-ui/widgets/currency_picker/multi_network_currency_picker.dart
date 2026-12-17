@@ -35,8 +35,6 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
   List<CryptoCurrency> _recents = const [];
   final TextEditingController _searchController = TextEditingController();
 
-  bool get _isSearching => _searchController.text.trim().isNotEmpty;
-
   late final List<WalletType> _networks = _computeNetworks();
 
   List<WalletType> _computeNetworks() {
@@ -47,19 +45,6 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
       counts[walletType] = (counts[walletType] ?? 0) + 1;
     }
     return counts.entries.where((e) => e.value >= 2).map((e) => e.key).toList(growable: false);
-  }
-
-  late final Map<String, String> _groupNames = _computeGroupNames();
-
-  Map<String, String> _computeGroupNames() {
-    final names = <String, String>{};
-    for (final currency in widget.args.items) {
-      final group = widget.args.assetGroup?.call(currency);
-      if (group != null) {
-        names.putIfAbsent(group, () => groupedAssetName(currency));
-      }
-    }
-    return names;
   }
 
   Set<CryptoCurrency> get _natives =>
@@ -99,16 +84,6 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
   bool _matchesNetwork(CryptoCurrency c) {
     if (_selectedNetwork == null) return true;
     return cryptoCurrencyOrTokenToWalletType(c) == _selectedNetwork;
-  }
-
-  bool _matchesSearch(CryptoCurrency c) {
-    final query = _searchController.text.trim();
-    if (currencyMatchesQuery(c, query)) {
-      return true;
-    }
-
-    final groupName = _groupNames[widget.args.assetGroup?.call(c)];
-    return groupName?.toLowerCase().contains(query.toLowerCase()) ?? false;
   }
 
   void _selectCurrency(CryptoCurrency currency) {
@@ -156,10 +131,8 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 
   @override
   Widget build(BuildContext context) {
-    final assets = _GroupedPickerAssets(
-      widget.args,
-      (c) => _matchesNetwork(c) && _matchesSearch(c),
-    );
+    final query = _searchController.text.trim().toLowerCase();
+    final assets = _GroupedPickerAssets(widget.args, query: query, matchesNetwork: _matchesNetwork);
 
     void onAssetTap(CryptoCurrency item) => _onAssetTapped(item, assets.variantsFor(item));
 
@@ -178,7 +151,7 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
             children: [
               _MultiNetworkPickerBody(
                 assets: assets,
-                isSearching: _isSearching,
+                isSearching: query.isNotEmpty,
                 recents: _recents.where(_matchesNetwork).map(assets.rowFor).toSet().toList(),
                 recentsLoaded: _recentsLoaded,
                 natives: _natives,
@@ -200,11 +173,27 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 }
 
 class _GroupedPickerAssets {
-  _GroupedPickerAssets(CurrencyPickerArgs args, bool Function(CryptoCurrency) isVisible)
-    : _groupKeyResolver = args.assetGroup ?? _stablecoinKey,
-      collapseGroups = args.assetGroup != null {
-    for (final currency in args.items.where(isVisible)) {
-      final groupKey = _groupKeyResolver(currency);
+  _GroupedPickerAssets(
+    CurrencyPickerArgs args, {
+    required String query,
+    required bool Function(CryptoCurrency) matchesNetwork,
+  }) : _groupKeyFor = args.assetGroup ?? _stablecoinKey,
+       collapseGroups = args.assetGroup != null {
+    final groupNameMatches = <String, bool>{};
+
+    bool isVisible(CryptoCurrency currency, String? groupKey) =>
+        matchesNetwork(currency) &&
+        (currencyMatchesQuery(currency, query) || groupNameMatches[groupKey] == true);
+
+    for (final currency in args.items) {
+      final groupKey = _groupKeyFor(currency);
+      if (collapseGroups && query.isNotEmpty && groupKey != null) {
+        groupNameMatches[groupKey] ??= groupedAssetName(currency).toLowerCase().contains(query);
+      }
+      if (!isVisible(currency, groupKey)) {
+        continue;
+      }
+
       if (groupKey != null) {
         final variants = _groups.putIfAbsent(groupKey, () => []);
         variants.add(currency);
@@ -215,15 +204,14 @@ class _GroupedPickerAssets {
       items.add(currency);
     }
 
-    final selectedCurrency = args.selected;
-    final visibleSelection = selectedCurrency != null && isVisible(selectedCurrency)
-        ? selectedCurrency
-        : null;
-    firstInSelectedGroup = visibleSelection == null ? null : variantsFor(visibleSelection)?.first;
+    final selected = args.selected;
+    final selectedKey = selected == null ? null : _groupKeyFor(selected);
+    final visibleSelection = selected != null && isVisible(selected, selectedKey) ? selected : null;
+    firstInSelectedGroup = visibleSelection == null ? null : _groups[selectedKey]?.first;
     selectedRow = collapseGroups ? firstInSelectedGroup ?? visibleSelection : visibleSelection;
   }
 
-  final String? Function(CryptoCurrency) _groupKeyResolver;
+  final String? Function(CryptoCurrency) _groupKeyFor;
   final bool collapseGroups;
   final _groups = <String, List<CryptoCurrency>>{};
   final items = <CryptoCurrency>[];
@@ -233,7 +221,7 @@ class _GroupedPickerAssets {
   static String? _stablecoinKey(CryptoCurrency c) =>
       isTrustedStablecoin(c) ? c.title.toUpperCase() : null;
 
-  List<CryptoCurrency>? variantsFor(CryptoCurrency c) => _groups[_groupKeyResolver(c)];
+  List<CryptoCurrency>? variantsFor(CryptoCurrency c) => _groups[_groupKeyFor(c)];
 
   List<CryptoCurrency>? _collapsedVariantsFor(CryptoCurrency c) =>
       collapseGroups ? variantsFor(c) : null;

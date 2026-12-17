@@ -15,6 +15,13 @@ import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 
 void main() {
+  final wbtcOnArbitrum = Erc20Token(
+    name: "Wrapped BTC",
+    symbol: "WBTC",
+    contractAddress: "0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f",
+    decimal: 8,
+    tag: "ARB",
+  );
   late List<CryptoCurrency> walletPicks;
   late List<CryptoCurrency> otherPicks;
   late bool sheetClosed;
@@ -42,6 +49,8 @@ void main() {
             CryptoCurrency.eth,
             CryptoCurrency.baseEth,
             CryptoCurrency.arbEth,
+            CryptoCurrency.wbtc,
+            wbtcOnArbitrum,
             CryptoCurrency.usdterc20,
             CryptoCurrency.usdttrc20,
             CryptoCurrency.usdtTon,
@@ -170,6 +179,17 @@ void main() {
     await tester.tap(rowFor(CryptoCurrency.btcln));
     await tester.pumpAndSettle();
     expect(otherPicks, [CryptoCurrency.btcln]);
+  });
+
+  testWidgets("searching for Wrapped Bitcoin also finds Wrapped BTC on Arbitrum", (tester) async {
+    await searchOtherAssets(tester, "Wrapped Bitcoin");
+    expect(find.text("2 Networks"), findsOneWidget);
+
+    await tester.tap(find.text("Arbitrum"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CurrencyPickerRow));
+    await tester.pumpAndSettle();
+    expect(otherPicks, [wbtcOnArbitrum]);
   });
 
   testWidgets("a user token sharing a listed symbol stays separate", (tester) async {
