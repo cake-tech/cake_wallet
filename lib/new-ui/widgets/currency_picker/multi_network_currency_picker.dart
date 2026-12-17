@@ -35,6 +35,8 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
   List<CryptoCurrency> _recents = const [];
   final TextEditingController _searchController = TextEditingController();
 
+  bool get _isSearching => _searchController.text.trim().isNotEmpty;
+
   late final List<WalletType> _networks = _computeNetworks();
 
   List<WalletType> _computeNetworks() {
@@ -45,6 +47,19 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
       counts[walletType] = (counts[walletType] ?? 0) + 1;
     }
     return counts.entries.where((e) => e.value >= 2).map((e) => e.key).toList(growable: false);
+  }
+
+  late final Map<String, String> _groupNames = _computeGroupNames();
+
+  Map<String, String> _computeGroupNames() {
+    final names = <String, String>{};
+    for (final currency in widget.args.items) {
+      final group = widget.args.assetGroup?.call(currency);
+      if (group != null) {
+        names.putIfAbsent(group, () => groupedAssetName(currency));
+      }
+    }
+    return names;
   }
 
   Set<CryptoCurrency> get _natives =>
@@ -84,6 +99,13 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
   bool _matchesNetwork(CryptoCurrency c) {
     if (_selectedNetwork == null) return true;
     return cryptoCurrencyOrTokenToWalletType(c) == _selectedNetwork;
+  }
+
+  bool _matchesSearch(CryptoCurrency c) {
+    final query = _searchController.text.trim();
+    final groupName = _groupNames[widget.args.assetGroup?.call(c)];
+    return currencyMatchesQuery(c, query) ||
+        (groupName?.toLowerCase().contains(query.toLowerCase()) ?? false);
   }
 
   void _selectCurrency(CryptoCurrency currency) {
@@ -131,7 +153,10 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 
   @override
   Widget build(BuildContext context) {
-    final assets = _GroupedPickerAssets(widget.args, _matchesNetwork);
+    final assets = _GroupedPickerAssets(
+      widget.args,
+      (c) => _matchesNetwork(c) && _matchesSearch(c),
+    );
 
     void onAssetTap(CryptoCurrency item) => _onAssetTapped(item, assets.variantsFor(item));
 
@@ -150,7 +175,7 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
             children: [
               _MultiNetworkPickerBody(
                 assets: assets,
-                query: _searchController.text.trim(),
+                isSearching: _isSearching,
                 recents: _recents
                     .where(_matchesNetwork)
                     .map(assets.rowFor)
@@ -176,10 +201,10 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 }
 
 class _GroupedPickerAssets {
-  _GroupedPickerAssets(CurrencyPickerArgs args, bool Function(CryptoCurrency) matchesNetwork)
+  _GroupedPickerAssets(CurrencyPickerArgs args, bool Function(CryptoCurrency) isVisible)
     : _groupKeyResolver = args.assetGroup ?? _stablecoinKey,
       collapseGroups = args.assetGroup != null {
-    for (final currency in args.items.where(matchesNetwork)) {
+    for (final currency in args.items.where(isVisible)) {
       final groupKey = _groupKeyResolver(currency);
       if (groupKey != null) {
         final variants = _groups.putIfAbsent(groupKey, () => []);
@@ -192,7 +217,7 @@ class _GroupedPickerAssets {
     }
 
     final selectedCurrency = args.selected;
-    final visibleSelection = selectedCurrency != null && matchesNetwork(selectedCurrency)
+    final visibleSelection = selectedCurrency != null && isVisible(selectedCurrency)
         ? selectedCurrency
         : null;
     firstInSelectedGroup = visibleSelection == null ? null : variantsFor(visibleSelection)?.first;
@@ -225,24 +250,12 @@ class _GroupedPickerAssets {
         .where((c) => isTrustedStablecoin(c) && (isSingleNetwork || hasBuiltInStablecoinSymbol(c)))
         .toList(growable: false);
   }
-
-  List<CryptoCurrency> search(String query) {
-    bool matches(CryptoCurrency c) => currencyMatchesQuery(c, query);
-    return items.where((item) {
-      final variants = _collapsedVariantsFor(item);
-      if (variants == null || variants.length == 1) {
-        return matches(item);
-      }
-      return groupedAssetName(item).toLowerCase().contains(query.toLowerCase()) ||
-          variants.any(matches);
-    }).toList();
-  }
 }
 
 class _MultiNetworkPickerBody extends StatefulWidget {
   const _MultiNetworkPickerBody({
     required this.assets,
-    required this.query,
+    required this.isSearching,
     required this.recents,
     required this.recentsLoaded,
     required this.natives,
@@ -255,7 +268,7 @@ class _MultiNetworkPickerBody extends StatefulWidget {
   });
 
   final _GroupedPickerAssets assets;
-  final String query;
+  final bool isSearching;
   final bool recentsLoaded;
   final bool showStablesHeader;
   final double footerHeight;
@@ -327,8 +340,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
 
   @override
   Widget build(BuildContext context) {
-    final isSearching = widget.query.isNotEmpty;
-    final items = isSearching ? widget.assets.search(widget.query) : widget.assets.items;
+    final items = widget.assets.items;
     final recents = widget.recents;
     final recentsLoaded = widget.recentsLoaded;
     final natives = widget.natives;
@@ -352,7 +364,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
       );
     }
 
-    if (isSearching) {
+    if (widget.isSearching) {
       return NotificationListener<ScrollNotification>(
         onNotification: (_) => true,
         child: ListView(
@@ -458,6 +470,7 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
                       isSelected: section == _SelSection.cryptocurrencies && selected == item,
                       networkCount: widget.assets.networkCount(item),
                       isNative: true,
+                      showNetworkCount: false,
                       symbolResolver: symbolResolver,
                       onTap: onSelect,
                     ),
@@ -561,12 +574,14 @@ class _AssetRow extends StatelessWidget {
     required this.isNative,
     required this.symbolResolver,
     required this.onTap,
+    this.showNetworkCount = true,
   });
 
   final CryptoCurrency currency;
   final bool isSelected;
   final int networkCount;
   final bool isNative;
+  final bool showNetworkCount;
   final String Function(CryptoCurrency) symbolResolver;
   final ValueChanged<CryptoCurrency> onTap;
 
@@ -586,7 +601,7 @@ class _AssetRow extends StatelessWidget {
       currency: currency,
       assetName: grouped ? groupedAssetName(currency) : null,
       isSelected: isSelected,
-      subtitle: grouped && !isNative ? "$networkCount ${S.of(context).networks}" : null,
+      subtitle: grouped && showNetworkCount ? "$networkCount ${S.of(context).networks}" : null,
       chainPillLabel: chainLabel,
       chainBadgePath: network != null
           ? currency.chainIconPath ?? walletTypeToCryptoCurrency(network).chainIconPath

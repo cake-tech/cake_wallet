@@ -166,12 +166,10 @@ void main() {
     expect(otherPicks, [CryptoCurrency.usdttrc20]);
   });
 
-  testWidgets("a search for Lightning opens the BTC network choices", (tester) async {
+  testWidgets("a search for Lightning picks BTC on Lightning directly", (tester) async {
     await searchOtherAssets(tester, "lightning");
 
-    await tester.tap(rowFor(CryptoCurrency.btc));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text("Lightning Network"));
+    await tester.tap(rowFor(CryptoCurrency.btcln));
     await tester.pumpAndSettle();
     expect(otherPicks, [CryptoCurrency.btcln]);
   });
