@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cw_core/root_dir.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/utils/tor/disabled.dart';
 import 'package:flutter/foundation.dart';
@@ -8,7 +9,8 @@ class FeatureFlag {
   static const bool isCakePayEnabled = false;
   static const bool isCakePayPurchaseSimulationEnabled = true;
   static const bool isCakePayRedemptionFlowEnabled = false;
-  static bool get isBackgroundSyncEnabled => Platform.isAndroid || Platform.isIOS;
+  static bool get isBackgroundSyncEnabled =>
+      Platform.isAndroid || Platform.isIOS || isSailfish;
   static bool get isInAppTorEnabled => CakeTor.instance is! CakeTorDisabled;
   static const int verificationWordsCount = kDebugMode || kProfileMode ? 0 : 2;
   static const bool hasDevOptions =
