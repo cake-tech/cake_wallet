@@ -98,11 +98,13 @@ abstract class ElectrumTransactionHistoryBase
 
   void _update(ElectrumTransactionInfo transaction) {
     if (transaction.accountIndex != null) transactions.remove(transaction.id);
-    transactions[_keyFor(transaction)] = transaction;
+    transactions[keyFor(transaction)] = transaction;
   }
 
-  String _keyFor(ElectrumTransactionInfo transaction) => switch (transaction.accountIndex) {
-    final account? => "${transaction.id}:$account",
-    null => transaction.id,
+  String keyFor(ElectrumTransactionInfo transaction) => switch (transaction) {
+    _ when transaction.isReceivedSilentPayment => "${transaction.id}:sp",
+    _ when transaction.additionalInfo["isLightning"] == true => "${transaction.id}:ln",
+    ElectrumTransactionInfo(accountIndex: final account?) => "${transaction.id}:$account",
+    _ => transaction.id,
   };
 }

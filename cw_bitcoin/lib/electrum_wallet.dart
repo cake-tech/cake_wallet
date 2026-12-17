@@ -827,7 +827,10 @@ abstract class ElectrumWalletBase
           final tx = map.value;
 
           if (tx.unspents != null) {
-            final existingTxInfo = transactionHistory.entriesFor(txid).firstOrNull;
+            final existingTxInfo = transactionHistory
+                .entriesFor(txid)
+                .firstWhereOrNull((entry) => entry.isReceivedSilentPayment);
+
             final txAlreadyExisted = existingTxInfo != null;
 
             // Updating tx after re-scanned
@@ -2024,7 +2027,7 @@ abstract class ElectrumWalletBase
       )..addListener((transaction) async {
           transactionHistory.addOne(transaction);
           if (estimatedTx.spendsSilentPayment) {
-            transactionHistory.transactions.values.forEach((tx) {
+            transactionHistory.transactions.values.toList().forEach((tx) {
               tx.unspents?.removeWhere(
                   (unspent) => estimatedTx.utxos.any((e) => e.utxo.txHash == unspent.hash));
               transactionHistory.addOne(tx);
@@ -2807,7 +2810,7 @@ abstract class ElectrumWalletBase
         feeRate: newFee.toString(),
         isViewOnly: keys.privateKey.isEmpty,
       )..addListener((transaction) async {
-          transactionHistory.transactions.values.forEach((tx) {
+        transactionHistory.transactions.values.toList().forEach((tx) {
             if (tx.id == hash) {
               tx.isReplaced = true;
               tx.isPending = false;
@@ -2989,7 +2992,7 @@ abstract class ElectrumWalletBase
 
       printV('[QUICK_SYNC] deferred ${_missingHistoryQueue.length} transactions to background');
 
-      transactionHistory.transactions.values.forEach((tx) async {
+      transactionHistory.transactions.values.toList().forEach((tx) async {
         final isPendingSilentPaymentUtxo = (tx.isPending || tx.confirmations == 0) &&
             historiesWithDetails[tx.id] == null &&
             !_missingHistoryQueue.containsKey(tx.id);
@@ -3215,14 +3218,16 @@ abstract class ElectrumWalletBase
           lastTxId = txid;
 
           final storedTxs = transactionHistory.entriesFor(txid).toList();
+          final chainTxs = storedTxs.where(
+                  (tx) => !tx.isReceivedSilentPayment && tx.additionalInfo["isLightning"] != true);
           final hasExhaustedAccountRetries =
               (_unresolvedAccountRetryCount[txid] ?? 0) >= _maxUnresolvedAccountRetries;
           final needsAccount = hasAccountsSupport &&
-              storedTxs.any((tx) => tx.accountIndex == null) &&
+              chainTxs.any((tx) => tx.accountIndex == null) &&
               !hasExhaustedAccountRetries;
           final missesAccountEntry = hasAccountsSupport &&
-              storedTxs.isNotEmpty &&
-              !storedTxs.any((tx) => tx.accountIndex == addressRecord.accountIndex);
+              chainTxs.every((tx) => tx.accountIndex != null) &&
+              !chainTxs.any((tx) => tx.accountIndex == addressRecord.accountIndex);
 
           if (storedTxs.isNotEmpty && !needsAccount && !missesAccountEntry) {
             for (final storedTx in storedTxs) {
@@ -3969,7 +3974,7 @@ abstract class ElectrumWalletBase
       currentChainTip = await getUpdatedChainTip();
 
       bool updated = false;
-      transactionHistory.transactions.values.forEach((tx) {
+      transactionHistory.transactions.values.toList().forEach((tx) {
         if ((tx.height ?? 0) > 0 && (currentChainTip ?? 0) > 0) {
           var confirmations = currentChainTip! - tx.height! + 1;
           if (confirmations < 0) {
@@ -4220,10 +4225,13 @@ abstract class ElectrumWalletBase
     final all = transactionHistory.transactions.values;
     if (!hasAccountsSupport) return all.toList();
 
-    return all.where((tx) {
-      if (tx.additionalInfo["isLightning"] == true) return true;
-      if (tx.isReceivedSilentPayment) return currentAccountIndex == 0;
-      return (tx.accountIndex ?? 0) == currentAccountIndex;
+    final accountAddresses = addressesSetByAccount[currentAccountIndex] ?? const <String>{};
+
+    return all.where((tx) => switch (tx) {
+      _ when tx.additionalInfo["isLightning"] == true => true,
+      _ when tx.isReceivedSilentPayment => currentAccountIndex == 0,
+      ElectrumTransactionInfo(accountIndex: final account?) => account == currentAccountIndex,
+      _ => [...?tx.inputAddresses, ...?tx.outputAddresses].any(accountAddresses.contains),
     }).toList();
   }
 
