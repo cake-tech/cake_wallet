@@ -73,12 +73,13 @@ abstract class WalletAddresses {
   Future<void> saveAddressesInBox() async {
     try {
       walletInfo.address = address;
-      // TODO: check if it will affect the performance of each wallet
-      await walletInfo.setAddresses(addressesMap);
-      await walletInfo.setAddressInfos(addressInfos);
-      await walletInfo.setUsedAddresses(usedAddresses.toList());
-      await walletInfo.setHiddenAddresses(hiddenAddresses.toList());
-      await walletInfo.setManualAddresses(manualAddresses.toList());
+      await walletInfo.setAddressesInBatch(
+        addresses: addressesMap,
+        addressInfos: addressInfos,
+        usedAddresses: usedAddresses.toList(),
+        hiddenAddresses: hiddenAddresses.toList(),
+        manualAddresses: manualAddresses.toList(),
+      );
 
       await walletInfo.save();
     } catch (e) {
@@ -101,10 +102,6 @@ abstract class WalletAddresses {
 
   bool get canHideAddresses => true;
 
-  int get currentAccountIndex => 0;
-
-  Future<String?> loadAccountLabel() async => null;
-
   PaymentURI paymentUriFor(ReceivePageOption type, String amount, {CryptoCurrency? token}) =>
       getPaymentUri(amount);
 
@@ -112,6 +109,7 @@ abstract class WalletAddresses {
     ReceivePageOption type,
     String amount, {
     CryptoCurrency? token,
+    String description = "",
   }) async =>
       paymentUriFor(type, amount, token: token);
 
@@ -121,5 +119,6 @@ abstract class WalletAddresses {
 
   /// Get a [PaymentURI] for the current [address] asynchronously
   /// this can be used if a payment requires a api call beforehand
-  Future<PaymentURI> getPaymentRequestUri(String amount) async => getPaymentUri(amount);
+  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) async =>
+      getPaymentUri(amount);
 }

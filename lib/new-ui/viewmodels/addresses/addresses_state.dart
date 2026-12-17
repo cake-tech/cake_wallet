@@ -26,7 +26,7 @@ final class AddressesLoaded extends AddressesState {
   bool get hasHiddenAddresses => groups.any((g) => g.entries.any((e) => e.isHidden));
 
   List<AddressGroup> get displayableGroups {
-    final term = searchTerm.toLowerCase();
+    final term = searchTerm.trim().toLowerCase();
     return groups
         .map((g) {
           final entries = g.entries.where((e) {

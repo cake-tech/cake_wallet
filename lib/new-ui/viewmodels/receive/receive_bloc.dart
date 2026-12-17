@@ -144,12 +144,15 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
           fiatCurrency: null,
           requestedAmount: null,
           fiatEquivalent: null,
+          lightningMemo: "",
           isInfoboxDismissed: wallet.walletInfo.receiveInfoboxDismissed,
           isFetchingInvoice: false,
           isRotatingAddress: false,
           paymentUri: uri,
         ),
       );
+
+      unawaited(addressService.ensurePayjoinSession(wallet, type));
 
       if (!isRequestedTypeOffered) {
         emitPresentation(ReceiveAddressTypeUnavailable(requested: requestedType, shown: type));
@@ -200,6 +203,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
         loaded.copyWith(
           requestedAmount: () => requestedAmount,
           fiatEquivalent: () => fiatEquivalent,
+          lightningMemo: event.memo.trim(),
           isFetchingInvoice: true,
         ),
       );
@@ -325,6 +329,8 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       return;
     }
 
+    unawaited(addressService.ensurePayjoinSession(wallet, type));
+
     if (invoiceAmountToFetch != null) {
       await _fetchLightningInvoice(emit, amount: invoiceAmountToFetch);
     }
@@ -360,6 +366,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     }
     if (state case final ReceiveLoaded loaded) {
       emit(_withCurrentAddress(loaded).copyWith(isRotatingAddress: false));
+      unawaited(addressService.ensurePayjoinSession(wallet, loaded.addressType));
     }
   }
 
@@ -452,12 +459,15 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     }
 
     bool matchesRequest(ReceiveLoaded loaded) =>
-        loaded.isLightning && loaded.requestedAmount == amount;
+        loaded.isLightning &&
+        loaded.requestedAmount == amount &&
+        loaded.lightningMemo == initial.lightningMemo;
 
     try {
       final uri = await wallet.walletAddresses.paymentRequestUriFor(
         initial.addressType,
         _rawAmount(amount),
+        description: initial.lightningMemo,
       );
       if (isClosed) {
         return;

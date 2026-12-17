@@ -1,18 +1,22 @@
 [
   {
-    "title": "Robinhood Chain",
-    "description": "Create Robinhood Chain wallets to send, receive and swap, with USDG and more tokens built in"
+    "title": "Zcash Update",
+    "description": "Zcash network fees are now 5 times lower, and Zcash wallets are ready for the upcoming NU8 network upgrade"
   },
   {
-    "title": "Price Charts",
-    "description": "A new Charts tab to keep an eye on the prices of your assets"
+    "title": "Payjoin Upgrade",
+    "description": "Bitcoin Payjoin now uses the latest Payjoin version and new servers, for more reliable private payments"
   },
   {
-    "title": "Bitcoin Accounts & Faster Sync",
-    "description": "Split your Bitcoin wallet into multiple accounts, and get up to date faster while history loads in the background"
+    "title": "Clearer WalletConnect Requests",
+    "description": "See the tokens, amounts and recipients of a WalletConnect request before you approve it, and get warnings about risky requests"
+  },
+  {
+    "title": "Nano Passphrases",
+    "description": "Add an optional passphrase when you create or restore a Nano wallet with a BIP39 recovery phrase"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "Lightning amounts in sats, more Tor nodes, Monero core update, smoother Bitcoin wallets and more"
+    "description": "A fix that stops Monero and Wownero from using Tor after Tor is turned off, a clearer display of very small crypto amounts, bigger buttons on the PIN screen in small windows and more"
   }
 ]

@@ -16,7 +16,8 @@ class ZcashWalletAddresses = ZcashWalletAddressesBase with _$ZcashWalletAddresse
 
 abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
   ZcashWalletAddressesBase(this.accountId, final WalletInfo walletInfo) : super(walletInfo) {
-    addressPageType = ZcashReceivePageOption.typeFromString(walletInfo.addressPageType ?? "");
+    // Not through the setter: that also runs init(), which the wallet's init() runs right after
+    _addressPageType = ZcashReceivePageOption.typeFromString(walletInfo.addressPageType ?? "");
   }
 
   int accountId;
@@ -62,9 +63,19 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
   String get latestAddress => _addressOfType(addressPageType);
 
   @override
-  ReceivePageOption get defaultAddressType => addressPageType == ZcashAddressType.shieldedOrchard
-      ? ZcashReceivePageOption.shieldedOrchard(ironwood: ironwoodActive)
-      : ZcashReceivePageOption.fromType(addressPageType);
+  ReceivePageOption get defaultAddressType {
+    final isHardwareWallet = walletInfo.hardwareWalletType != null;
+    if (addressPageType == ZcashAddressType.transparentRotated && isHardwareWallet) {
+      return ZcashReceivePageOption.transparent;
+    }
+
+    if (addressPageType == ZcashAddressType.shieldedOrchard ||
+        (addressPageType == ZcashAddressType.shieldedSapling && isHardwareWallet)) {
+      return ZcashReceivePageOption.shieldedOrchard(ironwood: ironwoodActive);
+    }
+
+    return ZcashReceivePageOption.fromType(addressPageType);
+  }
 
   @override
   String addressFor(ReceivePageOption type) {
@@ -216,33 +227,37 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
     return latestAddress;
   }
 
+  bool get canRotateTransparentAddress => walletInfo.hardwareWalletType == null;
+
   Future<void> _init() async {
     await _initAddresses();
 
     final addr = await ZcashWalletBase.runWithCoin(
       accountId: accountId,
-      func: (final coin) => zkool_account.getAddresses(c: coin, uaPools: 7),
+      func: (final coin) => zkool_account.getAddresses(c: coin, uaPools: 7, account: accountId),
     );
 
     transparentAddress = addr.taddr ?? 'unknown addr.taddr';
     saplingAddress = addr.saddr ?? 'unknown addr.saddr';
     orchardAddress = addr.oaddr ?? 'unknown addr.oaddr';
     unifiedAddress = addr.ua ?? 'unknown addr.ua';
-    _transparentObservableAddress = await ZcashTaddressRotation.addressForAccount(accountId);
-    final rotationAddrs = await ZcashTaddressRotation.allAddressesForAccount(accountId);
-    addressInfos = {
-      0: [
-        for (int i = 0; i < rotationAddrs.length; i++)
-          WalletInfoAddressInfo(
-            walletInfoId: walletInfo.internalId,
-            mapKey: i + 1,
-            accountIndex: 0,
-            address: rotationAddrs[i],
-            label: "",
-          ),
-      ],
-    };
-    await _syncRotationHiddenAddresses();
+    if (canRotateTransparentAddress) {
+      _transparentObservableAddress = await ZcashTaddressRotation.addressForAccount(accountId);
+      final rotationAddrs = await ZcashTaddressRotation.allAddressesForAccount(accountId);
+      addressInfos = {
+        0: [
+          for (int i = 0; i < rotationAddrs.length; i++)
+            WalletInfoAddressInfo(
+              walletInfoId: walletInfo.internalId,
+              mapKey: i + 1,
+              accountIndex: 0,
+              address: rotationAddrs[i],
+              label: "",
+            ),
+        ],
+      };
+      await _syncRotationHiddenAddresses();
+    }
     await _applyAddressForCurrentType();
 
     if (isPlaceholderAddress(walletInfo.address)) {
@@ -257,7 +272,7 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
   }
 
   Future<void> refreshRotationAddresses() async {
-    _pickedRotatedAddress = null;
+    if (!canRotateTransparentAddress) return;
     _transparentObservableAddress = await ZcashTaddressRotation.addressForAccount(accountId);
     final rotationAddrs = await ZcashTaddressRotation.allAddressesForAccount(accountId);
     addressInfos = {
@@ -273,6 +288,9 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
       ],
     };
     await _syncRotationHiddenAddresses();
+    if (hiddenAddresses.contains(_pickedRotatedAddress)) {
+      _pickedRotatedAddress = null;
+    }
     await _applyAddressForCurrentType();
     await _persistAddressForExchange();
   }
@@ -284,7 +302,12 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
   }
 
   Future<void> _applyAddressForCurrentType() async {
-    if (_addressPageType == ZcashAddressType.transparentRotated) {
+    if (_addressPageType == ZcashAddressType.transparentRotated && canRotateTransparentAddress) {
+      final all = await ZcashTaddressRotation.allAddressesForAccount(accountId);
+      final used = await ZcashTaddressRotation.usedAddressesForAccount(accountId);
+      if (all.contains(address) && !used.contains(address)) {
+        return;
+      }
       final addr = await ZcashTaddressRotation.addressForAccount(accountId);
       if (addr != null) {
         _address = addr;
@@ -329,7 +352,9 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
       await walletInfo.setManualAddresses(manualAddresses.toList());
       await walletInfo.save();
       await _initAddresses();
-      await _syncRotationHiddenAddresses();
+      if (canRotateTransparentAddress) {
+        await _syncRotationHiddenAddresses();
+      }
     } catch (e) {
       printV("Error saving addresses: $e");
     }

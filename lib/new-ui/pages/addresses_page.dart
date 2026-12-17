@@ -132,47 +132,54 @@ class _LoadedWidgetState extends State<_LoadedWidget> {
 
     return Stack(
       children: [
-        CustomScrollView(
-          controller: ModalScrollController.of(context),
-          slivers: [
-            if (!state.showHidden)
-              SliverToBoxAdapter(
-                child: Column(
-                  spacing: 16,
-                  children: [
-                    if (bloc.accountLabel case final accountLabel?)
-                      _AccountPreviewHeader(
-                        walletName: bloc.walletName,
-                        accountLabel: accountLabel,
-                        design: bloc.accountCardDesign,
-                        balance: bloc.accountBalance,
+        SafeArea(
+          top: false,
+          bottom: false,
+          child: CustomScrollView(
+            controller: ModalScrollController.of(context),
+            slivers: [
+              if (!state.showHidden)
+                SliverToBoxAdapter(
+                  child: Column(
+                    spacing: 16,
+                    children: [
+                      if (bloc.showsAccountHeader)
+                        FractionallySizedBox(
+                          widthFactor: 0.9,
+                          child: _AccountPreviewHeader(
+                            walletName: bloc.walletName,
+                            accountLabel: bloc.accountLabel,
+                            design: bloc.accountCardDesign,
+                            balance: bloc.accountBalance,
+                          ),
+                        ),
+                      Text(
+                        S.of(context).long_press_edit_address,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    Text(
-                      S.of(context).long_press_edit_address,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (!isPicker && bloc.showAddManualAddresses) const _AddManualAddressButton(),
-                    if (!isPicker && state.hasHiddenAddresses) const _ShowHiddenButton(),
-                  ],
+                      if (!isPicker && bloc.showAddManualAddresses) const _AddManualAddressButton(),
+                      if (!isPicker && state.hasHiddenAddresses) const _ShowHiddenButton(),
+                    ],
+                  ),
                 ),
-              ),
-            if (!state.showHidden && listStartsAtFirstRow)
-              const SliverToBoxAdapter(child: SizedBox(height: 12)),
-            for (var i = 0; i < groups.length; i++)
-              _GroupSection(
-                group: groups[i],
-                state: state,
-                isFirstGroup: i == 0,
-                isLast: i == groups.length - 1,
-                isPicker: isPicker,
-                listStartsAtFirstRow: listStartsAtFirstRow,
-                onEntrySelected: _handleEntrySelected,
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: 72)),
-          ],
+              if (!state.showHidden && listStartsAtFirstRow)
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+              for (var i = 0; i < groups.length; i++)
+                _GroupSection(
+                  group: groups[i],
+                  state: state,
+                  isFirstGroup: i == 0,
+                  isLast: i == groups.length - 1,
+                  isPicker: isPicker,
+                  listStartsAtFirstRow: listStartsAtFirstRow,
+                  onEntrySelected: _handleEntrySelected,
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 72)),
+            ],
+          ),
         ),
         SafeArea(
           child: Padding(
@@ -342,6 +349,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ModalTopBar(
+        testId: "addresses_page_top_bar",
         title: title,
         leadingIcon: const Icon(Icons.arrow_back),
         leadingSemanticLabel: S.of(context).seed_alert_back,
@@ -420,7 +428,6 @@ class _AccountPreviewHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         height: 64,
-        width: MediaQuery.of(context).size.width * 0.9,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(16),

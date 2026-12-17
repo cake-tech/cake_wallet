@@ -172,12 +172,6 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
   PaymentURI getPaymentUri(String amount) => MoneroURI(address: address, amount: amount);
 
   @override
-  int get currentAccountIndex => account?.id ?? 0;
-
-  @override
-  Future<String?> loadAccountLabel() async => account?.label;
-
-  @override
   List<AddressGroup> addressListFor(ReceivePageOption type) => [
         AddressGroup(
           entries: subaddressList.subaddresses

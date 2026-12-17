@@ -2,6 +2,9 @@ name: No restricted imports in lib directory
 
 on: [pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   check_restricted_imports:
     runs-on: puzl-ubuntu-latest
@@ -26,6 +29,10 @@ jobs:
             "cw_tron"
             "cw_wownero"
             "cw_zano"
+            "cw_decred"
+            "cw_dogecoin"
+            "cw_monero"
+            "cw_zcash"
           )
           
           FOUND_RESTRICTED=false

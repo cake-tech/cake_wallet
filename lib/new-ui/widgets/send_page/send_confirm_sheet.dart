@@ -10,6 +10,7 @@ import 'package:cake_wallet/new-ui/widgets/animated_dropdown.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/new-ui/widgets/send_page/generating_transaction_overlay.dart";
 import 'package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
@@ -127,6 +128,8 @@ class SendTransactionDetails extends StatelessWidget {
   const SendTransactionDetails(
       {super.key, required this.sendViewModel, required this.isPage, this.title, this.iconPath});
 
+  static const _memoLinesPerRecipient = 3;
+
   final SendViewModel sendViewModel;
   final bool isPage;
   final String? title;
@@ -142,6 +145,7 @@ class SendTransactionDetails extends StatelessWidget {
             mainAxisSize: isPage ? MainAxisSize.max : MainAxisSize.min,
             children: [
               ModalTopBar(
+                testId: "send_confirm_sheet_top_bar",
                 title: "",
                 leadingWidget: Row(
                   spacing: 8,
@@ -175,8 +179,8 @@ class SendTransactionDetails extends StatelessWidget {
                 onTrailingPressed: Navigator.of(context).maybePop,
               ),
               isPage
-                  ? Expanded(child: _buildMainContent(context))
-                  : Flexible(child: _buildMainContent(context))
+                  ? Expanded(child: _buildOverlaidContent(context))
+                  : Flexible(child: _buildOverlaidContent(context))
             ]),
     );
   }
@@ -193,6 +197,11 @@ class SendTransactionDetails extends StatelessWidget {
     final str = sumStr(list, picker);
     return "${decimals == null ? str : str.withDecimals(decimals)} $unit";
   }
+
+  Widget _buildOverlaidContent(BuildContext context) => GeneratingTransactionOverlay(
+        sendViewModel: sendViewModel,
+        child: _buildMainContent(context),
+      );
 
   Widget _buildMainContent(BuildContext context) => Observer(builder: (context) {
       final transaction = sendViewModel.pendingTransaction;
@@ -250,6 +259,14 @@ class SendTransactionDetails extends StatelessWidget {
                   .toLowerCase())));
 
       final outputs = sendViewModel.outputs;
+
+      final memos = [
+        for (final (index, output) in outputs.indexed)
+          if (sendViewModel.confirmationMemo(output).isNotEmpty)
+            outputs.length == 1
+                ? sendViewModel.confirmationMemo(output)
+                : "${index + 1}: ${sendViewModel.confirmationMemo(output)}",
+      ];
 
       return SingleChildScrollView(
         child: Padding(
@@ -354,6 +371,45 @@ class SendTransactionDetails extends StatelessWidget {
                           ),
                           dropdownText: "${outputs.length} ${S.of(context).addresses}"),
                   ],
+                ),
+              if (memos.isNotEmpty)
+                MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 12,
+                    children: [
+                      Text(
+                        S.of(context).memo,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final memo in memos)
+                                Text(
+                                  memo,
+                                  maxLines: _memoLinesPerRecipient,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               Container(
                 decoration: BoxDecoration(
@@ -549,11 +605,14 @@ class _TransactionCommitedScreenState extends State<TransactionCommitedScreen> {
 
                               final page = getIt.get<TransactionDetailsModal>(
                                   param1: widget.sendViewModel!.transactionInfo!, param2: true);
-                              showModalBottomSheet(
-                                  isScrollControlled: true,
-                                  context: context,
-                                  builder: (context) =>
-                                      FractionallySizedBox(heightFactor: 0.9, child: page));
+                              if (context.mounted) {
+                                showModalBottomSheet(
+                                    isScrollControlled: true,
+                                    context: context,
+                                    builder: (context) =>
+                                        FractionallySizedBox(heightFactor: 0.9, child: page),
+                                  );
+                                }
                             }),
                     ],
                   ),

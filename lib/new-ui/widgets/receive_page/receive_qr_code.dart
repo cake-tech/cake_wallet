@@ -54,6 +54,7 @@ class ReceiveQrCode extends StatelessWidget {
         ),
         MergeSemantics(
           child: Semantics(
+            identifier: "receive_page_qr_code_key",
             button: true,
             label: largeQrMode ? S.of(context).close : S.of(context).qr_fullscreen,
             child: GestureDetector(
@@ -80,7 +81,9 @@ class ReceiveQrCode extends StatelessWidget {
                         width: qrSize,
                         height: qrSize,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: hasPayjoin
+                              ? const BorderRadius.vertical(top: Radius.circular(20))
+                              : BorderRadius.circular(20),
                           color: Colors.white,
                         ),
                         child: Container(
@@ -91,7 +94,9 @@ class ReceiveQrCode extends StatelessWidget {
                                 : Colors.transparent,
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: hasPayjoin
+                                ? const BorderRadius.vertical(top: Radius.circular(20))
+                                : BorderRadius.circular(20),
                             child: Stack(
                               alignment: Alignment.center,
                               children: [
@@ -112,15 +117,18 @@ class ReceiveQrCode extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (hasPayjoin)
-                      // Hidden but still mounted in large-QR mode; keep it out
-                      // of the semantics tree there so it isn't a focus stop.
-                      ExcludeSemantics(
-                        excluding: largeQrMode,
-                        child: Opacity(
-                          opacity: largeQrMode ? 0 : 1,
-                          child: Container(
-                            width: qrSize,
+                    ClipRect(
+                      child: AnimatedAlign(
+                        duration: animationDuration,
+                        curve: Curves.easeOutCubic,
+                        heightFactor: hasPayjoin ? 1 : 0,
+                        alignment: Alignment.center,
+                        child: ExcludeSemantics(
+                          excluding: !hasPayjoin,
+                          child: AnimatedContainer(
+                            duration: animationDuration,
+                            curve: Curves.easeOutCubic,
+                            width: qrSize * qrScale,
                             decoration: BoxDecoration(
                               borderRadius:
                                   const BorderRadius.vertical(bottom: Radius.circular(16)),
@@ -140,6 +148,7 @@ class ReceiveQrCode extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
                     AnimatedSize(
                       duration: animationDuration,
                       curve: Curves.easeOutCubic,

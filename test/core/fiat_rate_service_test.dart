@@ -42,8 +42,8 @@ void main() {
   late _FakeSettingsStore settings;
 
   setUp(() {
-    prices = FiatConversionStore();
     settings = _FakeSettingsStore();
+    prices = FiatConversionStore(settings);
   });
 
   group("currentFiat", () {

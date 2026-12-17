@@ -3,9 +3,14 @@ import "dart:async";
 import "package:bloc_test/bloc_test.dart";
 import "package:cake_wallet/core/address_service.dart";
 import "package:cake_wallet/new-ui/viewmodels/addresses/addresses_bloc.dart";
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/address_entry.dart";
 import "package:cw_core/address_generation_wallet.dart";
+import "package:cw_core/balance.dart";
 import "package:cw_core/receive_page_option.dart";
+import "package:cw_core/transaction_history.dart";
+import "package:cw_core/transaction_info.dart";
+import "package:cw_core/wallet_account.dart";
 import "package:cw_core/wallet_addresses.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_info.dart";
@@ -18,6 +23,14 @@ class _MockAddressService extends Mock implements AddressService {}
 class _MockWallet extends Mock implements WalletBase {}
 
 class _MockGeneratingWallet extends Mock implements WalletBase, AddressGenerationWallet {}
+
+class _MockAccountWallet extends Mock
+    implements
+        WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>,
+        AddressGenerationWallet,
+        AccountWallet<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
+
+class _MockWalletAccount extends Mock implements WalletAccount<Balance> {}
 
 class _MockWalletAddresses extends Mock implements WalletAddresses {}
 
@@ -88,7 +101,16 @@ void main() {
     bool hasNativeAccounts = false,
     String? accountLabel,
   }) {
-    final WalletBase mockWallet = canGenerate ? _MockGeneratingWallet() : _MockWallet();
+    final accountWallet = _MockAccountWallet();
+    final account = _MockWalletAccount();
+    when(() => account.index).thenReturn(2);
+    when(() => account.label).thenReturn(accountLabel);
+    when(() => accountWallet.currentWalletAccount).thenReturn(account);
+    final WalletBase mockWallet = accountLabel != null
+        ? accountWallet
+        : canGenerate
+            ? _MockGeneratingWallet()
+            : _MockWallet();
     final walletInfo = _MockWalletInfo();
     when(() => walletInfo.isMultiAccountsEnabled).thenReturn(isMultiAccountsEnabled);
     when(() => walletInfo.internalId).thenReturn(7);
@@ -97,6 +119,7 @@ void main() {
     when(() => mockWallet.walletAddresses).thenReturn(walletAddresses);
     when(() => mockWallet.walletInfo).thenReturn(walletInfo);
     when(() => mockWallet.hasNativeAccounts).thenReturn(hasNativeAccounts);
+    when(() => mockWallet.currentAccountIndex).thenReturn(2);
     wallet = mockWallet;
 
     when(() => walletAddresses.defaultAddressType).thenReturn(_defaultType);
@@ -107,8 +130,6 @@ void main() {
     when(walletAddresses.saveAddressesInBox).thenAnswer((_) async {});
     when(() => addressService.isAutoGenerateSubaddressEnabled(any(), any()))
         .thenReturn(isAutoGenerateSubaddressEnabled);
-    when(walletAddresses.loadAccountLabel).thenAnswer((_) async => accountLabel);
-    when(() => walletAddresses.currentAccountIndex).thenReturn(0);
   }
 
   setUp(() {
@@ -227,15 +248,12 @@ void main() {
       final off = buildBloc();
       await waitForLoaded(off);
       expect(off.showsAccountHeader, isFalse);
-      expect(off.accountLabel, isNull);
       await off.close();
 
       wireDefaults(isMultiAccountsEnabled: null, accountLabel: "Savings account");
       final unset = buildBloc();
       await waitForLoaded(unset);
       expect(unset.showsAccountHeader, isFalse);
-      expect(unset.accountLabel, isNull);
-      verifyNever(walletAddresses.loadAccountLabel);
       await unset.close();
     });
 

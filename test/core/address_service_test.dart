@@ -19,9 +19,16 @@ class _MockWalletAddresses extends Mock implements WalletAddresses {}
 class _FakeSettingsStore extends Fake implements SettingsStore {
   _FakeSettingsStore({
     AutoGenerateSubaddressStatus status = AutoGenerateSubaddressStatus.disabled,
+    this.usePayjoin = false,
   }) : _status = status;
 
   final AutoGenerateSubaddressStatus _status;
+
+  @override
+  final bool usePayjoin;
+
+  @override
+  bool get shouldSaveRecipientAddress => true;
 
   @override
   AutoGenerateSubaddressStatus get autoGenerateSubaddressStatus => _status;
@@ -55,7 +62,8 @@ class _TestScope {
     String currentAddress = "addr-current",
     String latestAddress = "",
     AutoGenerateSubaddressStatus autoStatus = AutoGenerateSubaddressStatus.disabled,
-  }) : settings = _FakeSettingsStore(status: autoStatus) {
+    bool usePayjoin = false,
+  }) : settings = _FakeSettingsStore(status: autoStatus, usePayjoin: usePayjoin) {
     walletAddresses = _MockWalletAddresses();
     when(() => walletAddresses.address).thenReturn(currentAddress);
     when(() => walletAddresses.latestAddress).thenReturn(latestAddress);
@@ -89,6 +97,13 @@ void main() {
   setUp(() {
     mockBitcoin = _MockBitcoin();
     when(() => mockBitcoin.getPayjoinEndpoint(any())).thenReturn("");
+    when(
+      () => mockBitcoin.ensurePayjoinSession(
+        any(),
+        addressType: any(named: "addressType"),
+        shouldSaveRecipientAddress: any(named: "shouldSaveRecipientAddress"),
+      ),
+    ).thenAnswer((_) async {});
     bitcoin = mockBitcoin;
   });
 
@@ -124,6 +139,38 @@ void main() {
       final scope = _TestScope(autoStatus: AutoGenerateSubaddressStatus.disabled);
 
       expect(scope.build().isAutoGenerateSubaddressEnabled(scope.wallet, _selectedType), isFalse);
+    });
+  });
+
+  group("ensurePayjoinSession", () {
+    test("opens a session for the given type with the saved address setting", () async {
+      final scope = _TestScope(hasPayjoinSupport: true, usePayjoin: true);
+
+      await scope.build().ensurePayjoinSession(scope.wallet, _selectedType);
+
+      verify(
+        () => mockBitcoin.ensurePayjoinSession(
+          scope.wallet,
+          addressType: _selectedType,
+          shouldSaveRecipientAddress: true,
+        ),
+      ).called(1);
+    });
+
+    test("does nothing when payjoin is off or the wallet cannot sign one", () async {
+      final off = _TestScope(hasPayjoinSupport: true);
+      await off.build().ensurePayjoinSession(off.wallet, _selectedType);
+
+      final unsupported = _TestScope(usePayjoin: true);
+      await unsupported.build().ensurePayjoinSession(unsupported.wallet, _selectedType);
+
+      verifyNever(
+        () => mockBitcoin.ensurePayjoinSession(
+          any(),
+          addressType: any(named: "addressType"),
+          shouldSaveRecipientAddress: any(named: "shouldSaveRecipientAddress"),
+        ),
+      );
     });
   });
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import "dart:io";
 import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
@@ -15,7 +16,7 @@ import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_mweb/mwebd.pbgrpc.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:bip39/bip39.dart' as bip39;
+import 'package:cw_core/utils/bip39_seed.dart';
 import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:bitcoin_base/src/crypto/keypair/sign_utils.dart';
 import 'package:blockchain_utils/blockchain_utils.dart';
@@ -30,6 +31,7 @@ import 'package:cw_bitcoin/electrum_derivations.dart';
 import 'package:cw_bitcoin/electrum_transaction_info.dart';
 import 'package:cw_bitcoin/electrum_wallet.dart';
 import 'package:cw_bitcoin/electrum_wallet_snapshot.dart';
+import 'package:cw_bitcoin/unknown_derivation.dart';
 import 'package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart';
 import 'package:cw_bitcoin/litecoin_wallet_addresses.dart';
 import 'package:cw_bitcoin/output_ordering.dart';
@@ -117,12 +119,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       initialRegularAddressIndex: initialRegularAddressIndex,
       initialChangeAddressIndex: initialChangeAddressIndex,
       initialMwebAddresses: initialMwebAddresses,
-      mainHdByTypeAndAccount: mainHdByTypeAndAccount,
-      sideHdByTypeAndAccount: sideHdByTypeAndAccount,
-      accountIndexes: [currentAccountIndex],
-      currentAccountIndex: currentAccountIndex,
-      legacyMainHd: mainHd,
-      legacySideHd: sideHd,
+      accounts: accounts,
       network: network,
       mwebHd: mwebHd,
       mwebEnabled: mwebEnabled,
@@ -180,6 +177,9 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
   @override
   bool get hasRescan => true;
 
+  @override
+  bool get hasBlockSync => mwebEnabled && (Platform.isIOS || Platform.isAndroid);
+
   final String? scanSecretOverride;
   final String? spendPubkeyOverride;
   List<int> get scanSecret => (scanSecretOverride != null && scanSecretOverride?.isNotEmpty == true)
@@ -207,10 +207,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
     switch (derivationInfo.derivationType) {
       case DerivationType.bip39:
-        seedBytes = await bip39.mnemonicToSeed(
-          mnemonic,
-          passphrase: passphrase ?? "",
-        );
+        seedBytes = bip39MnemonicToSeed(mnemonic, passphrase: passphrase ?? "");
         break;
       case DerivationType.electrum:
       default:
@@ -282,16 +279,17 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
     final derivationInfo = await walletInfo.getDerivationInfo();
     // set the default if not present:
-    derivationInfo.derivationPath ??= snp?.derivationPath ?? electrum_path;
     derivationInfo.derivationType ??= snp?.derivationType ?? DerivationType.electrum;
     if (derivationInfo.derivationType == DerivationType.unknown) {
-      if (snp?.derivationPath == electrum_path || snp?.derivationType == DerivationType.electrum) {
-        derivationInfo.derivationPath = electrum_path;
-        derivationInfo.derivationType = DerivationType.electrum;
-      } else {
-        derivationInfo.derivationPath = segwit_path;
-        derivationInfo.derivationType = DerivationType.bip39;
-      }
+      resolveUnknownDerivation(
+        derivationInfo,
+        walletType: walletInfo.type,
+        mnemonic: keysData.mnemonic,
+        snapshotPath: snp?.derivationPath,
+        snapshotType: snp?.derivationType,
+      );
+    } else {
+      derivationInfo.derivationPath ??= snp?.derivationPath ?? electrum_path;
     }
 
     Uint8List? seedBytes = null;
@@ -301,10 +299,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     if (mnemonic != null) {
       switch (derivationInfo.derivationType) {
         case DerivationType.bip39:
-          seedBytes = await bip39.mnemonicToSeed(
-            mnemonic,
-            passphrase: passphrase ?? "",
-          );
+          seedBytes = bip39MnemonicToSeed(mnemonic, passphrase: passphrase ?? "");
           break;
         case DerivationType.electrum:
         default:
@@ -388,6 +383,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
       printV("START SYNC FUNCS");
       await waitForMwebAddresses();
+      unawaited(updateAllUnspents().catchError((Object e) => printV("early unspents refresh: $e")));
       await processMwebUtxos();
       await updateTransactions();
       await updateUnspent();
@@ -436,6 +432,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
             await walletInfo.updateRestoreHeight(resp.mwebUtxosHeight);
             await checkMwebUtxosSpent();
             // update the confirmations for each transaction:
+            final utxosToDelete = <String>{};
             for (final tx in transactionHistory.transactions.values) {
               if (tx.height == null || tx.height == 0) {
                 // update with first confirmation on next block since it hasn't been confirmed yet:
@@ -453,10 +450,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
                   tx.direction == TransactionDirection.outgoing &&
                   tx.unspents != null) {
                 for (var coin in tx.unspents!) {
-                  final utxo = mwebUtxosBox.get(coin.address);
-                  if (utxo != null) {
-                    printV("deleting utxo ${coin.address} @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@");
-                    await mwebUtxosBox.delete(coin.address);
+                  if (mwebUtxosBox.containsKey(coin.address)) {
+                    utxosToDelete.add(coin.address);
                   }
                 }
               }
@@ -465,6 +460,10 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
               tx.isPending = false;
               transactionHistory.addOne(tx);
               confirmationsUpdated = true;
+            }
+            for (final key in utxosToDelete) {
+              printV("deleting utxo $key");
+              await mwebUtxosBox.delete(key);
             }
             if (confirmationsUpdated) {
               await transactionHistory.save();
@@ -516,7 +515,18 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     final oldBox = await CakeHive.openBox<MwebUtxo>(oldBoxName);
     final newBox = await CakeHive.openBox<MwebUtxo>(newBoxName);
     for (final key in oldBox.keys) {
-      await newBox.put(key, oldBox.get(key)!);
+      final utxo = oldBox.get(key)!;
+      await newBox.put(
+        key,
+        MwebUtxo(
+          height: utxo.height,
+          value: utxo.value,
+          address: utxo.address,
+          outputId: utxo.outputId,
+          blockTime: utxo.blockTime,
+          spent: utxo.spent,
+        ),
+      );
     }
   }
 
@@ -688,19 +698,25 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
           return;
         }
 
-        await updateUnspent();
-        await updateBalance();
+        (Object, StackTrace)? refreshFailure;
+        try {
+          await updateUnspent();
+          await updateBalance();
+        } catch (e, s) {
+          refreshFailure = (e, s);
+        }
 
         final mwebAddrs = (walletAddresses as LitecoinWalletAddresses).mwebAddrs;
 
         // don't process utxos with addresses that are not in the mwebAddrs list:
-        if (utxo.address.isNotEmpty && !mwebAddrs.contains(utxo.address)) {
-          return;
+        if (utxo.address.isEmpty || mwebAddrs.contains(utxo.address)) {
+          await mwebUtxosBox.put(utxo.outputId, utxo);
+          await handleIncoming(utxo);
         }
 
-        await mwebUtxosBox.put(utxo.outputId, utxo);
-
-        await handleIncoming(utxo);
+        if (refreshFailure != null) {
+          Error.throwWithStackTrace(refreshFailure.$1, refreshFailure.$2);
+        }
       },
       onError: (error) {
         printV("error in utxo stream: $error");
@@ -739,7 +755,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     if (!mwebEnabled) return;
 
     final pendingOutgoingTransactions = transactionHistory.transactions.values
-        .where((tx) => tx.direction == TransactionDirection.outgoing && tx.isPending);
+        .where((tx) => tx.direction == TransactionDirection.outgoing && tx.isPending)
+        .toList();
 
     // check if any of the pending outgoing transactions are now confirmed:
     bool updatedAny = false;
@@ -908,7 +925,9 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     // get regular ltc unspents (this resets unspentCoins):
     await super.updateAllUnspents();
     // add the mwebCoins:
-    unspentCoins.addAll(mwebUnspentCoins);
+    unspentCoins
+      ..removeWhere((coin) => coin.bitcoinAddressRecord.type == SegwitAddresType.mweb)
+      ..addAll(mwebUnspentCoins);
   }
 
   @override
@@ -1437,12 +1456,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
   }
 
   @override
-  Future<String> signMessage(String message, {String? address = null}) async {
-    final index = address != null
-        ? walletAddresses.allAddresses.firstWhere((element) => element.address == address).index
-        : null;
-    final HD = index == null ? mainHd : mainHd.childKey(Bip32KeyIndex(index));
-    final priv = ECPrivate.fromHex(HD.privateKey.privKey.toHex());
+  String signMessageWithKey(String message, Bip32Slip10Secp256k1 hd) {
+    final priv = ECPrivate.fromHex(hd.privateKey.privKey.toHex());
 
     final privateKey = ECDSAPrivateKey.fromBytes(
       priv.toBytes(),

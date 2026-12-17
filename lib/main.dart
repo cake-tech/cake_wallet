@@ -24,12 +24,14 @@ import 'package:cake_wallet/exchange/exchange_template.dart';
 import 'package:cake_wallet/exchange/trade_legacy.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/locales/locale.dart';
+import "package:cake_wallet/new-ui/widgets/call_scam_banner.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
 import 'package:cake_wallet/order/order.dart';
 import 'package:cake_wallet/reactions/bootstrap.dart';
 import 'package:cake_wallet/router.dart' as Router;
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/root/root.dart';
+import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
@@ -38,6 +40,7 @@ import 'package:cake_wallet/themes/utils/theme_provider.dart';
 import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/exception_handler.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
+import "package:cake_wallet/utils/macos_file_picker.dart";
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/view_model/link_view_model.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
@@ -50,7 +53,6 @@ import 'package:cw_core/key.dart';
 import 'package:cw_core/mweb_utxo.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/node_legacy.dart' show performNodeHiveMigration;
-import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/root_dir.dart';
 import 'package:cw_core/spl_token_legacy.dart' show performSplTokenHiveMigration;
 import 'package:cw_core/tron_token_legacy.dart' show performTronTokenHiveMigration;
@@ -62,6 +64,7 @@ import 'package:cw_core/utils/tor/abstract.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_core/window_size.dart';
+import "package:file_picker/file_picker.dart";
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -89,6 +92,10 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
   await runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
 
+    if (Platform.isMacOS) {
+      FilePicker.platform = MacOSFilePicker();
+    }
+
     final Completer<String?> initialShortcutCompleter = Completer<String?>();
 
     // Quick Actions plugin supports only iOS/Android platforms
@@ -104,6 +111,12 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
         // Convert the shortcut type to a URI and add it to the stream
         final uri = Uri.parse('cakewallet://quickaction/$shortcutType');
         quickActionsStream.sink.add(uri);
+      }).then((_) {
+        // On Android initialize() reads the launch shortcut from the intent and calls the handler
+        // before returning, so no shortcut by now means there isn't one. iOS delivers it later.
+        if (Platform.isAndroid && !initialShortcutCompleter.isCompleted) {
+          initialShortcutCompleter.complete(null);
+        }
       });
 
       quickActions.setShortcutItems(<ShortcutItem>[
@@ -116,7 +129,8 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
             localizedSubtitle: 'Receive funds')
       ]);
 
-      // Fallback in case the initial shortcut is not received (normal cold start)
+      // Fallback in case the initial shortcut is not received (normal cold start on iOS, or if
+      // initialize() fails on Android)
       Future<void>.delayed(const Duration(milliseconds: 500), () {
         if (!initialShortcutCompleter.isCompleted) {
           initialShortcutCompleter.complete(null);
@@ -126,7 +140,6 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
       initialShortcutCompleter.complete(null);
     }
 
-    final initialQuickAction = await initialShortcutCompleter.future;
     FlutterError.onError = ExceptionHandler.onError;
 
     /// A callback that is invoked when an unhandled error occurs in the root
@@ -178,6 +191,9 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
       zcash?.unlockDatabase(zcashPassword);
     }
 
+    // Awaited only now so the fallback timeout runs concurrently with the startup work above
+    final initialQuickAction = await initialShortcutCompleter.future;
+
     // Basically when we're running a test
     if (topLevelKey != null) {
       runApp(
@@ -221,6 +237,9 @@ Future<void> initializeAppAtRoot({bool reInitializing = false}) async {
 
 Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   setRootDirFromEnv();
+  if (db == null) {
+    await initDb();
+  }
   final appDir = await getAppDir();
   CakeHive.init(appDir.path);
 
@@ -268,10 +287,6 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     CakeHive.registerAdapter(MwebUtxoAdapter());
   }
 
-  if (!CakeHive.isAdapterRegistered(PayjoinSession.typeId)) {
-    CakeHive.registerAdapter(PayjoinSessionAdapter());
-  }
-
   await performHiveMigration();
   await performErc20TokenHiveMigration();
   await performSplTokenHiveMigration();
@@ -294,7 +309,6 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   final exchangeTemplates = await CakeHive.openBox<ExchangeTemplate>(ExchangeTemplate.boxName);
   final anonpayInvoiceInfo = await CakeHive.openBox<AnonpayInvoiceInfo>(AnonpayInvoiceInfo.boxName);
   final unspentCoinsInfoSource = await CakeHive.openBox<UnspentCoinsInfo>(UnspentCoinsInfo.boxName);
-  final payjoinSessionSource = await CakeHive.openBox<PayjoinSession>(PayjoinSession.boxName);
 
   final havenSeedStoreBoxKey =
       await getEncryptionKey(secureStorage: secureStorage, forKey: HavenSeedStore.boxKey);
@@ -312,10 +326,9 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     exchangeTemplates: exchangeTemplates,
     transactionDescriptions: transactionDescriptions,
     secureStorage: secureStorage,
-    payjoinSessionSource: payjoinSessionSource,
     anonpayInvoiceInfo: anonpayInvoiceInfo,
     havenSeedStore: havenSeedStore,
-    initialMigrationVersion: 72,
+    initialMigrationVersion: 73,
   );
 }
 
@@ -331,7 +344,6 @@ Future<void> initialSetup({
   required SecureStorage secureStorage,
   required Box<AnonpayInvoiceInfo> anonpayInvoiceInfo,
   required Box<UnspentCoinsInfo> unspentCoinsInfoSource,
-  required Box<PayjoinSession> payjoinSessionSource,
   required Box<HavenSeedStore> havenSeedStore,
   required int initialMigrationVersion,
 }) async {
@@ -352,7 +364,6 @@ Future<void> initialSetup({
     transactionDescriptionBox: transactionDescriptions,
     anonpayInvoiceInfoSource: anonpayInvoiceInfo,
     unspentCoinsInfoSource: unspentCoinsInfoSource,
-    payjoinSessionSource: payjoinSessionSource,
     navigatorKey: navigatorKey,
     secureStorage: secureStorage,
   );
@@ -419,6 +430,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
           tradeMonitor: tradeMonitor,
           nodeSwitchingService: nodeSwitchingService,
           trezorConnect: getIt<TrezorConnect>(),
+          bottomSheetService: getIt<BottomSheetService>(),
           child: ThemeProvider(
             themeStore: appStore.themeStore,
             materialAppBuilder: (context, theme, darkTheme, themeMode) => MaterialApp(
@@ -427,7 +439,17 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
               debugShowCheckedModeBanner: false,
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
-                child: MoneySettingsProvider(settingsStore: settingsStore, child: child!),
+                child: MoneySettingsProvider(
+                  settingsStore: settingsStore,
+                  child: Observer(
+                    builder: (_) => CallScamBanner(
+                      navigatorKey: navigatorKey,
+                      enabled: settingsStore.shouldShowCallScamWarning,
+                      onDontShowAgain: () => settingsStore.shouldShowCallScamWarning = false,
+                      child: child!,
+                    ),
+                  ),
+                ),
               ),
               theme: theme,
               darkTheme: darkTheme,
@@ -524,7 +546,7 @@ class TopLevelErrorWidget extends StatelessWidget {
 
 @pragma('vm:entry-point')
 Future<void> backgroundSync() async {
-  bool shouldUnmark = false;
+  final daemon = FlutterDaemon();
   try {
     printV("Background sync triggered");
     printV("- WidgetsFlutterBinding.ensureInitialized()");
@@ -532,24 +554,18 @@ Future<void> backgroundSync() async {
     printV("- DartPluginRegistrant.ensureInitialized()");
     DartPluginRegistrant.ensureInitialized();
     printV("- FlutterDaemon.markBackgroundSync()");
-    final val = await FlutterDaemon().markBackgroundSync();
+    final val = await daemon.markBackgroundSync();
     if (val) {
       printV("Background sync already in progress");
       return;
     }
-    shouldUnmark = true;
     printV("Starting background sync");
     final backgroundSync = BackgroundSync();
     await initializeAppConfigs(loadWallet: false);
     await backgroundSync.sync();
     printV("Background sync completed");
   } finally {
-    if (shouldUnmark) {
-      printV("Unmarking background sync");
-      await FlutterDaemon().unmarkBackgroundSync();
-    } else {
-      printV("Not unmarking background sync");
-    }
+    await daemon.finishBackgroundSync();
   }
 }
 

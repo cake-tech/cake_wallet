@@ -21,6 +21,7 @@ final class ReceiveLoaded extends ReceiveState {
     required this.fiatCurrency,
     required this.requestedAmount,
     required this.fiatEquivalent,
+    required this.lightningMemo,
     required this.isInfoboxDismissed,
     required this.isFetchingInvoice,
     required this.isRotatingAddress,
@@ -37,6 +38,7 @@ final class ReceiveLoaded extends ReceiveState {
 
   final Money? requestedAmount;
   final Money? fiatEquivalent;
+  final String lightningMemo;
 
   final bool isInfoboxDismissed;
   final bool isFetchingInvoice;
@@ -61,6 +63,7 @@ final class ReceiveLoaded extends ReceiveState {
     ValueGetter<FiatCurrency?>? fiatCurrency,
     ValueGetter<Money?>? requestedAmount,
     ValueGetter<Money?>? fiatEquivalent,
+    String? lightningMemo,
     bool? isInfoboxDismissed,
     bool? isFetchingInvoice,
     bool? isRotatingAddress,
@@ -75,6 +78,7 @@ final class ReceiveLoaded extends ReceiveState {
         fiatCurrency: fiatCurrency != null ? fiatCurrency() : this.fiatCurrency,
         requestedAmount: requestedAmount != null ? requestedAmount() : this.requestedAmount,
         fiatEquivalent: fiatEquivalent != null ? fiatEquivalent() : this.fiatEquivalent,
+        lightningMemo: lightningMemo ?? this.lightningMemo,
         isInfoboxDismissed: isInfoboxDismissed ?? this.isInfoboxDismissed,
         isFetchingInvoice: isFetchingInvoice ?? this.isFetchingInvoice,
         isRotatingAddress: isRotatingAddress ?? this.isRotatingAddress,
@@ -92,6 +96,7 @@ final class ReceiveLoaded extends ReceiveState {
         fiatCurrency,
         requestedAmount,
         fiatEquivalent,
+        lightningMemo,
         isInfoboxDismissed,
         isFetchingInvoice,
         isRotatingAddress,

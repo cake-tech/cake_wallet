@@ -4,6 +4,7 @@ import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cw_core/receive_page_option.dart";
+import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:mobx/mobx.dart" as mobx;
 
@@ -18,6 +19,22 @@ class AddressService {
   bool isAutoGenerateSubaddressEnabled(WalletBase wallet, ReceivePageOption type) =>
       wallet.walletAddresses.autoGeneratesAddresses(type) &&
       autoGenerateSubaddressStatus != AutoGenerateSubaddressStatus.disabled;
+
+  Future<void> ensurePayjoinSession(WalletBase wallet, ReceivePageOption type) async {
+    if (!wallet.hasPayjoinSupport || !_settingsStore.usePayjoin) {
+      return;
+    }
+
+    try {
+      await bitcoin!.ensurePayjoinSession(
+        wallet,
+        addressType: type,
+        shouldSaveRecipientAddress: _settingsStore.shouldSaveRecipientAddress,
+      );
+    } catch (e) {
+      printV("AddressService payjoin session failed: $e");
+    }
+  }
 
   Stream<void> payjoinEndpointChanges(WalletBase wallet) {
     if (!wallet.hasPayjoinSupport) {

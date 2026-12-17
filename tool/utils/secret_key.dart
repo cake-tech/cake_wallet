@@ -89,8 +89,8 @@ class SecretKey {
     SecretKey('zcashTestWalletReceiveAddress', () => ''),
     SecretKey('etherScanApiKey', () => ''),
     SecretKey('polygonScanApiKey', () => ''),
-    SecretKey('letsExchangeBearerToken', () => ''),
-    SecretKey('letsExchangeAffiliateId', () => ''),
+    SecretKey('whyNotBearerToken', () => ''),
+    SecretKey('whyNotAffiliateId', () => ''),
     SecretKey('stealthExBearerToken', () => ''),
     SecretKey('stealthExAdditionalFeePercent', () => ''),
     SecretKey('moneroTestWalletBlockHeight', () => ''),
@@ -106,6 +106,7 @@ class SecretKey {
     SecretKey('nearIntentsBearerToken', () => ''),
     SecretKey('nearIntentsAppFee', () => ''),
     SecretKey('nearIntentsAppFeeRecipient', () => ''),
+    SecretKey("flashnetClientKey", () => ""),
   ];
 
   static final evmChainsSecrets = [

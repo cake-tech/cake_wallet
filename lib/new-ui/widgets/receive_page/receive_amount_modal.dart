@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/receive/receive_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart";
@@ -12,17 +14,44 @@ import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/decimal_input_formatter.dart";
 import "package:cw_core/amount/money.dart";
 import "package:flutter/material.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 
-class ReceiveAmountModal extends StatelessWidget {
-  const ReceiveAmountModal({required this.bloc, required this.amountAtOpen, super.key});
+class ReceiveAmountModal extends StatefulWidget {
+  const ReceiveAmountModal({
+    required this.bloc,
+    required this.amountAtOpen,
+    required this.memoAtOpen,
+    super.key,
+  });
 
   final ReceiveBloc bloc;
   final Money? amountAtOpen;
+  final String memoAtOpen;
+
+  @override
+  State<ReceiveAmountModal> createState() => _ReceiveAmountModalState();
+}
+
+class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
+  // The form is rebuilt when the input currency changes, the typed memo has to survive that
+  late final TextEditingController _memoController;
+
+  @override
+  void initState() {
+    super.initState();
+    _memoController = TextEditingController(text: widget.memoAtOpen);
+  }
+
+  @override
+  void dispose() {
+    _memoController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => BlocBuilder<ReceiveBloc, ReceiveState>(
-        bloc: bloc,
+        bloc: widget.bloc,
         buildWhen: (_, next) => next is ReceiveLoaded,
         builder: (context, state) {
           if (state is! ReceiveLoaded) {
@@ -30,12 +59,13 @@ class ReceiveAmountModal extends StatelessWidget {
           }
 
           final amountAtOpenInInput =
-              amountAtOpen?.currency == state.inputCurrency ? amountAtOpen : null;
+              widget.amountAtOpen?.currency == state.inputCurrency ? widget.amountAtOpen : null;
 
           return _AmountForm(
             key: ValueKey(state.inputCurrency),
-            bloc: bloc,
+            bloc: widget.bloc,
             state: state,
+            memoController: _memoController,
             initialAmount: state.amountInInputCurrency ?? amountAtOpenInInput,
             useBaseUnit: BaseUnit.useBaseUnitOf(context, state.inputCurrency),
           );
@@ -47,6 +77,7 @@ class _AmountForm extends StatefulWidget {
   const _AmountForm({
     required this.bloc,
     required this.state,
+    required this.memoController,
     required this.initialAmount,
     required this.useBaseUnit,
     super.key,
@@ -54,6 +85,7 @@ class _AmountForm extends StatefulWidget {
 
   final ReceiveBloc bloc;
   final ReceiveLoaded state;
+  final TextEditingController memoController;
   final Money? initialAmount;
   final bool useBaseUnit;
 
@@ -62,6 +94,8 @@ class _AmountForm extends StatefulWidget {
 }
 
 class _AmountFormState extends State<_AmountForm> {
+  static const _maxInvoiceMemoBytes = 120;
+
   late final TextEditingController _amountController;
 
   @override
@@ -113,129 +147,214 @@ class _AmountFormState extends State<_AmountForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: SafeArea(
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-              color: Theme.of(context).colorScheme.surface,
-            ),
+  Widget build(BuildContext context) => SafeArea(
+        left: false,
+        right: false,
+        bottom: false,
+        child: Container(
+          margin: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            color: Theme.of(context).colorScheme.surface,
+          ),
+          child: SafeArea(
+            top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ModalTopBar(
+                  testId: "receive_amount_modal",
                   title: S.of(context).set_amount,
                   onLeadingPressed: Navigator.of(context).pop,
                   leadingIcon: const Icon(Icons.close),
                   leadingSemanticLabel: S.of(context).close,
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
-                    children: [
-                      if (widget.bloc.hasTokens) ...[
-                        // The caption is reused as the picker's semantics label,
-                        // so it must not be announced as a separate node.
-                        ExcludeSemantics(child: Text(S.of(context).token)),
-                        MergeSemantics(
-                          child: Semantics(
-                            button: true,
-                            label: S.of(context).select_token,
-                            child: GestureDetector(
-                              onTap: _pickToken,
-                              child: Container(
-                                height: 60,
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.surfaceContainer,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        spacing: 8,
+                Flexible(
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 12,
+                        children: [
+                          if (widget.bloc.hasTokens) ...[
+                            // The caption is reused as the picker's semantics label,
+                            // so it must not be announced as a separate node.
+                            ExcludeSemantics(child: Text(S.of(context).token)),
+                            MergeSemantics(
+                              child: Semantics(
+                                button: true,
+                                label: S.of(context).select_token,
+                                child: GestureDetector(
+                                  onTap: _pickToken,
+                                  child: Container(
+                                    height: 60,
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).colorScheme.surfaceContainer,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
+                                          Row(
+                                            spacing: 8,
+                                            children: [
+                                              ExcludeSemantics(
+                                                child: TokenImageWidget(
+                                                  imageUrl: widget.state.cryptoCurrency.iconPath ?? "",
+                                                  size: 32,
+                                                ),
+                                              ),
+                                              CurrencySymbolText(widget.state.cryptoCurrency),
+                                            ],
+                                          ),
                                           ExcludeSemantics(
-                                            child: TokenImageWidget(
-                                              imageUrl: widget.state.cryptoCurrency.iconPath ?? "",
-                                              size: 32,
+                                            child: RotatedBox(
+                                              quarterTurns: 2,
+                                              child: CakeImageWidget(
+                                                imageUrl: "assets/new-ui/dropdown_arrow.svg",
+                                                color: Theme.of(context).colorScheme.primary,
+                                              ),
                                             ),
                                           ),
-                                          CurrencySymbolText(widget.state.cryptoCurrency),
                                         ],
                                       ),
-                                      ExcludeSemantics(
-                                        child: RotatedBox(
-                                          quarterTurns: 2,
-                                          child: CakeImageWidget(
-                                            imageUrl: "assets/new-ui/dropdown_arrow.svg",
-                                            color: Theme.of(context).colorScheme.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                          ],
+                          const SizedBox(),
+                          // The caption is reused as the field's semantics label.
+                          ExcludeSemantics(child: Text(S.of(context).amount)),
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 75,
+                                child: Container(
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.surfaceContainer,
+                                    borderRadius: const BorderRadius.only(
+                                      topLeft: Radius.circular(16),
+                                      bottomLeft: Radius.circular(16),
+                                    ),
+                                    border: Border.all(
+                                      color: Theme.of(context).colorScheme.surfaceContainer,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: MergeSemantics(
+                                    child: Semantics(
+                                      identifier: "receive_amount_modal_amount_textfield_key",
+                                      label: S.of(context).receive_amount,
+                                      child: TextField(
+                                        textAlign: TextAlign.left,
+                                        textAlignVertical: TextAlignVertical.center,
+                                        controller: _amountController,
+                                        keyboardType: TextInputType.numberWithOptions(
+                                          signed: false,
+                                          decimal: _inputDecimals > 0,
+                                        ),
+                                        inputFormatters: [
+                                          DecimalInputFormatter(
+                                            maxDecimals: _inputDecimals,
+                                          ),
+                                        ],
+                                        decoration: InputDecoration(
+                                          hint: Text(
+                                            _amountHint,
+                                            textAlign: TextAlign.left,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface
+                                                  .withValues(alpha: 0.5),
+                                            ),
+                                          ),
+                                          border: InputBorder.none,
+                                          filled: true,
+                                          fillColor: Colors.transparent,
+                                        ),
+                                        style: TextStyle(
+                                          color: Theme.of(context).colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 25,
+                                child: MergeSemantics(
+                                  child: Semantics(
+                                    button: true,
+                                    label: S.of(context).select_fiat_currency_title,
+                                    child: GestureDetector(
+                                      onTap: _pickInputCurrency,
+                                      child: Container(
+                                        height: 60,
+                                        decoration: BoxDecoration(
+                                          borderRadius: const BorderRadius.only(
+                                            topRight: Radius.circular(18),
+                                            bottomRight: Radius.circular(18),
+                                          ),
+                                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          spacing: 4,
+                                          children: [
+                                            CurrencySymbolText(
+                                              widget.state.inputCurrency,
+                                              style: TextStyle(
+                                                color: Theme.of(context).colorScheme.onSurface,
+                                              ),
+                                            ),
+                                            ExcludeSemantics(
+                                              child: Icon(
+                                                Icons.keyboard_arrow_down,
+                                                color: Theme.of(context).colorScheme.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                      const SizedBox(),
-                      // The caption is reused as the field's semantics label.
-                      ExcludeSemantics(child: Text(S.of(context).amount)),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 75,
-                            child: Container(
-                              height: 60,
+                          if (widget.state.isLightning) ...[
+                            const SizedBox(),
+                            ExcludeSemantics(child: Text(S.of(context).memo_optional)),
+                            Container(
                               decoration: BoxDecoration(
                                 color: Theme.of(context).colorScheme.surfaceContainer,
-                                borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(16),
-                                  bottomLeft: Radius.circular(16),
-                                ),
-                                border: Border.all(
-                                  color: Theme.of(context).colorScheme.surfaceContainer,
-                                  width: 2,
-                                ),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: MergeSemantics(
                                 child: Semantics(
-                                  label: S.of(context).amount,
+                                  identifier: "receive_amount_modal_memo_textfield_key",
+                                  label: S.of(context).memo_optional,
                                   child: TextField(
-                                    textAlign: TextAlign.left,
-                                    textAlignVertical: TextAlignVertical.center,
-                                    controller: _amountController,
-                                    keyboardType: TextInputType.numberWithOptions(
-                                      signed: false,
-                                      decimal: _inputDecimals > 0,
-                                    ),
+                                    controller: widget.memoController,
+                                    minLines: 1,
+                                    maxLines: 3,
+                                    keyboardType: TextInputType.text,
+                                    textInputAction: TextInputAction.done,
                                     inputFormatters: [
-                                      DecimalInputFormatter(
-                                        maxDecimals: _inputDecimals,
-                                      ),
+                                      _Utf8LengthLimitingTextInputFormatter(_maxInvoiceMemoBytes),
                                     ],
-                                    decoration: InputDecoration(
-                                      hint: Text(
-                                        _amountHint,
-                                        textAlign: TextAlign.left,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurface
-                                              .withValues(alpha: 0.5),
-                                        ),
-                                      ),
+                                    decoration: const InputDecoration(
                                       border: InputBorder.none,
                                       filled: true,
                                       fillColor: Colors.transparent,
@@ -247,68 +366,31 @@ class _AmountFormState extends State<_AmountForm> {
                                 ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            flex: 25,
-                            child: MergeSemantics(
-                              child: Semantics(
-                                button: true,
-                                label: S.of(context).select_fiat_currency_title,
-                                child: GestureDetector(
-                                  onTap: _pickInputCurrency,
-                                  child: Container(
-                                    height: 60,
-                                    decoration: BoxDecoration(
-                                      borderRadius: const BorderRadius.only(
-                                        topRight: Radius.circular(18),
-                                        bottomRight: Radius.circular(18),
-                                      ),
-                                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      spacing: 4,
-                                      children: [
-                                        CurrencySymbolText(
-                                          widget.state.inputCurrency,
-                                          style: TextStyle(
-                                            color: Theme.of(context).colorScheme.onSurface,
-                                          ),
-                                        ),
-                                        ExcludeSemantics(
-                                          child: Icon(
-                                            Icons.keyboard_arrow_down,
-                                            color: Theme.of(context).colorScheme.primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          ],
+                          const SizedBox(),
+                          NewPrimaryButton(
+                            testId: "receive_amount_modal_continue_button_key",
+                            text: S.of(context).continue_text,
+                            onPressed: () {
+                              final raw = _amountController.text.trim();
+                              final memo =
+                                  _truncateUtf8(widget.memoController.text, _maxInvoiceMemoBytes);
+                              if (raw.isEmpty) {
+                                widget.bloc.add(AmountChanged(null, memo: memo));
+                              } else {
+                                final amount = _parseAmount(raw);
+                                if (amount != null) {
+                                  widget.bloc.add(AmountChanged(amount, memo: memo));
+                                }
+                              }
+                              Navigator.of(context).pop();
+                            },
+                            color: Theme.of(context).colorScheme.primary,
+                            textColor: Theme.of(context).colorScheme.onPrimary,
                           ),
                         ],
                       ),
-                      const SizedBox(),
-                      NewPrimaryButton(
-                        text: S.of(context).continue_text,
-                        onPressed: () {
-                          final raw = _amountController.text.trim();
-                          if (raw.isEmpty) {
-                            widget.bloc.add(const AmountChanged(null));
-                          } else {
-                            final amount = _parseAmount(raw);
-                            if (amount != null) {
-                              widget.bloc.add(AmountChanged(amount));
-                            }
-                          }
-                          Navigator.of(context).pop();
-                        },
-                        color: Theme.of(context).colorScheme.primary,
-                        textColor: Theme.of(context).colorScheme.onPrimary,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -316,4 +398,29 @@ class _AmountFormState extends State<_AmountForm> {
           ),
         ),
       );
+}
+
+String _truncateUtf8(String text, int maxBytes) {
+  var bytes = 0;
+  return text.characters
+      .takeWhile((character) => (bytes += utf8.encode(character).length) <= maxBytes)
+      .string;
+}
+
+class _Utf8LengthLimitingTextInputFormatter extends TextInputFormatter {
+  _Utf8LengthLimitingTextInputFormatter(this.maxBytes);
+
+  final int maxBytes;
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final fittingCharacters = _truncateUtf8(newValue.text, maxBytes).characters.length;
+    if (fittingCharacters == newValue.text.characters.length) {
+      return newValue;
+    }
+
+    return fittingCharacters == 0
+        ? oldValue
+        : LengthLimitingTextInputFormatter(fittingCharacters).formatEditUpdate(oldValue, newValue);
+  }
 }

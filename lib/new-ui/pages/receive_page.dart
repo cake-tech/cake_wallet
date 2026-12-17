@@ -21,6 +21,7 @@ import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/utils/share_util.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
+import "package:cw_core/payment_uris.dart";
 import "package:cw_core/receive_page_option.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
@@ -104,6 +105,7 @@ class _LoadingWidget extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         children: [
           ModalTopBar(
+            testId: "receive_page_top_bar",
             title: S.of(context).receive,
             leadingIcon: const Icon(Icons.close),
             leadingSemanticLabel: S.of(context).close,
@@ -124,6 +126,7 @@ class _FailureWidget extends StatelessWidget {
     return Column(
       children: [
         ModalTopBar(
+          testId: "receive_page_top_bar",
           title: S.of(context).receive,
           leadingIcon: const Icon(Icons.close),
           leadingSemanticLabel: S.of(context).close,
@@ -182,6 +185,7 @@ class _LoadedWidget extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
         ModalTopBar(
+          testId: "receive_page_top_bar",
           title: largeQrMode ? "" : S.of(context).receive,
           leadingIcon: const Icon(Icons.close),
           leadingSemanticLabel: S.of(context).close,
@@ -190,6 +194,9 @@ class _LoadedWidget extends StatelessWidget {
             child: largeQrMode || isRotationAvailable
                 ? ModernButton(
                     key: ValueKey(largeQrMode),
+                    testId: largeQrMode
+                        ? "receive_page_share_button_key"
+                        : "receive_page_rotate_button_key",
                     size: 36,
                     icon: largeQrMode
                         ? const Icon(Icons.share)
@@ -254,6 +261,7 @@ class _LoadedWidget extends StatelessWidget {
                 excluding: largeQrMode || !hasLabel,
                 child: MergeSemantics(
                   child: Semantics(
+                    identifier: "receive_page_label_chip_key",
                     button: true,
                     hint: S.of(context).set_label,
                     child: GestureDetector(
@@ -305,13 +313,23 @@ class _LoadedWidget extends StatelessWidget {
   void _showPayjoinCopyModal(BuildContext context, ReceiveLoaded state) {
     showModalBottomSheet<void>(
       isScrollControlled: true,
+      useRootNavigator: true,
       context: context,
       builder: (_) => PayjoinCopyModal(uri: state.paymentUri),
     );
   }
 
-  String _copyText(ReceiveLoaded state) =>
-      state.requestedAmount == null ? state.paymentUri.address : state.paymentUri.toString();
+  String _copyText(ReceiveLoaded state) {
+    if (state.requestedAmount == null) {
+      return state.paymentUri.address;
+    }
+
+    // Invoices are copied without the lightning: scheme so they can be pasted anywhere
+    return switch (state.paymentUri) {
+      final LightningPaymentRequest request => request.paymentRequest,
+      final uri => uri.toString(),
+    };
+  }
 
   Future<void> _showLabelModal(BuildContext context, ReceiveLoaded state) async {
     final bloc = context.read<ReceiveBloc>();
@@ -332,7 +350,11 @@ class _LoadedWidget extends StatelessWidget {
       context: context,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withAlpha(80),
-      builder: (_) => ReceiveAmountModal(bloc: bloc, amountAtOpen: state.amountInInputCurrency),
+      builder: (_) => ReceiveAmountModal(
+        bloc: bloc,
+        amountAtOpen: state.amountInInputCurrency,
+        memoAtOpen: state.lightningMemo,
+      ),
     );
   }
 

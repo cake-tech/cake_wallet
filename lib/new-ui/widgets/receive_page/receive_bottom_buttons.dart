@@ -55,6 +55,7 @@ class ReceiveBottomButtons extends StatelessWidget {
                     duration: const Duration(milliseconds: 200),
                     child: ModernButton.svg(
                       key: ValueKey(copied),
+                      testId: "receive_page_copy_button_key",
                       size: 60,
                       iconSize: 32,
                       svgPath: "assets/new-ui/copy.svg",
@@ -70,6 +71,7 @@ class ReceiveBottomButtons extends StatelessWidget {
                   ),
                 ),
                 ModernButton.svg(
+                  testId: "receive_page_set_amount_button_key",
                   size: 60,
                   iconSize: 32,
                   svgPath: "assets/new-ui/set-amount.svg",
@@ -78,6 +80,7 @@ class ReceiveBottomButtons extends StatelessWidget {
                 ),
                 if (showLabelButton)
                   ModernButton.svg(
+                    testId: "receive_page_label_button_key",
                     size: 60,
                     iconSize: 32,
                     svgPath: "assets/new-ui/add-label.svg",
@@ -86,6 +89,7 @@ class ReceiveBottomButtons extends StatelessWidget {
                   ),
                 if (showAddressesButton)
                   ModernButton.svg(
+                    testId: "receive_page_addresses_button_key",
                     size: 60,
                     iconSize: 32,
                     svgPath: "assets/new-ui/addr-book.svg",

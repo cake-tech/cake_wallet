@@ -9,9 +9,10 @@ final class Init extends ReceiveEvent {
 }
 
 final class AmountChanged extends ReceiveEvent {
-  const AmountChanged(this.amount);
+  const AmountChanged(this.amount, {this.memo = ""});
 
   final Money? amount;
+  final String memo;
 }
 
 final class InputCurrencySelected extends ReceiveEvent {

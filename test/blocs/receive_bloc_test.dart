@@ -100,6 +100,15 @@ void main() {
         () => walletAddresses.paymentUriFor(any(), any(), token: any(named: "token")),
       ).thenReturn(uri);
 
+  void stubInvoice() => when(
+        () => walletAddresses.paymentRequestUriFor(
+          any(),
+          any(),
+          token: any(named: "token"),
+          description: any(named: "description"),
+        ),
+      ).thenAnswer((_) async => _lightningUri);
+
   void wireDefaults({
     WalletType walletType = WalletType.bitcoin,
     CryptoCurrency? walletCurrency,
@@ -142,6 +151,7 @@ void main() {
     stubPaymentUri(initialUri ?? _btcUri);
     when(() => addressService.payjoinEndpointChanges(any()))
         .thenAnswer((_) => payjoinController.stream);
+    when(() => addressService.ensurePayjoinSession(any(), any())).thenAnswer((_) async {});
 
     when(() => fiatRateService.currentFiat).thenReturn(FiatCurrency.usd);
     when(() => fiatRateService.rateChanges).thenAnswer((_) => rateChangesController.stream);
@@ -456,9 +466,7 @@ void main() {
       "amount denominated in BTCLN keeps its base units",
       setUp: () {
         wireDefaults(initialUri: _lightningUri);
-        when(
-          () => walletAddresses.paymentRequestUriFor(any(), any(), token: any(named: "token")),
-        ).thenAnswer((_) async => _lightningUri);
+        stubInvoice();
       },
       build: buildBloc,
       act: (bloc) => bloc.add(
@@ -510,6 +518,110 @@ void main() {
       },
       verify: (_) {
         verify(() => fiatRateService.convert(any(), CryptoCurrency.btc)).called(greaterThan(0));
+      },
+    );
+  });
+
+  group("lightning memo", () {
+    blocTest<ReceiveBloc, ReceiveState>(
+      "a Lightning invoice is requested with the memo, trimmed",
+      setUp: () {
+        wireDefaults(initialUri: _lightningUri);
+        stubInvoice();
+      },
+      build: buildBloc,
+      act: (bloc) => bloc.add(
+        AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln), memo: "  Dinner  "),
+      ),
+      wait: const Duration(milliseconds: 20),
+      verify: (bloc) {
+        verify(
+          () => walletAddresses.paymentRequestUriFor(any(), "0.0001", description: "Dinner"),
+        ).called(1);
+        expect((bloc.state as ReceiveLoaded).lightningMemo, "Dinner");
+      },
+    );
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "without a memo the next invoice gets an empty description",
+      setUp: () {
+        wireDefaults(initialUri: _lightningUri);
+        stubInvoice();
+      },
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln), memo: "Dinner"));
+        await Future.delayed(const Duration(milliseconds: 20));
+        bloc.add(AmountChanged(Money.parse("0.0002", CryptoCurrency.btcln)));
+        await Future.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (bloc) {
+        verify(
+          () => walletAddresses.paymentRequestUriFor(any(), "0.0002", description: ""),
+        ).called(1);
+        expect((bloc.state as ReceiveLoaded).lightningMemo, isEmpty);
+      },
+    );
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "other address types request no invoice and keep no memo",
+      setUp: () {
+        wireDefaults();
+        when(() => fiatRateService.convert(any(), any())).thenReturn(null);
+      },
+      build: buildBloc,
+      act: (bloc) =>
+          bloc.add(AmountChanged(Money.parse("0.0001", CryptoCurrency.btc), memo: "Dinner")),
+      wait: const Duration(milliseconds: 20),
+      verify: (bloc) {
+        verifyNever(
+          () => walletAddresses.paymentRequestUriFor(
+            any(),
+            any(),
+            description: any(named: "description"),
+          ),
+        );
+        expect((bloc.state as ReceiveLoaded).lightningMemo, isEmpty);
+      },
+    );
+  });
+
+  group("payjoin session", () {
+    blocTest<ReceiveBloc, ReceiveState>(
+      "is opened for the type on screen, on open and after a type change",
+      setUp: wireDefaults,
+      build: buildBloc,
+      act: (bloc) async {
+        await Future.delayed(const Duration(milliseconds: 10));
+        verify(() => addressService.ensurePayjoinSession(wallet, _defaultType)).called(1);
+        bloc.add(const AddressTypeSelected(_otherType));
+        await Future.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (_) {
+        verify(() => addressService.ensurePayjoinSession(wallet, _otherType)).called(1);
+      },
+    );
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "is opened again for the new address after a rotation",
+      setUp: () {
+        wireDefaults(canGenerate: true);
+        when(
+          () => (wallet as AddressGenerationWallet).generateNewAddress(
+            any(),
+            setAsActive: any(named: "setAsActive"),
+          ),
+        ).thenAnswer((_) async => "bc1qnew");
+      },
+      build: buildBloc,
+      act: (bloc) async {
+        await Future.delayed(const Duration(milliseconds: 10));
+        clearInteractions(addressService);
+        bloc.add(const AddressRotated());
+        await Future.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (_) {
+        verify(() => addressService.ensurePayjoinSession(wallet, _defaultType)).called(1);
       },
     );
   });
@@ -790,6 +902,19 @@ void main() {
   });
 
   group("streams", () {
+    test("closing the bloc releases the rate and payjoin streams", () async {
+      wireDefaults();
+      final bloc = buildBloc();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(rateChangesController.hasListener, isTrue);
+      expect(payjoinController.hasListener, isTrue);
+
+      await bloc.close();
+
+      expect(rateChangesController.hasListener, isFalse);
+      expect(payjoinController.hasListener, isFalse);
+    });
+
     blocTest<ReceiveBloc, ReceiveState>(
       "fiat rate change refreshes fiatEquivalent when amount is set",
       setUp: () {

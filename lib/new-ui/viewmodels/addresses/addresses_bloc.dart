@@ -3,6 +3,8 @@ import "package:bloc_concurrency/bloc_concurrency.dart";
 import "package:bloc_presentation/bloc_presentation.dart";
 import "package:cake_wallet/core/address_service.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/view_model/wallet_account_list/wallet_account_label.dart";
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/address_entry.dart";
 import "package:cw_core/address_generation_wallet.dart";
 import "package:cw_core/amount/money.dart";
@@ -51,9 +53,10 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
   bool get showsAccountHeader =>
       hasNativeAccounts || wallet.walletInfo.isMultiAccountsEnabled == true;
 
-  String? _accountLabel;
-
-  String? get accountLabel => _accountLabel;
+  String get accountLabel => switch (wallet) {
+        final AccountWallet accountWallet => accountWallet.currentWalletAccount.displayLabel,
+        _ => "",
+      };
 
   CardDesign? _accountCardDesign;
 
@@ -72,7 +75,7 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
   Future<void> _init(Init event, Emitter<AddressesState> emit) async {
     emit(const AddressesLoading());
     if (showsAccountHeader) {
-      await _loadAccountHeader();
+      await _loadAccountCardDesign();
     }
     try {
       emit(
@@ -89,16 +92,10 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
     }
   }
 
-  Future<void> _loadAccountHeader() async {
-    try {
-      _accountLabel = await wallet.walletAddresses.loadAccountLabel();
-    } catch (e) {
-      printV("AddressesBloc account label load failed: $e");
-    }
-
+  Future<void> _loadAccountCardDesign() async {
     try {
       final walletInfoId = wallet.walletInfo.internalId;
-      final accountIndex = wallet.walletAddresses.currentAccountIndex;
+      final accountIndex = wallet.currentAccountIndex;
       // Account 0 can still hold its style under the wallet-wide -1 index from before accounts.
       final settings = await BalanceCardStyleSettings.get(walletInfoId, accountIndex) ??
           (accountIndex == 0 ? await BalanceCardStyleSettings.get(walletInfoId, -1) : null);

@@ -3,7 +3,9 @@ import 'package:blockchain_utils/bip/bip/bip32/bip32.dart';
 import 'package:cw_bitcoin/bitcoin_receive_page_option.dart';
 import 'package:cw_bitcoin/electrum_wallet_addresses.dart';
 import 'package:cw_bitcoin/lightning/lightning_addres_type.dart';
+import 'package:cw_bitcoin/lightning/utils.dart';
 import 'package:cw_bitcoin/payjoin/manager.dart';
+import 'package:cw_bitcoin/payjoin/payjoin_session_errors.dart';
 import 'package:cw_bitcoin/utils.dart';
 import "package:cw_core/crypto_currency.dart";
 import 'package:cw_core/parse_fixed.dart';
@@ -11,11 +13,7 @@ import 'package:cw_core/payment_uris.dart';
 import 'package:cw_core/receive_page_option.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/utils/print_verbose.dart';
-import 'package:cw_core/wallet_info.dart';
 import 'package:mobx/mobx.dart';
-import 'package:payjoin_flutter/receive.dart' as payjoin;
-
-import 'lightning/utils.dart';
 
 part 'bitcoin_wallet_addresses.g.dart';
 
@@ -23,13 +21,8 @@ class BitcoinWalletAddresses = BitcoinWalletAddressesBase with _$BitcoinWalletAd
 
 abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with Store {
   BitcoinWalletAddressesBase(
-    WalletInfo walletInfo, {
-    required super.mainHdByTypeAndAccount,
-    required super.sideHdByTypeAndAccount,
-    required super.accountIndexes,
-    required super.currentAccountIndex,
-    required super.legacySideHd,
-    required super.legacyMainHd,
+    super.walletInfo, {
+    required super.accounts,
     required super.network,
     required super.isHardwareWallet,
     required this.payjoinManager,
@@ -40,14 +33,16 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
     super.initialSilentAddressIndex = 0,
     super.masterHd,
     super.lightningWallet,
-  }) : super(walletInfo);
+    super.currentAccountIndex,
+  });
 
   final PayjoinManager payjoinManager;
 
-  payjoin.Receiver? currentPayjoinReceiver;
+  @observable
+  String? payjoinEndpoint;
 
   @observable
-  String? payjoinEndpoint = null;
+  String? payjoinAddress;
 
   @override
   String getAddress(
@@ -70,35 +65,67 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
     return generateP2WPKHAddress(hd: hd, index: index, network: network);
   }
 
-  bool _isPayjoinConnectivityError(String error) =>
-      ["error sending request for url", "Instance of 'FfiIoError'"].any((e) => error.contains(e));
-
   @action
   Future<void> initPayjoin() async {
     try {
       await payjoinManager.initPayjoin();
-      currentPayjoinReceiver = await payjoinManager.getUnusedReceiver(payjoinCompatibleAddress);
-      payjoinEndpoint = (await currentPayjoinReceiver?.pjUri())?.pjEndpoint();
-
-      payjoinManager.resumeSessions();
+    } on PayjoinDirectoryUnreachableError catch (e) {
+      printV(e);
     } catch (e) {
       printV(e);
-      // Ignore Connectivity errors
-      if (!_isPayjoinConnectivityError(e.toString())) rethrow;
+      rethrow;
     }
   }
 
   @action
-  Future<void> newPayjoinReceiver() async {
-    try {
-      currentPayjoinReceiver = await payjoinManager.getUnusedReceiver(payjoinCompatibleAddress);
-      payjoinEndpoint = (await currentPayjoinReceiver?.pjUri())?.pjEndpoint();
+  Future<void> ensurePayjoinReceiver() => newPayjoinReceiver();
 
-      payjoinManager.spawnReceiver(receiver: currentPayjoinReceiver!);
+  @action
+  Future<void> newPayjoinReceiver({
+    ReceivePageOption? type,
+    bool shouldSaveRecipientAddress = false,
+  }) async {
+    final addressType = type == null ? addressPageType : typeFor(type);
+    if (addressType == SilentPaymentsAddresType.p2sp || addressType == LightningAddressType.p2l) {
+      payjoinEndpoint = null;
+      payjoinAddress = null;
+      return;
+    }
+
+    if (!payjoinManager.canCreateReceiver) {
+      printV("Skipping payjoin receiver creation: no spendable UTXOs available");
+      payjoinEndpoint = null;
+      payjoinAddress = null;
+      return;
+    }
+    final address = type == null ? this.address : addressFor(type);
+    final waitingEndpoint = payjoinManager.waitingReceiverEndpoint(address);
+    if (waitingEndpoint != null) {
+      payjoinEndpoint = waitingEndpoint;
+      payjoinAddress = address;
+      return;
+    }
+    try {
+      final endpoint = await payjoinManager.initReceiver(
+        address,
+        retryCount: 0,
+        isTestnet: network == BitcoinNetwork.testnet,
+        shouldSaveRecipientAddress: shouldSaveRecipientAddress,
+      );
+      if (endpoint.isNotEmpty) {
+        payjoinEndpoint = endpoint;
+        payjoinAddress = address;
+        await payjoinManager.spawnReceiver(
+          pjEndpoint: endpoint,
+          address: address,
+          isTestnet: network == BitcoinNetwork.testnet,
+        );
+      }
+    } on PayjoinDirectoryUnreachableError catch (e) {
+      // Ignore Connectivity errors
+      printV(e);
     } catch (e) {
       printV(e);
-      // Ignore Connectivity errors
-      if (!_isPayjoinConnectivityError(e.toString())) rethrow;
     }
   }
 
@@ -131,24 +158,28 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
       final lnUrl = getLnurlOfLightningAddress(address);
       return LightningPaymentRequest(address: address, lnURL: lnUrl, amount: amount);
     }
-    return BitcoinURI(address: address, amount: amount, pjUri: payjoinEndpoint ?? "");
+    final pjUri = payjoinAddress == address ? (payjoinEndpoint ?? "") : "";
+    return BitcoinURI(address: address, amount: amount, pjUri: pjUri);
   }
 
-  Future<PaymentURI> getPaymentRequestUri(String amount) =>
-      _paymentRequestUri(addressPageType, address, amount);
+  @override
+  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) =>
+      _paymentRequestUri(addressPageType, address, amount, description);
 
   @override
   Future<PaymentURI> paymentRequestUriFor(
     ReceivePageOption type,
     String amount, {
     CryptoCurrency? token,
+    String description = "",
   }) =>
-      _paymentRequestUri(typeFor(type), addressFor(type), amount);
+      _paymentRequestUri(typeFor(type), addressFor(type), amount, description);
 
   Future<PaymentURI> _paymentRequestUri(
     BitcoinAddressType type,
     String address,
     String amount,
+    String description,
   ) async {
     if (type is LightningAddressType && lightningWallet != null) {
       final amountSats = amount.isNotEmpty ? tryParseFixed(amount, 8) : null;
@@ -156,7 +187,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
       if (amountSats == null) {
         return LightningPaymentRequest(address: address, lnURL: lnUrl, amount: amount);
       }
-      final invoice = await lightningWallet!.getBolt11Invoice(amountSats, "Send to Cake Wallet");
+      final invoice = await lightningWallet!.getBolt11Invoice(amountSats, description);
       return LightningPaymentRequest(
           address: address, lnURL: lnUrl, amount: amount, bolt11Invoice: invoice);
     }
@@ -176,7 +207,8 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
               e.accountIndex == currentAccountIndex &&
               e.type == SegwitAddresType.p2wpkh &&
               !e.isHidden &&
-              !e.isUsed)
+              !e.isUsed &&
+              !hiddenAddresses.contains(e.address))
           .address;
     } catch (_) {
       return super.addressForBuy;
