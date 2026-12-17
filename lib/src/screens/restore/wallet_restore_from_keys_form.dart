@@ -4,6 +4,7 @@ import "package:cake_wallet/new-ui/viewmodels/restore_wallet/wallet_restore_cubi
 import "package:cake_wallet/src/widgets/address_text_field.dart";
 import "package:cake_wallet/src/widgets/base_text_form_field.dart";
 import "package:cake_wallet/src/widgets/blockchain_height_widget.dart";
+import "package:cake_wallet/utils/test_id.dart";
 import "package:cake_wallet/view_model/restore/restore_wallet.dart";
 import "package:cw_core/generate_name.dart";
 import "package:cw_core/wallet_type.dart";
@@ -131,20 +132,23 @@ class WalletRestoreFromKeysFormState extends State<WalletRestoreFromKeysForm> {
                 controller: nameTextEditingController,
                 hintText: S.of(context).wallet_name,
                 validator: WalletNameValidator(),
-                suffixIcon: IconButton(
-                  key: const ValueKey("wallet_restore_from_keys_wallet_name_refresh_button_key"),
-                  onPressed: _generateWalletName,
-                  icon: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6.0),
-                      color: Theme.of(context).colorScheme.surface,
-                    ),
-                    width: 34,
-                    height: 34,
-                    child: Image.asset(
-                      "assets/images/refresh_icon.png",
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                suffixIcon: TestId.merge(
+                  "wallet_restore_from_keys_wallet_name_refresh_button_key",
+                  child: IconButton(
+                    key: const ValueKey("wallet_restore_from_keys_wallet_name_refresh_button_key"),
+                    onPressed: _generateWalletName,
+                    icon: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6.0),
+                        color: Theme.of(context).colorScheme.surface,
+                      ),
+                      width: 34,
+                      height: 34,
+                      child: Image.asset(
+                        "assets/images/refresh_icon.png",
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),

@@ -79,6 +79,11 @@ class _CardsViewState extends State<CardsView> {
           (widget.dashboardViewModel.wallet.type == WalletType.bitcoin &&
               !widget.dashboardViewModel.isMultiAccountsEnabled);
 
+  bool get _hideFiatBalance =>
+      !widget.dashboardViewModel.hasBalance &&
+      !widget.dashboardViewModel.balanceViewModel.showCombinedBalance &&
+      widget.dashboardViewModel.balanceViewModel.displayMode != BalanceDisplayMode.hiddenBalance;
+
   Widget _buildCard(int visualIndex, int realIndex, int numCards, double parentWidth,
       Map<int, int> order, bool compactMode, double overlapAmount) {
     final baseTop = overlapAmount * (numCards - 1);
@@ -128,6 +133,9 @@ class _CardsViewState extends State<CardsView> {
         // The card is the tap target; the balances and the card's own buttons stay
         // reachable as children of this node.
         child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          identifier: "home_page_balance_card_${realIndex}_key",
           button: true,
           selected: isSelected,
           label: cardLabel,
@@ -191,6 +199,7 @@ class _CardsViewState extends State<CardsView> {
 
 
               return BalanceCard(
+                excludeAccountName: true,
                 width: effectiveCardWidth,
                 accountName: accountName,
                 accountBalance: accountBalance,
@@ -201,7 +210,7 @@ class _CardsViewState extends State<CardsView> {
                 fiatCurrencyTitle: walletBalanceRecord?.fiatCurrency?.title ??
                     widget.dashboardViewModel.settingsStore.fiatCurrency.title,
                 fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
-                fiatBalance: walletFiatBalance,
+                fiatBalance: _hideFiatBalance ? "" : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,
                 onCustomizeTapped: _selectedIndex == visualIndex ? widget.onCustomizeTapped : null,
                 design: cardDesign,

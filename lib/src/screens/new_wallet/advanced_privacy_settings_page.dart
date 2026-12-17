@@ -230,51 +230,56 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                   );
                 return Container();
               }),
-            if (widget.privacySettingsViewModel.hasPassphraseOption && !widget.isFromRestore)
-              Padding(
-                padding: EdgeInsets.all(24),
-                child: Form(
-                  key: _passphraseFormKey,
-                  child: Column(
-                    children: [
-                      BaseTextFormField(
-                        hintText: S.of(context).passphrase,
-                        controller: passphraseController,
-                        obscureText: obscurePassphrase,
-                        suffixIcon: GestureDetector(
-                          onTap: () => setState(() {
-                            obscurePassphrase = !obscurePassphrase;
-                          }),
-                          child: Icon(
-                            Icons.remove_red_eye,
+            if (!widget.isFromRestore)
+              Observer(builder: (_) {
+                if (!widget.privacySettingsViewModel.hasPassphraseOption) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Form(
+                    key: _passphraseFormKey,
+                    child: Column(
+                      children: [
+                        BaseTextFormField(
+                          hintText: S.of(context).passphrase,
+                          controller: passphraseController,
+                          obscureText: obscurePassphrase,
+                          suffixIcon: GestureDetector(
+                            onTap: () => setState(() {
+                              obscurePassphrase = !obscurePassphrase;
+                            }),
+                            child: Icon(
+                              Icons.remove_red_eye,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      BaseTextFormField(
-                        hintText: S.of(context).confirm_passphrase,
-                        controller: confirmPassphraseController,
-                        obscureText: obscurePassphrase,
-                        validator: (text) {
-                          if (text == passphraseController.text) {
-                            return null;
-                          }
+                        const SizedBox(height: 10),
+                        BaseTextFormField(
+                          hintText: S.of(context).confirm_passphrase,
+                          controller: confirmPassphraseController,
+                          obscureText: obscurePassphrase,
+                          validator: (text) {
+                            if (text == passphraseController.text) {
+                              return null;
+                            }
 
-                          return S.of(context).passphrases_doesnt_match;
-                        },
-                        suffixIcon: GestureDetector(
-                          onTap: () => setState(() {
-                            obscurePassphrase = !obscurePassphrase;
-                          }),
-                          child: Icon(
-                            Icons.remove_red_eye,
+                            return S.of(context).passphrases_doesnt_match;
+                          },
+                          suffixIcon: GestureDetector(
+                            onTap: () => setState(() {
+                              obscurePassphrase = !obscurePassphrase;
+                            }),
+                            child: Icon(
+                              Icons.remove_red_eye,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              }),
             Observer(builder: (_) {
               return Column(
                 children: [
@@ -380,7 +385,11 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                   return;
                 }
 
-                _seedSettingsCubit.setPassphrase(passphraseController.text);
+                _seedSettingsCubit.setPassphrase(
+                  widget.isFromRestore || widget.privacySettingsViewModel.hasPassphraseOption
+                      ? passphraseController.text
+                      : null,
+                );
 
                 if (context.mounted) {
                   Navigator.pop(context);

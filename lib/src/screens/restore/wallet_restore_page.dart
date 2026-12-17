@@ -31,10 +31,9 @@ class WalletRestorePage extends BasePage {
           mode == WalletRestoreMode.seed
               ? S.current.restore_title_from_seed
               : S.current.restore_title_from_keys,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
         ),
       );
 
@@ -44,11 +43,11 @@ class WalletRestorePage extends BasePage {
 
   @override
   Function(BuildContext)? get pushToNextWidget => (context) {
-        final currentFocus = FocusScope.of(context);
-        if (!currentFocus.hasPrimaryFocus) {
-          currentFocus.focusedChild?.unfocus();
-        }
-      };
+    final currentFocus = FocusScope.of(context);
+    if (!currentFocus.hasPrimaryFocus) {
+      currentFocus.focusedChild?.unfocus();
+    }
+  };
 
   @override
   Widget body(BuildContext context) => const _WalletRestoreBody();
@@ -63,12 +62,7 @@ class _WalletRestoreBody extends StatefulWidget {
 
 class _WalletRestoreBodyState extends State<_WalletRestoreBody>
     with SingleTickerProviderStateMixin {
-  static const _scanDerivationPaths = {
-    "m/84'/0'/0'",
-    "m/86'/0'/0'",
-    "m/44'/0'/0'",
-    "m/49'/0'/0'",
-  };
+  static const _scanDerivationPaths = {"m/84'/0'/0'", "m/86'/0'/0'", "m/44'/0'/0'", "m/49'/0'/0'"};
 
   final _seedFormKey = GlobalKey<WalletRestoreFromSeedFormState>();
   final _keysFormKey = GlobalKey<WalletRestoreFromKeysFormState>();
@@ -151,156 +145,156 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
 
   @override
   Widget build(BuildContext context) => KeyboardActions(
-        config: KeyboardActionsConfig(
-          keyboardActionsPlatform: KeyboardActionsPlatform.IOS,
-          keyboardBarColor: Theme.of(context).colorScheme.surface,
-          nextFocus: false,
-          actions: [
-            KeyboardActionsItem(
-              focusNode: _blockHeightFocusNode,
-              toolbarButtons: [(_) => KeyboardDoneButton()],
-            ),
-          ],
+    config: KeyboardActionsConfig(
+      keyboardActionsPlatform: KeyboardActionsPlatform.IOS,
+      keyboardBarColor: Theme.of(context).colorScheme.surface,
+      nextFocus: false,
+      actions: [
+        KeyboardActionsItem(
+          focusNode: _blockHeightFocusNode,
+          toolbarButtons: [(_) => KeyboardDoneButton()],
         ),
-        child: Container(
-          height: 0,
-          color: Theme.of(context).colorScheme.surface,
-          child: Center(
-            child: Column(
-              children: [
-                Expanded(child: _buildTabs(context)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    children: [
-                      _buildHasPassphraseCheckbox(),
-                      const SizedBox(height: 16),
-                      PrimaryButton(
-                        key: const ValueKey("wallet_restore_advanced_settings_button_key"),
-                        onPressed: _openAdvancedSettings,
-                        text: S.of(context).advanced_settings,
-                        color: Theme.of(context).colorScheme.surfaceContainer,
-                        textColor: Theme.of(context).colorScheme.onSecondaryContainer,
-                      ),
-                      const SizedBox(height: 8),
-                      _buildRestoreButton(),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-
-  Widget _buildTabs(BuildContext context) => MultiBlocListener(
-        listeners: [
-          BlocListener<WalletRestoreCubit, WalletRestoreState>(
-            listenWhen: (previous, current) => previous.mode != current.mode,
-            listener: (_, state) => _onModeChanged(state.mode),
-          ),
-          BlocListener<WalletRestoreCubit, WalletRestoreState>(
-            listenWhen: (previous, current) =>
-                current.executionState is FailureState &&
-                previous.executionState != current.executionState,
-            listener: (_, state) => _showRestoreError((state.executionState as FailureState).error),
-          ),
-        ],
+      ],
+    ),
+    child: Container(
+      height: 0,
+      color: Theme.of(context).colorScheme.surface,
+      child: Center(
         child: Column(
           children: [
+            Expanded(child: _buildTabs(context)),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: TabBar(
-                controller: _tabController,
-                splashFactory: NoSplash.splashFactory,
-                indicatorSize: TabBarIndicatorSize.label,
-                isScrollable: true,
-                labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                unselectedLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
-                    ),
-                labelColor: Theme.of(context).colorScheme.primary,
-                indicatorColor: Theme.of(context).colorScheme.primary,
-                indicatorPadding: EdgeInsets.zero,
-                labelPadding: const EdgeInsets.only(right: 24),
-                tabAlignment: TabAlignment.start,
-                dividerColor: Colors.transparent,
-                padding: EdgeInsets.zero,
-                tabs: [
-                  Tab(text: S.of(context).widgets_seed),
-                  if (_hasKeysTab) Tab(text: S.of(context).keys),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
                 children: [
-                  SingleChildScrollView(child: _buildSeedForm()),
-                  if (_hasKeysTab) SingleChildScrollView(child: _buildKeysForm()),
+                  _buildHasPassphraseCheckbox(),
+                  const SizedBox(height: 16),
+                  PrimaryButton(
+                    key: const ValueKey("wallet_restore_advanced_settings_button_key"),
+                    onPressed: _openAdvancedSettings,
+                    text: S.of(context).advanced_settings,
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                    textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(height: 8),
+                  _buildRestoreButton(),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
           ],
         ),
-      );
+      ),
+    ),
+  );
+
+  Widget _buildTabs(BuildContext context) => MultiBlocListener(
+    listeners: [
+      BlocListener<WalletRestoreCubit, WalletRestoreState>(
+        listenWhen: (previous, current) => previous.mode != current.mode,
+        listener: (_, state) => _onModeChanged(state.mode),
+      ),
+      BlocListener<WalletRestoreCubit, WalletRestoreState>(
+        listenWhen: (previous, current) =>
+            current.executionState is FailureState &&
+            previous.executionState != current.executionState,
+        listener: (_, state) => _showRestoreError((state.executionState as FailureState).error),
+      ),
+    ],
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: TabBar(
+            controller: _tabController,
+            splashFactory: NoSplash.splashFactory,
+            indicatorSize: TabBarIndicatorSize.label,
+            isScrollable: true,
+            labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontSize: 16,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            unselectedLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontSize: 16,
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
+            ),
+            labelColor: Theme.of(context).colorScheme.primary,
+            indicatorColor: Theme.of(context).colorScheme.primary,
+            indicatorPadding: EdgeInsets.zero,
+            labelPadding: const EdgeInsets.only(right: 24),
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            padding: EdgeInsets.zero,
+            tabs: [
+              Tab(text: S.of(context).widgets_seed),
+              if (_hasKeysTab) Tab(text: S.of(context).keys),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              SingleChildScrollView(child: _buildSeedForm()),
+              if (_hasKeysTab) SingleChildScrollView(child: _buildKeysForm()),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _buildHasPassphraseCheckbox() => BlocBuilder<WalletRestoreCubit, WalletRestoreState>(
-        buildWhen: (previous, current) =>
-            previous.passphraseAvailable != current.passphraseAvailable ||
-            previous.hasPassphrase != current.hasPassphrase,
-        builder: (context, state) {
-          if (!state.passphraseAvailable) {
-            return const SizedBox.shrink();
-          }
-          return StandardCheckbox(
-            key: const ValueKey("wallet_restore_has_passphrase_checkbox_key"),
-            captionColor: Theme.of(context).colorScheme.onSecondaryContainer,
-            value: state.hasPassphrase,
-            caption: S.of(context).wallet_has_passphrase,
-            onChanged: _cubit.setHasPassphrase,
-          );
-        },
+    buildWhen: (previous, current) =>
+        previous.passphraseAvailable != current.passphraseAvailable ||
+        previous.hasPassphrase != current.hasPassphrase,
+    builder: (context, state) {
+      if (!state.passphraseAvailable) {
+        return const SizedBox.shrink();
+      }
+      return StandardCheckbox(
+        key: const ValueKey("wallet_restore_has_passphrase_checkbox_key"),
+        captionColor: Theme.of(context).colorScheme.onSecondaryContainer,
+        value: state.hasPassphrase,
+        caption: S.of(context).wallet_has_passphrase,
+        onChanged: _cubit.setHasPassphrase,
       );
+    },
+  );
 
   Widget _buildRestoreButton() => BlocBuilder<WalletRestoreCubit, WalletRestoreState>(
-        buildWhen: (previous, current) =>
-            previous.hasPassphrase != current.hasPassphrase ||
-            previous.isButtonEnabled != current.isButtonEnabled ||
-            previous.isExecuting != current.isExecuting,
-        builder: (context, state) => LoadingPrimaryButton(
-          key: const ValueKey("wallet_restore_seed_or_key_restore_button_key"),
-          onPressed: _onRestorePressed,
-          text: state.hasPassphrase ? S.of(context).add_passphrase : S.of(context).restore_recover,
-          color: Theme.of(context).colorScheme.primary,
-          textColor: Theme.of(context).colorScheme.onPrimary,
-          isLoading: state.isExecuting,
-          isDisabled: !state.isButtonEnabled,
-        ),
-      );
+    buildWhen: (previous, current) =>
+        previous.usePassphrase != current.usePassphrase ||
+        previous.isButtonEnabled != current.isButtonEnabled ||
+        previous.isExecuting != current.isExecuting,
+    builder: (context, state) => LoadingPrimaryButton(
+      key: const ValueKey("wallet_restore_seed_or_key_restore_button_key"),
+      onPressed: _onRestorePressed,
+      text: state.usePassphrase ? S.of(context).add_passphrase : S.of(context).restore_recover,
+      color: Theme.of(context).colorScheme.primary,
+      textColor: Theme.of(context).colorScheme.onPrimary,
+      isLoading: state.isExecuting,
+      isDisabled: !state.isButtonEnabled,
+    ),
+  );
 
   void _openAdvancedSettings() => Navigator.of(context).pushNamed(
-        Routes.advancedPrivacySettings,
-        arguments: {
-          "isFromRestore": true,
-          "type": _cubit.type,
-          "useTestnet": _cubit.state.useTestnet,
-          "toggleTestnet": _cubit.toggleUseTestnet,
-          "zcashNetwork": _cubit.state.zcashNetwork,
-          "setZcashNetwork": _cubit.setZcashNetwork,
-        },
-      );
+    Routes.advancedPrivacySettings,
+    arguments: {
+      "isFromRestore": true,
+      "type": _cubit.type,
+      "useTestnet": _cubit.state.useTestnet,
+      "toggleTestnet": _cubit.toggleUseTestnet,
+      "zcashNetwork": _cubit.state.zcashNetwork,
+      "setZcashNetwork": _cubit.setZcashNetwork,
+    },
+  );
 
   Future<void> _onRestorePressed() async {
-    if (!_cubit.state.hasPassphrase) {
+    if (!_cubit.state.usePassphrase) {
       await _confirmForm();
       return;
     }
@@ -314,7 +308,7 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
         child: AddPassphraseBottomSheet(
           titleText: S.of(bottomSheetContext).add_passphrase,
           onRestoreButtonPressed: (passphrase) async {
-            _seedSettingsCubit.setPassphrase(passphrase);
+            _cubit.setEnteredPassphrase(passphrase);
             await _confirmForm();
           },
         ),
@@ -323,46 +317,45 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
   }
 
   WalletRestoreFromSeedForm _buildSeedForm() => WalletRestoreFromSeedForm(
-        key: _seedFormKey,
-        restoredWallet: _cubit.restoredWallet,
-        seedSettingsCubit: _seedSettingsCubit,
-        displayBlockHeightSelector: _cubit.hasBlockchainHeightSelector,
-        displayLanguageSelector: _cubit.hasSeedLanguageSelector,
-        type: _cubit.type,
-        blockHeightFocusNode: _blockHeightFocusNode,
-        onHeightOrDateEntered: (value) {
-          if (_isValidSeed()) {
-            _cubit.setButtonEnabled(value);
-          }
-        },
-        onSeedChange: (seed) => _validateOnChange(isPolyseed: _cubit.isPolyseed(seed)),
-        onLanguageChange: (language) =>
-            _validateOnChange(isPolyseed: language.startsWith("POLYSEED_")),
-        displayWalletPassword: _cubit.hasWalletPassword,
-        onPasswordChange: _cubit.setWalletPassword,
-        onRepeatedPasswordChange: _cubit.setRepeatedWalletPassword,
-      );
+    key: _seedFormKey,
+    restoredWallet: _cubit.restoredWallet,
+    seedSettingsCubit: _seedSettingsCubit,
+    displayBlockHeightSelector: _cubit.hasBlockchainHeightSelector,
+    displayLanguageSelector: _cubit.hasSeedLanguageSelector,
+    type: _cubit.type,
+    blockHeightFocusNode: _blockHeightFocusNode,
+    onHeightOrDateEntered: (value) {
+      if (_isValidSeed()) {
+        _cubit.setButtonEnabled(value);
+      }
+    },
+    onSeedChange: (seed) => _validateOnChange(isPolyseed: _cubit.isPolyseed(seed)),
+    onLanguageChange: (language) => _validateOnChange(isPolyseed: language.startsWith("POLYSEED_")),
+    displayWalletPassword: _cubit.hasWalletPassword,
+    onPasswordChange: _cubit.setWalletPassword,
+    onRepeatedPasswordChange: _cubit.setRepeatedWalletPassword,
+  );
 
   WalletRestoreFromKeysForm _buildKeysForm() => WalletRestoreFromKeysForm(
-        key: _keysFormKey,
-        restoredWallet: _cubit.restoredWallet,
-        walletRestoreCubit: _cubit,
-        displayPrivateKeyField: _cubit.hasRestoreFromPrivateKey,
-        displayWalletPassword: _cubit.hasWalletPassword,
-        onPrivateKeyChange: (_) {
-          if (_cubit.type == WalletType.nano || _cubit.type == WalletType.banano) {
-            _cubit.setButtonEnabled(_isValidSeedKey());
-          }
-        },
-        onViewKeyEntered: (entered) {
-          if (_cubit.onlyViewKeyRestore || _cubit.type == WalletType.litecoin) {
-            _cubit.setButtonEnabled(entered);
-          }
-        },
-        onPasswordChange: _cubit.setWalletPassword,
-        onRepeatedPasswordChange: _cubit.setRepeatedWalletPassword,
-        onHeightOrDateEntered: _cubit.setButtonEnabled,
-      );
+    key: _keysFormKey,
+    restoredWallet: _cubit.restoredWallet,
+    walletRestoreCubit: _cubit,
+    displayPrivateKeyField: _cubit.hasRestoreFromPrivateKey,
+    displayWalletPassword: _cubit.hasWalletPassword,
+    onPrivateKeyChange: (_) {
+      if (_cubit.type == WalletType.nano || _cubit.type == WalletType.banano) {
+        _cubit.setButtonEnabled(_isValidSeedKey());
+      }
+    },
+    onViewKeyEntered: (entered) {
+      if (_cubit.onlyViewKeyRestore || _cubit.type == WalletType.litecoin) {
+        _cubit.setButtonEnabled(entered);
+      }
+    },
+    onPasswordChange: _cubit.setWalletPassword,
+    onRepeatedPasswordChange: _cubit.setRepeatedWalletPassword,
+    onHeightOrDateEntered: _cubit.setButtonEnabled,
+  );
 
   void _validateOnChange({bool isPolyseed = false}) {
     if (isPolyseed || !_cubit.hasBlockchainHeightSelector) {
@@ -370,8 +363,14 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
       return;
     }
 
-    final hasHeight = _seedFormKey.currentState?.blockchainHeightKey.currentState
-            ?.restoreHeightController.text.isNotEmpty ??
+    final hasHeight =
+        _seedFormKey
+            .currentState
+            ?.blockchainHeightKey
+            .currentState
+            ?.restoreHeightController
+            .text
+            .isNotEmpty ??
         false;
     if (hasHeight) {
       _cubit.setButtonEnabled(_isValidSeed());
@@ -437,7 +436,7 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
       if (_cubit.hasBlockchainHeightSelector) {
         credentials["height"] = seedForm.blockchainHeightKey.currentState?.height ?? -1;
       }
-      credentials["passphrase"] = _seedSettingsCubit.state.passphrase;
+      credentials["passphrase"] = _cubit.restorePassphrase;
       credentials["name"] = seedForm.nameTextEditingController.text;
     } else {
       final keysForm = _keysFormKey.currentState!;
@@ -474,7 +473,7 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
     } catch (e) {
       _cubit.setFailure(e.toString());
     } finally {
-      _seedSettingsCubit.setPassphrase(null);
+      _cubit.setEnteredPassphrase(null);
       _isFormProcessing = false;
     }
   }
@@ -534,14 +533,15 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
         .where((path) => path.isNotEmpty)
         .toList();
 
-    final shouldSkipChooseDerivationScreen = derivationPathsWithHistory.isNotEmpty &&
+    final shouldSkipChooseDerivationScreen =
+        derivationPathsWithHistory.isNotEmpty &&
         derivationPathsWithHistory.every(_scanDerivationPaths.contains);
 
     if (derivationsWithHistory.length > 1 && !shouldSkipChooseDerivationScreen) {
-      return await Navigator.of(context).pushNamed(
-        Routes.restoreWalletChooseDerivation,
-        arguments: derivations,
-      ) as DerivationInfo?;
+      return await Navigator.of(
+            context,
+          ).pushNamed(Routes.restoreWalletChooseDerivation, arguments: derivations)
+          as DerivationInfo?;
     }
     if (derivationsWithHistory.length == 1) {
       return derivationsWithHistory.first;
@@ -553,12 +553,12 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
   }
 
   Future<void> _showNameExistsAlert(BuildContext alertContext) => showPopUp<void>(
-        context: alertContext,
-        builder: (dialogContext) => AlertWithOneAction(
-          alertTitle: "",
-          alertContent: S.of(dialogContext).wallet_name_exists,
-          buttonText: S.of(dialogContext).ok,
-          buttonAction: () => Navigator.of(dialogContext).pop(),
-        ),
-      );
+    context: alertContext,
+    builder: (dialogContext) => AlertWithOneAction(
+      alertTitle: "",
+      alertContent: S.of(dialogContext).wallet_name_exists,
+      buttonText: S.of(dialogContext).ok,
+      buttonAction: () => Navigator.of(dialogContext).pop(),
+    ),
+  );
 }
