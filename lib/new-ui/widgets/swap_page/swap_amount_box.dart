@@ -1,6 +1,7 @@
 import "package:cake_wallet/entities/qr_scanner.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/swap/currency_provider.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_address.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_source.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
@@ -431,6 +432,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
       if (!widget.isReceiverCard) {
         final otherAssets = CurrencyPickerArgs(
           items: widget.bloc.currencyStore.depositCurrencies,
+          assetGroup: SwapCurrencyStore.assetGroup,
           selected: s.depositAmount.currency,
           currentNetwork: walletNetwork,
           recentsSource: RecentsSource.trades,
@@ -459,6 +461,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
         context: context,
         args: CurrencyPickerArgs(
           items: currencies,
+          assetGroup: SwapCurrencyStore.assetGroup,
           selected: s.payoutAmount.currency,
           currentNetwork: walletNetwork,
           recentsSource: RecentsSource.trades,

@@ -858,6 +858,7 @@
   "percentageOf": "od ${amount}",
   "picker_chip_all": "Sve",
   "picker_more_networks": "Više mreža",
+  "picker_native": "Izvorni",
   "picker_no_matches": "Nema podudaranja",
   "picker_section_all_assets": "Sva sredstva (A-Z)",
   "picker_section_all_currencies": "Sve valute",

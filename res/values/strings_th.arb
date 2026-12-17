@@ -858,6 +858,7 @@
   "percentageOf": "จาก ${amount}",
   "picker_chip_all": "ทั้งหมด",
   "picker_more_networks": "เครือข่ายเพิ่มเติม",
+  "picker_native": "เนทีฟ",
   "picker_no_matches": "ไม่พบรายการที่ตรงกัน",
   "picker_section_all_assets": "ทรัพย์สินทั้งหมด (A-Z)",
   "picker_section_all_currencies": "สกุลเงินทั้งหมด",

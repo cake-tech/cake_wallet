@@ -905,6 +905,7 @@
   "percentageOf": "${amount} का",
   "picker_chip_all": "सभी",
   "picker_more_networks": "अधिक नेटवर्क",
+  "picker_native": "नेटिव",
   "picker_no_matches": "कोई मेल नहीं",
   "picker_section_all_assets": "सभी संपत्तियां (ए-जेड)",
   "picker_section_all_currencies": "सभी मुद्राएँ",

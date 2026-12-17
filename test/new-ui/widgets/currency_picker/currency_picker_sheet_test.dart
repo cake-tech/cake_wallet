@@ -1,5 +1,6 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
+import "package:cake_wallet/new-ui/viewmodels/swap/currency_provider.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_row.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart";
@@ -8,6 +9,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/pill_grid.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/single_network_currency_picker.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/stablecoins_page.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/erc20_token.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -32,16 +34,31 @@ void main() {
         onSelected: walletPicks.add,
         symbolResolver: (currency) => currency.title,
         otherAssets: CurrencyPickerArgs(
-          items: const [
+          assetGroup: SwapCurrencyStore.assetGroup,
+          items: [
+            CryptoCurrency.ltc,
             CryptoCurrency.btc,
+            CryptoCurrency.btcln,
+            CryptoCurrency.eth,
+            CryptoCurrency.baseEth,
+            CryptoCurrency.arbEth,
             CryptoCurrency.usdterc20,
             CryptoCurrency.usdttrc20,
             CryptoCurrency.usdtTon,
             CryptoCurrency.usdc,
+            Erc20Token(
+              name: "Other coin",
+              symbol: "USDC",
+              contractAddress: "0xdead",
+              decimal: 6,
+              tag: "BASE",
+            ),
             CryptoCurrency.dai,
             CryptoCurrency.deuro,
             CryptoCurrency.pyusdEth,
           ],
+          currentNetwork: WalletType.arbitrum,
+          selected: CryptoCurrency.baseEth,
           onSelected: otherPicks.add,
           symbolResolver: (currency) => currency.title,
         ),
@@ -76,6 +93,13 @@ void main() {
     expect(find.byType(MultiNetworkCurrencyPicker), findsOneWidget);
   }
 
+  Future<void> searchOtherAssets(WidgetTester tester, String query) async {
+    await openPicker(tester);
+    await openOtherAssets(tester);
+    await tester.enterText(find.byType(TextFormField), query);
+    await tester.pumpAndSettle();
+  }
+
   Finder rowFor(CryptoCurrency currency) => find
       .byWidgetPredicate((widget) => widget is CurrencyPickerRow && widget.currency == currency)
       .first;
@@ -96,15 +120,81 @@ void main() {
     await openPicker(tester);
     await openOtherAssets(tester);
 
-    await tester.ensureVisible(rowFor(CryptoCurrency.btc));
+    await tester.ensureVisible(rowFor(CryptoCurrency.ltc));
     await tester.pumpAndSettle();
-    await tester.tap(rowFor(CryptoCurrency.btc));
+    await tester.tap(rowFor(CryptoCurrency.ltc));
     await tester.pumpAndSettle();
 
-    expect(otherPicks, [CryptoCurrency.btc]);
+    expect(otherPicks, [CryptoCurrency.ltc]);
     expect(walletPicks, isEmpty);
     expect(find.byType(CurrencyPickerSheet), findsNothing);
     expect(sheetClosed, isTrue);
+  });
+
+  testWidgets("All Assets opens the ETH networks with the current network first", (tester) async {
+    await openPicker(tester);
+    await openOtherAssets(tester);
+
+    final eth = find.byWidgetPredicate(
+      (w) => w is CurrencyPickerRow && w.currency.title == "ETH",
+    );
+    expect(eth, findsNWidgets(2)); // Cryptocurrencies and All Assets
+    expect(tester.widget<CurrencyPickerRow>(eth.first).isSelected, isTrue);
+    await tester.ensureVisible(eth.last);
+    await tester.pumpAndSettle();
+    await tester.tap(eth.last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getTopLeft(find.text("Arbitrum")).dy,
+      lessThan(tester.getTopLeft(find.text("Ethereum (Native)")).dy),
+    );
+    await tester.tap(find.text("Arbitrum"));
+    await tester.pumpAndSettle();
+    expect(otherPicks, [CryptoCurrency.arbEth]);
+  });
+
+  testWidgets("search shows one USDT row and selects the chosen network", (tester) async {
+    await searchOtherAssets(tester, "usdt");
+
+    expect(find.byType(CurrencyPickerRow), findsOneWidget);
+    expect(find.text("3 Networks"), findsOneWidget);
+    await tester.tap(find.byType(CurrencyPickerRow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Tron"));
+    await tester.pumpAndSettle();
+    expect(otherPicks, [CryptoCurrency.usdttrc20]);
+  });
+
+  testWidgets("a search for Lightning opens the BTC network choices", (tester) async {
+    await searchOtherAssets(tester, "lightning");
+
+    await tester.tap(rowFor(CryptoCurrency.btc));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Lightning Network"));
+    await tester.pumpAndSettle();
+    expect(otherPicks, [CryptoCurrency.btcln]);
+  });
+
+  testWidgets("a user token sharing a listed symbol stays separate", (tester) async {
+    await searchOtherAssets(tester, "USDC");
+
+    expect(find.byType(CurrencyPickerRow), findsNWidgets(2));
+    await tester.tap(rowFor(CryptoCurrency.usdc));
+    await tester.pumpAndSettle();
+    expect(otherPicks, [CryptoCurrency.usdc]);
+  });
+
+  test("a known token keeps its catalog group when its saved symbol differs", () {
+    final token = Erc20Token(
+      name: "USD Coin",
+      symbol: "USDT",
+      contractAddress: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      decimal: 6,
+      tag: "BASE",
+    );
+
+    expect(SwapCurrencyStore.assetGroup(token), "USDC");
   });
 
   testWidgets("picking a stablecoin network closes the whole sheet", (tester) async {

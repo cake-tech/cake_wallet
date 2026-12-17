@@ -898,6 +898,7 @@
   "percentageOf": "${amount}లో",
   "picker_chip_all": "అన్నీ",
   "picker_more_networks": "మరిన్ని నెట్‌వర్క్‌లు",
+  "picker_native": "నేటివ్",
   "picker_no_matches": "సరిపోలికలు లేవు",
   "picker_section_all_assets": "అన్ని ఆస్తులు (అకారాది క్రమంలో)",
   "picker_section_all_currencies": "అన్ని కరెన్సీలు",

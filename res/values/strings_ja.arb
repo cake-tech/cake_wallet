@@ -859,6 +859,7 @@
   "percentageOf": "${amount}の",
   "picker_chip_all": "全て",
   "picker_more_networks": "さらなるネットワーク",
+  "picker_native": "ネイティブ",
   "picker_no_matches": "一致しません",
   "picker_section_all_assets": "すべてのアセット (A ～ Z)",
   "picker_section_all_currencies": "すべての通貨",

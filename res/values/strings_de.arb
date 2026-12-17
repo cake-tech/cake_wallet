@@ -904,6 +904,7 @@
   "percentageOf": "von ${amount}",
   "picker_chip_all": "Alle",
   "picker_more_networks": "Weitere Netzwerke",
+  "picker_native": "Nativ",
   "picker_no_matches": "Keine Übereinstimmungen",
   "picker_section_all_assets": "Alle Assets (A-Z)",
   "picker_section_all_currencies": "Alle Währungen",

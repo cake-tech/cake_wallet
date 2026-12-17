@@ -858,6 +858,7 @@
   "percentageOf": "ng ${amount}",
   "picker_chip_all": "Lahat",
   "picker_more_networks": "Higit pang mga Network",
+  "picker_native": "Katutubo",
   "picker_no_matches": "Walang tugma",
   "picker_section_all_assets": "Lahat ng Asset (A-Z)",
   "picker_section_all_currencies": "Lahat ng Pera",

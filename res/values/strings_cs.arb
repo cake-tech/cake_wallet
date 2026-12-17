@@ -858,6 +858,7 @@
   "percentageOf": "z ${amount}",
   "picker_chip_all": "Vše",
   "picker_more_networks": "Více sítí",
+  "picker_native": "Nativní",
   "picker_no_matches": "Žádné shody",
   "picker_section_all_assets": "Všechna aktiva (A–Z)",
   "picker_section_all_currencies": "Všechny měny",

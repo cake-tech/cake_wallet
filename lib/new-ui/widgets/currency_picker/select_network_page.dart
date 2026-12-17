@@ -36,7 +36,8 @@ class SelectNetworkPage extends StatelessWidget {
       for (final variant in variants)
         (variant: variant, walletType: cryptoCurrencyOrTokenToWalletType(variant)),
     ];
-    bool isCurrent(_Network n) => currentNetwork != null && n.walletType == currentNetwork;
+    bool isCurrent(_Network n) =>
+        currentNetwork != null && n.walletType == currentNetwork && n.variant != CryptoCurrency.btcln;
     final nativeNetworks = [
       ...networks.where(isCurrent),
       ...networks.where((n) => n.walletType != null && !isCurrent(n)),
@@ -146,25 +147,29 @@ class _NetworkRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final wt = walletType;
-    final networkIconPath = wt != null
-        ? getCryptoCurrencyIconForWalletListItem(wt)
-        : externalChainIconPath(variant) ?? variant.iconPath;
-    final networkName = chainNameForCurrency(variant);
+    final lightning = variant == CryptoCurrency.btcln;
+    final networkIconPath = switch (walletType) {
+      null => externalChainIconPath(variant) ?? variant.iconPath,
+      WalletType.bitcoin when lightning => "assets/new-ui/network_icons/lightning.svg",
+      WalletType.robinhood => getCryptoCurrencyIconForWalletListItem(WalletType.robinhood),
+      final type => "assets/new-ui/network_icons/${type.name.toLowerCase()}.svg",
+    };
+    final networkName = lightning ? "Lightning Network" : chainNameForCurrency(variant);
     return MergeSemantics(
       child: Semantics(
         button: true,
         child: InkWell(
+          key: ValueKey("picker_network_${variant.network}"),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 ExcludeSemantics(
                   child: CakeImageWidget(
                     imageUrl: networkIconPath,
-                    width: 28,
-                    height: 28,
+                    width: 24,
+                    height: 24,
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -174,8 +179,19 @@ class _NetworkRow extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        networkName,
+                      Text.rich(
+                        TextSpan(
+                          text: networkName,
+                          children: [
+                            if (variant == CryptoCurrency.eth || variant == CryptoCurrency.btc)
+                              TextSpan(
+                                text: " (${S.of(context).picker_native})",
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                              ),
+                          ],
+                        ),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w500,
                             ),

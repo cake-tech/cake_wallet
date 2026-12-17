@@ -1,11 +1,14 @@
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/swap_page.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/swap/currency_provider.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/provider_registry.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/rates/rate_cubit.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/exchange_limits.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_row.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_search_field.dart";
+import "package:cake_wallet/new-ui/widgets/currency_picker/select_network_page.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
@@ -46,11 +49,30 @@ class NewSwapPageRobot extends BaseRobot {
     await tester.enterText(search.first, currency.title);
     await settle(max: const Duration(seconds: 2));
 
+    final group = SwapCurrencyStore.assetGroup(currency);
     await tapWhenVisible(
       find.byWidgetPredicate(
-        (widget) => widget is CurrencyPickerRow && _isSameCurrency(widget.currency, currency),
+        (widget) =>
+            widget is CurrencyPickerRow &&
+            (group == null
+                ? _isSameCurrency(widget.currency, currency)
+                : SwapCurrencyStore.assetGroup(widget.currency) == group),
       ),
     );
+
+    if (tester.any(find.byType(SelectNetworkPage))) {
+      await settle();
+      final moreNetworks = find.text(S.current.picker_more_networks);
+      if (cryptoCurrencyOrTokenToWalletType(currency) == null && tester.any(moreNetworks)) {
+        await tester.ensureVisible(moreNetworks);
+        await tapWhenVisible(moreNetworks);
+        await settle();
+      }
+
+      final network = find.byKey(ValueKey("picker_network_${currency.network}"));
+      await tester.ensureVisible(network);
+      await tapWhenVisible(network);
+    }
 
     final chosen = await pumpUntil(() {
       final payoutCurrency = _inputs?.payoutAmount.currency;
