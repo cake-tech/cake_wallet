@@ -29,6 +29,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_
 import "package:cake_wallet/new-ui/widgets/hardware_wallet/connect_hardware_wallet.dart";
 import "package:cake_wallet/new-ui/widgets/keyboard_hide_overlay.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_future_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/picker.dart";
@@ -678,7 +679,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                                   testId: "send_page_fee_row_key",
                                                   label: S.of(context).fees,
                                                   subtitle:
-                                                      "~${output.estimatedFee} ${widget.sendViewModel.currencySymbol} (${widget.sendViewModel.fiatCurrency.format(output.estimatedFeeFiatAmount)})",
+                                                      "~${output.estimatedFee} ${widget.sendViewModel.currencySymbol} (${_formatFiat(output.estimatedFeeFiatAmount)})",
                                                   // Without fee priorities the row does nothing,
                                                   // so it must not be announced as interactive or
                                                   // show a tappable arrow.
@@ -1034,7 +1035,9 @@ class _NewSendPageState extends State<NewSendPage> {
       for (final r in widget.sendViewModel.balanceViewModel.formattedBalances)
         r.asset: CurrencyPickerBalance(
           amount: "${r.availableBalance} ${r.formattedAssetTitle}",
-          fiat: isFiatDisabled ? null : r.fiatCurrency?.format(r.fiatAvailableBalanceRaw),
+          fiat: isFiatDisabled
+              ? null
+              : r.fiatCurrency?.formatFor(r.fiatAvailableBalanceRaw, isoCode: r.showFiatIsoCode),
           fiatValue: isFiatDisabled ? null : double.tryParse(r.fiatAvailableBalanceRaw),
         ),
     };
@@ -1054,6 +1057,12 @@ class _NewSendPageState extends State<NewSendPage> {
         },
       ),
     );
+  }
+
+  String _formatFiat(String amount) {
+    final fiat = widget.sendViewModel.fiatCurrency;
+
+    return fiat.formatFor(amount, isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode);
   }
 
   void _handleLightningInvoicePaste() {

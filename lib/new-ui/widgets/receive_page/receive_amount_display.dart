@@ -1,4 +1,5 @@
 import 'package:cake_wallet/entities/fiat_currency.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -61,7 +62,7 @@ class ReceiveAmountDisplay extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: Text(
-                        _getFiatAmount(),
+                        _getFiatAmount(context),
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 16,
@@ -77,13 +78,16 @@ class ReceiveAmountDisplay extends StatelessWidget {
     );
   }
 
-  String _getFiatAmount() {
+  String _getFiatAmount(BuildContext context) {
     final selectedCurrency = walletAddressListViewModel.selectedCurrency;
     final fiatCurrency = selectedCurrency is FiatCurrency &&
             walletAddressListViewModel.selectedCurrencyFiatAmount.isNotEmpty
         ? selectedCurrency
         : walletAddressListViewModel.fiatCurrency;
 
-    return fiatCurrency.format(walletAddressListViewModel.fiatAmount);
+    return fiatCurrency.formatFor(
+      walletAddressListViewModel.fiatAmount,
+      isoCode: BaseUnit.settingsFor(context, fiatCurrency).showFiatIsoCode,
+    );
   }
 }

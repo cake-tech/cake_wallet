@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/bridge/confirm_details_card.dart';
 import 'package:cake_wallet/new-ui/widgets/bridge/network_path_pill.dart';
 import 'package:cake_wallet/new-ui/widgets/confirm_swiper.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
@@ -169,8 +170,13 @@ class _BridgeConfirmSheetState extends State<BridgeConfirmSheet> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            bridgeViewModel.fiatCurrency
-                                .format(bridgeViewModel.fiatAmountFormatted),
+                            bridgeViewModel.fiatCurrency.formatFor(
+                              bridgeViewModel.fiatAmountFormatted,
+                              isoCode: BaseUnit.settingsFor(
+                                context,
+                                bridgeViewModel.fiatCurrency,
+                              ).showFiatIsoCode,
+                            ),
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w500,

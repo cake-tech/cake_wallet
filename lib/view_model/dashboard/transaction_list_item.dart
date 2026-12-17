@@ -305,7 +305,10 @@ class TransactionListItem extends ActionListItem with Keyable {
     transaction.changeFiatAmount(amount);
     return displayMode == BalanceDisplayMode.hiddenBalance
         ? '---'
-        : fiatCurrency.format(transaction.fiatAmount());
+        : fiatCurrency.formatFor(
+            transaction.fiatAmount(),
+            isoCode: _appStore.settingsStore.showFiatIsoCode,
+          );
   }
 
   @override

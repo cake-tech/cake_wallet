@@ -1,5 +1,6 @@
 import "package:cake_wallet/entities/fiat_currency.dart";
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
 import 'package:cake_wallet/typography.dart';
 import 'package:flutter/material.dart';
@@ -21,10 +22,13 @@ class EnterAmountWidget extends StatelessWidget {
   final TextEditingController amountController;
   final Function(String) onAmountChanged;
 
-  String _limit(String? value) => value == null ? "-" : fiatCurrency.format(value);
+  String _limit(String? value, bool isoCode) =>
+      value == null ? "-" : fiatCurrency.formatFor(value, isoCode: isoCode);
 
   @override
   Widget build(BuildContext context) {
+    final isoCode = BaseUnit.settingsFor(context, fiatCurrency).showFiatIsoCode;
+
     return Container(
       height: MediaQuery.of(context).size.height * 0.1,
       child: Column(
@@ -52,7 +56,7 @@ class EnterAmountWidget extends StatelessWidget {
                 prefixIcon: Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    fiatCurrency.signAsPrefix,
+                    fiatCurrency.signAsPrefixFor(isoCode: isoCode),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
@@ -90,11 +94,11 @@ class EnterAmountWidget extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(S.of(context).min_amount(_limit(minValue)),
+              Text(S.of(context).min_amount(_limit(minValue, isoCode)),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       )),
-              Text(S.of(context).max_amount(_limit(maxValue)),
+              Text(S.of(context).max_amount(_limit(maxValue, isoCode)),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       )),

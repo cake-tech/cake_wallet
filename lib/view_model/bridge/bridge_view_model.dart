@@ -203,7 +203,8 @@ abstract class BridgeViewModelBase extends WalletChangeListenerViewModel with St
         ),
       );
 
-      return '(${fiatCurrency.format(fiatFeeFormatted)})';
+      final fee = fiatCurrency.formatFor(fiatFeeFormatted, isoCode: settingsStore.showFiatIsoCode);
+      return "($fee)";
     } catch (_) {
       return '';
     }

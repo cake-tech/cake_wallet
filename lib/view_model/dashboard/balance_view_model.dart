@@ -49,6 +49,7 @@ class BalanceRecord {
     required this.asset,
     required this.secondAsset,
     required this.fiatCurrency,
+    required this.showFiatIsoCode,
     required this.formattedAssetTitle,
     this.languageCode,
   });
@@ -69,6 +70,7 @@ class BalanceRecord {
   final CryptoCurrency asset;
   final CryptoCurrency secondAsset;
   final FiatCurrency? fiatCurrency;
+  final bool showFiatIsoCode;
   final String formattedAssetTitle;
   final String? languageCode;
 
@@ -93,7 +95,7 @@ class BalanceRecord {
   String get fiatSecondAdditionalBalance => _formatFiat(fiatSecondAdditionalBalanceRaw);
 
   String _formatFiat(String rawAmount) =>
-      fiatCurrency?.format(_withLocalSeperator(rawAmount)) ?? "";
+      fiatCurrency?.formatFor(_withLocalSeperator(rawAmount), isoCode: showFiatIsoCode) ?? "";
 
   String _withLocalSeperator(String rawAmount) =>
       languageCode == null ? rawAmount : rawAmount.withLocalSeperator(languageCode);
@@ -283,6 +285,7 @@ abstract class BalanceViewModelBase with Store {
             asset: key,
             secondAsset: secondAsset,
             fiatCurrency: isFiatDisabled ? null : fiatCurrency,
+            showFiatIsoCode: settingsStore.showFiatIsoCode,
             formattedAssetTitle: _formatterAsset(key),
           ),
         );
@@ -328,6 +331,7 @@ abstract class BalanceViewModelBase with Store {
           asset: key,
           secondAsset: secondAsset,
           fiatCurrency: isFiatDisabled ? null : settingsStore.fiatCurrency,
+          showFiatIsoCode: settingsStore.showFiatIsoCode,
           formattedAssetTitle: _formatterAsset(key),
           languageCode: settingsStore.languageCode,
         ),
@@ -556,7 +560,7 @@ abstract class BalanceViewModelBase with Store {
             price: price,
             cryptoAmount: account.balance.toString(),
           ).withLocalSeperator(settingsStore.languageCode);
-    return settingsStore.fiatCurrency.format(value);
+    return settingsStore.fiatCurrency.formatFor(value, isoCode: settingsStore.showFiatIsoCode);
   }
 
   String _getFiatBalance({required double price, Money? cryptoAmount}) {

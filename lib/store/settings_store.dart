@@ -241,8 +241,6 @@ abstract class SettingsStoreBase with Store {
         evmHiddenChainIds = ObservableSet.of(initialEvmHiddenChainIds),
         trocadorProviderStates = ObservableMap.of(initialTrocadorProviderStates),
         priority = ObservableMap<WalletType, TransactionPriority>() {
-    FiatCurrency.showsIsoCode = () => showFiatIsoCode;
-
     //this.nodes = ObservableMap<WalletType, Node>.of(nodes);
 
     if (initialMoneroTransactionPriority != null) {

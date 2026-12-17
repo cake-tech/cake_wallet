@@ -100,7 +100,7 @@ class Quote extends SelectableOption {
 
   @override
   String get topLeftSubTitle => this.rate > 0
-      ? '1 ${cryptoCurrency.toString()} = ${fiatCurrency.format(formatWithCommas(rate.toStringAsFixed(2)))}'
+      ? '1 ${cryptoCurrency.toString()} = ${formatWithCommas(rate.toStringAsFixed(2))} ${fiatCurrency.toString()}'
       : '';
 
   @override
@@ -108,7 +108,7 @@ class Quote extends SelectableOption {
     if (limits != null) {
       final min = limits!.min;
       final max = limits!.max;
-      return 'min: ${fiatCurrency.format(formatWithCommas(min?.toString()))} | max: ${max == double.infinity ? '' : fiatCurrency.format(formatWithCommas(max?.toString()))}';
+      return 'min: ${formatWithCommas(min?.toString())} ${fiatCurrency.toString()} | max: ${max == double.infinity ? '' : '${formatWithCommas(max?.toString())} ${fiatCurrency.toString()}'}';
     }
     return '';
   }
@@ -124,8 +124,7 @@ class Quote extends SelectableOption {
 
   String get quoteTitle => '${provider.title} - ${paymentType.name}';
 
-  String get formatedFee =>
-      isBuyAction ? fiatCurrency.format("$feeAmount") : "$feeAmount $cryptoCurrency";
+  String get formatedFee => '$feeAmount ${isBuyAction ? fiatCurrency : cryptoCurrency}';
 
   set setIsSelected(bool isSelected) => _isSelected = isSelected;
 

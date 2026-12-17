@@ -8,6 +8,7 @@ import 'package:cake_wallet/entities/contact_record.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/animated_dropdown.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction_details_modal.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import "package:cake_wallet/new-ui/widgets/send_page/generating_transaction_overlay.dart";
@@ -226,12 +227,16 @@ class SendTransactionDetails extends StatelessWidget {
           : sendViewModel.amountParsingProxy.asDisplayString(transaction.fee);
 
       final fiat = sendViewModel.fiatCurrency;
+      final isoCode = BaseUnit.settingsFor(context, fiat).showFiatIsoCode;
 
       final fiatAmount = (transaction == null)
-          ? fiat.format(sumStr(
-              sendViewModel.outputs,
-              (o) => double.tryParse(o.fiatAmount.replaceAll(",", "")) ?? 0,
-            ).withDecimals(2))
+          ? fiat.formatFor(
+              sumStr(
+                sendViewModel.outputs,
+                (o) => double.tryParse(o.fiatAmount.replaceAll(",", "")) ?? 0,
+              ).withDecimals(2),
+              isoCode: isoCode,
+            )
           : sendViewModel.pendingTransactionFiatAmountFormatted;
 
       final rawFiatFee = (transaction == null)
@@ -243,7 +248,10 @@ class SendTransactionDetails extends StatelessWidget {
 
       final fiatFee = (transaction != null && sendViewModel.isFiatDisabled)
           ? ""
-          : fiat.format(rawFiatFee.withLocalSeperator(sendViewModel.languageCode));
+          : fiat.formatFor(
+              rawFiatFee.withLocalSeperator(sendViewModel.languageCode),
+              isoCode: isoCode,
+            );
 
       final showAddress = !sendViewModel.outputs.any((e) =>
           RegExp(AddressValidator.bolt11InvoiceMatcher).hasMatch(e.address.toLowerCase()) ||
@@ -354,9 +362,12 @@ class SendTransactionDetails extends StatelessWidget {
                                             : item.address,
                                         amount:
                                             "${item.roundedCryptoAmount(8).withLocalSeperator(sendViewModel.languageCode)} ${sendViewModel.currency.title}",
-                                        fiatAmount: fiat.format(item.fiatAmount
-                                            .withDecimals(2)
-                                            .withLocalSeperator(sendViewModel.languageCode)),
+                                        fiatAmount: fiat.formatFor(
+                                          item.fiatAmount
+                                              .withDecimals(2)
+                                              .withLocalSeperator(sendViewModel.languageCode),
+                                          isoCode: isoCode,
+                                        ),
                                       ),
                                       if (item != outputs.last)
                                         Container(

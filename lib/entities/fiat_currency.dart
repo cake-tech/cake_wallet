@@ -3,9 +3,7 @@ import "package:cw_core/currency.dart";
 import "package:cw_core/enumerable_item.dart";
 import "package:intl/intl.dart";
 
-class FiatCurrency extends EnumerableItem<String>
-    with Serializable<String>
-    implements Currency, AmountFormatter {
+class FiatCurrency extends EnumerableItem<String> with Serializable<String> implements Currency {
   const FiatCurrency({
     required this.symbol,
     required this.countryCode,
@@ -38,16 +36,14 @@ class FiatCurrency extends EnumerableItem<String>
 
   final String emoji;
 
-  static bool Function() showsIsoCode = () => false;
-
   static final _amountLead = RegExp(r"^[<>~≈=+\-\s]*");
   static final _endsWithLetterOrDot = RegExp(r"[\p{L}.]$", unicode: true);
   static const _leftToRightIsolate = "\u2066";
   static const _firstStrongIsolate = "\u2068";
   static const _popDirectionalIsolate = "\u2069";
 
-  String get signAsPrefix {
-    final sign = signFor(isoCode: showsIsoCode());
+  String signAsPrefixFor({required bool isoCode}) {
+    final sign = signFor(isoCode: isoCode);
 
     return _hugsAmount(sign) ? sign : "$sign ";
   }
@@ -65,9 +61,6 @@ class FiatCurrency extends EnumerableItem<String>
   String get label => symbolSign == title ? title : "$title ($symbolSign)";
 
   String get isolatedSymbolSign => "$_firstStrongIsolate$symbolSign$_popDirectionalIsolate";
-
-  @override
-  String format(String amount) => formatFor(amount, isoCode: showsIsoCode());
 
   String formatFor(String amount, {required bool isoCode}) => amount.isEmpty
       ? amount

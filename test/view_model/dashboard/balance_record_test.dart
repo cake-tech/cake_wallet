@@ -15,6 +15,7 @@ BalanceRecord _record({
   required String fiat,
   String secondFiat = "0.00",
   FiatCurrency? fiatCurrency = FiatCurrency.usd,
+  bool showFiatIsoCode = false,
   String? languageCode,
 }) =>
     BalanceRecord(
@@ -32,6 +33,7 @@ BalanceRecord _record({
       asset: CryptoCurrency.btc,
       secondAsset: CryptoCurrency.btc,
       fiatCurrency: fiatCurrency,
+      showFiatIsoCode: showFiatIsoCode,
       formattedAssetTitle: "BTC",
       languageCode: languageCode,
     );
@@ -46,6 +48,19 @@ void main() {
       expect(record.fiatFrozenBalance, ltr(r"$1,234.56"));
       expect(record.fiatSecondAvailableBalance, ltr(r"$7.00"));
       expect(record.fiatSecondAdditionalBalance, ltr(r"$7.00"));
+    });
+
+    test("carry the currency code in front when the format is ISO codes", () {
+      final record = _record(
+        fiat: "1000.50",
+        secondFiat: "234.06",
+        showFiatIsoCode: true,
+        languageCode: "en",
+      );
+
+      expect(record.fiatAvailableBalance, ltr("USD 1,000.50"));
+      expect(record.fiatSecondAvailableBalance, ltr("USD 234.06"));
+      expect(record.combinedFiatAvailableBalance, ltr("USD 1,234.56"));
     });
 
     test("use the app language's separators for the amount", () {

@@ -98,7 +98,7 @@ class _NewBuySellAmountPageState extends State<NewBuySellAmountPage> {
                     title: _pageTitle,
                     bottomText: !_customAmountMode || widget.buySellViewModel.maxFiatAmount == null
                         ? null
-                        : "${S.of(context).up_to} ${widget.buySellViewModel.fiatCurrency.format("~${widget.buySellViewModel.maxFiatAmount!}")}",
+                        : "${S.of(context).up_to} ${_maxFiatText()}",
                     leadingIcon: const Icon(Icons.close),
                     leadingSemanticLabel: S.of(context).close,
                     onLeadingPressed: Navigator.of(context, rootNavigator: true).pop,
@@ -183,6 +183,15 @@ class _NewBuySellAmountPageState extends State<NewBuySellAmountPage> {
         selected: widget.buySellViewModel.fiatCurrency,
         onSelected: (item) => widget.buySellViewModel.changeFiatCurrency(currency: item),
       );
+
+  String _maxFiatText() {
+    final fiat = widget.buySellViewModel.fiatCurrency;
+
+    return fiat.formatFor(
+      "~${widget.buySellViewModel.maxFiatAmount!}",
+      isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode,
+    );
+  }
 
   String get _pageTitle => widget.buySellViewModel.mode == BuySellPageMode.buy
       ? S.current.buy

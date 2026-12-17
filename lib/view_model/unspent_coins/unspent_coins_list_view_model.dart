@@ -83,7 +83,10 @@ abstract class UnspentCoinsListViewModelBase with Store {
       final formatted = formatAmountToString(item.value);
       final cryptoAmount = double.tryParse(formatted.replaceAll(',', '')) ?? 0.0;
       final fiatValue = price * cryptoAmount;
-      result[item.amount] = fiatCurrency.format(fiatValue.toStringAsFixed(2));
+      result[item.amount] = fiatCurrency.formatFor(
+        fiatValue.toStringAsFixed(2),
+        isoCode: _appStore.settingsStore.showFiatIsoCode,
+      );
     }
 
     return result;

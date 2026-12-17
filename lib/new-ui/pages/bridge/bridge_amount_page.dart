@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/pages/bridge/bridge_history_page.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/info_bottom_sheet_widget.dart';
@@ -203,8 +204,13 @@ class _BridgeAmountPageState extends State<BridgeAmountPage> {
                             child: Text(
                               bridgeViewModel.fiatAmountFormatted.isEmpty
                                   ? ''
-                                  : bridgeViewModel.fiatCurrency
-                                      .format("~${bridgeViewModel.fiatAmountFormatted}"),
+                                  : bridgeViewModel.fiatCurrency.formatFor(
+                                      "~${bridgeViewModel.fiatAmountFormatted}",
+                                      isoCode: BaseUnit.settingsFor(
+                                        context,
+                                        bridgeViewModel.fiatCurrency,
+                                      ).showFiatIsoCode,
+                                    ),
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w600,

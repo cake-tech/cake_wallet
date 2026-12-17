@@ -26,32 +26,33 @@ class _MockBalance extends Mock implements Balance {}
 
 void main() {
   testWidgets("redraws the fiat value when the currency format changes", (tester) async {
-    final showsIsoCode = Observable(false);
-    FiatCurrency.showsIsoCode = () => showsIsoCode.value;
-    addTearDown(() => FiatCurrency.showsIsoCode = () => false);
+    final showFiatIsoCode = Observable(false);
     const asset = CryptoCurrency(title: "TST", name: "tst", decimals: 8);
     final wallet = _MockWallet();
     when(() => wallet.currency).thenReturn(CryptoCurrency.btc);
     final balances = _MockBalanceViewModel();
-    when(() => balances.formattedBalances).thenReturn([
-      BalanceRecord(
-        raw: _MockBalance(),
-        availableBalance: "1",
-        additionalBalance: "0",
-        secondAvailableBalance: "0",
-        secondAdditionalBalance: "0",
-        frozenBalance: "0",
-        fiatAvailableBalanceRaw: "12.34",
-        fiatAdditionalBalanceRaw: "0",
-        fiatFrozenBalanceRaw: "0",
-        fiatSecondAvailableBalanceRaw: "0",
-        fiatSecondAdditionalBalanceRaw: "0",
-        asset: asset,
-        secondAsset: asset,
-        fiatCurrency: FiatCurrency.usd,
-        formattedAssetTitle: "TST",
-      ),
-    ]);
+    when(() => balances.formattedBalances).thenAnswer(
+      (_) => [
+        BalanceRecord(
+          raw: _MockBalance(),
+          availableBalance: "1",
+          additionalBalance: "0",
+          secondAvailableBalance: "0",
+          secondAdditionalBalance: "0",
+          frozenBalance: "0",
+          fiatAvailableBalanceRaw: "12.34",
+          fiatAdditionalBalanceRaw: "0",
+          fiatFrozenBalanceRaw: "0",
+          fiatSecondAvailableBalanceRaw: "0",
+          fiatSecondAdditionalBalanceRaw: "0",
+          asset: asset,
+          secondAsset: asset,
+          fiatCurrency: FiatCurrency.usd,
+          showFiatIsoCode: showFiatIsoCode.value,
+          formattedAssetTitle: "TST",
+        ),
+      ],
+    );
     final dashboard = _MockDashboardViewModel();
     when(() => dashboard.hasMweb).thenReturn(false);
     when(() => dashboard.mwebEnabled).thenReturn(false);
@@ -70,7 +71,7 @@ void main() {
 
     expect(find.text(ltr(r"$12.34")), findsOneWidget);
 
-    runInAction(() => showsIsoCode.value = true);
+    runInAction(() => showFiatIsoCode.value = true);
     await tester.pump();
 
     expect(find.text(ltr("USD 12.34")), findsOneWidget);
@@ -96,6 +97,7 @@ void main() {
         asset: CryptoCurrency.ltc,
         secondAsset: CryptoCurrency.ltc,
         fiatCurrency: FiatCurrency.usd,
+        showFiatIsoCode: false,
         formattedAssetTitle: "LTC",
       ),
     ]);
