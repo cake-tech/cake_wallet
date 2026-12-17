@@ -68,40 +68,39 @@ final class ReceiveLoaded extends ReceiveState {
     bool? isFetchingInvoice,
     bool? isRotatingAddress,
     PaymentURI? paymentUri,
-  }) =>
-      ReceiveLoaded(
-        addressType: addressType ?? this.addressType,
-        addressEntry: addressEntry ?? this.addressEntry,
-        hasAddressList: hasAddressList ?? this.hasAddressList,
-        hasAddressRotation: hasAddressRotation ?? this.hasAddressRotation,
-        cryptoCurrency: cryptoCurrency ?? this.cryptoCurrency,
-        fiatCurrency: fiatCurrency != null ? fiatCurrency() : this.fiatCurrency,
-        requestedAmount: requestedAmount != null ? requestedAmount() : this.requestedAmount,
-        fiatEquivalent: fiatEquivalent != null ? fiatEquivalent() : this.fiatEquivalent,
-        lightningMemo: lightningMemo ?? this.lightningMemo,
-        isInfoboxDismissed: isInfoboxDismissed ?? this.isInfoboxDismissed,
-        isFetchingInvoice: isFetchingInvoice ?? this.isFetchingInvoice,
-        isRotatingAddress: isRotatingAddress ?? this.isRotatingAddress,
-        paymentUri: paymentUri ?? this.paymentUri,
-      );
+  }) => ReceiveLoaded(
+    addressType: addressType ?? this.addressType,
+    addressEntry: addressEntry ?? this.addressEntry,
+    hasAddressList: hasAddressList ?? this.hasAddressList,
+    hasAddressRotation: hasAddressRotation ?? this.hasAddressRotation,
+    cryptoCurrency: cryptoCurrency ?? this.cryptoCurrency,
+    fiatCurrency: fiatCurrency != null ? fiatCurrency() : this.fiatCurrency,
+    requestedAmount: requestedAmount != null ? requestedAmount() : this.requestedAmount,
+    fiatEquivalent: fiatEquivalent != null ? fiatEquivalent() : this.fiatEquivalent,
+    lightningMemo: lightningMemo ?? this.lightningMemo,
+    isInfoboxDismissed: isInfoboxDismissed ?? this.isInfoboxDismissed,
+    isFetchingInvoice: isFetchingInvoice ?? this.isFetchingInvoice,
+    isRotatingAddress: isRotatingAddress ?? this.isRotatingAddress,
+    paymentUri: paymentUri ?? this.paymentUri,
+  );
 
   @override
   List<Object?> get props => [
-        addressType,
-        addressEntry.address,
-        addressEntry.label,
-        hasAddressList,
-        hasAddressRotation,
-        cryptoCurrency,
-        fiatCurrency,
-        requestedAmount,
-        fiatEquivalent,
-        lightningMemo,
-        isInfoboxDismissed,
-        isFetchingInvoice,
-        isRotatingAddress,
-        paymentUri.toString(),
-      ];
+    addressType,
+    addressEntry.address,
+    addressEntry.label,
+    hasAddressList,
+    hasAddressRotation,
+    cryptoCurrency,
+    fiatCurrency,
+    requestedAmount,
+    fiatEquivalent,
+    lightningMemo,
+    isInfoboxDismissed,
+    isFetchingInvoice,
+    isRotatingAddress,
+    paymentUri.toString(),
+  ];
 }
 
 final class ReceiveFailure extends ReceiveState {

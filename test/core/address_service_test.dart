@@ -118,13 +118,15 @@ void main() {
       expect(scope.build().autoGenerateSubaddressStatus, AutoGenerateSubaddressStatus.enabled);
     });
 
-    test("isAutoGenerateSubaddressEnabled is true when status is on and the type auto-generates",
-        () {
-      final scope = _TestScope(autoStatus: AutoGenerateSubaddressStatus.enabled);
+    test(
+      "isAutoGenerateSubaddressEnabled is true when status is on and the type auto-generates",
+      () {
+        final scope = _TestScope(autoStatus: AutoGenerateSubaddressStatus.enabled);
 
-      expect(scope.build().isAutoGenerateSubaddressEnabled(scope.wallet, _selectedType), isTrue);
-      verify(() => scope.walletAddresses.autoGeneratesAddresses(_selectedType)).called(1);
-    });
+        expect(scope.build().isAutoGenerateSubaddressEnabled(scope.wallet, _selectedType), isTrue);
+        verify(() => scope.walletAddresses.autoGeneratesAddresses(_selectedType)).called(1);
+      },
+    );
 
     test("isAutoGenerateSubaddressEnabled is false for a type that does not auto-generate", () {
       final scope = _TestScope(

@@ -5,8 +5,11 @@ import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
 import "package:cw_core/wallet_base.dart";
 
-mixin AddressGenerationWallet<BalanceType extends Balance,
-        HistoryType extends TransactionHistoryBase, TransactionType extends TransactionInfo>
+mixin AddressGenerationWallet<
+  BalanceType extends Balance,
+  HistoryType extends TransactionHistoryBase,
+  TransactionType extends TransactionInfo
+>
     on WalletBase<BalanceType, HistoryType, TransactionType> {
   Future<String> generateNewAddress(
     ReceivePageOption type, {

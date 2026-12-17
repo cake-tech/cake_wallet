@@ -65,8 +65,11 @@ const _staticType = _Option("static-type", canRotateAddress: false);
 
 const _btcAddress = AddressEntry(address: "bc1qtestaddress", label: "Savings");
 final _btcUri = BitcoinURI(address: _btcAddress.address, amount: "");
-final _lightningUri =
-    LightningPaymentRequest(address: "user@cake.cash", amount: "", lnURL: "lnurl1");
+final _lightningUri = LightningPaymentRequest(
+  address: "user@cake.cash",
+  amount: "",
+  lnURL: "lnurl1",
+);
 
 void main() {
   setUpAll(() {
@@ -97,17 +100,17 @@ void main() {
       )..add(const Init());
 
   void stubPaymentUri(PaymentURI uri) => when(
-        () => walletAddresses.paymentUriFor(any(), any(), token: any(named: "token")),
-      ).thenReturn(uri);
+    () => walletAddresses.paymentUriFor(any(), any(), token: any(named: "token")),
+  ).thenReturn(uri);
 
   void stubInvoice() => when(
-        () => walletAddresses.paymentRequestUriFor(
-          any(),
-          any(),
-          token: any(named: "token"),
-          description: any(named: "description"),
-        ),
-      ).thenAnswer((_) async => _lightningUri);
+    () => walletAddresses.paymentRequestUriFor(
+      any(),
+      any(),
+      token: any(named: "token"),
+      description: any(named: "description"),
+    ),
+  ).thenAnswer((_) async => _lightningUri);
 
   void wireDefaults({
     WalletType walletType = WalletType.bitcoin,
@@ -146,11 +149,13 @@ void main() {
     );
     wallet = mockWallet;
 
-    when(() => addressService.autoGenerateSubaddressStatus)
-        .thenReturn(AutoGenerateSubaddressStatus.disabled);
+    when(
+      () => addressService.autoGenerateSubaddressStatus,
+    ).thenReturn(AutoGenerateSubaddressStatus.disabled);
     stubPaymentUri(initialUri ?? _btcUri);
-    when(() => addressService.payjoinEndpointChanges(any()))
-        .thenAnswer((_) => payjoinController.stream);
+    when(
+      () => addressService.payjoinEndpointChanges(any()),
+    ).thenAnswer((_) => payjoinController.stream);
     when(() => addressService.ensurePayjoinSession(any(), any())).thenAnswer((_) async {});
 
     when(() => fiatRateService.currentFiat).thenReturn(FiatCurrency.usd);
@@ -333,7 +338,12 @@ void main() {
       "picks the list entry of the current address, label included",
       setUp: () => wireDefaults(
         addressGroups: const [
-          AddressGroup(entries: [AddressEntry(address: "bc1qother"), _btcAddress]),
+          AddressGroup(
+            entries: [
+              AddressEntry(address: "bc1qother"),
+              _btcAddress,
+            ],
+          ),
         ],
       ),
       build: buildBloc,
@@ -411,9 +421,9 @@ void main() {
       "sets crypto amount and computes fiat equivalent",
       setUp: () {
         wireDefaults();
-        when(() => fiatRateService.convert(any(), any())).thenReturn(
-          Money.parse("50000.00", FiatCurrency.usd),
-        );
+        when(
+          () => fiatRateService.convert(any(), any()),
+        ).thenReturn(Money.parse("50000.00", FiatCurrency.usd));
       },
       build: buildBloc,
       act: (bloc) => bloc.add(AmountChanged(Money.parse("1.0", CryptoCurrency.btc))),
@@ -469,9 +479,8 @@ void main() {
         stubInvoice();
       },
       build: buildBloc,
-      act: (bloc) => bloc.add(
-        AmountChanged(Money.tryParse("1235", CryptoCurrency.btcln, isBaseUnit: true)),
-      ),
+      act: (bloc) =>
+          bloc.add(AmountChanged(Money.tryParse("1235", CryptoCurrency.btcln, isBaseUnit: true))),
       wait: const Duration(milliseconds: 50),
       verify: (bloc) {
         final state = bloc.state as ReceiveLoaded;
@@ -483,9 +492,9 @@ void main() {
       "rapid changes end in the state for the last input (restartable)",
       setUp: () {
         wireDefaults();
-        when(() => fiatRateService.convert(any(), any())).thenReturn(
-          Money.parse("0.00", FiatCurrency.usd),
-        );
+        when(
+          () => fiatRateService.convert(any(), any()),
+        ).thenReturn(Money.parse("0.00", FiatCurrency.usd));
       },
       build: buildBloc,
       act: (bloc) {
@@ -505,9 +514,9 @@ void main() {
       "a fiat amount is converted to crypto via FiatRateService",
       setUp: () {
         wireDefaults();
-        when(() => fiatRateService.convert(any(), any())).thenReturn(
-          Money.parse("0.5", CryptoCurrency.btc),
-        );
+        when(
+          () => fiatRateService.convert(any(), any()),
+        ).thenReturn(Money.parse("0.5", CryptoCurrency.btc));
       },
       build: buildBloc,
       act: (bloc) async {
@@ -530,9 +539,8 @@ void main() {
         stubInvoice();
       },
       build: buildBloc,
-      act: (bloc) => bloc.add(
-        AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln), memo: "  Dinner  "),
-      ),
+      act: (bloc) =>
+          bloc.add(AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln), memo: "  Dinner  ")),
       wait: const Duration(milliseconds: 20),
       verify: (bloc) {
         verify(
@@ -742,10 +750,8 @@ void main() {
         final state = bloc.state as ReceiveLoaded;
         expect(state.isRotatingAddress, isFalse);
         verify(
-          () => (wallet as AddressGenerationWallet).generateNewAddress(
-            _otherType,
-            setAsActive: true,
-          ),
+          () =>
+              (wallet as AddressGenerationWallet).generateNewAddress(_otherType, setAsActive: true),
         ).called(1);
       },
     );
@@ -818,8 +824,9 @@ void main() {
             AddressGroup(entries: [_btcAddress]),
           ],
         );
-        when(() => (wallet as AddressGenerationWallet).setAddressLabel(any(), any()))
-            .thenAnswer((_) async {});
+        when(
+          () => (wallet as AddressGenerationWallet).setAddressLabel(any(), any()),
+        ).thenAnswer((_) async {});
       },
       build: buildBloc,
       act: (bloc) => bloc.add(const LabelSubmitted("Donations")),
@@ -919,9 +926,9 @@ void main() {
       "fiat rate change refreshes fiatEquivalent when amount is set",
       setUp: () {
         wireDefaults();
-        when(() => fiatRateService.convert(any(), any())).thenReturn(
-          Money.parse("50000.00", FiatCurrency.usd),
-        );
+        when(
+          () => fiatRateService.convert(any(), any()),
+        ).thenReturn(Money.parse("50000.00", FiatCurrency.usd));
       },
       build: buildBloc,
       act: (bloc) async {
@@ -942,11 +949,7 @@ void main() {
       act: (_) async {
         await Future.delayed(const Duration(milliseconds: 20));
         stubPaymentUri(
-          BitcoinURI(
-            address: _btcAddress.address,
-            amount: "",
-            pjUri: "https://payjo.in/abc",
-          ),
+          BitcoinURI(address: _btcAddress.address, amount: "", pjUri: "https://payjo.in/abc"),
         );
         payjoinController.add(null);
         await Future.delayed(const Duration(milliseconds: 20));

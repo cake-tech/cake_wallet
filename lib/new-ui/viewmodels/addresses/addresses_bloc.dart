@@ -26,8 +26,8 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
     required this.addressService,
     ReceivePageOption? addressType,
     this.showHidden = false,
-  })  : addressType = addressType ?? wallet.walletAddresses.defaultAddressType,
-        super(const AddressesLoading()) {
+  }) : addressType = addressType ?? wallet.walletAddresses.defaultAddressType,
+       super(const AddressesLoading()) {
     on<Init>(_init, transformer: restartable());
     on<SearchTermEntered>(_onSearch, transformer: restartable());
     on<ActiveAddressSet>(_onActiveAddressSet, transformer: sequential());
@@ -54,9 +54,9 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
       hasNativeAccounts || wallet.walletInfo.isMultiAccountsEnabled == true;
 
   String get accountLabel => switch (wallet) {
-        final AccountWallet accountWallet => accountWallet.currentWalletAccount.displayLabel,
-        _ => "",
-      };
+    final AccountWallet accountWallet => accountWallet.currentWalletAccount.displayLabel,
+    _ => "",
+  };
 
   CardDesign? _accountCardDesign;
 
@@ -97,7 +97,8 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
       final walletInfoId = wallet.walletInfo.internalId;
       final accountIndex = wallet.currentAccountIndex;
       // Account 0 can still hold its style under the wallet-wide -1 index from before accounts.
-      final settings = await BalanceCardStyleSettings.get(walletInfoId, accountIndex) ??
+      final settings =
+          await BalanceCardStyleSettings.get(walletInfoId, accountIndex) ??
           (accountIndex == 0 ? await BalanceCardStyleSettings.get(walletInfoId, -1) : null);
       _accountCardDesign = CardDesign.fromStyleSettings(settings, wallet.currency);
     } catch (e) {

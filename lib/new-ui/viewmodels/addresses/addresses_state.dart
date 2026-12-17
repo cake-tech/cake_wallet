@@ -51,14 +51,13 @@ final class AddressesLoaded extends AddressesState {
     String? activeAddress,
     String? searchTerm,
     bool? isSaving,
-  }) =>
-      AddressesLoaded(
-        groups: groups ?? this.groups,
-        activeAddress: activeAddress ?? this.activeAddress,
-        searchTerm: searchTerm ?? this.searchTerm,
-        showHidden: showHidden,
-        isSaving: isSaving ?? this.isSaving,
-      );
+  }) => AddressesLoaded(
+    groups: groups ?? this.groups,
+    activeAddress: activeAddress ?? this.activeAddress,
+    searchTerm: searchTerm ?? this.searchTerm,
+    showHidden: showHidden,
+    isSaving: isSaving ?? this.isSaving,
+  );
 }
 
 final class AddressesFailure extends AddressesState {

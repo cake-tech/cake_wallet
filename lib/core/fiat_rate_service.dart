@@ -16,8 +16,8 @@ class FiatRateService {
   FiatRateService({
     required FiatConversionStore fiatConversionStore,
     required SettingsStore settingsStore,
-  })  : _fiatConversionStore = fiatConversionStore,
-        _settingsStore = settingsStore {
+  }) : _fiatConversionStore = fiatConversionStore,
+       _settingsStore = settingsStore {
     _disposeReaction = mobx.autorun((_) {
       final fiat = _settingsStore.fiatCurrency;
       final _ = _fiatConversionStore.prices.values.toList();

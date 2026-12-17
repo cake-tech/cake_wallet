@@ -59,16 +59,8 @@ const _pickedType = _Option("picked-type");
 AddressGroup _group(List<AddressEntry> entries, {AddressGroupHeader? header}) =>
     AddressGroup(header: header, entries: entries);
 
-AddressEntry _entry(
-  String address, {
-  bool isHidden = false,
-  String? label,
-}) =>
-    AddressEntry(
-      address: address,
-      isHidden: isHidden,
-      label: label,
-    );
+AddressEntry _entry(String address, {bool isHidden = false, String? label}) =>
+    AddressEntry(address: address, isHidden: isHidden, label: label);
 
 void main() {
   setUpAll(() {
@@ -109,8 +101,8 @@ void main() {
     final WalletBase mockWallet = accountLabel != null
         ? accountWallet
         : canGenerate
-            ? _MockGeneratingWallet()
-            : _MockWallet();
+        ? _MockGeneratingWallet()
+        : _MockWallet();
     final walletInfo = _MockWalletInfo();
     when(() => walletInfo.isMultiAccountsEnabled).thenReturn(isMultiAccountsEnabled);
     when(() => walletInfo.internalId).thenReturn(7);
@@ -128,8 +120,9 @@ void main() {
     when(() => walletAddresses.canHideAddresses).thenReturn(canHide);
     when(() => walletAddresses.hiddenAddresses).thenReturn(hiddenAddresses);
     when(walletAddresses.saveAddressesInBox).thenAnswer((_) async {});
-    when(() => addressService.isAutoGenerateSubaddressEnabled(any(), any()))
-        .thenReturn(isAutoGenerateSubaddressEnabled);
+    when(
+      () => addressService.isAutoGenerateSubaddressEnabled(any(), any()),
+    ).thenReturn(isAutoGenerateSubaddressEnabled);
   }
 
   setUp(() {
@@ -171,9 +164,11 @@ void main() {
 
     blocTest<AddressesBloc, AddressesState>(
       "lists the wallet's default type when none is passed",
-      setUp: () => wireDefaults(groups: [
-        _group([_entry("addr1")]),
-      ]),
+      setUp: () => wireDefaults(
+        groups: [
+          _group([_entry("addr1")]),
+        ],
+      ),
       build: buildBloc,
       verify: (bloc) {
         expect(bloc.addressType, _defaultType);
@@ -411,8 +406,9 @@ void main() {
       "AddressLabelSet goes to the wallet",
       setUp: () {
         wireDefaults();
-        when(() => (wallet as AddressGenerationWallet).setAddressLabel(any(), any()))
-            .thenAnswer((_) async {});
+        when(
+          () => (wallet as AddressGenerationWallet).setAddressLabel(any(), any()),
+        ).thenAnswer((_) async {});
       },
       build: buildBloc,
       act: (bloc) async {
@@ -449,10 +445,8 @@ void main() {
       wait: const Duration(milliseconds: 20),
       verify: (_) {
         verify(
-          () => (wallet as AddressGenerationWallet).generateNewAddress(
-            _pickedType,
-            label: "Savings",
-          ),
+          () =>
+              (wallet as AddressGenerationWallet).generateNewAddress(_pickedType, label: "Savings"),
         ).called(1);
       },
     );
@@ -480,10 +474,7 @@ void main() {
       wait: const Duration(milliseconds: 100),
       verify: (_) {
         verify(
-          () => (wallet as AddressGenerationWallet).generateNewAddress(
-            any(),
-            label: "Savings",
-          ),
+          () => (wallet as AddressGenerationWallet).generateNewAddress(any(), label: "Savings"),
         ).called(1);
       },
     );

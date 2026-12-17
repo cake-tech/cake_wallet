@@ -11,11 +11,9 @@ import "package:flutter_test/flutter_test.dart";
 import "package:mobx/mobx.dart";
 
 class _FakeSettingsStore extends Fake implements SettingsStore {
-  _FakeSettingsStore({
-    FiatCurrency fiat = FiatCurrency.usd,
-    FiatApiMode mode = FiatApiMode.enabled,
-  })  : _fiat = Observable<FiatCurrency>(fiat),
-        _mode = Observable<FiatApiMode>(mode);
+  _FakeSettingsStore({FiatCurrency fiat = FiatCurrency.usd, FiatApiMode mode = FiatApiMode.enabled})
+    : _fiat = Observable<FiatCurrency>(fiat),
+      _mode = Observable<FiatApiMode>(mode);
 
   final Observable<FiatCurrency> _fiat;
   final Observable<FiatApiMode> _mode;
@@ -72,10 +70,7 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd), isNull);
     });
 
     test("returns null when both sides are fiat", () {
@@ -83,10 +78,7 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", FiatCurrency.usd), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", FiatCurrency.usd), FiatCurrency.usd), isNull);
     });
 
     test("returns null when both sides are crypto", () {
@@ -94,20 +86,14 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), CryptoCurrency.btc),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), CryptoCurrency.btc), isNull);
     });
 
     test("returns null when there is no rate", () {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd), isNull);
     });
 
     test("returns null when the live price is for another fiat", () {
@@ -115,10 +101,7 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.eur),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.eur), isNull);
     });
 
     test("returns null when the live price is for another crypto", () {
@@ -126,10 +109,7 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.eth), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.eth), FiatCurrency.usd), isNull);
     });
 
     test("returns null when the rate is zero or negative", () {
@@ -137,16 +117,10 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd), isNull);
 
       runInAction(() => prices.prices[CryptoCurrency.btc] = -5);
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd), isNull);
     });
 
     test("returns null for non-finite rates", () {
@@ -154,16 +128,10 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd), isNull);
 
       runInAction(() => prices.prices[CryptoCurrency.btc] = double.infinity);
-      expect(
-        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd),
-        isNull,
-      );
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.usd), isNull);
     });
 
     test("computes fiat value with the live rate", () {
@@ -206,10 +174,7 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      final result = service.convert(
-        Money.parse("1000000", CryptoCurrency.shib),
-        FiatCurrency.usd,
-      );
+      final result = service.convert(Money.parse("1000000", CryptoCurrency.shib), FiatCurrency.usd);
       expect(result, isNotNull);
       expect(result!.toStringWithPrecision(fractionalDigits: 2, trimZeros: false), "20.00");
     });
@@ -229,10 +194,7 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      final result = service.convert(
-        Money.parse("1000", CryptoCurrency.banano),
-        FiatCurrency.usd,
-      );
+      final result = service.convert(Money.parse("1000", CryptoCurrency.banano), FiatCurrency.usd);
       expect(result, isNotNull);
       // 1000 * 0.007 = 7.00, but the rate's double representation sits a few
       // ulps high, so the truncating conversion lands one cent under.
@@ -257,20 +219,14 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.btc),
-        isNull,
-      );
+      expect(service.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.btc), isNull);
     });
 
     test("returns null when there is no rate", () {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.btc),
-        isNull,
-      );
+      expect(service.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.btc), isNull);
     });
 
     test("returns null when the rate is zero", () {
@@ -278,10 +234,7 @@ void main() {
       final service = FiatRateService(fiatConversionStore: prices, settingsStore: settings);
       addTearDown(service.dispose);
 
-      expect(
-        service.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.btc),
-        isNull,
-      );
+      expect(service.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.btc), isNull);
     });
 
     test("computes crypto value with the live rate", () {
@@ -302,10 +255,7 @@ void main() {
 
       final result = service.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.doge);
       expect(result, isNotNull);
-      expect(
-        result!.toStringWithPrecision(fractionalDigits: 6, trimZeros: false),
-        "1213.592233",
-      );
+      expect(result!.toStringWithPrecision(fractionalDigits: 6, trimZeros: false), "1213.592233");
     });
 
     test("round-trips both directions within currency decimals", () {

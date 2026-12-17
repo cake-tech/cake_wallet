@@ -35,9 +35,9 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     required this.fiatRateService,
     CryptoCurrency? initialToken,
     ReceivePageOption? initialAddressType,
-  })  : _initialToken = initialToken,
-        _initialAddressType = initialAddressType,
-        super(const ReceiveLoading()) {
+  }) : _initialToken = initialToken,
+       _initialAddressType = initialAddressType,
+       super(const ReceiveLoading()) {
     on<Init>(_init, transformer: restartable());
     on<AmountChanged>(_onAmountChanged, transformer: restartable());
     on<InputCurrencySelected>(_onInputCurrencySelected, transformer: restartable());
@@ -243,16 +243,15 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       return;
     }
     if (state case final ReceiveLoaded loaded when loaded.requestedAmount != null) {
-      final newFiat =
-          fiatRateService.convert(loaded.requestedAmount!, fiat ?? fiatRateService.currentFiat);
+      final newFiat = fiatRateService.convert(
+        loaded.requestedAmount!,
+        fiat ?? fiatRateService.currentFiat,
+      );
       emit(loaded.copyWith(fiatEquivalent: () => newFiat));
     }
   }
 
-  Future<void> _onTokenSelected(
-    TokenSelected event,
-    Emitter<ReceiveState> emit,
-  ) async {
+  Future<void> _onTokenSelected(TokenSelected event, Emitter<ReceiveState> emit) async {
     final loaded = state;
     if (loaded is! ReceiveLoaded) {
       return;
@@ -275,10 +274,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     }
   }
 
-  Future<void> _onAddressTypeSelected(
-    AddressTypeSelected event,
-    Emitter<ReceiveState> emit,
-  ) async {
+  Future<void> _onAddressTypeSelected(AddressTypeSelected event, Emitter<ReceiveState> emit) async {
     final loaded = state;
     if (loaded is! ReceiveLoaded) {
       return;
@@ -501,29 +497,27 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     }
   }
 
-  PaymentURI _paymentUri(ReceiveLoaded loaded, {required Money? amount}) =>
-      wallet.walletAddresses.paymentUriFor(
-        loaded.addressType,
-        _rawAmount(amount),
-        token: selectedToken(loaded),
-      );
+  PaymentURI _paymentUri(ReceiveLoaded loaded, {required Money? amount}) => wallet.walletAddresses
+      .paymentUriFor(loaded.addressType, _rawAmount(amount), token: selectedToken(loaded));
 
   String _rawAmount(Money? amount) => amount?.toStringWithPrecision() ?? "";
 
   ReceiveLoaded _withCurrentAddress(ReceiveLoaded loaded) => loaded.copyWith(
-        addressEntry: _currentAddressEntry(
-          loaded.addressType,
-          wallet.walletAddresses.addressListFor(loaded.addressType),
-        ),
-        paymentUri: _paymentUri(loaded, amount: loaded.requestedAmount),
-      );
+    addressEntry: _currentAddressEntry(
+      loaded.addressType,
+      wallet.walletAddresses.addressListFor(loaded.addressType),
+    ),
+    paymentUri: _paymentUri(loaded, amount: loaded.requestedAmount),
+  );
 
   bool _hasAddressRotation(ReceivePageOption type, List<AddressGroup> groups) =>
       groups.isNotEmpty && canGenerateAddresses && type.canRotateAddress;
 
   AddressEntry _currentAddressEntry(ReceivePageOption type, List<AddressGroup> groups) {
     final current = wallet.walletAddresses.addressFor(type);
-    return groups.expand((group) => group.entries).firstWhere(
+    return groups
+        .expand((group) => group.entries)
+        .firstWhere(
           (entry) => entry.address == current,
           orElse: () => AddressEntry(address: current),
         );
