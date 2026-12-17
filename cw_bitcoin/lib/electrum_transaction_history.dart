@@ -34,11 +34,14 @@ abstract class ElectrumTransactionHistoryBase
   }
 
   @override
-  void addOne(ElectrumTransactionInfo transaction) => transactions[transaction.id] = transaction;
+  void addOne(ElectrumTransactionInfo transaction) => _update(transaction);
 
   @override
   void addMany(Map<String, ElectrumTransactionInfo> transactions) =>
       transactions.forEach((_, tx) => _update(tx));
+
+  Iterable<ElectrumTransactionInfo> entriesFor(String txId) =>
+      transactions.values.where((tx) => tx.id == txId);
 
   @override
   Future<void> save() async {
@@ -93,5 +96,13 @@ abstract class ElectrumTransactionHistoryBase
     }
   }
 
-  void _update(ElectrumTransactionInfo transaction) => transactions[transaction.id] = transaction;
+  void _update(ElectrumTransactionInfo transaction) {
+    if (transaction.accountIndex != null) transactions.remove(transaction.id);
+    transactions[_keyFor(transaction)] = transaction;
+  }
+
+  String _keyFor(ElectrumTransactionInfo transaction) => switch (transaction.accountIndex) {
+    final account? => "${transaction.id}:$account",
+    null => transaction.id,
+  };
 }
