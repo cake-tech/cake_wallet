@@ -3,6 +3,7 @@ import "package:cake_wallet/utils/token_utilities.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/wallet_type.dart";
 
 Future<Currency> currencyFromSerialized(String serialized) async {
@@ -24,9 +25,15 @@ Future<Currency> currencyFromSerialized(String serialized) async {
         "42161" => WalletType.arbitrum,
         "56" => WalletType.bsc,
         "4663" => WalletType.robinhood,
-        _ => throw ArgumentError("bad chain id for evm token deserialize"),
+        _ => _addedNetworkWalletType(parts[2]),
       };
-      return (await TokenUtilities.findTokenByAddress(walletType: walletType, address: parts[1]))!;
+      return (await TokenUtilities.findTokenByAddress(
+        walletType: walletType,
+        address: parts[1],
+        chainId: walletType == WalletType.evm ? int.parse(parts[2]) : null,
+      ))!;
+    case "evmnative":
+      return EvmNativeCurrencies.getNativeCurrencyByChainId(int.parse(parts[1]))!;
     case "sol":
       return (await TokenUtilities.findTokenByAddress(
         walletType: WalletType.solana,
@@ -40,6 +47,14 @@ Future<Currency> currencyFromSerialized(String serialized) async {
     default:
       throw ArgumentError("bad serialize string for currency");
   }
+}
+
+WalletType _addedNetworkWalletType(String chainId) {
+  if (EvmNativeCurrencies.getWalletTypeByChainId(int.tryParse(chainId) ?? -1) != WalletType.evm) {
+    throw ArgumentError("bad chain id for evm token deserialize");
+  }
+
+  return WalletType.evm;
 }
 
 Future<Money> moneyFromSerialized(String serialized) async {

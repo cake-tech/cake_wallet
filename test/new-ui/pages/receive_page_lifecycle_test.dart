@@ -9,6 +9,7 @@ import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/receive_option_view_model.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_item.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/payment_uris.dart";
 import "package:cw_core/receive_page_option.dart";
 import "package:cw_core/wallet_base.dart";
@@ -62,6 +63,7 @@ void main() {
     final info = _WalletInfo();
     when(() => addresses.wallet).thenReturn(wallet);
     when(() => wallet.type).thenReturn(WalletType.monero);
+    when(() => wallet.currency).thenReturn(CryptoCurrency.xmr);
     when(() => wallet.walletInfo).thenReturn(info);
     when(() => info.receiveInfoboxDismissed).thenReturn(true);
     when(() => addresses.type).thenReturn(WalletType.monero);

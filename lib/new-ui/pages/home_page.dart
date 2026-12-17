@@ -29,6 +29,7 @@ import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/nft_view_model.dart";
+import "package:cake_wallet/view_model/settings/connection_sync_view_model.dart";
 import "package:cw_core/unspent_coin_type.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/cupertino.dart";
@@ -150,6 +151,8 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
                                     child: Material(
                                       child: NewSettingsPage(
                                         dashboardViewModel: widget.dashboardViewModel,
+                                        connectionSyncViewModel:
+                                            getIt.get<ConnectionSyncViewModel>(),
                                         authService: getIt.get<AuthService>(),
                                       ),
                                     ),

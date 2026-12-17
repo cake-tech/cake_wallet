@@ -238,6 +238,15 @@ abstract class ConnectionSyncViewModelBase with Store {
   @computed
   bool get canUseTronGrid => _wallet.type == WalletType.tron;
 
+  bool get canUseEvmScan => _wallet.type == WalletType.evm;
+
+  bool get useEvmScan => _settingsStore.evmScanUsage[_wallet.chainId] ?? true;
+
+  void setUseEvmScan(bool value) {
+    _settingsStore.setEvmScanUsage(_wallet.chainId!, value);
+    evm!.updateScanProviderUsageState(_wallet, value);
+  }
+
   @action
   void setUseMempoolFeeAPI(bool value) => _settingsStore.useMempoolFeeAPI = value;
 

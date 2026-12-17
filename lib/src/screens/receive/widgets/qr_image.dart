@@ -14,6 +14,8 @@ class QrImage extends StatelessWidget {
     this.errorCorrectionLevel = qr.QrErrorCorrectLevel.H,
     this.embeddedImagePath,
     this.badgeImageOnEmbeddedImagePath,
+    this.embeddedImageFallbackName,
+    this.isEmbeddedImageRoundedSquare = false,
     this.semanticsLabel,
   });
 
@@ -25,6 +27,8 @@ class QrImage extends StatelessWidget {
   final int errorCorrectionLevel;
   final String? embeddedImagePath;
   final String? badgeImageOnEmbeddedImagePath;
+  final String? embeddedImageFallbackName;
+  final bool isEmbeddedImageRoundedSquare;
 
   /// Accessible name announced for the code itself. Defaults to a generic
   /// localized "QR code" so the code is always discoverable; pass a more
@@ -37,10 +41,24 @@ class QrImage extends StatelessWidget {
     final qrSize = size ?? 100.0;
     final logoSize = qrSize * 0.30;
 
-    final centerImage = TokenImageWidget(
-      imageUrl: imagePath,
-      size: logoSize * 0.8,
-    );
+    final centerImage = isEmbeddedImageRoundedSquare
+        ? CakeImageWidget(
+            imageUrl: imagePath,
+            width: logoSize * 0.8,
+            height: logoSize * 0.8,
+            isRoundedSquare: true,
+            isOutlined: true,
+            fallbackName: embeddedImageFallbackName,
+          )
+        : TokenImageWidget(
+            imageUrl: imagePath,
+            size: logoSize * 0.8,
+            errorWidget: CakeImageWidget(
+              imageUrl: "assets/images/qr-cake.png",
+              width: logoSize * 0.8,
+              height: logoSize * 0.8,
+            ),
+          );
 
     Widget centerImageToUse;
     if (badgeImageOnEmbeddedImagePath != null) {

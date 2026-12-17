@@ -1,3 +1,4 @@
+import "package:cake_wallet/core/wallet_network.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
@@ -26,7 +27,7 @@ void main() {
   CurrencyPickerArgs pickerArgs() => CurrencyPickerArgs(
         items: const [CryptoCurrency.xmr],
         selected: CryptoCurrency.xmr,
-        filterByNetwork: WalletType.monero,
+        filterByNetwork: const WalletNetwork.builtin(WalletType.monero),
         useSingleNetworkLayout: true,
         walletName: "Main",
         onSelected: walletPicks.add,

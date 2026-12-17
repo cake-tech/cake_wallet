@@ -15,6 +15,8 @@ import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/amount/money_double.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/erc20_token.dart";
 import "package:cw_core/utils/print_verbose.dart";
 
 class XOSwapExchangeProvider extends ExchangeProvider {
@@ -40,6 +42,8 @@ class XOSwapExchangeProvider extends ExchangeProvider {
     headers: _headers,
     errorMessage: (json) => (json["message"] ?? json["error"])?.toString(),
   );
+
+  static final Map<int, String> _networkIdsByChainId = {};
 
   final _networks = <String, String>{
     "POL": "matic",
@@ -105,7 +109,16 @@ class XOSwapExchangeProvider extends ExchangeProvider {
   @override
   ExchangeProviderDescription get description => ExchangeProviderDescription.xoSwap;
 
+  // Added networks are found by chain ID on XOSwap's own network list
+  @override
+  bool supportsCurrencyNetwork(CryptoCurrency currency) => true;
+
   Future<String?> _getAssets(CryptoCurrency currency) async {
+    final addedNetworkChainId = EvmNativeCurrencies.getAddedNetworkChainId(currency);
+    if (addedNetworkChainId != null) {
+      return _getAddedNetworkAsset(currency, addedNetworkChainId);
+    }
+
     if (currency.tag == null) {
       return currency.title;
     }
@@ -138,6 +151,35 @@ class XOSwapExchangeProvider extends ExchangeProvider {
       return asset?.id;
     } catch (e) {
       printV(e.toString());
+      return null;
+    }
+  }
+
+  Future<String?> _getAddedNetworkAsset(CryptoCurrency currency, int chainId) async {
+    try {
+      if (_networkIdsByChainId.isEmpty) {
+        _networkIdsByChainId.addAll(await _api.send(const XOSwapNetworkIdsRequest()));
+      }
+
+      final network = _networkIdsByChainId[chainId];
+      if (network == null) {
+        return null;
+      }
+
+      // The native coin is the only asset without a contract, a token must match its contract
+      final contractAddress =
+          currency is Erc20Token ? currency.contractAddress.toLowerCase() : null;
+      final assets = await _api.send(
+        XOSwapAssetsRequest(networks: network, query: currency.title),
+      );
+      final matches = assets
+          .where((asset) =>
+              asset.meta?["contractAddress"]?.toString().toLowerCase() == contractAddress)
+          .toList();
+
+      return matches.length == 1 ? matches.single.id : null;
+    } catch (e) {
+      printV("XOSwap: Error finding ${currency.title} on chain $chainId: $e");
       return null;
     }
   }

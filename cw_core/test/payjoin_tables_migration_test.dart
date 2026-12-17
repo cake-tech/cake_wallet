@@ -24,6 +24,10 @@ Future<void> _createVersion16Db({String? payjoinSessionTable}) async {
     options: OpenDatabaseOptions(
       version: 16,
       onCreate: (db, _) async {
+        // Every version 16 database has these two, the next upgrade adds a column to both
+        await db.execute("CREATE TABLE Node (id INTEGER PRIMARY KEY)");
+        await db.execute("CREATE TABLE WalletInfo (walletInfoId INTEGER PRIMARY KEY)");
+
         if (payjoinSessionTable != null) {
           await db.execute(payjoinSessionTable);
         }

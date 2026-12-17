@@ -22,6 +22,7 @@ class RestoredWallet {
       this.recipientName,
       this.height,
       this.privateKey,
+      this.chainId,
       this.accountIndex});
 
   final WalletRestoreMode restoreMode;
@@ -40,6 +41,7 @@ class RestoredWallet {
   final String? recipientName;
   final int? height;
   final String? privateKey;
+  final int? chainId;
   final int? accountIndex;
 
   factory RestoredWallet.fromKey(Map<String, dynamic> json) {
@@ -76,6 +78,7 @@ class RestoredWallet {
       spendPubkey: json['spend_pubkey'] as String?,
       height: height != null ? int.tryParse(height) ?? 0 : 0,
       privateKey: json['private_key'] as String?,
+      chainId: json["chainId"] as int?,
     );
   }
 
@@ -91,6 +94,7 @@ class RestoredWallet {
       mnemonicSeed: mnemonic_seed ?? seed,
       passphrase: passphrase,
       height: height != null ? int.parse(height) : 0,
+      chainId: json["chainId"] as int?,
     );
   }
 

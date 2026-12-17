@@ -1,6 +1,7 @@
 import "dart:io";
 
 import "package:cake_wallet/.secrets.g.dart" as secrets;
+import "package:cake_wallet/exchange/evm_provider_network_codes.dart";
 import "package:cake_wallet/exchange/exchange_exceptions.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/changenow/changenow_api_schema.dart";
@@ -187,13 +188,20 @@ class ChangeNowExchangeProvider extends LimitsCacheExchangeProvider {
     );
   }
 
-  String _networkFor(CryptoCurrency currency) => switch (currency) {
-    CryptoCurrency.usdtAvax || CryptoCurrency.usdcAvax => "avaxc",
-    _ =>
-      currency.tag != null
-          ? _normalizeTag(currency.tag!)
-          : _normalizeTitleToNetwork(currency.title),
-  };
+  String _networkFor(CryptoCurrency currency) {
+    final addedNetworkCode = evmExchangeProviderNetworkCode(currency, description);
+    if (addedNetworkCode != null) {
+      return addedNetworkCode;
+    }
+
+    return switch (currency) {
+      CryptoCurrency.usdtAvax || CryptoCurrency.usdcAvax => "avaxc",
+      _ =>
+        currency.tag != null
+            ? _normalizeTag(currency.tag!)
+            : _normalizeTitleToNetwork(currency.title),
+    };
+  }
 
   String _normalizeTitleToNetwork(String title) => switch (title.toUpperCase()) {
     "XNO" => "nano",
@@ -202,7 +210,8 @@ class ChangeNowExchangeProvider extends LimitsCacheExchangeProvider {
   };
 
   String _normalizeCurrency(CryptoCurrency currency) =>
-      currency == CryptoCurrency.maticpoly ? "matic" : currency.title;
+      evmNativeCurrencyTicker(currency, description) ??
+      (currency == CryptoCurrency.maticpoly ? "matic" : currency.title);
 
   String _normalizeTag(String tag) {
     switch (tag) {

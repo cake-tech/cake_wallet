@@ -3,7 +3,14 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/wallet_type.dart';
 
 class WalletContact implements ContactBase {
-  WalletContact(this.address, this.name, this.type, {this.walletType, this.label = ""});
+  WalletContact(
+    this.address,
+    this.name,
+    this.type, {
+    this.walletType,
+    this.chainId,
+    this.label = "",
+  });
 
   @override
   String address;
@@ -14,9 +21,9 @@ class WalletContact implements ContactBase {
   @override
   CryptoCurrency type;
 
-  /// Wallet type of the wallet this contact belongs to
-  /// Used for EVM chain filtering
   final WalletType? walletType;
+
+  final int? chainId;
 
   /// Untranslated address-map label, e.g. "Active - P2WPKH"; match on this, never on [name].
   final String label;

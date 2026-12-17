@@ -6,6 +6,7 @@ import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import 'package:cw_core/crypto_currency.dart';
 import "package:cw_core/currency.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
 import 'package:mobx/mobx.dart';
 
 part 'fiat_conversion_store.g.dart';
@@ -19,6 +20,10 @@ abstract class FiatConversionStoreBase with Store {
 
   @observable
   ObservableMap<CryptoCurrency, double> prices;
+
+  // The price API answers 0 for a symbol it does not know, so no positive price means unpriced
+  bool isUnpricedAddedNetworkCurrency(CryptoCurrency currency) =>
+      EvmNativeCurrencies.isAddedNetworkCurrency(currency) && (prices[currency] ?? 0) <= 0;
 
   Future<Money> convert(Money amount, Currency target) async {
     final (crypto, fiat) = switch ((amount.currency, target)) {

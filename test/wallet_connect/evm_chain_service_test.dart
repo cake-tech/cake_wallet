@@ -6,7 +6,6 @@ import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
-import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_chain_id.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_chain_service.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/key_service/wallet_connect_key_service.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
@@ -25,12 +24,26 @@ import "stubs.dart";
 import "wc_service_rig.dart";
 
 const _chains = {
-  1: ChainInfo(chainId: 1, name: "Ethereum", shortCode: "eth", currency: CryptoCurrency.eth),
+  1: ChainInfo(
+    chainId: 1,
+    name: "Ethereum",
+    shortCode: "eth",
+    currency: CryptoCurrency.eth,
+    source: ChainSource.builtin,
+  ),
   137: ChainInfo(
     chainId: 137,
     name: "Polygon",
     shortCode: "pol",
     currency: CryptoCurrency.maticpoly,
+    source: ChainSource.builtin,
+  ),
+  10: ChainInfo(
+    chainId: 10,
+    name: "OP Mainnet",
+    shortCode: "evm10",
+    currency: CryptoCurrency.eth,
+    source: ChainSource.chainlist,
   ),
 };
 
@@ -48,6 +61,9 @@ class _RigEvm extends Fake implements EVM {
 
   @override
   ChainInfo? getChainInfoByChainId(int chainId) => _chains[chainId];
+
+  @override
+  List<ChainInfo> getAllChains() => _chains.values.toList();
 
   @override
   int? getSelectedChainId(WalletBase wallet) => selectedChainByWallet[wallet];
@@ -168,9 +184,9 @@ void main() {
     evmProxy.selectedChainByWallet[polygonWalletA] = 137;
     rig.appStore.wallet = walletA;
 
-    for (final chain in [EVMChainId.ethereum, EVMChainId.polygon]) {
+    for (final chainId in _chains.keys) {
       EvmChainServiceImpl(
-        reference: chain,
+        chainId: chainId,
         appStore: rig.appStore,
         wcKeyService: KeyServiceImpl(),
         bottomSheetService: WcServiceRig.sheets,
@@ -556,6 +572,31 @@ void main() {
       expect(sheets.messages, isEmpty);
       expect((await onlyReply(topic: twoChainTopic)).result, _transactionHash);
       expect(node.broadcasts.single, startsWith("0x02f8738189"), reason: "signed for chain 137");
+    });
+
+    test("a wallet on an added network sends on that network", () async {
+      final opWallet = RigWallet(
+        "OP Wallet A",
+        address: _addressA,
+        privateKey: _keyA,
+        chains: _evmChains,
+        type: WalletType.evm,
+      );
+      evmProxy.selectedChainByWallet[opWallet] = 10;
+      rig.appStore.wallet = opWallet;
+      await rig.addSession(
+        "topic-on-op",
+        accounts: ["eip155:10:$_addressA"],
+        methods: _evmMethods,
+      );
+
+      sheets.answers.add(WCBottomSheetResult.one);
+      await rig.deliver("topic-on-op", "eip155:10", "eth_sendTransaction", [transfer()]);
+      await rig.settle();
+
+      expect(sheets.messages, isEmpty);
+      expect((await onlyReply(topic: "topic-on-op")).result, _transactionHash);
+      expect(node.broadcasts.single, startsWith("0x02f8720a"), reason: "signed for chain 10");
     });
   });
 
@@ -956,7 +997,7 @@ void main() {
       expectRefusal(
         await onlyReply(),
         code: 4200,
-        told: "The wallet only has its built-in chains, this one was not added.",
+        told: "The wallet does not add chains from dApps, this one was not added.",
         shown: S.current.wc_warning_add_chain_not_supported,
       );
     });
@@ -1166,7 +1207,7 @@ void main() {
     CakeTor.instance = CakeTorDisabled();
     evmProxy.client = null;
     final service = EvmChainServiceImpl(
-      reference: EVMChainId.ethereum,
+      chainId: 1,
       appStore: rig.appStore,
       wcKeyService: KeyServiceImpl(),
       bottomSheetService: WcServiceRig.sheets,
@@ -1181,7 +1222,7 @@ void main() {
     final prices = FiatConversionStore(rig.appStore.settingsStore)
       ..prices[CryptoCurrency.eth] = 2000;
     EvmChainServiceImpl(
-      reference: EVMChainId.ethereum,
+      chainId: 1,
       appStore: rig.appStore,
       wcKeyService: KeyServiceImpl(),
       bottomSheetService: WcServiceRig.sheets,

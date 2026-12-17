@@ -1,3 +1,4 @@
+import "package:cake_wallet/core/wallet_network.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_footer.dart";
@@ -8,8 +9,6 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header
 import "package:cake_wallet/reactions/wallet_utils.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/currency_for_wallet_type.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
@@ -29,7 +28,7 @@ class SingleNetworkCurrencyPicker extends StatefulWidget {
 
 class _SingleNetworkCurrencyPickerState extends State<SingleNetworkCurrencyPicker> {
   CurrencyPickerArgs get _args => widget.args;
-  WalletType get _network => _args.filterByNetwork!;
+  WalletNetwork get _network => _args.filterByNetwork!;
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -54,14 +53,11 @@ class _SingleNetworkCurrencyPickerState extends State<SingleNetworkCurrencyPicke
 
   @override
   Widget build(BuildContext context) {
-    final native = walletTypeToCryptoCurrency(_network);
+    final native = _network.nativeCurrency;
     final query = _searchController.text.trim();
     final tokens = _args.items
         .where(
-          (c) =>
-              c != native &&
-              cryptoCurrencyOrTokenToWalletType(c) == _network &&
-              currencyMatchesQuery(c, query),
+          (c) => c != native && _network.isCurrencyNetwork(c) && currencyMatchesQuery(c, query),
         )
         .toList();
 
@@ -91,7 +87,7 @@ class _SingleNetworkCurrencyPickerState extends State<SingleNetworkCurrencyPicke
                     _FromWalletHeader(walletName: walletName),
                     const SizedBox(height: 24),
                   ],
-                  if (hasTokens(_network)) ...[
+                  if (hasTokens(_network.type)) ...[
                     if (nativeMatches) ...[
                       PickerSectionHeader(title: S.of(context).picker_section_gas_token),
                       CurrencyPickerListContainer(
@@ -105,7 +101,7 @@ class _SingleNetworkCurrencyPickerState extends State<SingleNetworkCurrencyPicke
                       PickerSectionHeader(
                         title: S
                             .of(context)
-                            .picker_section_tokens_standard(tokenStandardFor(_network)),
+                            .picker_section_tokens_standard(tokenStandardFor(_network.type)),
                       ),
                       CurrencyPickerListContainer(
                         rows: [
@@ -207,8 +203,8 @@ class _WalletAssetRow extends StatelessWidget {
       currency: currency,
       isSelected: args.selected == currency,
       subtitle: args.symbolResolver(currency),
-      chainPillLabel: chainName == walletTypeToString(network) ? null : chainName,
-      chainBadgePath: currency.chainIconPath ?? walletTypeToCryptoCurrency(network).chainIconPath,
+      chainPillLabel: chainName == chainNameForCurrency(network.nativeCurrency) ? null : chainName,
+      chainBadgePath: currency.chainIconPath ?? network.nativeCurrency.chainIconPath,
       trailing: _BalanceTrailing(balance: balanceForAsset(args.balanceByAsset, currency)),
       onTap: () => onTap(currency),
     );

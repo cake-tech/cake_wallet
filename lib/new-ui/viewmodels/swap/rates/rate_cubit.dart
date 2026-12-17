@@ -45,8 +45,15 @@ class RateCubit extends Cubit<RateState> {
           ExchangeProvider(supportsFixedRate: final s) => request is! FixedRateRequest || s,
         };
 
+    bool supportsPairNetworks(ExchangeProviderDescription provider) {
+      final exchangeProvider = _registry.getProvider(provider);
+      return exchangeProvider.supportsCurrencyNetwork(request.depositCurrency) &&
+          exchangeProvider.supportsCurrencyNetwork(request.payoutCurrency);
+    }
+
     final futures = providers
         .where(supportedForSwap)
+        .where(supportsPairNetworks)
         .map((provider) async {
           try {
             final rate = await _registry

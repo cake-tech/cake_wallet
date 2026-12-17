@@ -4,11 +4,11 @@ import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:cake_wallet/.secrets.g.dart' as secrets;
+import "package:cake_wallet/evm/evm.dart";
 import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
-import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_chain_id.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_chain_service.dart';
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/tron/tron_chain_id.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/tron/tron_chain_service.dart";
@@ -56,6 +56,8 @@ abstract class WalletKitServiceBase with Store {
   final FiatConversionStore fiatConversionStore;
   final BottomSheetService _bottomSheetHandler;
   final WalletConnectKeyService walletKeyService;
+
+  final Set<String> _evmChainsWithHandler = {};
 
   Timer? _proposalTimeout;
 
@@ -108,6 +110,7 @@ abstract class WalletKitServiceBase with Store {
     _walletKit.onSessionProposal.subscribe(_onSessionProposal);
     _walletKit.onSessionProposalError.subscribe(_onSessionProposalError);
     _walletKit.onSessionConnect.subscribe(_onSessionConnect);
+    _walletKit.onSessionRequest.subscribe(_onSessionRequest);
 
     if (isEVMCompatibleChain(appStore.wallet!.type)) {
       _walletKit.onSessionAuthRequest.subscribe(_onSessionAuthRequest);
@@ -116,6 +119,29 @@ abstract class WalletKitServiceBase with Store {
     _walletKit.pairings.onSync.subscribe(_onPairingsSync);
     _walletKit.core.pairing.onPairingDelete.subscribe(_onPairingDelete);
     _walletKit.core.pairing.onPairingExpire.subscribe(_onPairingDelete);
+
+    _evmChainsWithHandler.clear();
+    for (final chain in evm?.getAllChains() ?? const <ChainInfo>[]) {
+      final chainService = EvmChainServiceImpl(
+        chainId: chain.chainId,
+        appStore: appStore,
+        wcKeyService: walletKeyService,
+        bottomSheetService: _bottomSheetHandler,
+        walletKit: _walletKit,
+        fiatConversionStore: fiatConversionStore,
+      );
+      _evmChainsWithHandler.add(chainService.getChainId());
+    }
+
+    for (final cId in SolanaChainId.values) {
+      SolanaChainService(
+        reference: cId,
+        appStore: appStore,
+        wcKeyService: walletKeyService,
+        bottomSheetService: _bottomSheetHandler,
+        walletKit: _walletKit,
+      );
+    }
 
     // Setup our accounts
     final chainKeys = walletKeyService.getKeys(appStore.wallet!);
@@ -161,26 +187,6 @@ abstract class WalletKitServiceBase with Store {
     auth.addAll(newAuthRequests);
 
     isLoadingConnections = false;
-    for (final cId in EVMChainId.values) {
-      EvmChainServiceImpl(
-        reference: cId,
-        appStore: appStore,
-        wcKeyService: walletKeyService,
-        bottomSheetService: _bottomSheetHandler,
-        walletKit: _walletKit,
-        fiatConversionStore: fiatConversionStore,
-      );
-    }
-
-    for (final cId in SolanaChainId.values) {
-      SolanaChainService(
-        reference: cId,
-        appStore: appStore,
-        wcKeyService: walletKeyService,
-        bottomSheetService: _bottomSheetHandler,
-        walletKit: _walletKit,
-      );
-    }
 
     for (final cId in TronChainId.values) {
       TronChainService(
@@ -278,6 +284,7 @@ abstract class WalletKitServiceBase with Store {
     _walletKit.onSessionProposal.unsubscribe(_onSessionProposal);
     _walletKit.onSessionProposalError.unsubscribe(_onSessionProposalError);
     _walletKit.onSessionConnect.unsubscribe(_onSessionConnect);
+    _walletKit.onSessionRequest.unsubscribe(_onSessionRequest);
     _walletKit.onSessionAuthRequest.unsubscribe(_onSessionAuthRequest);
 
     _walletKit.pairings.onSync.unsubscribe(_onPairingsSync);
@@ -404,6 +411,34 @@ abstract class WalletKitServiceBase with Store {
         message: errorMessage,
         success: false,
       );
+    }
+  }
+
+  Future<void> _onSessionRequest(SessionRequestEvent? args) async {
+    if (args == null || !args.chainId.startsWith("eip155:")) {
+      return;
+    }
+
+    if (_evmChainsWithHandler.contains(args.chainId)) {
+      return;
+    }
+
+    final error = Errors.getSdkError(
+      Errors.UNSUPPORTED_CHAINS,
+      context: "The chain ${args.chainId} is not supported",
+    );
+
+    try {
+      await _walletKit.respondSessionRequest(
+        topic: args.topic,
+        response: JsonRpcResponse(
+          id: args.id,
+          jsonrpc: "2.0",
+          error: JsonRpcError(code: error.code, message: error.message),
+        ),
+      );
+    } catch (e) {
+      printV("WalletConnect unsupported chain response failed: $e");
     }
   }
 

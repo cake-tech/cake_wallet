@@ -38,6 +38,7 @@ import "package:cake_wallet/view_model/send/output.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/sync_status.dart";
 import "package:cw_core/utils/print_verbose.dart";
@@ -117,6 +118,10 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
   Timer? _rateTimer;
 
   FiatCurrency get fiat => _appStore.settingsStore.fiatCurrency;
+
+  Set<WalletType> get hiddenNetworks => _appStore.settingsStore.hiddenBuiltinNetworks;
+
+  bool hasFiatPrice(CryptoCurrency currency) => _amountFactory.hasFiatPrice(currency);
 
   @override
   void emitPresentation(SwapPresentationEvent event) {
@@ -593,9 +598,12 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     }
   }
 
+  // Every added network shares WalletType.evm, so for those only the same chain ID matches
   bool _isSameChain(CryptoCurrency a, CryptoCurrency b) =>
       cryptoCurrencyOrTokenToWalletType(a) != null &&
-      cryptoCurrencyOrTokenToWalletType(a) == cryptoCurrencyOrTokenToWalletType(b);
+      cryptoCurrencyOrTokenToWalletType(a) == cryptoCurrencyOrTokenToWalletType(b) &&
+      (cryptoCurrencyOrTokenToWalletType(a) != WalletType.evm ||
+          getChainIdByCryptoCurrency(a) == getChainIdByCryptoCurrency(b));
 
   SwapSource _sourceFor(SwapSource source, CryptoCurrency from, CryptoCurrency to) =>
       _isSameChain(from, to) &&

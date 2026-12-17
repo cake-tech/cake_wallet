@@ -37,6 +37,8 @@ class SwapAmountFactory {
   final FiatConversionStore _fcs;
   final AppStore _appStore;
 
+  bool hasFiatPrice(CryptoCurrency currency) => !_fcs.isUnpricedAddedNetworkCurrency(currency);
+
   bool get hasSwapAll =>
       isEVMCompatibleChain(_appStore.wallet!.type) ||
           <WalletType>[.bitcoin, .monero, .litecoin, .bitcoinCash, .dogecoin].contains(

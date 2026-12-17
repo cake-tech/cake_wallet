@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/currency_for_wallet_type.dart';
+import "package:cw_core/evm_network.dart";
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/view_model/wallet_list/wallet_list_item.dart';
@@ -135,6 +136,7 @@ class GroupedWalletExpansionTile extends StatelessWidget {
             final currentColor = item.isCurrent
                 ? Theme.of(context).colorScheme.primary
                 : Theme.of(context).colorScheme.surface;
+            final addedNetwork = AddedNetworkCurrency.tryFromChainId(item.chainId);
             return TestId.container(
                 TestId.fromKey(tileKey)?.replaceFirst(RegExp(r"_key$"), "_wallet_${childWallets.indexOf(item)}_key"),
                 child: ListTile(
@@ -161,16 +163,23 @@ class GroupedWalletExpansionTile extends StatelessWidget {
                         : SizedBox(width: 7),
                     SizedBox(width: 24),
                     CakeImageWidget(
-                      imageUrl: getCryptoCurrencyIconForWalletListItem(item.type),
+                      imageUrl: getCryptoCurrencyIconForWalletListItem(
+                        item.type,
+                        chainId: item.chainId,
+                      ),
                       width: 32,
                       height: 32,
+                      isRoundedSquare: addedNetwork != null,
+                      isOutlined: addedNetwork != null,
+                      fallbackName: addedNetwork?.networkName,
                     ),
                   ],
                 ),
               ),
               title: Text(
                 item.name,
-                semanticsLabel: '${item.name}, ${walletTypeToDisplayName(item.type)}'
+                semanticsLabel:
+                    "${item.name}, ${addedNetwork?.networkName ?? walletTypeToDisplayName(item.type)}"
                     '${item.isCurrent && shouldShowCurrentWalletPointer ? currentSuffix : ''}',
                 maxLines: 2,
                 style: Theme.of(context).textTheme.bodyMedium!.copyWith(

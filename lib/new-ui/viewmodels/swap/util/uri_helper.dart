@@ -35,6 +35,7 @@ class SwapUriHelper {
       case WalletType.arbitrum:
       case WalletType.bsc:
       case WalletType.robinhood:
+      case WalletType.evm:
         return _createERC681URI(currency, address, amount, uriWalletType);
       case WalletType.solana:
         if (currency == CryptoCurrency.sol) {
@@ -81,8 +82,11 @@ class SwapUriHelper {
     String amount,
     WalletType walletType,
   ) {
-    final nativeCurrency = walletTypeToCryptoCurrency(walletType);
-    final chainId = getChainIdByCryptoCurrency(nativeCurrency);
+    // Every added network shares WalletType.evm, so its native comes from the currency's own chain
+    final nativeCurrency = walletType == WalletType.evm
+        ? EvmNativeCurrencies.getNativeCurrencyByChainId(getChainIdByCryptoCurrency(currency) ?? -1)
+        : walletTypeToCryptoCurrency(walletType);
+    final chainId = nativeCurrency == null ? null : getChainIdByCryptoCurrency(nativeCurrency);
     if (chainId == null) {
       return null;
     }

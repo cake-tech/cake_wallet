@@ -1,3 +1,4 @@
+import "package:collection/collection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/db/sqlite.dart";
 import "package:sqflite/sqflite.dart";
@@ -70,6 +71,10 @@ class Erc20Token extends CryptoCurrency {
           walletName: map["walletName"] as String?,
           chainId: map["chainId"] as int?,
         );
+
+  static String? bundledIconPath(String symbol) => CryptoCurrency.all
+      .firstWhereOrNull((e) => e.tag == "ETH" && e.title == symbol.toUpperCase())
+      ?.iconPath;
 
   @override
   final String name;

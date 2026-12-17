@@ -228,6 +228,7 @@ abstract class LedgerViewModelBase extends HardwareWalletViewModel with Store {
         return bitcoin!.setHardwareWalletService(wallet, getHardwareWalletService(wallet.type));
       case WalletType.ethereum:
       case WalletType.polygon:
+      case WalletType.evm:
         return evm!.setHardwareWalletService(wallet, getHardwareWalletService(wallet.type));
       case WalletType.zcash:
         return zcash!.setHardwareWalletService(wallet, getHardwareWalletService(wallet.type));
@@ -249,6 +250,7 @@ abstract class LedgerViewModelBase extends HardwareWalletViewModel with Store {
         return bitcoinCash!.getLedgerHardwareWalletService(connection);
       case WalletType.ethereum:
       case WalletType.polygon:
+      case WalletType.evm:
         return evm!.getLedgerHardwareWalletService(connection);
       case WalletType.zcash:
         return zcash!.getLedgerHardwareWalletService(connection);

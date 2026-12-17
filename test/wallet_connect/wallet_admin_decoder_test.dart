@@ -49,6 +49,7 @@ void main() {
           name: "Polygon",
           shortCode: "POL",
           currency: CryptoCurrency.maticpoly,
+          source: ChainSource.builtin,
         ),
       );
 

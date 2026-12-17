@@ -3,6 +3,8 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/crypto_currency.dart';
+import "package:cw_core/currency_for_wallet_type.dart";
+import "package:cw_core/evm_network.dart";
 import 'package:flutter/material.dart';
 
 class CurrencyPickerRow extends StatelessWidget {
@@ -155,22 +157,35 @@ class _IconWithBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = TokenImageWidget(
-      imageUrl: currency.iconPath ?? '',
-      size: 28,
-      errorWidget: SizedBox(
-        width: 28,
-        height: 28,
-        child: Center(
-          child: Text(
-            currency.title.length >= 2 ? currency.title.substring(0, 2) : currency.title,
-          ),
-        ),
-      ),
-    );
+    final addedNetwork = AddedNetworkCurrency.tryWithNetworkIcon(currency);
+    final icon = addedNetwork != null
+        ? CakeImageWidget(
+            imageUrl: addedNetwork.iconPath,
+            width: 28,
+            height: 28,
+            isRoundedSquare: true,
+            isOutlined: true,
+            fallbackName: addedNetwork.networkName,
+          )
+        : TokenImageWidget(
+            imageUrl: currency.iconPath ?? "",
+            size: 28,
+            errorWidget: SizedBox(
+              width: 28,
+              height: 28,
+              child: Center(
+                child: Text(
+                  currency.title.length >= 2 ? currency.title.substring(0, 2) : currency.title,
+                ),
+              ),
+            ),
+          );
     if (badgePath == null) {
       return icon;
     }
+
+    // An added network's badge is its own coloured logo, only the bundled glyphs are tinted
+    final isGlyphBadge = CryptoCurrency.isGlyphChainBadge(badgePath!);
     return SizedBox(
       width: 28,
       height: 28,
@@ -183,17 +198,19 @@ class _IconWithBadge extends StatelessWidget {
             child: Container(
               width: 12,
               height: 12,
-              padding: const EdgeInsets.all(3),
+              padding: isGlyphBadge ? const EdgeInsets.all(3) : null,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(4),
-                color: Theme.of(context).colorScheme.onSurface,
+                color: isGlyphBadge ? Theme.of(context).colorScheme.onSurface : null,
               ),
               child: CakeImageWidget(
                 imageUrl: badgePath,
-                color: Theme.of(context).colorScheme.surface,
-                width: 6,
-                height: 6,
+                color: isGlyphBadge ? Theme.of(context).colorScheme.surface : null,
+                width: isGlyphBadge ? 6 : 12,
+                height: isGlyphBadge ? 6 : 12,
                 fit: BoxFit.cover,
+                isRoundedSquare: !isGlyphBadge,
+                isOutlined: EvmNativeCurrencies.isAddedNetworkCurrency(currency),
               ),
             ),
           ),

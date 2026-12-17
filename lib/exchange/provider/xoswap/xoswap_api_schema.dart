@@ -124,6 +124,31 @@ class XOSwapRate {
 }
 
 
+class XOSwapNetworkIdsRequest extends ApiRequest<Map<int, String>> {
+  const XOSwapNetworkIdsRequest();
+
+  @override
+  String path() => "/v3/networks";
+
+  @override
+  Map<String, dynamic> toJson() => const {};
+
+  // Only EVM networks carry a chain ID, the rest are left out
+  @override
+  Map<int, String> decode(Object json) {
+    final networkIds = <int, String>{};
+    for (final network in (json as List<dynamic>).whereType<Map<String, dynamic>>()) {
+      final chainId = network["chainId"];
+      final id = network["id"];
+      if (chainId is int && id is String) {
+        networkIds[chainId] = id;
+      }
+    }
+
+    return networkIds;
+  }
+}
+
 class XOSwapPairRatesRequest extends ApiRequest<List<XOSwapRate>> {
   const XOSwapPairRatesRequest({required this.pairId});
 

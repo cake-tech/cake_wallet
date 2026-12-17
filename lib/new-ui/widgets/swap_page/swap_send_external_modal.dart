@@ -72,10 +72,8 @@ class _SwapSendExternalModalState extends State<SwapSendExternalModal> {
                 ModalTopBar(
                   testId: "swap_send_external_modal_top_bar",
                   title: "",
-                  leadingWidget: SwapModalHeader(
-                      fromIconPath: widget.from.iconPath ?? "",
-                      toIconPath: widget.to.iconPath ?? "",
-                      title: widget.title),
+                  leadingWidget:
+                      SwapModalHeader(from: widget.from, to: widget.to, title: widget.title),
                   trailingIcon: const Icon(Icons.close),
                   trailingSemanticLabel: S.of(context).close,
                   onTrailingPressed: Navigator.of(context).pop,

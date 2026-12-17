@@ -1,5 +1,6 @@
 import "package:cake_wallet/exchange/utils/deposit_wallet_utils.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 
@@ -11,7 +12,7 @@ class SwapWalletListService {
       return [];
     }
 
-    return WalletInfo.getAllForType(type);
+    return _walletsOnCurrencyNetwork(await WalletInfo.getAllForType(type), currency);
   }
 
   static Future<List<WalletInfo>> getDepositWallets(CryptoCurrency currency) async {
@@ -21,10 +22,21 @@ class SwapWalletListService {
       return [];
     }
 
-    return (await WalletInfo.getAllForType(type))
+    return _walletsOnCurrencyNetwork(await WalletInfo.getAllForType(type), currency)
         .where((wallet) => canFundDeposit(wallet, currency))
         .toList();
   }
+
+  // Every added network shares WalletType.evm, so only wallets on the currency's own chain count
+  static List<WalletInfo> _walletsOnCurrencyNetwork(
+    List<WalletInfo> wallets,
+    CryptoCurrency currency,
+  ) =>
+      wallets
+          .where((wallet) =>
+              wallet.type != WalletType.evm ||
+              EvmNativeCurrencies.isWalletForCurrency(wallet, currency))
+          .toList();
 
   static Future<List<WalletInfoAddressInfo>?> accountAddresses(WalletInfo wallet) async {
     if (wallet.type != WalletType.monero) {

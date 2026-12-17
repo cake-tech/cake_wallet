@@ -21,7 +21,25 @@ class _CountingEvm extends Fake implements EVM {
 
   @override
   ChainInfo? getCurrentChain(WalletBase wallet) =>
-      const ChainInfo(chainId: 1, name: "Ethereum", shortCode: "eth", currency: CryptoCurrency.eth);
+      getAllChains().first;
+
+  @override
+  List<ChainInfo> getAllChains() => const [
+    ChainInfo(
+      chainId: 1,
+      name: "Ethereum",
+      shortCode: "eth",
+      currency: CryptoCurrency.eth,
+      source: ChainSource.builtin,
+    ),
+    ChainInfo(
+      chainId: 137,
+      name: "Polygon",
+      shortCode: "pol",
+      currency: CryptoCurrency.maticpoly,
+      source: ChainSource.builtin,
+    ),
+  ];
 
   @override
   String getCaip2ByChainId(int chainId) => "eip155:$chainId";

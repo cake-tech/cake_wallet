@@ -16,7 +16,6 @@ import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/wallet_admin
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
 import 'package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart';
-import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_chain_id.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_supported_methods.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/services/key_service/wallet_connect_key_service.dart';
 import 'package:cake_wallet/src/screens/wallet_connect/utils/eth_utils.dart';
@@ -43,7 +42,7 @@ class EvmChainServiceImpl {
       };
 
   EvmChainServiceImpl({
-    required this.reference,
+    required this.chainId,
     required this.appStore,
     required this.wcKeyService,
     required this.bottomSheetService,
@@ -78,7 +77,7 @@ class EvmChainServiceImpl {
   }
 
   final AppStore appStore;
-  final EVMChainId reference;
+  final int chainId;
   final Web3Client? _web3Client;
   final ReownWalletKit walletKit;
   final WalletConnectKeyService wcKeyService;
@@ -87,7 +86,7 @@ class EvmChainServiceImpl {
   final TypedDataDecoder typedDataDecoder;
   final WalletAdminDecoder walletAdminDecoder;
 
-  String getChainId() => reference.chain();
+  String getChainId() => evm!.getCaip2ByChainId(chainId);
 
   Web3Client get ethClient {
     final wallet = appStore.wallet!;
@@ -101,7 +100,7 @@ class EvmChainServiceImpl {
 
   late final _ownClient = Web3Client(
     appStore.settingsStore
-        .getCurrentNode(appStore.wallet!.type, chainId: reference.chainId)
+        .getCurrentNode(appStore.wallet!.type, chainId: chainId)
         .uri
         .toString(),
     ProxyWrapper().getHttpIOClient(),
@@ -197,7 +196,7 @@ class EvmChainServiceImpl {
 
     var response = JsonRpcResponse(id: pRequest.id, jsonrpc: '2.0');
 
-    if (!await _isWalletOnNetwork(topic, response, reference.chainId)) {
+    if (!await _isWalletOnNetwork(topic, response, chainId)) {
       return;
     }
 
@@ -234,7 +233,7 @@ class EvmChainServiceImpl {
       return;
     }
 
-    if (domainChainId != null && domainChainId != reference.chainId) {
+    if (domainChainId != null && domainChainId != chainId) {
       await _refuse(
         topic,
         response,
@@ -261,8 +260,8 @@ class EvmChainServiceImpl {
       decoded = await typedDataDecoder.decode(
         data,
         walletAddress: _walletAddress(),
-        chainId: reference.chainId,
-        nativeSymbol: evm?.getChainInfoByChainId(reference.chainId!)?.currency.title ?? "ETH",
+        chainId: chainId,
+        nativeSymbol: evm?.getChainInfoByChainId(chainId)?.currency.title ?? "ETH",
       );
     } catch (e, s) {
       printV("${method.name} refused, validated typed data could not be decoded: $e\n$s");
@@ -290,7 +289,7 @@ class EvmChainServiceImpl {
       return;
     }
 
-    if (isApproved && !await _isWalletOnNetwork(topic, response, reference.chainId)) {
+    if (isApproved && !await _isWalletOnNetwork(topic, response, chainId)) {
       return;
     }
 
@@ -347,7 +346,7 @@ class EvmChainServiceImpl {
       return;
     }
 
-    if (!await _isWalletOnNetwork(topic, response, reference.chainId)) {
+    if (!await _isWalletOnNetwork(topic, response, chainId)) {
       return;
     }
 
@@ -367,14 +366,14 @@ class EvmChainServiceImpl {
         final transactionHash = await ethClient.sendTransaction(
           credentials,
           transaction,
-          chainId: reference.chainId,
+          chainId: chainId,
         );
         response = response.copyWith(result: transactionHash);
       } else {
         final signature = await ethClient.signTransaction(
           credentials,
           transaction,
-          chainId: reference.chainId,
+          chainId: chainId,
         );
         final signedTx = transaction.isEIP1559
             ? prependTransactionType(0x02, signature)
@@ -420,7 +419,7 @@ class EvmChainServiceImpl {
     EVMSupportedMethods.addChain,
     unsupportedChainCode: 4200,
     unsupportedChainMessage: S.current.wc_warning_add_chain_not_supported,
-    unsupportedChainReply: "The wallet only has its built-in chains, this one was not added.",
+    unsupportedChainReply: "The wallet does not add chains from dApps, this one was not added.",
   );
 
   Future<void> _switchOrAddChain(
@@ -444,7 +443,7 @@ class EvmChainServiceImpl {
 
     final response = JsonRpcResponse(id: pRequest.id, jsonrpc: "2.0");
 
-    final targetChain = _builtInChain(walletAdminDecoder.extractChainId(parameters));
+    final targetChain = _registeredChain(walletAdminDecoder.extractChainId(parameters));
     if (targetChain == null) {
       await _refuse(
         topic,
@@ -520,13 +519,8 @@ class EvmChainServiceImpl {
     }
   }
 
-  ChainInfo? _builtInChain(int? chainId) {
-    if (chainId == null || !EVMChainId.values.any((id) => id.chainId == chainId)) {
-      return null;
-    }
-
-    return evm!.getChainInfoByChainId(chainId);
-  }
+  ChainInfo? _registeredChain(int? chainId) =>
+      chainId == null ? null : evm!.getChainInfoByChainId(chainId);
 
   bool _isChainInSession(String topic, int chainId) {
     final chain = evm!.getCaip2ByChainId(chainId);
@@ -618,7 +612,7 @@ class EvmChainServiceImpl {
       return true;
     }
 
-    final chain = _builtInChain(chainId);
+    final chain = _registeredChain(chainId);
     await _refuse(
       topic,
       response,
@@ -689,7 +683,7 @@ class EvmChainServiceImpl {
         fromAddress: fromAddress,
         nativeSymbol: nativeSymbol,
         valueWei: valueWei,
-        chainId: reference.chainId,
+        chainId: chainId,
       );
     } catch (e, s) {
       printV("decodeTransaction threw, falling back to the contract-call view: $e\n$s");
@@ -761,7 +755,7 @@ class EvmChainServiceImpl {
       return null;
     }
 
-    final nativeCurrency = evm?.getChainInfoByChainId(reference.chainId ?? 1)?.currency;
+    final nativeCurrency = evm?.getChainInfoByChainId(chainId)?.currency;
     final nativeSymbol = nativeCurrency?.title ?? 'ETH';
 
     final valueWei = transaction.value?.getInWei ?? BigInt.zero;
@@ -816,7 +810,7 @@ class EvmChainServiceImpl {
       return null;
     }
 
-    if (!await _isWalletOnNetwork(topic, response, reference.chainId)) {
+    if (!await _isWalletOnNetwork(topic, response, chainId)) {
       return null;
     }
 
@@ -887,7 +881,7 @@ class EvmChainServiceImpl {
   Future<Transaction> _applyWCBufferedFees(Transaction transaction) async {
     try {
       final storedPriority =
-          appStore.settingsStore.getPriority(appStore.wallet!.type, chainId: reference.chainId);
+          appStore.settingsStore.getPriority(appStore.wallet!.type, chainId: chainId);
       final priority = storedPriority ?? evm!.getDefaultTransactionPriority();
 
       final quote = await evm!.getWCBufferedFeeQuote(appStore.wallet!, priority);

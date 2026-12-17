@@ -1,5 +1,6 @@
 import "package:cake_wallet/.secrets.g.dart" as secrets;
 import "package:cake_wallet/core/utilities.dart";
+import "package:cake_wallet/exchange/evm_provider_network_codes.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/near_intents/near_intents_api_schema.dart";
@@ -313,7 +314,8 @@ class NearIntentsExchangeProvider extends ExchangeProvider {
 
     // TODO(malik): check with original integration author if this fix makes sense
     final symbol = _symbolFor(currency);
-    final blockchain = _normalizeTagToNearBlockchain(currency.tag ?? currency.title);
+    final blockchain = evmExchangeProviderNetworkCode(currency, description) ??
+        _normalizeTagToNearBlockchain(currency.tag ?? currency.title);
 
     // Use the native Bitcoin asset routed through Omni Bridge.
     if (currency == CryptoCurrency.btc) {
