@@ -17,6 +17,7 @@ import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/utils/permission_handler.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
@@ -79,6 +80,8 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
       }
 
       final amount = widget.isReceiverCard ? state.payoutAmount : state.depositAmount;
+      final chainIconPath = amount.currency.chainIconPath ??
+          CryptoCurrency.safeParseCurrencyFromString(amount.currency.tag)?.chainIconPath;
       final hasSwapAll = state is SwapInputState && state.hasSwapAll && !widget.bloc.spendingBalance.isZero;
       final isDepositSwapAll = !widget.isReceiverCard && state.isSwapAll;
       final swapAllLabel = Text(
@@ -241,10 +244,10 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(amount.currency.symbol, textAlign: TextAlign.center),
-                                  if (amount.currency.chainIconPath != null) ...[
+                                  if (chainIconPath != null) ...[
                                     const SizedBox(width: 4),
                                     CakeImageWidget(
-                                      imageUrl: amount.currency.chainIconPath,
+                                      imageUrl: chainIconPath,
                                       width: 12,
                                       height: 12,
                                       colorFilter: ColorFilter.mode(
