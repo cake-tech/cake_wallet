@@ -2193,6 +2193,15 @@ packages:
       url: "https://github.com/dart-lang/native"
     source: git
     version: "0.19.2"
+  native_toolchain_rust:
+    dependency: "direct overridden"
+    description:
+      path: native_toolchain_rust
+      ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      resolved-ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      url: "https://github.com/GregoryConrad/native_toolchain_rust"
+    source: git
+    version: "1.0.7"
   nested:
     dependency: "direct overridden"
     description:
@@ -2364,15 +2373,14 @@ packages:
       url: "https://github.com/llucax/pausable_timer"
     source: git
     version: "3.1.0+3"
-  payjoin_flutter:
-    dependency: "direct overridden"
+  payjoin:
+    dependency: transitive
     description:
-      path: "."
-      ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
-      resolved-ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
-      url: "https://github.com/konstantinullrich/payjoin-flutter"
-    source: git
-    version: "0.23.0"
+      name: payjoin
+      sha256: "2ed55d9abf8c5be8a0604a94a75eacd54ad8245613ee319456012bfbdc361f3e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.25.1"
   pedantic:
     dependency: "direct dev"
     description:
@@ -2711,8 +2719,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: rust_builder
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
-      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
+      resolved-ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
     version: "0.0.1"
@@ -3161,6 +3169,15 @@ packages:
       url: "https://github.com/payam-zahedi/toastification"
     source: git
     version: "3.2.0"
+  toml:
+    dependency: "direct overridden"
+    description:
+      path: "."
+      ref: "743536b80032143280ec8e0908339b3171d2f115"
+      resolved-ref: "743536b80032143280ec8e0908339b3171d2f115"
+      url: "https://github.com/just95/toml.dart"
+    source: git
+    version: "0.16.0"
   torch_dart:
     dependency: "direct main"
     description:
@@ -3577,11 +3594,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
-      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
+      resolved-ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
-    version: "6.35.0"
+    version: "6.39.1-rc"
 sdks:
   dart: ">=3.11.0 <4.0.0"
   flutter: ">=3.38.1"
