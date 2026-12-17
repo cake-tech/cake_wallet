@@ -315,11 +315,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "5943a3e773203f21728f87f1c0779040db8f2c28"
-      resolved-ref: "5943a3e773203f21728f87f1c0779040db8f2c28"
+      ref: c0130624363d65c4ba29167e941572ce3c525c6f
+      resolved-ref: c0130624363d65c4ba29167e941572ce3c525c6f
       url: "https://github.com/breez/breez-sdk-spark-flutter"
     source: git
-    version: "0.23.0"
+    version: "0.32.0"
   bs58:
     dependency: "direct overridden"
     description:

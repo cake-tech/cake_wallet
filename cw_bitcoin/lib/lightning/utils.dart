@@ -20,7 +20,7 @@ void ensureCommentAccepted(String? comment, int commentAllowed) {
 
 String? lightningPaymentMemo(Payment payment) {
   final details = payment.details;
-  if (details is! PaymentDetails_Lightning) {
+  if (details is! LightningPaymentDetails) {
     return null;
   }
 
