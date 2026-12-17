@@ -12,18 +12,23 @@ class FundsOutcome {
   static void waiting(WidgetTester tester, String chain, String detail) =>
       _write(tester, chain, "waiting", detail);
 
-  static void failed(WidgetTester tester, String chain, String detail) =>
-      _write(tester, chain, statusFor(detail), detail);
+  static void failed(
+    WidgetTester tester,
+    String chain,
+    String detail, {
+    bool provenFunded = false,
+  }) => _write(tester, chain, statusFor(detail, provenFunded: provenFunded), detail);
 
-  static String statusFor(String detail) {
-    if (_isWalletBalanceLow(detail)) {
+  static String statusFor(String detail, {bool provenFunded = false}) {
+    if (!provenFunded && _isWalletBalanceLow(detail)) {
       return "empty";
     }
 
     return _isChainTooSlowToSync(detail) ? "waiting" : "failed";
   }
 
-  static bool needsFurtherReview(String detail) => statusFor(detail) == "failed";
+  static bool needsFurtherReview(String detail, {bool provenFunded = false}) =>
+      statusFor(detail, provenFunded: provenFunded) == "failed";
 
   static bool _isChainTooSlowToSync(String detail) =>
       detail.toLowerCase().contains("never became ready to send");

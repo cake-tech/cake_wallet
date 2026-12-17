@@ -37,8 +37,8 @@ class CoinControlListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
-        child: Container(
+    final shortAddress = '${address.substring(0, 5)}...${address.substring(address.length - 5)}';
+    return Container(
         height: 70,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
@@ -55,7 +55,7 @@ class CoinControlListItem extends StatelessWidget {
               Row(
                 spacing: 12,
                 children: [
-                  _getLeading(context),
+                  _getLeading(context, shortAddress),
                   // NewSimpleCheckbox(value: isSending, onChanged: (value){onCheckBoxTap?.call();}),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,7 +92,7 @@ class CoinControlListItem extends StatelessWidget {
                         ],
                       ),
                       AutoSizeText(
-                        '${address.substring(0, 5)}...${address.substring(address.length - 5)}',
+                        shortAddress,
                         style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w400,
@@ -122,10 +122,10 @@ class CoinControlListItem extends StatelessWidget {
               )
             ],
           ),
-        )));
+        ));
   }
 
-  Widget _getLeading(BuildContext context) {
+  Widget _getLeading(BuildContext context, String shortAddress) {
     if (isLoading) {
       return CircularProgressIndicator(
         color: Theme.of(context).colorScheme.primary,
@@ -142,6 +142,7 @@ class CoinControlListItem extends StatelessWidget {
 
     return NewSimpleCheckbox(
         value: isSending,
+        semanticLabel: '$amount, $shortAddress',
         onChanged: (value) {
           onCheckBoxTap?.call();
         });
