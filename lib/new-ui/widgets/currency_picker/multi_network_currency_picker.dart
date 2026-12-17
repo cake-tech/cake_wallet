@@ -439,7 +439,9 @@ class _MultiNetworkPickerBodyState extends State<_MultiNetworkPickerBody> {
               title: S.of(context).picker_section_stablecoins,
               child: PillGrid(
                 items: stablecoinPills,
-                selected: section == _SelSection.stablecoins ? widget.assets.firstInSelectedGroup : null,
+                selected: section == _SelSection.stablecoins
+                    ? widget.assets.firstInSelectedGroup
+                    : null,
                 onTap: onStablecoinTap,
                 onSeeAll: hasMoreStablecoins ? () => widget.onSeeAllStablecoins(stablecoins) : null,
                 symbolResolver: symbolResolver,

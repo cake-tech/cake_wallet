@@ -4,12 +4,13 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_list_container.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 
-typedef _Network = ({CryptoCurrency variant, WalletType? walletType});
+typedef _Network = ({int index, CryptoCurrency variant, WalletType? walletType});
 
 class SelectNetworkPage extends StatelessWidget {
   const SelectNetworkPage({
@@ -33,11 +34,17 @@ class SelectNetworkPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final networks = [
-      for (final variant in variants)
-        (variant: variant, walletType: cryptoCurrencyOrTokenToWalletType(variant)),
+      for (final (index, variant) in variants.indexed)
+        (
+          index: index,
+          variant: variant,
+          walletType: cryptoCurrencyOrTokenToWalletType(variant),
+        ),
     ];
     bool isCurrent(_Network n) =>
-        currentNetwork != null && n.walletType == currentNetwork && n.variant != CryptoCurrency.btcln;
+        currentNetwork != null &&
+        n.walletType == currentNetwork &&
+        n.variant != CryptoCurrency.btcln;
     final nativeNetworks = [
       ...networks.where(isCurrent),
       ...networks.where((n) => n.walletType != null && !isCurrent(n)),
@@ -48,6 +55,7 @@ class SelectNetworkPage extends StatelessWidget {
           rows: [
             for (final network in group)
               _NetworkRow(
+                key: ValueKey("select_network_page_network_${network.index}_key"),
                 variant: network.variant,
                 walletType: network.walletType,
                 isCurrent: isCurrent(network),
@@ -137,6 +145,7 @@ class _NetworkRow extends StatelessWidget {
     required this.walletType,
     required this.isCurrent,
     required this.onTap,
+    super.key,
   });
 
   final CryptoCurrency variant;
@@ -157,9 +166,9 @@ class _NetworkRow extends StatelessWidget {
     final networkName = lightning ? "Lightning Network" : chainNameForCurrency(variant);
     return MergeSemantics(
       child: Semantics(
+        identifier: TestId.fromKey(key),
         button: true,
         child: InkWell(
-          key: ValueKey("picker_network_${variant.network}"),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(12),

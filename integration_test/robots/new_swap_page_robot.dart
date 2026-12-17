@@ -1,5 +1,4 @@
 import "package:cake_wallet/di.dart";
-import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/swap_page.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/currency_provider.dart";
@@ -60,16 +59,14 @@ class NewSwapPageRobot extends BaseRobot {
       ),
     );
 
-    if (tester.any(find.byType(SelectNetworkPage))) {
+    final networkPage = find.byType(SelectNetworkPage);
+    if (tester.any(networkPage)) {
       await settle();
-      final moreNetworks = find.text(S.current.picker_more_networks);
-      if (cryptoCurrencyOrTokenToWalletType(currency) == null && tester.any(moreNetworks)) {
-        await tester.ensureVisible(moreNetworks);
-        await tapWhenVisible(moreNetworks);
-        await settle();
-      }
-
-      final network = find.byKey(ValueKey("picker_network_${currency.network}"));
+      final index = tester
+          .widget<SelectNetworkPage>(networkPage)
+          .variants
+          .indexWhere((variant) => variant.network == currency.network);
+      final network = find.byKey(ValueKey("select_network_page_network_${index}_key"));
       await tester.ensureVisible(network);
       await tapWhenVisible(network);
     }
