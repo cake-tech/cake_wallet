@@ -471,10 +471,10 @@ class _WalletRestoreBodyState extends State<_WalletRestoreBody>
     _isFormProcessing = true;
     try {
       await _validateAndRestore();
-    } catch (_) {
-      _cubit.resetExecutionState();
-      rethrow;
+    } catch (e) {
+      _cubit.setFailure(e.toString());
     } finally {
+      _seedSettingsCubit.setPassphrase(null);
       _isFormProcessing = false;
     }
   }

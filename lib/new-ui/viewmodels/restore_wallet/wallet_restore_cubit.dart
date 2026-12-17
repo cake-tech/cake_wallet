@@ -229,6 +229,9 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
     }
   }
 
+  void setFailure(String error) =>
+      emit(state.copyWith(executionState: FailureState(error)));
+
   void resetExecutionState() =>
       _emitIfOpen(state.copyWith(executionState: InitialExecutionState()));
 
