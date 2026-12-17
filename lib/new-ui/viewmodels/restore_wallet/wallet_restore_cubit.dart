@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import "package:cake_wallet/core/execution_state.dart";
@@ -47,16 +49,17 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
     this.restoredWallet,
     this.hardwareWalletType,
   }) : super(
-          WalletRestoreState(
-            mode: restoredWallet?.restoreMode ?? WalletRestoreMode.seed,
-            isButtonEnabled: restoredWallet != null,
-          ),
-        ) {
+         WalletRestoreState(
+           mode: restoredWallet?.restoreMode ?? WalletRestoreMode.seed,
+           isButtonEnabled: restoredWallet != null,
+           supportsPassphrase: _supportsPassphrase(type, _seedSettingsCubit.state),
+         ),
+       ) {
     _walletCreationService.changeWalletType(type: type);
-    final restoredWallet = this.restoredWallet;
-    if (restoredWallet != null && restoredWallet.restoreMode == WalletRestoreMode.seed) {
-      _seedSettingsCubit.setPassphrase(restoredWallet.passphrase);
-    }
+    _seedSettingsSubscription = _seedSettingsCubit.stream.listen(
+      (seedSettings) =>
+          _emitIfOpen(state.copyWith(supportsPassphrase: _supportsPassphrase(type, seedSettings))),
+    );
   }
 
   static const moneroSeedMnemonicLength = 25;
@@ -70,6 +73,20 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
   final HardwareWalletType? hardwareWalletType;
 
   bool _isRestoring = false;
+
+  late final StreamSubscription<SeedSettingsState> _seedSettingsSubscription;
+  String? _enteredPassphrase;
+
+  static bool _supportsPassphrase(WalletType type, SeedSettingsState seedSettings) =>
+      type != WalletType.nano || seedSettings.nanoSeedType.type != DerivationType.nano;
+
+  String? get _restoredWalletPassphrase =>
+      restoredWallet?.restoreMode == WalletRestoreMode.seed ? restoredWallet?.passphrase : null;
+
+  String? get restorePassphrase =>
+      (_enteredPassphrase?.isNotEmpty ?? false) ? _enteredPassphrase : _restoredWalletPassphrase;
+
+  void setEnteredPassphrase(String? passphrase) => _enteredPassphrase = passphrase;
 
   List<WalletRestoreMode> get availableModes {
     switch (type) {
@@ -90,26 +107,26 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
       [WalletType.monero, WalletType.haven, WalletType.wownero].contains(type);
 
   bool get hasBlockchainHeightSelector => [
-        WalletType.monero,
-        WalletType.haven,
-        WalletType.wownero,
-        WalletType.zcash,
-        WalletType.zano,
-      ].contains(type);
+    WalletType.monero,
+    WalletType.haven,
+    WalletType.wownero,
+    WalletType.zcash,
+    WalletType.zano,
+  ].contains(type);
 
   bool get hasRestoreFromPrivateKey => [
-        WalletType.ethereum,
-        WalletType.polygon,
-        WalletType.base,
-        WalletType.arbitrum,
-        WalletType.bsc,
-        WalletType.robinhood,
-        WalletType.nano,
-        WalletType.banano,
-        WalletType.solana,
-        WalletType.tron,
-        WalletType.zcash,
-      ].contains(type);
+    WalletType.ethereum,
+    WalletType.polygon,
+    WalletType.base,
+    WalletType.arbitrum,
+    WalletType.bsc,
+    WalletType.robinhood,
+    WalletType.nano,
+    WalletType.banano,
+    WalletType.solana,
+    WalletType.tron,
+    WalletType.zcash,
+  ].contains(type);
 
   bool get onlyViewKeyRestore =>
       [if (FeatureFlag.hasBitcoinViewOnly) WalletType.bitcoin, WalletType.decred].contains(type);
@@ -230,7 +247,7 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
   }
 
   void setFailure(String error) =>
-      emit(state.copyWith(executionState: FailureState(error)));
+      _emitIfOpen(state.copyWith(executionState: FailureState(error)));
 
   void resetExecutionState() =>
       _emitIfOpen(state.copyWith(executionState: InitialExecutionState()));
@@ -300,7 +317,10 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
       try {
         wallet = state.mode == WalletRestoreMode.keys
             ? await _walletCreationService.restoreFromKeys(credentials, isTestnet: state.useTestnet)
-            : await _walletCreationService.restoreFromSeed(credentials, isTestnet: state.useTestnet);
+            : await _walletCreationService.restoreFromSeed(
+                credentials,
+                isTestnet: state.useTestnet,
+              );
       } catch (_) {
         await WalletInfo.removeWalletInfoOfEmptyWalletDir(credentials.walletInfo!, dirPath);
         rethrow;
@@ -568,6 +588,7 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
         return nanoUtil!.getDerivationsFromMnemonic(
           mnemonic: credentials["seed"] as String?,
           seedKey: credentials["private_key"] as String?,
+          passphrase: credentials["passphrase"] as String?,
           node: node,
         );
       case WalletType.zano:
@@ -577,8 +598,9 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
         }
         return [
           DerivationInfo(
-            derivationType:
-                zano!.isBip39Seed(mnemonic) ? DerivationType.bip39 : DerivationType.unknown,
+            derivationType: zano!.isBip39Seed(mnemonic)
+                ? DerivationType.bip39
+                : DerivationType.unknown,
           ),
         ];
       default:
@@ -591,5 +613,11 @@ class WalletRestoreCubit extends Cubit<WalletRestoreState> {
     if (!isClosed) {
       emit(newState);
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _seedSettingsSubscription.cancel();
+    return super.close();
   }
 }

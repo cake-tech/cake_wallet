@@ -4,6 +4,7 @@ class WalletRestoreState extends Equatable {
   WalletRestoreState({
     required this.mode,
     required this.isButtonEnabled,
+    required this.supportsPassphrase,
     this.hasPassphrase = false,
     ExecutionState? executionState,
     this.walletPassword,
@@ -14,6 +15,7 @@ class WalletRestoreState extends Equatable {
 
   final WalletRestoreMode mode;
   final bool isButtonEnabled;
+  final bool supportsPassphrase;
   final bool hasPassphrase;
   final ExecutionState executionState;
   final String? walletPassword;
@@ -21,14 +23,17 @@ class WalletRestoreState extends Equatable {
   final bool useTestnet;
   final int zcashNetwork;
 
-  bool get passphraseAvailable => mode == WalletRestoreMode.seed;
-
   bool get isExecuting => executionState is IsExecutingState;
+
+  bool get passphraseAvailable => mode == WalletRestoreMode.seed && supportsPassphrase;
+
+  bool get usePassphrase => passphraseAvailable && hasPassphrase;
 
   WalletRestoreState copyWith({
     WalletRestoreMode? mode,
     bool? isButtonEnabled,
     bool? hasPassphrase,
+    bool? supportsPassphrase,
     ExecutionState? executionState,
     String? Function()? walletPassword,
     String? Function()? repeatedWalletPassword,
@@ -39,6 +44,7 @@ class WalletRestoreState extends Equatable {
         mode: mode ?? this.mode,
         isButtonEnabled: isButtonEnabled ?? this.isButtonEnabled,
         hasPassphrase: hasPassphrase ?? this.hasPassphrase,
+        supportsPassphrase: supportsPassphrase ?? this.supportsPassphrase,
         executionState: executionState ?? this.executionState,
         walletPassword: walletPassword != null ? walletPassword() : this.walletPassword,
         repeatedWalletPassword:
@@ -52,6 +58,7 @@ class WalletRestoreState extends Equatable {
         mode,
         isButtonEnabled,
         hasPassphrase,
+        supportsPassphrase,
         executionState,
         walletPassword,
         repeatedWalletPassword,
@@ -59,3 +66,4 @@ class WalletRestoreState extends Equatable {
         zcashNetwork,
       ];
 }
+
