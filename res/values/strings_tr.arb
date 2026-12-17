@@ -1038,6 +1038,7 @@
   "robinhood_option_description": "Banka kartınızı, banka hesabınızı veya Robinhood bakiyenizi kullanarak anında satın alın ve aktarın. Yalnızca ABD'de.",
   "robinhoodscan_history": "Robinhood'un Tarihi",
   "rotate_address": "Yeni adres al",
+  "rotate_address_gap_warning": "Zaten art arda 20 kullanılmamış adresiniz var. Kurtarma ifadenizden geri yüklenen bir cüzdan, bir sonraki adrese gönderilen fonları bulamayabilir. Yine de yeni adres alınsın mı?",
   "router_no_route": "${name} için rota tanımlanmadı",
   "salary": "Maaş",
   "save": "Kaydet",

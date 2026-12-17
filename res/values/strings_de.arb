@@ -1085,6 +1085,7 @@
   "robinhood_option_description": "Kaufen und übertragen Sie sofort mit Ihrer Debitkarte, Ihrem Bankkonto oder Ihrem Robinhood-Guthaben. Nur USA.",
   "robinhoodscan_history": "Robinhood-Geschichte",
   "rotate_address": "Neue Adresse abrufen",
+  "rotate_address_gap_warning": "Sie haben bereits 20 unbenutzte Adressen in Folge. Eine aus Ihrer Wiederherstellungsphrase wiederhergestellte Wallet findet Guthaben, das an die nächste Adresse gesendet wird, möglicherweise nicht. Trotzdem eine neue Adresse abrufen?",
   "router_no_route": "Keine Route für ${name} definiert",
   "salary": "Gehalt",
   "save": "Speichern",

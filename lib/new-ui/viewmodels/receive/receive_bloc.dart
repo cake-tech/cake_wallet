@@ -83,6 +83,9 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
 
   bool get canGenerateAddresses => wallet is AddressGenerationWallet;
 
+  bool isNextAddressPastGap(ReceivePageOption type) =>
+      (wallet as AddressGenerationWallet).isNextAddressPastGap(type);
+
   WalletType get walletType => wallet.type;
 
   CryptoCurrency get walletCurrency => wallet.currency;

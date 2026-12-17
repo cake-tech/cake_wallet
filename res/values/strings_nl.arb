@@ -1038,6 +1038,7 @@
   "robinhood_option_description": "Koop en zet direct over met je bankpas, bankrekening of Robinhood-saldo. Alleen in de VS.",
   "robinhoodscan_history": "Robinhood-geschiedenis",
   "rotate_address": "Nieuw adres krijgen",
+  "rotate_address_gap_warning": "Je hebt al 20 ongebruikte adressen op rij. Een wallet die met je herstelzin is hersteld, vindt tegoeden die naar het volgende adres zijn gestuurd mogelijk niet. Toch een nieuw adres krijgen?",
   "router_no_route": "Geen route gedefinieerd voor ${name}",
   "salary": "Salaris",
   "save": "Opslaan",

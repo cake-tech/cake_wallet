@@ -1039,6 +1039,7 @@
   "robinhood_option_description": "デビットカード、銀行口座、またはRobinhood残高を使用して、即座に購入して送金できます。米国のみ。",
   "robinhoodscan_history": "ロビンフッドの歴史",
   "rotate_address": "新しい住所を取得する",
+  "rotate_address_gap_warning": "未使用のアドレスがすでに20個連続しています。リカバリーフレーズから復元したウォレットでは、次のアドレスに送られた資金が見つからない場合があります。それでも新しいアドレスを取得しますか？",
   "router_no_route": "${name} のルートが定義されていません",
   "salary": "給与",
   "save": "保存",

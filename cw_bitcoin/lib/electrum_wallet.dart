@@ -2132,17 +2132,18 @@ abstract class ElectrumWalletBase
     String label = "",
     bool setAsActive = false,
   }) async {
-    final record = walletAddresses.generateNewAddress(
-      label: label,
-      type: walletAddresses.typeFor(type),
-    );
+    final record = walletAddresses.nextReceiveAddress(walletAddresses.typeFor(type), label: label);
     await Future.delayed(Duration.zero);
     if (setAsActive) {
-      walletAddresses.address = record.address;
+      walletAddresses.showNewAddress(record);
     }
     await save();
     return record.address;
   }
+
+  @override
+  bool isNextAddressPastGap(ReceivePageOption type) =>
+      walletAddresses.isNextAddressPastGap(walletAddresses.typeFor(type));
 
   @override
   Future<void> setAddressLabel(AddressEntry entry, String label) async {

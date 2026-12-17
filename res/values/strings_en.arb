@@ -1128,6 +1128,7 @@
   "robinhood_option_description": "Buy and transfer instantly using your debit card, bank account, or Robinhood balance. USA only.",
   "robinhoodscan_history": "Robinhood History",
   "rotate_address": "Get new address",
+  "rotate_address_gap_warning": "You already have 20 unused addresses in a row. A wallet restored from your recovery phrase may not find funds sent to the next one. Get a new address anyway?",
   "router_no_route": "No route defined for ${name}",
   "salary": "Salary",
   "save": "Save",

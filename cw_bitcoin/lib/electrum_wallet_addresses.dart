@@ -365,7 +365,19 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
       return prev.address;
     }
 
-    return typeMatchingReceiveAddresses.first.address;
+    return _addressAfterLastUsed(type) ?? typeMatchingReceiveAddresses.first.address;
+  }
+
+  String? _addressAfterLastUsed(BitcoinAddressType type) {
+    final stored = _unusedAddressesAfterLastUsed(type).firstOrNull;
+    if (stored != null || type == SegwitAddresType.mweb) {
+      return stored?.address;
+    }
+
+    // A payment to the last stored address leaves none after it until the next sync
+    final chain = _standardReceiveChain(type);
+    final isNextInReach = _firstFreeIndexOnChain(chain) <= _lastRestorableUsedIndex(chain) + gap;
+    return isNextInReach ? generateNewAddress(type: type).address : null;
   }
 
   @observable
@@ -459,6 +471,8 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
   @observable
   ObservableMap<BitcoinAddressType, BitcoinAddressRecord> previousAddressRecordByType;
+
+  final Map<(BitcoinAddressType, int), int> _highestHandedOutIndex = {};
 
   @computed
   int get totalCountOfReceiveAddresses => addressesByReceiveType.fold(0, (acc, addressRecord) {
@@ -591,6 +605,89 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
         );
       }
     }
+  }
+
+  /// Hands out the unused addresses sync already stored before deriving another one, which would
+  /// land past all of them, where a restore no longer looks.
+  @action
+  BaseBitcoinAddressRecord nextReceiveAddress(BitcoinAddressType type, {String label = ""}) {
+    final stored = _nextStoredAddress(type);
+    if (stored != null && label.isNotEmpty) {
+      updateAddress(stored.address, label);
+    }
+
+    return stored ?? generateNewAddress(label: label, type: type);
+  }
+
+  @action
+  void showNewAddress(BaseBitcoinAddressRecord record) {
+    final chain = (record.type, currentAccountIndex);
+    _highestHandedOutIndex[chain] = max(_highestHandedOutIndex[chain] ?? -1, record.index);
+    address = record.address;
+  }
+
+  bool isNextAddressPastGap(BitcoinAddressType type) {
+    if (type == SegwitAddresType.mweb) {
+      return false;
+    }
+
+    final chain = _standardReceiveChain(type);
+    final nextIndex = _nextStoredAddress(type)?.index ?? _firstFreeIndexOnChain(chain);
+    return nextIndex > _lastRestorableUsedIndex(chain) + gap;
+  }
+
+  int _firstFreeIndexOnChain(List<BitcoinAddressRecord> chain) =>
+      firstFreeIndex(chain.map((addr) => addr.index).toSet());
+
+  BitcoinAddressRecord? _nextStoredAddress(BitcoinAddressType type) {
+    final shown = _addressOfType(type);
+    final shownIndex = _addresses.firstWhereOrNull((addr) => addr.address == shown)?.index ?? -1;
+    final after = max(shownIndex, _highestHandedOutIndex[(type, currentAccountIndex)] ?? -1);
+
+    return _unusedAddressesAfterLastUsed(type).firstWhereOrNull(
+        (addr) => addr.name.isEmpty && addr.index > after && _isOnStandardPath(addr));
+  }
+
+  /// Some wallet files from before 6.1.0 hold SegWit addresses of another path. They load as
+  /// standard ones, so the wallet would sign for them with the wrong key.
+  bool _isOnStandardPath(BitcoinAddressRecord addr) {
+    final hd = accounts.receiveHd(addr.accountIndex, addr.type);
+    return hd != null &&
+        getAddress(index: addr.index, hd: hd, addressType: addr.type) == addr.address;
+  }
+
+  List<BitcoinAddressRecord> _unusedAddressesAfterLastUsed(BitcoinAddressType type) {
+    // MWEB addresses aren't found by a gap scan, so they don't have to stay close together
+    if (type == SegwitAddresType.mweb) {
+      return const [];
+    }
+
+    final chain = _standardReceiveChain(type);
+    final lastUsedIndex = _lastRestorableUsedIndex(chain);
+    return chain
+        .where((addr) =>
+            !addr.isLegacyDerivation &&
+            !addr.isUsed &&
+            !hiddenAddresses.contains(addr.address) &&
+            addr.index > lastUsedIndex)
+        .sortedBy<num>((addr) => addr.index);
+  }
+
+  /// The last used index a restore still reaches, -1 when there is none. A restore looks at the
+  /// first [defaultReceiveAddressesCount] addresses, then up to [gap] past each used one. Going on
+  /// from a payment further out would put the next ones out of reach too.
+  int _lastRestorableUsedIndex(List<BitcoinAddressRecord> chain) {
+    final usedIndexes =
+        chain.where((addr) => addr.isUsed).map((addr) => addr.index).sorted((a, b) => a - b);
+
+    int last = -1;
+    for (final index in usedIndexes) {
+      if (index >= defaultReceiveAddressesCount && index > last + gap) {
+        break;
+      }
+      last = index;
+    }
+    return last;
   }
 
   @action
@@ -1228,10 +1325,21 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     return hd;
   }
 
-  /// The indexes taken on the standard [type] chain of [accountIndex]: its own records, and the
-  /// legacy ones too when the legacy derivation has the same keys, since then they are the same
-  /// addresses.
   Set<int> _takenStandardIndexes({
+    required bool isHidden,
+    required BitcoinAddressType type,
+    required int accountIndex,
+  }) =>
+      _standardChain(isHidden: isHidden, type: type, accountIndex: accountIndex)
+          .map((record) => record.index)
+          .toSet();
+
+  List<BitcoinAddressRecord> _standardReceiveChain(BitcoinAddressType type) =>
+      _standardChain(isHidden: false, type: type, accountIndex: currentAccountIndex);
+
+  /// The records on the standard [type] chain of [accountIndex]: its own records, and the legacy
+  /// ones too when the legacy derivation has the same keys, since then they are the same addresses.
+  List<BitcoinAddressRecord> _standardChain({
     required bool isHidden,
     required BitcoinAddressType type,
     required int accountIndex,
@@ -1254,14 +1362,14 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
           standard.chainCode.toHex() == legacy.chainCode.toHex();
     } on UnsupportedAddressTypeForAccountException catch (_) {}
 
-    return {
+    return [
       for (final record in _addresses)
         if (record.isHidden == isHidden &&
             record.type == type &&
             (walletInfo.type != WalletType.bitcoin || record.accountIndex == accountIndex) &&
             (!record.isLegacyDerivation || legacyIsSameChain))
-          record.index,
-    };
+          record,
+    ];
   }
 
   @action

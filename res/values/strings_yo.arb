@@ -1039,6 +1039,7 @@
   "robinhood_option_description": "Ra ki o gbe lọ lẹsẹkẹsẹ ní lílo kaadi débítì rẹ, àkàǹtì banki, tàbí ìwọ̀ntúnwọ̀nsì Robinhood. USA nìkan.",
   "robinhoodscan_history": "Robinhood History",
   "rotate_address": "Gba adirẹsi titun",
+  "rotate_address_gap_warning": "O ti ní àdírẹ́sì 20 tí a kò tíì lò ní tẹ̀léra. Wálẹ́ẹ̀tì tí a mú padà láti Ọrọ Imularada rẹ lè má rí owó tí a fi ránṣẹ́ sí èyí tó kàn. Ṣé o ṣì fẹ́ gba àdírẹ́sì tuntun?",
   "router_no_route": "Kò sí ọ̀nà tí a ṣàlàyé fún ${name}",
   "salary": "Owo-oṣù",
   "save": "Fipamọ́",

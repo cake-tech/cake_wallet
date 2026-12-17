@@ -66,6 +66,9 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
 
   bool get canGenerateAddresses => wallet is AddressGenerationWallet;
 
+  bool get isNextAddressPastGap =>
+      (wallet as AddressGenerationWallet).isNextAddressPastGap(addressType);
+
   bool get canHide => wallet.walletAddresses.canHideAddresses;
 
   bool get showAddManualAddresses =>

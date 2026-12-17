@@ -1038,6 +1038,7 @@
   "robinhood_option_description": "Achetez et transférez instantanément avec votre carte de débit, votre compte bancaire ou votre solde Robinhood. Réservé aux États-Unis.",
   "robinhoodscan_history": "Histoire de Robinhood",
   "rotate_address": "Obtenir une nouvelle adresse",
+  "rotate_address_gap_warning": "Vous avez déjà 20 adresses inutilisées à la suite. Un portefeuille restauré à partir de votre phrase de récupération pourrait ne pas trouver les fonds envoyés à la suivante. Obtenir quand même une nouvelle adresse ?",
   "router_no_route": "Aucune route définie pour ${name}",
   "salary": "Salaire",
   "save": "Enregistrer",

@@ -8,6 +8,7 @@ import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_menu.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_popup.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
+import "package:cake_wallet/new-ui/widgets/receive_page/address_gap_warning.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
@@ -308,6 +309,13 @@ class _AddManualAddressButton extends StatelessWidget {
           child: InkWell(
             onTap: () async {
               final bloc = context.read<AddressesBloc>();
+              if (bloc.isNextAddressPastGap && !await confirmNewAddressPastGap(context)) {
+                return;
+              }
+              if (!context.mounted) {
+                return;
+              }
+
               final label = await showPopUp<String>(
                 context: context,
                 builder: (_) => const _AddressLabelInputPopup(initialLabel: ""),

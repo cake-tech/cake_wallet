@@ -1039,6 +1039,7 @@
   "robinhood_option_description": "Compra y transfiere al instante con tu tarjeta de débito, cuenta bancaria o saldo de Robinhood. Solo en EE. UU.",
   "robinhoodscan_history": "Historia de Robinhood",
   "rotate_address": "Obtener nueva dirección",
+  "rotate_address_gap_warning": "Ya tienes 20 direcciones sin usar seguidas. Una cartera restaurada desde tu frase de recuperación podría no encontrar los fondos enviados a la siguiente. ¿Obtener una nueva dirección de todos modos?",
   "router_no_route": "No se ha definido ninguna ruta para ${name}",
   "salary": "Salario",
   "save": "Guardar",

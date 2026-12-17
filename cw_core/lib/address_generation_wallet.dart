@@ -17,5 +17,8 @@ mixin AddressGenerationWallet<
     bool setAsActive = false,
   });
 
+  /// Whether a restore may stop looking before it reaches the next new address.
+  bool isNextAddressPastGap(ReceivePageOption type) => false;
+
   Future<void> setAddressLabel(AddressEntry entry, String label);
 }

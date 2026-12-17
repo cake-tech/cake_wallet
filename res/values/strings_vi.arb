@@ -1039,6 +1039,7 @@
   "robinhood_option_description": "Mua và chuyển ngay lập tức bằng thẻ ghi nợ, tài khoản ngân hàng hoặc số dư Robinhood của bạn. Chỉ dành cho Hoa Kỳ.",
   "robinhoodscan_history": "Lịch sử Robinhood",
   "rotate_address": "Nhận địa chỉ mới",
+  "rotate_address_gap_warning": "Bạn đã có 20 địa chỉ chưa dùng liên tiếp. Ví được khôi phục từ cụm từ khôi phục của bạn có thể không tìm thấy tiền gửi đến địa chỉ tiếp theo. Vẫn nhận địa chỉ mới?",
   "router_no_route": "Không có tuyến đường nào được xác định cho ${name}",
   "salary": "Lương",
   "save": "Lưu",

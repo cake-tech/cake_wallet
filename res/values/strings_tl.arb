@@ -1038,6 +1038,7 @@
   "robinhood_option_description": "Bumili at maglipat kaagad gamit ang iyong debit card, bank account, o balanse sa Robinhood. USA lang.",
   "robinhoodscan_history": "Kasaysayan ng Robinhood",
   "rotate_address": "Kumuha ng bagong address",
+  "rotate_address_gap_warning": "Mayroon ka nang 20 sunod-sunod na address na hindi pa nagagamit. Maaaring hindi mahanap ng wallet na ibinalik mula sa iyong parirala sa pagbawi ang mga pondong ipinadala sa susunod. Kumuha pa rin ng bagong address?",
   "router_no_route": "Walang rutang tinukoy para sa ${name}",
   "salary": "Suweldo",
   "save": "I-save",

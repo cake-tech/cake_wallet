@@ -3,6 +3,7 @@ import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/receive/receive_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/receive_page/address_gap_warning.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/payjoin_copy_modal.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_type_display.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_type_selector.dart";
@@ -212,7 +213,7 @@ class _LoadedWidget extends StatelessWidget {
                           context: context,
                         );
                       } else if (isRotationAvailable) {
-                        context.read<ReceiveBloc>().add(const AddressRotated());
+                        _rotateAddress(context, state);
                       }
                     },
                   )
@@ -308,6 +309,17 @@ class _LoadedWidget extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _rotateAddress(BuildContext context, ReceiveLoaded state) async {
+    final bloc = context.read<ReceiveBloc>();
+    if (bloc.isNextAddressPastGap(state.addressType) && !await confirmNewAddressPastGap(context)) {
+      return;
+    }
+
+    if (!bloc.isClosed) {
+      bloc.add(const AddressRotated());
+    }
   }
 
   void _showPayjoinCopyModal(BuildContext context, ReceiveLoaded state) {
