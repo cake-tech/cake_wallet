@@ -35,11 +35,7 @@ class SelectNetworkPage extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final networks = [
       for (final (index, variant) in variants.indexed)
-        (
-          index: index,
-          variant: variant,
-          walletType: cryptoCurrencyOrTokenToWalletType(variant),
-        ),
+        (index: index, variant: variant, walletType: cryptoCurrencyOrTokenToWalletType(variant)),
     ];
     bool isCurrent(_Network n) =>
         currentNetwork != null &&
@@ -156,14 +152,14 @@ class _NetworkRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final lightning = variant == CryptoCurrency.btcln;
+    final isLightning = variant == CryptoCurrency.btcln;
     final networkIconPath = switch (walletType) {
       null => externalChainIconPath(variant) ?? variant.iconPath,
-      WalletType.bitcoin when lightning => "assets/new-ui/network_icons/lightning.svg",
+      WalletType.bitcoin when isLightning => "assets/new-ui/network_icons/lightning.svg",
       WalletType.robinhood => getCryptoCurrencyIconForWalletListItem(WalletType.robinhood),
       final type => "assets/new-ui/network_icons/${type.name.toLowerCase()}.svg",
     };
-    final networkName = lightning ? "Lightning Network" : chainNameForCurrency(variant);
+    final networkName = isLightning ? "Lightning Network" : chainNameForCurrency(variant);
     return MergeSemantics(
       child: Semantics(
         identifier: TestId.fromKey(key),

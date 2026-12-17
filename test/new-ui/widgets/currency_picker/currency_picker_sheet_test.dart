@@ -135,9 +135,7 @@ void main() {
     await openPicker(tester);
     await openOtherAssets(tester);
 
-    final eth = find.byWidgetPredicate(
-      (w) => w is CurrencyPickerRow && w.currency.title == "ETH",
-    );
+    final eth = find.byWidgetPredicate((w) => w is CurrencyPickerRow && w.currency.title == "ETH");
     expect(eth, findsNWidgets(2)); // Cryptocurrencies and All Assets
     expect(tester.widget<CurrencyPickerRow>(eth.first).isSelected, isTrue);
     await tester.ensureVisible(eth.last);

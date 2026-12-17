@@ -103,9 +103,12 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
 
   bool _matchesSearch(CryptoCurrency c) {
     final query = _searchController.text.trim();
+    if (currencyMatchesQuery(c, query)) {
+      return true;
+    }
+
     final groupName = _groupNames[widget.args.assetGroup?.call(c)];
-    return currencyMatchesQuery(c, query) ||
-        (groupName?.toLowerCase().contains(query.toLowerCase()) ?? false);
+    return groupName?.toLowerCase().contains(query.toLowerCase()) ?? false;
   }
 
   void _selectCurrency(CryptoCurrency currency) {
@@ -176,11 +179,7 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
               _MultiNetworkPickerBody(
                 assets: assets,
                 isSearching: _isSearching,
-                recents: _recents
-                    .where(_matchesNetwork)
-                    .map(assets.rowFor)
-                    .toSet()
-                    .toList(),
+                recents: _recents.where(_matchesNetwork).map(assets.rowFor).toSet().toList(),
                 recentsLoaded: _recentsLoaded,
                 natives: _natives,
                 symbolResolver: widget.args.symbolResolver,
@@ -603,9 +602,7 @@ class _AssetRow extends StatelessWidget {
       isSelected: isSelected,
       subtitle: grouped && showNetworkCount ? "$networkCount ${S.of(context).networks}" : null,
       chainPillLabel: chainLabel,
-      chainBadgePath: network != null
-          ? currency.chainIconPath ?? walletTypeToCryptoCurrency(network).chainIconPath
-          : null,
+      chainBadgePath: showChain ? chainBadgePathForCurrency(currency) : null,
       trailing: SymbolTrailing(currency: currency, symbolResolver: symbolResolver),
       onTap: () => onTap(currency),
     );
