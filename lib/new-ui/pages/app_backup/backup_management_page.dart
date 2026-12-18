@@ -230,11 +230,11 @@ class _BackupNowButton extends StatelessWidget {
             child: Row(
               spacing: 12,
               children: [
-                const CakeImageWidget(
-                  imageUrl: "assets/new-ui/settings_row_icons/backup.svg",
-                  width: 24,
-                  height: 24,
-                ),
+                // const CakeImageWidget(
+                //   imageUrl: "assets/new-ui/settings_row_icons/backup.svg",
+                //   width: 24,
+                //   height: 24,
+                // ),
                 Expanded(
                   child: Text(
                     S.of(context).app_backup_now,
