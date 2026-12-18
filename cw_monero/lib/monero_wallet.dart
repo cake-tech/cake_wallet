@@ -613,16 +613,20 @@ abstract class MoneroWalletBase
   @override
   Future<void> save() async {
     if (isClosed) return;
-    await walletAddresses.updateUsedSubaddress();
+    try {
+      await walletAddresses.updateUsedSubaddress();
 
-    if (isEnabledAutoGenerateSubaddress) {
-      await walletAddresses.updateUnusedSubaddress(
-          accountIndex: walletAddresses.account?.id ?? 0,
-          defaultLabel: walletAddresses.account?.label ?? '');
+      if (isEnabledAutoGenerateSubaddress) {
+        await walletAddresses.updateUnusedSubaddress(
+            accountIndex: walletAddresses.account?.id ?? 0,
+            defaultLabel: walletAddresses.account?.label ?? '');
+      }
+
+      await walletAddresses.updateAddressesInBox();
+      await monero_wallet.store(walletPtr);
+    } on WalletClosedException {
+      return;
     }
-
-    await walletAddresses.updateAddressesInBox();
-    await monero_wallet.store(walletPtr);
     try {
       await backupWalletFiles(name);
     } catch (e) {
