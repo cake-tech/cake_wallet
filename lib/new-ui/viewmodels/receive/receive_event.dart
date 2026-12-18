@@ -38,8 +38,9 @@ final class AddressRotated extends ReceiveEvent {
 }
 
 final class LabelSubmitted extends ReceiveEvent {
-  const LabelSubmitted(this.label);
+  const LabelSubmitted(this.entry, this.label);
 
+  final AddressEntry entry;
   final String label;
 }
 
@@ -59,4 +60,8 @@ final class _FiatRateChanged extends ReceiveEvent {
 
 final class _PayjoinEndpointChanged extends ReceiveEvent {
   const _PayjoinEndpointChanged();
+}
+
+final class _AddressChanged extends ReceiveEvent {
+  const _AddressChanged();
 }

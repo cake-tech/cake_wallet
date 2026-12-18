@@ -503,10 +503,13 @@ Future<void> setup({
           getIt.get<SeedSettingsViewModel>(),
           type: type));
 
-  getIt.registerLazySingleton<FiatRateService>(() => FiatRateService(
-        fiatConversionStore: getIt.get<FiatConversionStore>(),
-        settingsStore: getIt.get<SettingsStore>(),
-      ));
+  getIt.registerLazySingleton<FiatRateService>(
+    () => FiatRateService(
+      fiatConversionStore: getIt.get<FiatConversionStore>(),
+      settingsStore: getIt.get<SettingsStore>(),
+    ),
+    dispose: (service) => service.dispose(),
+  );
 
   getIt.registerLazySingleton<AddressService>(
     () => AddressService(settingsStore: getIt.get<SettingsStore>()),

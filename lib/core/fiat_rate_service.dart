@@ -16,8 +16,10 @@ class FiatRateService {
   FiatRateService({
     required FiatConversionStore fiatConversionStore,
     required SettingsStore settingsStore,
+    FiatConversionService conversionService = const FiatConversionService(),
   }) : _fiatConversionStore = fiatConversionStore,
-       _settingsStore = settingsStore {
+       _settingsStore = settingsStore,
+       _conversionService = conversionService {
     _disposeReaction = mobx.autorun((_) {
       final fiat = _settingsStore.fiatCurrency;
       final _ = _fiatConversionStore.prices.values.toList();
@@ -27,6 +29,7 @@ class FiatRateService {
 
   final SettingsStore _settingsStore;
   final FiatConversionStore _fiatConversionStore;
+  final FiatConversionService _conversionService;
   late final mobx.ReactionDisposer _disposeReaction;
   final StreamController<FiatCurrency> _rateChangesController =
       StreamController<FiatCurrency>.broadcast();
@@ -34,7 +37,11 @@ class FiatRateService {
   FiatCurrency get currentFiat => _settingsStore.fiatCurrency;
   Stream<FiatCurrency> get rateChanges => _rateChangesController.stream;
 
+  static const _refetchAfter = Duration(seconds: 30);
+  static const _fetchTimeout = Duration(seconds: 15);
+
   final Map<(CryptoCurrency, FiatCurrency), ExchangeRate> _fetchedRates = {};
+  final Map<(CryptoCurrency, FiatCurrency), DateTime> _fetchedAt = {};
   final Map<(CryptoCurrency, FiatCurrency), Future<void>> _inflightFetches = {};
 
   void _notify(FiatCurrency fiat) {
@@ -47,31 +54,33 @@ class FiatRateService {
   CryptoCurrency _pricedAs(CryptoCurrency crypto) =>
       crypto == CryptoCurrency.btcln ? CryptoCurrency.btc : crypto;
 
-  ExchangeRate? _rateFor(CryptoCurrency crypto, FiatCurrency fiat) {
-    final priced = _pricedAs(crypto);
-    if (fiat == _settingsStore.fiatCurrency) {
-      final live = _fiatConversionStore.prices[priced];
-      if (live != null) {
-        final pair = ExchangeRate.tryFromDouble(base: priced, quoteCurrency: fiat, rate: live);
-        if (pair != null) {
-          return pair;
-        }
-      }
+  ExchangeRate? _liveRate(CryptoCurrency crypto, FiatCurrency fiat) {
+    if (fiat != _settingsStore.fiatCurrency) {
+      return null;
     }
 
-    return _fetchedRates[(priced, fiat)];
+    final live = _fiatConversionStore.prices[crypto];
+    return live == null
+        ? null
+        : ExchangeRate.tryFromDouble(base: crypto, quoteCurrency: fiat, rate: live);
   }
 
   Future<void> ensureRateFor(CryptoCurrency crypto, FiatCurrency fiat) {
-    final priced = _pricedAs(crypto);
-    if (_rateFor(priced, fiat) != null) {
+    if (_settingsStore.fiatApiMode == FiatApiMode.disabled) {
       return Future<void>.value();
     }
 
+    final priced = _pricedAs(crypto);
     final key = (priced, fiat);
     final pending = _inflightFetches[key];
     if (pending != null) {
       return pending;
+    }
+
+    final fetchedAt = _fetchedAt[key];
+    final isRecent = fetchedAt != null && DateTime.now().difference(fetchedAt) < _refetchAfter;
+    if (isRecent || _liveRate(priced, fiat) != null) {
+      return Future<void>.value();
     }
 
     final fetch = _fetchRate(priced, fiat).whenComplete(() {
@@ -86,11 +95,11 @@ class FiatRateService {
       final rate = ExchangeRate.tryFromDouble(
         base: crypto,
         quoteCurrency: fiat,
-        rate: await FiatConversionService.fetchPrice(
+        rate: await _conversionService.latestPrice(
           crypto: crypto,
           fiat: fiat,
           torOnly: _settingsStore.fiatApiMode == FiatApiMode.torOnly,
-        ),
+        ).timeout(_fetchTimeout),
       );
 
       if (rate == null) {
@@ -99,6 +108,7 @@ class FiatRateService {
       }
 
       _fetchedRates[(crypto, fiat)] = rate;
+      _fetchedAt[(crypto, fiat)] = DateTime.now();
       _notify(_settingsStore.fiatCurrency);
     } catch (e) {
       printV("failed to fetch fiat rate for $crypto/$fiat: $e");
@@ -126,7 +136,8 @@ class FiatRateService {
       return null;
     }
 
-    final rate = _rateFor(crypto, fiat);
+    final priced = _pricedAs(crypto);
+    final rate = _liveRate(priced, fiat) ?? _fetchedRates[(priced, fiat)];
     if (rate == null) {
       return null;
     }

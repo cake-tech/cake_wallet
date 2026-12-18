@@ -162,14 +162,21 @@ class LinkViewModel {
         }
       }
 
-      // Links reset navigation to Dashboard -> TargetPage, AnyPay can switch wallets from Send
-      // and pages left under it would keep the old one
+      // Quick actions and payment links reset navigation to Dashboard -> TargetPage, AnyPay can
+      // switch wallets from Send and pages left under it would keep the old one
+      if (!isWalletConnectLink && !isNanoGptLink) {
+        currentLink = null;
+        navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          route,
+          ModalRoute.withName(Routes.dashboard),
+          arguments: args,
+        );
+        return;
+      }
+
+      // Normal navigation flow
       currentLink = null;
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        route,
-        ModalRoute.withName(Routes.dashboard),
-        arguments: args,
-      );
+      navigatorKey.currentState?.pushNamed(route, arguments: args);
     }
   }
 }

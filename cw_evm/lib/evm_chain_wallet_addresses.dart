@@ -12,7 +12,7 @@ part "evm_chain_wallet_addresses.g.dart";
 class EVMChainWalletAddresses = EVMChainWalletAddressesBase with _$EVMChainWalletAddresses;
 
 abstract class EVMChainWalletAddressesBase extends WalletAddresses with Store {
-  EVMChainWalletAddressesBase(super.walletInfo, this._selectedChainId) : address = "";
+  EVMChainWalletAddressesBase(super.walletInfo, this._getCurrentChainId) : address = "";
 
   @override
   @observable
@@ -21,7 +21,7 @@ abstract class EVMChainWalletAddressesBase extends WalletAddresses with Store {
   @override
   String get primaryAddress => address;
 
-  final int _selectedChainId;
+  final int Function() _getCurrentChainId;
 
   @override
   Future<void> init() async {
@@ -44,7 +44,7 @@ abstract class EVMChainWalletAddressesBase extends WalletAddresses with Store {
   PaymentURI getPaymentUri(String amount) => ERC681URI(
         address: address,
         amount: amount,
-        chainId: _selectedChainId,
+        chainId: _getCurrentChainId(),
         contractAddress: null,
       );
 
@@ -57,7 +57,7 @@ abstract class EVMChainWalletAddressesBase extends WalletAddresses with Store {
     return ERC681URI(
       address: address,
       amount: amount,
-      chainId: _selectedChainId,
+      chainId: _getCurrentChainId(),
       contractAddress: token.contractAddress,
       tokenDecimals: token.decimal,
     );

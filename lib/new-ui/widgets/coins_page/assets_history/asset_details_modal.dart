@@ -12,6 +12,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/utils/payment_request.dart';
 import 'package:cw_core/crypto_currency.dart';
+import "package:cw_core/receive_page_option.dart";
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:flutter/material.dart';
@@ -257,11 +258,7 @@ class AssetDetailsModal extends StatelessWidget {
                       onPressed: () => openPage<ReceivePage>(
                         context,
                         param1: asset,
-                        param2: asset == CryptoCurrency.btcln
-                            ? bitcoin!.getBitcoinLightningReceivePageOption()
-                            : mode == AssetDetailsModalModes.ltcPrivate
-                                ? bitcoin!.getLitecoinMwebReceivePageOption()
-                                : null,
+                        param2: _receiveAddressType,
                       ),
                     ),
                   ],
@@ -284,6 +281,18 @@ class AssetDetailsModal extends StatelessWidget {
       case AssetDetailsModalModes.normal:
         return UnspentCoinType.any;
     }
+  }
+
+  ReceivePageOption? get _receiveAddressType {
+    if (asset == CryptoCurrency.btcln) {
+      return bitcoin!.getBitcoinLightningReceivePageOption();
+    }
+
+    if (mode == AssetDetailsModalModes.ltcPrivate) {
+      return bitcoin!.getLitecoinMwebReceivePageOption();
+    }
+
+    return null;
   }
 
   void openPage<T extends Object>(BuildContext context, {dynamic param1, dynamic param2}) {

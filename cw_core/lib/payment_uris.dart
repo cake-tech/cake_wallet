@@ -49,6 +49,8 @@ class BitcoinURI extends PaymentURI {
 
   final String pjUri;
 
+  bool get hasPayjoin => pjUri.isNotEmpty && !address.startsWith("sp");
+
   @override
   String toString() {
     final qp = <String, String>{};
@@ -57,12 +59,16 @@ class BitcoinURI extends PaymentURI {
       qp["amount"] = amount.replaceAll(",", ".");
     }
 
-    if (pjUri.isNotEmpty && !address.startsWith("sp")) {
+    if (hasPayjoin) {
       qp["pjos"] = "0";
       qp["pj"] = pjUri;
     }
 
-    return Uri(scheme: "bitcoin", path: address, queryParameters: qp).toString();
+    return Uri(
+      scheme: "bitcoin",
+      path: address,
+      queryParameters: qp.isEmpty ? null : qp,
+    ).toString();
   }
 }
 
@@ -350,16 +356,13 @@ class ERC681URI extends PaymentURI {
 
   /// Formats amount for native ETH payments (in wei using scientific notation)
   String _formatAmountForNative(String amount) {
-    try {
-      // Convert decimal amount to double for scientific notation
-      final amountDouble = double.parse(amount.replaceAll(",", "."));
-
-      // Use scientific notation as recommended by ERC-681
-      return "${amountDouble}e18";
-    } catch (e) {
-      // Fallback to original amount if parsing fails
-      return amount.replaceAll(",", ".");
+    final normalized = amount.replaceAll(",", ".");
+    if (_scientificPattern.hasMatch(normalized)) {
+      final parts = normalized.toLowerCase().split("e");
+      return _expandDecimal(parts[0], int.parse(parts[1]) + 18);
     }
+
+    return double.tryParse(normalized) == null ? normalized : "${normalized}e18";
   }
 
   static int _getChainID(String path) =>

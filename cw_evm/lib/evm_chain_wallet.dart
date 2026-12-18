@@ -98,8 +98,6 @@ abstract class EVMChainWalletBase
         _isTransactionUpdating = false,
         _client = client,
         selectedChainId = initialChainId ?? _getInitialChainId(walletInfo.type),
-        walletAddresses = EVMChainWalletAddresses(
-            walletInfo, initialChainId ?? _getInitialChainId(walletInfo.type)),
         balance = ObservableMap<CryptoCurrency, EVMChainERC20Balance>.of(
           {
             nativeCurrency: initialBalance ?? EVMChainERC20Balance(Money.zero(nativeCurrency)),
@@ -107,6 +105,7 @@ abstract class EVMChainWalletBase
         ),
         super(walletInfo, derivationInfo) {
     this.walletInfo = walletInfo;
+    walletAddresses = EVMChainWalletAddresses(walletInfo, () => selectedChainId);
     transactionHistory = setUpTransactionHistory(walletInfo, password, encryptionFileUtils);
 
     sharedPrefs.complete(SharedPreferences.getInstance());
@@ -174,7 +173,7 @@ abstract class EVMChainWalletBase
   Duration get updateInterval => const Duration(seconds: 20);
 
   @override
-  WalletAddresses walletAddresses;
+  late WalletAddresses walletAddresses;
 
   @override
   @observable

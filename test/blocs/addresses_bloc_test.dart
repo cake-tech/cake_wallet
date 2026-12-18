@@ -143,16 +143,6 @@ void main() {
     );
 
     blocTest<AddressesBloc, AddressesState>(
-      "carries showHidden through to state",
-      setUp: wireDefaults,
-      build: () => buildBloc(showHidden: true),
-      verify: (bloc) {
-        final state = bloc.state as AddressesLoaded;
-        expect(state.showHidden, isTrue);
-      },
-    );
-
-    blocTest<AddressesBloc, AddressesState>(
       "emits Failure when the wallet list throws",
       setUp: () {
         wireDefaults();
@@ -317,7 +307,10 @@ void main() {
       verify: (bloc) {
         final state = bloc.state as AddressesLoaded;
         expect(state.searchTerm, "alpha");
-        expect(state.displayableGroups.first.entries.single.address, "bc1qalpha");
+        expect(
+          state.displayableGroups(showHidden: bloc.showHidden).first.entries.single.address,
+          "bc1qalpha",
+        );
       },
     );
 
@@ -331,7 +324,10 @@ void main() {
       build: buildBloc,
       verify: (bloc) {
         final state = bloc.state as AddressesLoaded;
-        final displayed = state.displayableGroups.expand((g) => g.entries).toList();
+        final displayed = state
+            .displayableGroups(showHidden: bloc.showHidden)
+            .expand((g) => g.entries)
+            .toList();
         expect(displayed.map((e) => e.address), ["visible"]);
       },
     );
@@ -346,7 +342,10 @@ void main() {
       build: () => buildBloc(showHidden: true),
       verify: (bloc) {
         final state = bloc.state as AddressesLoaded;
-        final displayed = state.displayableGroups.expand((g) => g.entries).toList();
+        final displayed = state
+            .displayableGroups(showHidden: bloc.showHidden)
+            .expand((g) => g.entries)
+            .toList();
         expect(displayed.map((e) => e.address), ["hidden1"]);
       },
     );
@@ -367,6 +366,22 @@ void main() {
         verify(() => walletAddresses.address = "addr2").called(1);
         expect((bloc.state as AddressesLoaded).activeAddress, "addr2");
       },
+    );
+
+    blocTest<AddressesBloc, AddressesState>(
+      "a hidden address isn't made the Receive address",
+      setUp: () => wireDefaults(
+        groups: [
+          _group([_entry("addr1"), _entry("addr9", isHidden: true)]),
+        ],
+      ),
+      build: buildBloc,
+      act: (bloc) async {
+        await waitForLoaded(bloc);
+        bloc.add(const ActiveAddressSet("addr9"));
+      },
+      wait: const Duration(milliseconds: 20),
+      verify: (_) => verifyNever(() => walletAddresses.address = "addr9"),
     );
 
     blocTest<AddressesBloc, AddressesState>(

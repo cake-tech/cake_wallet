@@ -31,7 +31,6 @@ Future<void> _tapAdd(WidgetTester tester, {required bool isPastGap}) async {
       ],
       activeAddress: "address",
       searchTerm: "",
-      showHidden: false,
     ),
   );
   when(() => bloc.presentation).thenAnswer((_) => const Stream.empty());

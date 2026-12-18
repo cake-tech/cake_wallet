@@ -16,6 +16,7 @@ import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:mobx/mobx.dart";
 import "package:hive/hive.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
@@ -161,6 +162,7 @@ Future<_Addresses> _wallet(
   List<BitcoinAddressRecord> records, {
   String accountPath = "m/0'",
   WalletType walletType = WalletType.bitcoin,
+  BitcoinAddressType? savedType,
 }) async {
   final walletInfo = WalletInfo.external(
     id: "new_receive_address_test",
@@ -172,7 +174,7 @@ Future<_Addresses> _wallet(
     dirPath: "",
     path: "",
     address: "",
-  );
+  )..addressPageType = savedType?.toString();
   final addresses = _Addresses(walletInfo, records, accountPath);
   addresses.wallet = _Wallet(walletInfo, addresses);
   // The constructor loads the used, hidden and manual addresses, let that finish first
@@ -232,13 +234,65 @@ void main() {
       expect(await addresses.tap(), 2);
     });
 
-    test("adding one without a label doesn't skip it on the Receive page", () async {
+    test("adding one without a label shows it on the Receive page", () async {
       final addresses = await _wallet(_stored(22))
         ..open();
 
+      final added = await addresses.add("");
+
+      expect(added.index, 1);
+      expect(addresses.shown(), 1);
+      expect((await addresses.add("")).index, 2);
+      expect(await addresses.tap(), 3);
+    });
+
+    test("adding one without a label after the stored ones run out shows it too", () async {
+      final addresses = await _wallet(_stored(22))
+        ..open();
+      await addresses.taps(21);
+
+      final added = await addresses.add("");
+
+      expect(added.index, 22);
+      expect(addresses.shown(), 22);
+    });
+
+    test("a restart doesn't hand them out again", () async {
+      final addresses = await _wallet(_stored(22))
+        ..open();
+      await addresses.taps(3);
       await addresses.add("");
 
-      expect(await addresses.tap(), 1);
+      final reopened = await _wallet([
+        for (final record in addresses.allAddresses)
+          BitcoinAddressRecord.fromJSON(record.toJSON(), network: BitcoinNetwork.mainnet),
+      ])
+        ..open();
+
+      expect(reopened.shown(), 4, reason: "it opens on the last one handed out");
+      expect(await reopened.tap(), 5);
+    });
+
+    test("an address the page showed isn't handed out as new after going back", () async {
+      final addresses = await _wallet(_stored(22, used: {5}))
+        ..open();
+      expect(await addresses.taps(2), [7, 8]);
+      addresses.pay(8);
+      expect(addresses.shown(), 9);
+
+      addresses.address = _address(7, _segwit, 0);
+
+      expect(await addresses.tap(), 10);
+    });
+
+    test("a label that is cleared doesn't put it back in the order", () async {
+      final addresses = await _wallet(_stored(22))
+        ..open();
+      final labelled = await addresses.add("Carol");
+
+      addresses.updateAddress(labelled.address, "");
+
+      expect(await addresses.tap(), 2);
     });
 
     test("going back to an older address never hands one out twice", () async {
@@ -274,6 +328,7 @@ void main() {
       expect(await addresses.taps(2), [1, 2]);
 
       addresses.currentAccountIndex = 0;
+      expect(addresses.shown(), 4);
       expect(await addresses.tap(), 5);
     });
 
@@ -331,6 +386,21 @@ void main() {
       expect(await addresses.tap(), 23);
     });
 
+    test("an address the page derived in the same turn is the one marked handed out", () async {
+      final addresses = await _wallet(_stored(22))
+        ..open();
+      await addresses.taps(21);
+      addresses.pay(21);
+
+      final shownAddress = addresses.addressForType(_segwit);
+      final handedOut = addresses.nextReceiveAddress(_segwit);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(handedOut.address, shownAddress);
+      expect(addresses.allAddresses.where((r) => r.address == shownAddress).single.isHandedOut,
+          isTrue);
+    });
+
     test("an older address being paid doesn't change the page", () async {
       final addresses = await _wallet(_stored(22))
         ..open();
@@ -362,6 +432,92 @@ void main() {
 
       expect(addresses.shown(), 23);
     });
+  });
+
+  test("notes stay keyed on the type an older version saved", () async {
+    final addresses = await _wallet(_stored(22), savedType: _taproot)
+      ..open();
+
+    await addresses.setAddressType(_segwit);
+
+    expect(addresses.addressPageType, _segwit);
+    expect(addresses.primaryAddress, _address(0, _taproot, 0));
+    expect(addresses.walletInfo.addressPageType, _taproot.toString());
+    expect((await _wallet(_stored(22))).primaryAddress, _address(0, _segwit, 0));
+  });
+
+  test("on an account without the saved type the notes key is that account's SegWit one", () async {
+    final addresses = await _wallet(_stored(22), savedType: _taproot)
+      ..open();
+
+    addresses.currentAccountIndex = 1;
+    expect(addresses.primaryAddress, _address(0, _segwit, 1));
+
+    addresses.currentAccountIndex = 0;
+    expect(addresses.primaryAddress, _address(0, _taproot, 0));
+  });
+
+  test("picking a used address moves a reaction on it once", () async {
+    final addresses = await _wallet(_stored(22, used: {3}))
+      ..open();
+    final seen = <String>[];
+    final dispose = reaction<String>(
+      (_) => addresses.addressFor(BitcoinReceivePageOption.p2wpkh),
+      seen.add,
+    );
+    addTearDown(dispose);
+
+    addresses.address = _address(3, _segwit, 0);
+    addresses.address = _address(3, _segwit, 0);
+
+    expect(seen, [_address(3, _segwit, 0)]);
+  });
+
+  test("a payment to the shown address is seen by a reaction on it", () async {
+    final addresses = await _wallet(_stored(22))
+      ..open();
+    final seen = <String>[];
+    final dispose = reaction<String>(
+      (_) => addresses.addressFor(BitcoinReceivePageOption.p2wpkh),
+      seen.add,
+    );
+    addTearDown(dispose);
+
+    addresses.pay(0);
+
+    expect(seen, [_address(1, _segwit, 0)]);
+  });
+
+  test("a label set after a tap keeps that address on screen after a restart", () async {
+    final records = _stored(22, labels: {3: "Bob"});
+    for (final record in records.where((r) => r.index >= 1 && r.index <= 3)) {
+      record.isHandedOut = true;
+    }
+
+    final addresses = await _wallet(records)
+      ..open();
+
+    expect(addresses.shown(), 3);
+  });
+
+  test("a label set on the shown address keeps it on screen after a restart", () async {
+    final addresses = await _wallet(_stored(22, used: {0}, labels: {1: "Savings"}))
+      ..open();
+
+    expect(addresses.shown(), 1);
+  });
+
+  test("with every address in reach handed out it doesn't show one past the gap", () async {
+    final records = _stored(22, used: {0});
+    for (final record in records.where((r) => r.index >= 1 && r.index <= 20)) {
+      record.isHandedOut = true;
+    }
+
+    final addresses = await _wallet(records)
+      ..open();
+
+    expect(addresses.shown(), 20);
+    expect(addresses.isNextPastGap(), isTrue);
   });
 
   group("isNextAddressPastGap", () {

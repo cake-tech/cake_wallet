@@ -56,7 +56,13 @@ class _AddressesPageBody extends StatelessWidget {
       child: Column(
         spacing: 12,
         children: [
-          _TopBar(title: showHidden ? S.of(context).hidden_addresses : S.of(context).addresses),
+          ModalTopBar(
+            testId: "addresses_page_top_bar",
+            title: showHidden ? S.of(context).hidden_addresses : S.of(context).addresses,
+            leadingIcon: const Icon(Icons.arrow_back),
+            leadingSemanticLabel: S.of(context).seed_alert_back,
+            onLeadingPressed: Navigator.of(context).pop,
+          ),
           Expanded(
             child: BlocPresentationListener<AddressesBloc, AddressesPresentation>(
               listener: (context, event) => showPopUp<void>(
@@ -128,8 +134,9 @@ class _LoadedWidgetState extends State<_LoadedWidget> {
     final state = widget.state;
     final bloc = context.read<AddressesBloc>();
     final isPicker = widget.isPicker;
-    final groups = state.displayableGroups;
-    final listStartsAtFirstRow = state.showHidden || isPicker || !state.hasHiddenAddresses;
+    final showHidden = bloc.showHidden;
+    final groups = state.displayableGroups(showHidden: showHidden);
+    final listStartsAtFirstRow = showHidden || isPicker || !state.hasHiddenAddresses;
 
     return Stack(
       children: [
@@ -139,7 +146,7 @@ class _LoadedWidgetState extends State<_LoadedWidget> {
           child: CustomScrollView(
             controller: ModalScrollController.of(context),
             slivers: [
-              if (!state.showHidden)
+              if (!showHidden)
                 SliverToBoxAdapter(
                   child: Column(
                     spacing: 16,
@@ -154,19 +161,20 @@ class _LoadedWidgetState extends State<_LoadedWidget> {
                             balance: bloc.accountBalance,
                           ),
                         ),
-                      Text(
-                        S.of(context).long_press_edit_address,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      if (!isPicker && (bloc.canGenerateAddresses || bloc.canHide))
+                        Text(
+                          S.of(context).long_press_edit_address,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
                       if (!isPicker && bloc.showAddManualAddresses) const _AddManualAddressButton(),
                       if (!isPicker && state.hasHiddenAddresses) const _ShowHiddenButton(),
                     ],
                   ),
                 ),
-              if (!state.showHidden && listStartsAtFirstRow)
+              if (!showHidden && listStartsAtFirstRow)
                 const SliverToBoxAdapter(child: SizedBox(height: 12)),
               for (var i = 0; i < groups.length; i++)
                 _GroupSection(
@@ -176,7 +184,6 @@ class _LoadedWidgetState extends State<_LoadedWidget> {
                   isLast: i == groups.length - 1,
                   isPicker: isPicker,
                   listStartsAtFirstRow: listStartsAtFirstRow,
-                  onEntrySelected: _handleEntrySelected,
                 ),
               const SliverToBoxAdapter(child: SizedBox(height: 72)),
             ],
@@ -200,14 +207,6 @@ class _LoadedWidgetState extends State<_LoadedWidget> {
       ],
     );
   }
-
-  void _handleEntrySelected(BuildContext context, String address) {
-    if (widget.isPicker) {
-      Navigator.of(context).pop(address);
-    } else {
-      context.read<AddressesBloc>().add(ActiveAddressSet(address));
-    }
-  }
 }
 
 class _GroupSection extends StatelessWidget {
@@ -218,7 +217,6 @@ class _GroupSection extends StatelessWidget {
     required this.isLast,
     required this.isPicker,
     required this.listStartsAtFirstRow,
-    required this.onEntrySelected,
   });
 
   final AddressGroup group;
@@ -227,13 +225,9 @@ class _GroupSection extends StatelessWidget {
   final bool isLast;
   final bool isPicker;
   final bool listStartsAtFirstRow;
-  final void Function(BuildContext context, String address) onEntrySelected;
 
   @override
   Widget build(BuildContext context) {
-    if (group.entries.isEmpty) {
-      return const SliverToBoxAdapter(child: SizedBox.shrink());
-    }
     final bloc = context.read<AddressesBloc>();
     return SliverMainAxisGroup(
       slivers: [
@@ -254,12 +248,16 @@ class _GroupSection extends StatelessWidget {
                 canSetLabel: bloc.canGenerateAddresses,
                 canHide: bloc.canHide,
                 isPicker: isPicker,
-                onSelect: () => onEntrySelected(context, entry.address),
+                onSelect: isPicker
+                    ? () => Navigator.of(context).pop(entry.address)
+                    : entry.isHidden
+                    ? null
+                    : () => bloc.add(ActiveAddressSet(entry.address)),
                 onAddressHidden: () =>
                     bloc.add(AddressHideToggled(entry.address, hidden: !entry.isHidden)),
               );
             },
-            separatorBuilder: (_, __) => Padding(
+            separatorBuilder: (_, _) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
                 height: 1,
@@ -347,21 +345,6 @@ class _AddManualAddressButton extends StatelessWidget {
             ),
           ),
         ),
-      );
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => ModalTopBar(
-        testId: "addresses_page_top_bar",
-        title: title,
-        leadingIcon: const Icon(Icons.arrow_back),
-        leadingSemanticLabel: S.of(context).seed_alert_back,
-        onLeadingPressed: Navigator.of(context).pop,
       );
 }
 
@@ -571,7 +554,7 @@ class _AddressRow extends StatelessWidget {
   final bool canSetLabel;
   final bool canHide;
   final bool isPicker;
-  final VoidCallback onSelect;
+  final VoidCallback? onSelect;
   final VoidCallback onAddressHidden;
 
   @override
@@ -698,7 +681,7 @@ class _AddressRow extends StatelessWidget {
     // otherwise reachable only by long press exposed as custom actions.
     return MergeSemantics(
       child: Semantics(
-        button: true,
+        button: onSelect != null,
         selected: selected,
         customSemanticsActions: isPicker
             ? null

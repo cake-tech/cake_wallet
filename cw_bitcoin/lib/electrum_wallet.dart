@@ -2132,10 +2132,11 @@ abstract class ElectrumWalletBase
     String label = "",
     bool setAsActive = false,
   }) async {
-    final record = walletAddresses.nextReceiveAddress(walletAddresses.typeFor(type), label: label);
-    await Future.delayed(Duration.zero);
-    if (setAsActive) {
-      walletAddresses.showNewAddress(record);
+    final addressType = walletAddresses.typeFor(type);
+    final record = walletAddresses.nextReceiveAddress(addressType, label: label);
+    final showsUnlabelled = type.canRotateAddress && walletAddresses.autoGeneratesAddresses(type);
+    if (setAsActive || (label.isEmpty && showsUnlabelled)) {
+      walletAddresses.address = record.address;
     }
     await save();
     return record.address;

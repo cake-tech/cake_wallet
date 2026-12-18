@@ -49,6 +49,14 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
   }
 
   @override
+  String addressFor(ReceivePageOption type) =>
+      hiddenAddresses.contains(address) ? latestAddress : address;
+
+  @override
+  PaymentURI paymentUriFor(ReceivePageOption type, String amount, {CryptoCurrency? token}) =>
+      MoneroURI(address: addressFor(type), amount: amount);
+
+  @override
   String get addressForExchange {
     var addressIndex = subaddress_list.numSubaddresses(account?.id ?? 0) - 1;
     var address = getAddress(accountIndex: account?.id ?? 0, addressIndex: addressIndex);
@@ -161,7 +169,13 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
     if (num.tryParse(subaddress!.balance ?? '0') != 0) {
       getAddress(accountIndex: accountIndex, addressIndex: (subaddress?.id ?? 0) + 1);
     }
-    address = subaddress!.address;
+
+    final isShownStillUnused = !usedAddresses.contains(address) &&
+        !hiddenAddresses.contains(address) &&
+        subaddressList.subaddresses.any((subaddress) => subaddress.address == address);
+    if (!isShownStillUnused) {
+      address = subaddress!.address;
+    }
   }
 
   @override

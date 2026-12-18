@@ -10,6 +10,14 @@ CryptoCurrency _overrideCryptoCurrency(CryptoCurrency crypto) {
 }
 
 class FiatConversionService {
+  const FiatConversionService();
+
+  Future<double> latestPrice({
+    required CryptoCurrency crypto,
+    required FiatCurrency fiat,
+    required bool torOnly,
+  }) => fetchPrice(crypto: crypto, fiat: fiat, torOnly: torOnly);
+
   static Future<double> fetchPrice({
     required CryptoCurrency crypto,
     required FiatCurrency fiat,

@@ -77,15 +77,32 @@ class _ReceivePageBodyState extends State<_ReceivePageBody> {
               ),
             ),
             child: BlocBuilder<ReceiveBloc, ReceiveState>(
-              builder: (context, state) => switch (state) {
-                ReceiveLoading() => const _LoadingWidget(),
-                ReceiveFailure() => _FailureWidget(message: state.message),
-                ReceiveLoaded() => _LoadedWidget(
-                    state: state,
-                    largeQrMode: _largeQrMode,
-                    onQrTap: () => _toggleLargeQr(context, state),
+              builder: (context, state) => Column(
+                children: [
+                  ModalTopBar(
+                    testId: "receive_page_top_bar",
+                    title: _largeQrMode ? "" : S.of(context).receive,
+                    leadingIcon: const Icon(Icons.close),
+                    leadingSemanticLabel: S.of(context).close,
+                    trailingWidget: state is ReceiveLoaded
+                        ? _ShareOrRotateButton(state: state, largeQrMode: _largeQrMode)
+                        : null,
+                    onLeadingPressed: () => Navigator.of(context, rootNavigator: true).pop(),
                   ),
-              },
+                  Expanded(
+                    child: switch (state) {
+                      ReceiveLoading() =>
+                        const Center(child: CupertinoActivityIndicator(radius: 14)),
+                      ReceiveFailure() => _FailureWidget(message: state.message),
+                      ReceiveLoaded() => _LoadedWidget(
+                          state: state,
+                          largeQrMode: _largeQrMode,
+                          onQrTap: () => _toggleLargeQr(context, state),
+                        ),
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -99,57 +116,68 @@ class _ReceivePageBodyState extends State<_ReceivePageBody> {
   }
 }
 
-class _LoadingWidget extends StatelessWidget {
-  const _LoadingWidget();
-
-  @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          ModalTopBar(
-            testId: "receive_page_top_bar",
-            title: S.of(context).receive,
-            leadingIcon: const Icon(Icons.close),
-            leadingSemanticLabel: S.of(context).close,
-            onLeadingPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-          ),
-          const Expanded(child: Center(child: CupertinoActivityIndicator(radius: 14))),
-        ],
-      );
-}
-
 class _FailureWidget extends StatelessWidget {
   const _FailureWidget({required this.message});
 
   final String message;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        ModalTopBar(
-          testId: "receive_page_top_bar",
-          title: S.of(context).receive,
-          leadingIcon: const Icon(Icons.close),
-          leadingSemanticLabel: S.of(context).close,
-          onLeadingPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-        ),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 16,
-              children: [
-                Text(message),
-                TextButton(
-                  onPressed: () => context.read<ReceiveBloc>().add(const Init()),
-                  child: Text(S.of(context).try_again),
-                ),
-              ],
+  Widget build(BuildContext context) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            Text(message),
+            TextButton(
+              onPressed: () => context.read<ReceiveBloc>().add(const Init()),
+              child: Text(S.of(context).try_again),
             ),
-          ),
+          ],
         ),
-      ],
-    );
+      );
+}
+
+class _ShareOrRotateButton extends StatelessWidget {
+  const _ShareOrRotateButton({required this.state, required this.largeQrMode});
+
+  final ReceiveLoaded state;
+  final bool largeQrMode;
+
+  bool get _isBusy => largeQrMode ? state.isFetchingInvoice : state.isRotatingAddress;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: largeQrMode || state.hasAddressRotation
+            ? ModernButton(
+                key: ValueKey(largeQrMode),
+                testId: largeQrMode
+                    ? "receive_page_share_button_key"
+                    : "receive_page_rotate_button_key",
+                size: 36,
+                icon: _isBusy
+                    ? const CupertinoActivityIndicator()
+                    : Icon(largeQrMode ? Icons.share : Icons.refresh),
+                semanticLabel:
+                    largeQrMode ? S.of(context).share_address : S.of(context).rotate_address,
+                onPressed: _isBusy
+                    ? () {}
+                    : largeQrMode
+                    ? () => ShareUtil.share(text: state.paymentUri.toString(), context: context)
+                    : () => _rotateAddress(context),
+              )
+            : const SizedBox.shrink(),
+      );
+
+  Future<void> _rotateAddress(BuildContext context) async {
+    final bloc = context.read<ReceiveBloc>();
+    if (bloc.isNextAddressPastGap(state.addressType) && !await confirmNewAddressPastGap(context)) {
+      return;
+    }
+
+    if (!bloc.isClosed) {
+      bloc.add(const AddressRotated());
+    }
   }
 }
 
@@ -177,152 +205,101 @@ class _LoadedWidget extends StatelessWidget {
       autoGenerateSubaddressStatus: state.isLightning
           ? AutoGenerateSubaddressStatus.disabled
           : bloc.autoGenerateSubaddressStatus,
-      addressRotates: state.addressType.canRotateAddress,
+      addressRotates: bloc.autoGeneratesAddresses(state.addressType),
     );
-    final isRotationAvailable = state.hasAddressRotation;
 
     return Column(
-      mainAxisSize: MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        ModalTopBar(
-          testId: "receive_page_top_bar",
-          title: largeQrMode ? "" : S.of(context).receive,
-          leadingIcon: const Icon(Icons.close),
-          leadingSemanticLabel: S.of(context).close,
-          trailingWidget: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: largeQrMode || isRotationAvailable
-                ? ModernButton(
-                    key: ValueKey(largeQrMode),
-                    testId: largeQrMode
-                        ? "receive_page_share_button_key"
-                        : "receive_page_rotate_button_key",
-                    size: 36,
-                    icon: largeQrMode
-                        ? const Icon(Icons.share)
-                        : state.isRotatingAddress
-                            ? const CupertinoActivityIndicator()
-                            : const Icon(Icons.refresh),
-                    semanticLabel:
-                        largeQrMode ? S.of(context).share_address : S.of(context).rotate_address,
-                    onPressed: () {
-                      if (largeQrMode) {
-                        ShareUtil.share(
-                          text: state.paymentUri.toString(),
-                          context: context,
-                        );
-                      } else if (isRotationAvailable) {
-                        _rotateAddress(context, state);
-                      }
-                    },
-                  )
-                : const SizedBox.shrink(),
-          ),
-          onLeadingPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+        ReceiveAmountDisplay(
+          amount: state.requestedAmount,
+          fiatEquivalent: state.fiatEquivalent,
+          largeQrMode: largeQrMode,
         ),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              ReceiveAmountDisplay(
-                amount: state.requestedAmount,
-                fiatEquivalent: state.fiatEquivalent,
-                largeQrMode: largeQrMode,
-              ),
-              ReceiveQrCode(
-                qrData: state.paymentUri.toString(),
-                embeddedIconAsset: bloc.qrEmbeddedIconOf(state),
-                hasPayjoin: state.hasPayjoin,
-                largeQrMode: largeQrMode,
-                onTap: onQrTap,
-                isFetching: state.isFetchingInvoice,
-              ),
-              if (bloc.selectedToken(state) case final token? when !state.isLightning)
-                ReceiveTokenDisplay(
-                  token: token,
-                  walletType: bloc.walletType,
-                ),
-              if (hasAddressTypeSelector)
-                ReceiveAddressTypeDisplay(
-                  selected: state.addressType,
-                  walletType: bloc.walletType,
+        ReceiveQrCode(
+          qrData: state.paymentUri.toString(),
+          embeddedIconAsset: bloc.qrEmbeddedIcon(state),
+          hasPayjoin: state.hasPayjoin,
+          largeQrMode: largeQrMode,
+          onTap: onQrTap,
+          isFetching: state.isFetchingInvoice,
+        ),
+        if (bloc.selectedToken(state) case final token? when !state.isLightning)
+          ReceiveTokenDisplay(
+            token: token,
+            walletType: bloc.walletType,
+          ),
+        if (hasAddressTypeSelector)
+          ReceiveAddressTypeDisplay(
+            selected: state.addressType,
+            walletType: bloc.walletType,
+            largeQrMode: largeQrMode,
+            onTap: () => _showAddressTypePicker(context, state),
+          ),
+        ReceiveAddressWidget(
+          address: state.addressEntry.address,
+          walletType: bloc.walletType,
+        ),
+        // The label chip animates to zero height when there is no
+        // label (or in large QR mode); keep it out of the semantics
+        // tree entirely while it is collapsed.
+        ExcludeSemantics(
+          excluding: largeQrMode || !hasLabel,
+          child: MergeSemantics(
+            child: Semantics(
+              identifier: "receive_page_label_chip_key",
+              button: true,
+              hint: S.of(context).set_label,
+              child: GestureDetector(
+                onTap: () => _showLabelModal(context, state),
+                child: ReceiveLabelWidget(
+                  label: state.addressEntry.label ?? "",
                   largeQrMode: largeQrMode,
-                  onTap: () => _showAddressTypePicker(context, state),
-                ),
-              ReceiveAddressWidget(
-                address: state.addressEntry.address,
-                walletType: bloc.walletType,
-              ),
-              // The label chip animates to zero height when there is no
-              // label (or in large QR mode); keep it out of the semantics
-              // tree entirely while it is collapsed.
-              ExcludeSemantics(
-                excluding: largeQrMode || !hasLabel,
-                child: MergeSemantics(
-                  child: Semantics(
-                    identifier: "receive_page_label_chip_key",
-                    button: true,
-                    hint: S.of(context).set_label,
-                    child: GestureDetector(
-                      onTap: () => _showLabelModal(context, state),
-                      child: ReceiveLabelWidget(
-                        label: state.addressEntry.label ?? "",
-                        largeQrMode: largeQrMode,
-                      ),
-                    ),
-                  ),
                 ),
               ),
-              ReceiveBottomButtons(
-                largeQrMode: largeQrMode,
-                copyData: state.hasPayjoin ? null : ClipboardData(text: _copyText(state)),
-                showAddressesButton: state.hasAddressList,
-                showLabelButton: state.hasAddressList && bloc.canGenerateAddresses && !hasLabel,
-                onCopyButtonPressed: () => _showPayjoinCopyModal(context, state),
-                onAmountButtonPressed: () => _showAmountModal(context, state),
-                onLabelButtonPressed: () => _showLabelModal(context, state),
-                onAddressesButtonPressed: () => _openAddressesPage(context, state),
-              ),
-              ReceiveLargeAmountPreview(
-                amount: state.requestedAmount,
-                largeQrMode: largeQrMode,
-              ),
-              if (infobox != null && !state.isLightning)
-                ClipRect(
-                  child: AnimatedAlign(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    heightFactor: state.isInfoboxDismissed ? 0 : 1,
-                    alignment: Alignment.center,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
-                      opacity: state.isInfoboxDismissed ? 0 : 1,
-                      curve: Curves.easeOutCubic,
-                      child: infobox,
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
+        ReceiveBottomButtons(
+          largeQrMode: largeQrMode,
+          copyData: state.hasPayjoin || state.isFetchingInvoice
+              ? null
+              : ClipboardData(text: _copyText(state)),
+          showAddressesButton: state.hasAddressList,
+          showLabelButton: state.hasAddressList && bloc.canGenerateAddresses && !hasLabel,
+          onCopyButtonPressed: () => _showPayjoinCopyModal(context, state),
+          onAmountButtonPressed: () => _showAmountModal(context, state),
+          onLabelButtonPressed: () => _showLabelModal(context, state),
+          onAddressesButtonPressed: () => _openAddressesPage(context, state),
+        ),
+        ReceiveLargeAmountPreview(
+          amount: state.requestedAmount,
+          largeQrMode: largeQrMode,
+        ),
+        if (infobox != null && !state.isLightning)
+          ClipRect(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              heightFactor: state.isInfoboxDismissed ? 0 : 1,
+              alignment: Alignment.center,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: state.isInfoboxDismissed ? 0 : 1,
+                curve: Curves.easeOutCubic,
+                child: infobox,
+              ),
+            ),
+          ),
       ],
     );
   }
 
-  Future<void> _rotateAddress(BuildContext context, ReceiveLoaded state) async {
-    final bloc = context.read<ReceiveBloc>();
-    if (bloc.isNextAddressPastGap(state.addressType) && !await confirmNewAddressPastGap(context)) {
+  void _showPayjoinCopyModal(BuildContext context, ReceiveLoaded state) {
+    if (!state.hasPayjoin) {
       return;
     }
 
-    if (!bloc.isClosed) {
-      bloc.add(const AddressRotated());
-    }
-  }
-
-  void _showPayjoinCopyModal(BuildContext context, ReceiveLoaded state) {
     showModalBottomSheet<void>(
       isScrollControlled: true,
       useRootNavigator: true,
@@ -352,13 +329,13 @@ class _LoadedWidget extends StatelessWidget {
       builder: (_) => ReceiveLabelModal(initialLabel: state.addressEntry.label ?? ""),
     );
     if (label != null && !bloc.isClosed) {
-      bloc.add(LabelSubmitted(label));
+      bloc.add(LabelSubmitted(state.addressEntry, label));
     }
   }
 
   Future<void> _showAmountModal(BuildContext context, ReceiveLoaded state) async {
     final bloc = context.read<ReceiveBloc>();
-    await showMaterialModalBottomSheet<void>(
+    final isContinued = await showMaterialModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withAlpha(80),
@@ -368,6 +345,15 @@ class _LoadedWidget extends StatelessWidget {
         memoAtOpen: state.lightningMemo,
       ),
     );
+
+    if (isContinued == true || bloc.isClosed) {
+      return;
+    }
+
+    if (bloc.state case final ReceiveLoaded current
+        when current.inputCurrency != state.inputCurrency || current.isSwitchingCurrency) {
+      bloc.add(InputCurrencySelected(state.inputCurrency));
+    }
   }
 
   Future<void> _showAddressTypePicker(BuildContext context, ReceiveLoaded state) async {

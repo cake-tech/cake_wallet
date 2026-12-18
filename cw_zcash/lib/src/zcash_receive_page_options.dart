@@ -1,5 +1,4 @@
 import 'package:cw_core/receive_page_option.dart';
-import 'package:cw_core/utils/print_verbose.dart';
 
 enum ZcashAddressType {
   transparent,
@@ -10,20 +9,6 @@ enum ZcashAddressType {
 }
 
 class ZcashReceivePageOption implements ReceivePageOption {
-  factory ZcashReceivePageOption.fromType(final ZcashAddressType type) {
-    switch (type) {
-      case ZcashAddressType.transparent:
-        return transparent;
-      case ZcashAddressType.transparentRotated:
-        return transparentRotated;
-      case ZcashAddressType.shieldedSapling:
-        return shieldedSapling;
-      case ZcashAddressType.shieldedOrchard:
-        return shieldedOrchard();
-      case ZcashAddressType.unifiedType:
-        return unified;
-    }
-  }
   const ZcashReceivePageOption._(
     this.type,
     this.value, {
@@ -105,15 +90,5 @@ class ZcashReceivePageOption implements ReceivePageOption {
 
   ZcashAddressType toType() {
     return type;
-  }
-
-  static ZcashAddressType typeFromString(final String str) {
-    for (int i = 0; i < ZcashAddressType.values.length; i++) {
-      if (str == ZcashAddressType.values[i].toString()) {
-        return ZcashAddressType.values[i];
-      }
-    }
-    printV("Not found for: $str");
-    return ZcashAddressType.shieldedOrchard;
   }
 }

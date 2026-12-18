@@ -55,10 +55,12 @@ Future<_MockReceiveBloc> _tapNewAddress(WidgetTester tester, {required bool isPa
       cryptoCurrency: CryptoCurrency.doge,
       fiatCurrency: null,
       requestedAmount: null,
+      requestedFiat: null,
       fiatEquivalent: null,
       lightningMemo: "",
       isInfoboxDismissed: true,
       isFetchingInvoice: false,
+      isSwitchingCurrency: false,
       isRotatingAddress: false,
       paymentUri: BitcoinURI(amount: "", address: "address"),
     ),
@@ -70,9 +72,10 @@ Future<_MockReceiveBloc> _tapNewAddress(WidgetTester tester, {required bool isPa
   when(() => bloc.walletType).thenReturn(WalletType.dogecoin);
   when(() => bloc.canGenerateAddresses).thenReturn(true);
   when(() => bloc.autoGenerateSubaddressStatus).thenReturn(AutoGenerateSubaddressStatus.enabled);
-  when(() => bloc.qrEmbeddedIconOf(any())).thenReturn("assets/images/doge_icon.svg");
+  when(() => bloc.qrEmbeddedIcon(any())).thenReturn("assets/images/doge_icon.svg");
   when(() => bloc.selectedToken(any())).thenReturn(null);
   when(() => bloc.isNextAddressPastGap(_type)).thenReturn(isPastGap);
+  when(() => bloc.autoGeneratesAddresses(_type)).thenReturn(true);
 
   final settings = _FakeMoneySettingsCubit();
   addTearDown(settings.close);
@@ -106,10 +109,12 @@ void main() {
         cryptoCurrency: CryptoCurrency.doge,
         fiatCurrency: null,
         requestedAmount: null,
+        requestedFiat: null,
         fiatEquivalent: null,
         lightningMemo: "",
         isInfoboxDismissed: true,
         isFetchingInvoice: false,
+        isSwitchingCurrency: false,
         isRotatingAddress: false,
         paymentUri: BitcoinURI(amount: "", address: "fallback"),
       ),

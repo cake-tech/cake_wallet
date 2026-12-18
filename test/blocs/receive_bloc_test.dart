@@ -70,6 +70,12 @@ final _lightningUri = LightningPaymentRequest(
   amount: "",
   lnURL: "lnurl1",
 );
+final _invoiceUri = LightningPaymentRequest(
+  address: "user@cake.cash",
+  amount: "0.0001",
+  lnURL: "lnurl1",
+  bolt11Invoice: "lnbc1invoice",
+);
 
 void main() {
   setUpAll(() {
@@ -86,6 +92,7 @@ void main() {
   late _MockFiatRateService fiatRateService;
   late StreamController<FiatCurrency> rateChangesController;
   late StreamController<void> payjoinController;
+  late StreamController<void> addressController;
   late WalletBase wallet;
   late _MockWalletAddresses walletAddresses;
   late _MockWalletInfo walletInfo;
@@ -104,13 +111,9 @@ void main() {
   ).thenReturn(uri);
 
   void stubInvoice() => when(
-    () => walletAddresses.paymentRequestUriFor(
-      any(),
-      any(),
-      token: any(named: "token"),
-      description: any(named: "description"),
-    ),
-  ).thenAnswer((_) async => _lightningUri);
+    () =>
+        walletAddresses.paymentRequestUriFor(any(), any(), description: any(named: "description")),
+  ).thenAnswer((_) async => _invoiceUri);
 
   void wireDefaults({
     WalletType walletType = WalletType.bitcoin,
@@ -156,6 +159,9 @@ void main() {
     when(
       () => addressService.payjoinEndpointChanges(any()),
     ).thenAnswer((_) => payjoinController.stream);
+    when(
+      () => addressService.addressChanges(any(), any()),
+    ).thenAnswer((_) => addressController.stream);
     when(() => addressService.ensurePayjoinSession(any(), any())).thenAnswer((_) async {});
 
     when(() => fiatRateService.currentFiat).thenReturn(FiatCurrency.usd);
@@ -168,11 +174,13 @@ void main() {
     fiatRateService = _MockFiatRateService();
     rateChangesController = StreamController<FiatCurrency>.broadcast();
     payjoinController = StreamController<void>.broadcast();
+    addressController = StreamController<void>.broadcast();
   });
 
   tearDown(() async {
     await rateChangesController.close();
     await payjoinController.close();
+    await addressController.close();
   });
 
   group("initialization", () {
@@ -594,6 +602,78 @@ void main() {
     );
   });
 
+  group("lightning invoice", () {
+    blocTest<ReceiveBloc, ReceiveState>(
+      "a request that comes back without an invoice is reported and the amount cleared",
+      setUp: () {
+        wireDefaults(initialUri: _lightningUri);
+        when(
+          () => walletAddresses.paymentRequestUriFor(
+            any(),
+            any(),
+            description: any(named: "description"),
+          ),
+        ).thenAnswer((_) async => _lightningUri);
+      },
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln)));
+        await Future.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (bloc) {
+        final state = bloc.state as ReceiveLoaded;
+        expect(state.requestedAmount, isNull);
+        expect(state.isFetchingInvoice, isFalse);
+      },
+    );
+
+    test("a request without an invoice tells the user", () async {
+      wireDefaults(initialUri: _lightningUri);
+      when(
+        () => walletAddresses.paymentRequestUriFor(
+          any(),
+          any(),
+          description: any(named: "description"),
+        ),
+      ).thenAnswer((_) async => _lightningUri);
+
+      final bloc = buildBloc();
+      final presented = <ReceivePresentation>[];
+      final sub = bloc.presentation.listen(presented.add);
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln)));
+      await Future.delayed(const Duration(milliseconds: 20));
+      await sub.cancel();
+      await bloc.close();
+
+      expect(presented, [isA<ReceiveInvoiceFetchFailed>()]);
+    });
+
+    test("a fiat amount without a rate stops a pending invoice", () async {
+      wireDefaults(initialUri: _lightningUri);
+      when(
+        () => walletAddresses.paymentRequestUriFor(
+          any(),
+          any(),
+          description: any(named: "description"),
+        ),
+      ).thenAnswer((_) => Completer<PaymentURI>().future);
+      when(() => fiatRateService.convert(any(), any())).thenReturn(null);
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln)));
+      await Future.delayed(const Duration(milliseconds: 10));
+      expect((bloc.state as ReceiveLoaded).isFetchingInvoice, isTrue);
+
+      bloc.add(AmountChanged(Money.parse("10", FiatCurrency.usd)));
+      await Future.delayed(const Duration(milliseconds: 10));
+      await bloc.close();
+
+      expect((bloc.state as ReceiveLoaded).isFetchingInvoice, isFalse);
+    });
+  });
+
   group("payjoin session", () {
     blocTest<ReceiveBloc, ReceiveState>(
       "is opened for the type on screen, on open and after a type change",
@@ -611,7 +691,7 @@ void main() {
     );
 
     blocTest<ReceiveBloc, ReceiveState>(
-      "is opened again for the new address after a rotation",
+      "is opened once for the new address after a rotation",
       setUp: () {
         wireDefaults(canGenerate: true);
         when(
@@ -626,6 +706,8 @@ void main() {
         await Future.delayed(const Duration(milliseconds: 10));
         clearInteractions(addressService);
         bloc.add(const AddressRotated());
+        await Future.delayed(const Duration(milliseconds: 10));
+        addressController.add(null);
         await Future.delayed(const Duration(milliseconds: 10));
       },
       verify: (_) {
@@ -829,13 +911,41 @@ void main() {
         ).thenAnswer((_) async {});
       },
       build: buildBloc,
-      act: (bloc) => bloc.add(const LabelSubmitted("Donations")),
+      act: (bloc) => bloc.add(const LabelSubmitted(_btcAddress, "Donations")),
       wait: const Duration(milliseconds: 20),
       verify: (_) {
         verify(
           () => (wallet as AddressGenerationWallet).setAddressLabel(
             any(that: isA<AddressEntry>().having((e) => e.address, "address", "bc1qtestaddress")),
             "Donations",
+          ),
+        ).called(1);
+      },
+    );
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "the label goes on the address the sheet was opened for, even after the page moved on",
+      setUp: () {
+        wireDefaults(canGenerate: true);
+        when(
+          () => (wallet as AddressGenerationWallet).setAddressLabel(any(), any()),
+        ).thenAnswer((_) async {});
+      },
+      build: buildBloc,
+      act: (bloc) async {
+        await Future.delayed(const Duration(milliseconds: 10));
+        final shownWhenOpened = (bloc.state as ReceiveLoaded).addressEntry;
+        when(() => walletAddresses.addressFor(any())).thenReturn("bc1qmovedon");
+        addressController.add(null);
+        await Future.delayed(const Duration(milliseconds: 10));
+        bloc.add(LabelSubmitted(shownWhenOpened, "Rent"));
+        await Future.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (_) {
+        verify(
+          () => (wallet as AddressGenerationWallet).setAddressLabel(
+            any(that: isA<AddressEntry>().having((e) => e.address, "address", "bc1qtestaddress")),
+            "Rent",
           ),
         ).called(1);
       },
@@ -852,7 +962,7 @@ void main() {
       build: buildBloc,
       act: (bloc) {
         bloc.presentation.listen(presented.add);
-        bloc.add(const LabelSubmitted("Donations"));
+        bloc.add(const LabelSubmitted(_btcAddress, "Donations"));
       },
       wait: const Duration(milliseconds: 20),
       verify: (_) {
@@ -888,6 +998,403 @@ void main() {
     );
   });
 
+  group("the shown address moved on while the page is open", () {
+    final changes = <String, void Function(ReceiveBloc)>{
+      "an amount is set": (bloc) =>
+          bloc.add(AmountChanged(Money.parse("0.001", CryptoCurrency.btc))),
+      "the token changes": (bloc) => bloc.add(const TokenSelected(null)),
+      "the payjoin endpoint changes": (_) => payjoinController.add(null),
+      "the wallet moves its address on": (_) => addressController.add(null),
+    };
+
+    for (final change in changes.entries) {
+      blocTest<ReceiveBloc, ReceiveState>(
+        "the text and the QR show the same address when ${change.key}",
+        setUp: () {
+          wireDefaults(currentAddress: "bc1qpaid");
+          when(
+            () => walletAddresses.paymentUriFor(any(), any(), token: any(named: "token")),
+          ).thenAnswer(
+            (invocation) => BitcoinURI(
+              address: walletAddresses.addressFor(_defaultType),
+              amount: invocation.positionalArguments[1] as String,
+            ),
+          );
+          when(() => fiatRateService.convert(any(), any())).thenReturn(null);
+        },
+        build: buildBloc,
+        act: (bloc) async {
+          await Future.delayed(const Duration(milliseconds: 10));
+          when(() => walletAddresses.addressFor(any())).thenReturn("bc1qnext");
+          change.value(bloc);
+          await Future.delayed(const Duration(milliseconds: 20));
+        },
+        verify: (bloc) {
+          final state = bloc.state as ReceiveLoaded;
+          expect(state.addressEntry.address, "bc1qnext");
+          expect(state.paymentUri.address, "bc1qnext");
+        },
+      );
+    }
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "a new address the wallet moved to gets its own payjoin session",
+      setUp: wireDefaults,
+      build: buildBloc,
+      act: (bloc) async {
+        await Future.delayed(const Duration(milliseconds: 10));
+        clearInteractions(addressService);
+        addressController.add(null);
+        await Future.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (_) {
+        verify(() => addressService.ensurePayjoinSession(wallet, _defaultType)).called(1);
+      },
+    );
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "the address it moved to becomes the wallet's current one",
+      setUp: () => wireDefaults(
+        canGenerate: true,
+        addressGroups: const [AddressGroup(entries: [_btcAddress])],
+      ),
+      build: buildBloc,
+      act: (bloc) async {
+        await Future.delayed(const Duration(milliseconds: 10));
+        when(() => walletAddresses.addressFor(any())).thenReturn("bc1qnext");
+        addressController.add(null);
+        await Future.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (_) => verify(() => walletAddresses.address = "bc1qnext").called(1),
+    );
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "it follows the address of the type picked after opening",
+      setUp: wireDefaults,
+      build: buildBloc,
+      act: (bloc) async {
+        await Future.delayed(const Duration(milliseconds: 10));
+        bloc.add(const AddressTypeSelected(_otherType));
+        await Future.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (_) {
+        verifyInOrder([
+          () => addressService.addressChanges(wallet, _defaultType),
+          () => addressService.addressChanges(wallet, _otherType),
+        ]);
+      },
+    );
+
+    blocTest<ReceiveBloc, ReceiveState>(
+      "on Lightning a moved address keeps the invoice on screen",
+      setUp: () {
+        wireDefaults(initialUri: _lightningUri);
+        stubInvoice();
+      },
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(AmountChanged(Money.parse("0.0001", CryptoCurrency.btcln)));
+        await Future.delayed(const Duration(milliseconds: 20));
+        stubPaymentUri(_lightningUri);
+        addressController.add(null);
+        await Future.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) => expect((bloc.state as ReceiveLoaded).paymentUri, _invoiceUri),
+    );
+  });
+
+  group("input currency", () {
+    test("an amount switches to the new fiat together with its rate", () async {
+      wireDefaults();
+      final btc = Money.parse("0.001", CryptoCurrency.btc);
+      final rate = Completer<void>();
+      when(() => fiatRateService.convert(any(), any())).thenAnswer((invocation) {
+        final to = invocation.positionalArguments[1];
+        return switch (to) {
+          FiatCurrency.usd => Money.parse("45.44", FiatCurrency.usd),
+          FiatCurrency.jpy => Money.parse("7000", FiatCurrency.jpy),
+          _ => null,
+        };
+      });
+      when(
+        () => fiatRateService.ensureRateFor(any(), FiatCurrency.jpy),
+      ).thenAnswer((_) => rate.future);
+
+      final bloc = buildBloc();
+      final states = <ReceiveLoaded>[];
+      final sub = bloc.stream.listen((state) {
+        if (state is ReceiveLoaded) {
+          states.add(state);
+        }
+      });
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(btc));
+      await Future.delayed(const Duration(milliseconds: 10));
+
+      bloc.add(const InputCurrencySelected(FiatCurrency.jpy));
+      await Future.delayed(const Duration(milliseconds: 10));
+      expect((bloc.state as ReceiveLoaded).inputCurrency, CryptoCurrency.btc);
+      expect((bloc.state as ReceiveLoaded).isSwitchingCurrency, isTrue);
+
+      rate.complete();
+      await Future.delayed(const Duration(milliseconds: 10));
+      await sub.cancel();
+      await bloc.close();
+
+      final last = states.last;
+      expect(last.inputCurrency, FiatCurrency.jpy);
+      expect(last.isSwitchingCurrency, isFalse);
+      expect(last.amountInInputCurrency, Money.parse("7000", FiatCurrency.jpy));
+      expect(last.requestedAmount, btc);
+      expect(
+        states.where((s) => s.fiatCurrency != null).map((s) => s.fiatEquivalent?.currency),
+        everyElement(FiatCurrency.jpy),
+      );
+    });
+
+    test("without a rate for the new fiat it stays on the old currency and says so", () async {
+      wireDefaults();
+      final btc = Money.parse("0.001", CryptoCurrency.btc);
+      when(() => fiatRateService.convert(any(), any())).thenAnswer(
+        (invocation) => invocation.positionalArguments[1] == FiatCurrency.usd
+            ? Money.parse("45.44", FiatCurrency.usd)
+            : null,
+      );
+
+      final bloc = buildBloc();
+      final presented = <ReceivePresentation>[];
+      final sub = bloc.presentation.listen(presented.add);
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(btc));
+      await Future.delayed(const Duration(milliseconds: 10));
+
+      bloc.add(const InputCurrencySelected(FiatCurrency.jpy));
+      await Future.delayed(const Duration(milliseconds: 10));
+      await sub.cancel();
+      await bloc.close();
+
+      final state = bloc.state as ReceiveLoaded;
+      expect(state.inputCurrency, CryptoCurrency.btc);
+      expect(state.isSwitchingCurrency, isFalse);
+      expect(state.requestedAmount, btc);
+      expect(presented, [isA<ReceiveFiatRateUnavailable>()]);
+    });
+
+    test("a switch the user already moved on from doesn't report its missing rate", () async {
+      wireDefaults();
+      final btc = Money.parse("0.001", CryptoCurrency.btc);
+      final jpyRate = Completer<void>();
+      when(() => fiatRateService.convert(any(), any())).thenAnswer(
+        (invocation) => invocation.positionalArguments[1] == FiatCurrency.eur
+            ? Money.parse("40", FiatCurrency.eur)
+            : null,
+      );
+      when(
+        () => fiatRateService.ensureRateFor(any(), FiatCurrency.jpy),
+      ).thenAnswer((_) => jpyRate.future);
+
+      final bloc = buildBloc();
+      final presented = <ReceivePresentation>[];
+      final sub = bloc.presentation.listen(presented.add);
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(btc));
+      await Future.delayed(const Duration(milliseconds: 10));
+
+      bloc.add(const InputCurrencySelected(FiatCurrency.jpy));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(FiatCurrency.eur));
+      await Future.delayed(const Duration(milliseconds: 10));
+      jpyRate.complete();
+      await Future.delayed(const Duration(milliseconds: 10));
+      await sub.cancel();
+      await bloc.close();
+
+      expect((bloc.state as ReceiveLoaded).inputCurrency, FiatCurrency.eur);
+      expect(presented, isEmpty);
+    });
+
+    test("an amount that comes back unchanged in fiat keeps the crypto it came from", () async {
+      wireDefaults();
+      final btc = Money.parse("0.002", CryptoCurrency.btc);
+      final usd = Money.parse("90.88", FiatCurrency.usd);
+      when(() => fiatRateService.convert(any(), any())).thenAnswer(
+        (invocation) => invocation.positionalArguments[0] == btc
+            ? usd
+            : Money.parse("0.00199999", CryptoCurrency.btc),
+      );
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(btc));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(FiatCurrency.usd));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(usd));
+      await Future.delayed(const Duration(milliseconds: 10));
+      await bloc.close();
+
+      final state = bloc.state as ReceiveLoaded;
+      expect(state.requestedAmount, btc);
+      expect(state.fiatEquivalent, usd);
+    });
+
+    test("switching to a fiat and a price tick don't change the requested amount", () async {
+      wireDefaults();
+      final btc = Money.parse("0.002", CryptoCurrency.btc);
+      final eur = Money.parse("150.37", FiatCurrency.eur);
+      when(() => fiatRateService.convert(any(), any())).thenAnswer(
+        (invocation) => switch (invocation.positionalArguments[1]) {
+          FiatCurrency.eur => eur,
+          FiatCurrency.usd => Money.parse("180.12", FiatCurrency.usd),
+          _ => Money.parse("0.00199999", CryptoCurrency.btc),
+        },
+      );
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(btc));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(FiatCurrency.eur));
+      await Future.delayed(const Duration(milliseconds: 10));
+      rateChangesController.add(FiatCurrency.usd);
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(CryptoCurrency.btc));
+      await Future.delayed(const Duration(milliseconds: 10));
+      await bloc.close();
+
+      final state = bloc.state as ReceiveLoaded;
+      expect(state.requestedAmount, btc);
+      expect(state.requestedFiat, isNull);
+    });
+
+    test("a fiat other than the app's keeps its rate fresh for the display", () async {
+      wireDefaults();
+      when(
+        () => fiatRateService.convert(any(), any()),
+      ).thenReturn(Money.parse("150.37", FiatCurrency.eur));
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(Money.parse("0.002", CryptoCurrency.btc)));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(FiatCurrency.eur));
+      await Future.delayed(const Duration(milliseconds: 10));
+      clearInteractions(fiatRateService);
+      rateChangesController.add(FiatCurrency.usd);
+      await Future.delayed(const Duration(milliseconds: 10));
+      await bloc.close();
+
+      verify(() => fiatRateService.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur)).called(1);
+    });
+
+    test("a price tick without a rate keeps the fiat line of a crypto amount", () async {
+      wireDefaults();
+      final usd = Money.parse("714.65", FiatCurrency.usd);
+      when(() => fiatRateService.convert(any(), any())).thenReturn(usd);
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(Money.parse("0.5", CryptoCurrency.eth)));
+      await Future.delayed(const Duration(milliseconds: 10));
+      when(() => fiatRateService.convert(any(), any())).thenReturn(null);
+      rateChangesController.add(FiatCurrency.usd);
+      await Future.delayed(const Duration(milliseconds: 10));
+      await bloc.close();
+
+      expect((bloc.state as ReceiveLoaded).fiatEquivalent, usd);
+    });
+
+    test("a typed fiat amount keeps following its rate", () async {
+      wireDefaults();
+      final usd = Money.parse("25", FiatCurrency.usd);
+      final before = Money.parse("0.00056284", CryptoCurrency.btc);
+      final after = Money.parse("0.00055000", CryptoCurrency.btc);
+      when(() => fiatRateService.convert(any(), any())).thenReturn(before);
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(FiatCurrency.usd));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(usd));
+      await Future.delayed(const Duration(milliseconds: 10));
+      when(() => fiatRateService.convert(any(), any())).thenReturn(after);
+      rateChangesController.add(FiatCurrency.usd);
+      await Future.delayed(const Duration(milliseconds: 10));
+      await bloc.close();
+
+      final state = bloc.state as ReceiveLoaded;
+      expect(state.requestedAmount, after);
+      expect(state.requestedFiat, usd);
+      expect(state.fiatEquivalent, usd);
+    });
+
+    test("a price tick without a rate keeps the amount the user asked for", () async {
+      wireDefaults();
+      final usd = Money.parse("25", FiatCurrency.usd);
+      final btc = Money.parse("0.00056284", CryptoCurrency.btc);
+      when(() => fiatRateService.convert(any(), any())).thenReturn(btc);
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(FiatCurrency.usd));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(usd));
+      await Future.delayed(const Duration(milliseconds: 10));
+
+      when(() => fiatRateService.convert(any(), any())).thenReturn(null);
+      rateChangesController.add(FiatCurrency.usd);
+      await Future.delayed(const Duration(milliseconds: 10));
+      await bloc.close();
+
+      final state = bloc.state as ReceiveLoaded;
+      expect(state.requestedAmount, btc);
+      expect(state.fiatEquivalent, usd);
+    });
+
+    test("a price tick that waited on the rate doesn't bring back an older amount", () async {
+      wireDefaults();
+      final bigJpy = Money.parse("7000", FiatCurrency.jpy);
+      final smallJpy = Money.parse("100", FiatCurrency.jpy);
+      final bigBtc = Money.parse("0.001", CryptoCurrency.btc);
+      final smallBtc = Money.parse("0.00001", CryptoCurrency.btc);
+      when(() => fiatRateService.convert(any(), any())).thenAnswer((invocation) {
+        final amount = invocation.positionalArguments[0];
+        if (amount == bigJpy) {
+          return bigBtc;
+        }
+        if (amount == smallJpy) {
+          return smallBtc;
+        }
+        return null;
+      });
+
+      final bloc = buildBloc();
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const InputCurrencySelected(FiatCurrency.jpy));
+      await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(AmountChanged(bigJpy));
+      await Future.delayed(const Duration(milliseconds: 10));
+
+      final rate = Completer<void>();
+      when(() => fiatRateService.ensureRateFor(any(), any())).thenAnswer((_) => rate.future);
+      bloc.add(AmountChanged(smallJpy));
+      await Future.delayed(const Duration(milliseconds: 10));
+      rateChangesController.add(FiatCurrency.usd);
+      await Future.delayed(const Duration(milliseconds: 10));
+      rate.complete();
+      await Future.delayed(const Duration(milliseconds: 20));
+      await bloc.close();
+
+      final state = bloc.state as ReceiveLoaded;
+      expect(state.fiatEquivalent, smallJpy);
+      expect(state.requestedAmount, smallBtc);
+      final uriAmounts = verify(
+        () => walletAddresses.paymentUriFor(any(), captureAny(), token: any(named: "token")),
+      ).captured;
+      expect(uriAmounts.last, smallBtc.toStringWithPrecision());
+    });
+  });
+
   group("addresses page closed", () {
     blocTest<ReceiveBloc, ReceiveState>(
       "refreshes address entry and payment URI for the selected type",
@@ -909,17 +1416,33 @@ void main() {
   });
 
   group("streams", () {
-    test("closing the bloc releases the rate and payjoin streams", () async {
+    test("closing the bloc releases the rate, payjoin and address streams", () async {
       wireDefaults();
       final bloc = buildBloc();
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(rateChangesController.hasListener, isTrue);
       expect(payjoinController.hasListener, isTrue);
+      expect(addressController.hasListener, isTrue);
 
       await bloc.close();
 
       expect(rateChangesController.hasListener, isFalse);
       expect(payjoinController.hasListener, isFalse);
+      expect(addressController.hasListener, isFalse);
+    });
+
+    test("a bloc that never got Init listens to nothing", () async {
+      wireDefaults();
+      final bloc = ReceiveBloc(
+        wallet: wallet,
+        addressService: addressService,
+        fiatRateService: fiatRateService,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(rateChangesController.hasListener, isFalse);
+      expect(payjoinController.hasListener, isFalse);
+      await bloc.close();
     });
 
     blocTest<ReceiveBloc, ReceiveState>(

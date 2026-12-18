@@ -13,19 +13,17 @@ final class AddressesLoaded extends AddressesState {
     required this.groups,
     required this.activeAddress,
     required this.searchTerm,
-    required this.showHidden,
     this.isSaving = false,
   });
 
   final List<AddressGroup> groups;
   final String activeAddress;
   final String searchTerm;
-  final bool showHidden;
   final bool isSaving;
 
   bool get hasHiddenAddresses => groups.any((g) => g.entries.any((e) => e.isHidden));
 
-  List<AddressGroup> get displayableGroups {
+  List<AddressGroup> displayableGroups({required bool showHidden}) {
     final term = searchTerm.trim().toLowerCase();
     return groups
         .map((g) {
@@ -55,7 +53,6 @@ final class AddressesLoaded extends AddressesState {
     groups: groups ?? this.groups,
     activeAddress: activeAddress ?? this.activeAddress,
     searchTerm: searchTerm ?? this.searchTerm,
-    showHidden: showHidden,
     isSaving: isSaving ?? this.isSaving,
   );
 }

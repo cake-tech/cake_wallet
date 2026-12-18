@@ -43,25 +43,26 @@ class ReceiveAmountDisplay extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        color: Theme.of(context).colorScheme.surfaceContainer,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: MoneyText.optional(
-                          amount,
-                          isHiddenAmount: false,
-                          fractionalDigits: 20,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
+                    if (amount != null)
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: Theme.of(context).colorScheme.surfaceContainer,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: MoneyText(
+                            amount,
+                            isHiddenAmount: false,
+                            fractionalDigits: amount.decimals,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     if (fiatEquivalent != null)
                       Padding(
                         padding: const EdgeInsets.all(8),

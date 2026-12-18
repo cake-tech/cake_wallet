@@ -163,25 +163,13 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
   }
 
   @override
-  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) =>
-      _paymentRequestUri(addressPageType, address, amount, description);
-
-  @override
   Future<PaymentURI> paymentRequestUriFor(
     ReceivePageOption type,
     String amount, {
-    CryptoCurrency? token,
     String description = "",
-  }) =>
-      _paymentRequestUri(typeFor(type), addressFor(type), amount, description);
-
-  Future<PaymentURI> _paymentRequestUri(
-    BitcoinAddressType type,
-    String address,
-    String amount,
-    String description,
-  ) async {
-    if (type is LightningAddressType && lightningWallet != null) {
+  }) async {
+    if (typeFor(type) is LightningAddressType && lightningWallet != null) {
+      final address = addressFor(type);
       final amountSats = amount.isNotEmpty ? tryParseFixed(amount, 8) : null;
       final lnUrl = getLnurlOfLightningAddress(address);
       if (amountSats == null) {
@@ -191,7 +179,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
       return LightningPaymentRequest(
           address: address, lnURL: lnUrl, amount: amount, bolt11Invoice: invoice);
     }
-    return _paymentUri(type, address, amount);
+    return paymentUriFor(type, amount);
   }
 
   @override

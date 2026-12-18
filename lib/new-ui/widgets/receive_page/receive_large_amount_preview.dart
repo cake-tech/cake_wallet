@@ -59,7 +59,7 @@ class ReceiveLargeAmountPreview extends StatelessWidget {
                           amount,
                           showSymbol: false,
                           isHiddenAmount: false,
-                          fractionalDigits: 20,
+                          fractionalDigits: amount.decimals,
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w500,

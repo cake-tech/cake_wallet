@@ -108,17 +108,11 @@ abstract class WalletAddresses {
   Future<PaymentURI> paymentRequestUriFor(
     ReceivePageOption type,
     String amount, {
-    CryptoCurrency? token,
     String description = "",
   }) async =>
-      paymentUriFor(type, amount, token: token);
+      paymentUriFor(type, amount);
 
   /// Get a [PaymentURI] for the current [address]
   /// e.g. ethereum:0x0
   PaymentURI getPaymentUri(String amount);
-
-  /// Get a [PaymentURI] for the current [address] asynchronously
-  /// this can be used if a payment requires a api call beforehand
-  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) async =>
-      getPaymentUri(amount);
 }

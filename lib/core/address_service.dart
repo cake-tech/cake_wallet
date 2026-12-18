@@ -36,18 +36,18 @@ class AddressService {
     }
   }
 
-  Stream<void> payjoinEndpointChanges(WalletBase wallet) {
-    if (!wallet.hasPayjoinSupport) {
-      return const Stream.empty();
-    }
+  Stream<void> payjoinEndpointChanges(WalletBase wallet) => wallet.hasPayjoinSupport
+      ? _changesFrom(() => bitcoin!.getPayjoinEndpoint(wallet))
+      : const Stream.empty();
 
+  Stream<void> addressChanges(WalletBase wallet, ReceivePageOption type) =>
+      _changesFrom(() => wallet.walletAddresses.addressFor(type));
+
+  Stream<void> _changesFrom(String Function() read) {
     mobx.ReactionDisposer? disposer;
     late final StreamController<void> controller;
     controller = StreamController<void>(
-      onListen: () => disposer = mobx.reaction<String>(
-        (_) => bitcoin!.getPayjoinEndpoint(wallet),
-        (_) => controller.add(null),
-      ),
+      onListen: () => disposer = mobx.reaction<String>((_) => read(), (_) => controller.add(null)),
       onCancel: () => disposer?.call(),
     );
     return controller.stream;

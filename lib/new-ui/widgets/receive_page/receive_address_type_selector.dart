@@ -274,10 +274,10 @@ class ReceiveAddressTypeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var iconPath = option.iconPath;
+    String? iconPath = option.iconPath;
     if (iconPath != null &&
         walletType == WalletType.litecoin &&
-        option.value.contains("Standard")) {
+        option == bitcoin?.getBitcoinSegwitPageOption()) {
       iconPath = "assets/new-ui/address-type-picker-icons/litecoin.svg";
     }
     return Material(

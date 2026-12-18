@@ -27,6 +27,21 @@ void main() {
     });
   });
 
+  group("BitcoinURI", () {
+    const address = "bc1qtestaddress";
+
+    test("a bare address has no empty query", () {
+      expect(BitcoinURI(address: address, amount: "").toString(), "bitcoin:$address");
+    });
+
+    test("an amount goes in the query", () {
+      expect(
+        BitcoinURI(address: address, amount: "0.001").toString(),
+        "bitcoin:$address?amount=0.001",
+      );
+    });
+  });
+
   group("TronURI", () {
     const address = "TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL";
     const contract = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
@@ -118,7 +133,21 @@ void main() {
     test("emits the native amount in ERC-681 scientific notation", () {
       final uri = ERC681URI(chainId: 1, address: recipient, amount: "1", contractAddress: null);
 
-      expect(uri.toString(), "ethereum:$recipient@1?value=1.0e18");
+      expect(uri.toString(), "ethereum:$recipient@1?value=1e18");
+    });
+
+    test("a native amount already in exponent form is written in wei", () {
+      final uri = ERC681URI(chainId: 1, address: recipient, amount: "1e-7", contractAddress: null);
+
+      expect(uri.toString(), "ethereum:$recipient@1?value=100000000000");
+    });
+
+    test("keeps every digit of a native amount", () {
+      const amount = "170.552419286067582512";
+      final uri = ERC681URI(chainId: 137, address: recipient, amount: amount, contractAddress: null);
+
+      expect(uri.toString(), "ethereum:$recipient@137?value=${amount}e18");
+      expect(ERC681URI.fromUri(Uri.parse(uri.toString())).amount, amount);
     });
 
     test("includes the mainnet chainId in the transfer form", () {

@@ -86,7 +86,6 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
           groups: _groups(),
           activeAddress: wallet.walletAddresses.addressFor(addressType),
           searchTerm: "",
-          showHidden: showHidden,
         ),
       );
     } catch (e) {
@@ -117,12 +116,46 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
 
   void _onActiveAddressSet(ActiveAddressSet event, Emitter<AddressesState> emit) {
     if (state case final AddressesLoaded loaded) {
+      final isHidden = loaded.groups
+          .expand((group) => group.entries)
+          .any((entry) => entry.address == event.address && entry.isHidden);
+      if (isHidden) {
+        return;
+      }
+
       wallet.walletAddresses.address = event.address;
       emit(loaded.copyWith(activeAddress: wallet.walletAddresses.addressFor(addressType)));
     }
   }
 
-  Future<void> _onHideToggled(AddressHideToggled event, Emitter<AddressesState> emit) async {
+  Future<void> _onHideToggled(AddressHideToggled event, Emitter<AddressesState> emit) =>
+      _saveAndRefresh(emit, const AddressesUpdateFailed(), () async {
+        final addresses = wallet.walletAddresses;
+        if (event.hidden) {
+          addresses.hiddenAddresses.add(event.address);
+        } else {
+          addresses.hiddenAddresses.remove(event.address);
+        }
+        await addresses.saveAddressesInBox();
+      });
+
+  Future<void> _onLabelSet(AddressLabelSet event, Emitter<AddressesState> emit) => _saveAndRefresh(
+    emit,
+    const AddressesLabelUpdateFailed(),
+    () => (wallet as AddressGenerationWallet).setAddressLabel(event.entry, event.label),
+  );
+
+  Future<void> _onAddressAdded(AddressAdded event, Emitter<AddressesState> emit) => _saveAndRefresh(
+    emit,
+    const AddressesAddFailed(),
+    () => (wallet as AddressGenerationWallet).generateNewAddress(addressType, label: event.label),
+  );
+
+  Future<void> _saveAndRefresh(
+    Emitter<AddressesState> emit,
+    AddressesPresentation failure,
+    Future<void> Function() save,
+  ) async {
     final initial = state;
     if (initial is! AddressesLoaded) {
       return;
@@ -130,50 +163,10 @@ class AddressesBloc extends Bloc<AddressesEvent, AddressesState>
 
     emit(initial.copyWith(isSaving: true));
     try {
-      final addresses = wallet.walletAddresses;
-      if (event.hidden) {
-        addresses.hiddenAddresses.add(event.address);
-      } else {
-        addresses.hiddenAddresses.remove(event.address);
-      }
-      await addresses.saveAddressesInBox();
+      await save();
     } catch (e) {
-      printV("AddressesBloc setHidden failed: $e");
-      _fail(emit, const AddressesUpdateFailed());
-      return;
-    }
-    _refreshGroups(emit);
-  }
-
-  Future<void> _onLabelSet(AddressLabelSet event, Emitter<AddressesState> emit) async {
-    final initial = state;
-    if (initial is! AddressesLoaded) {
-      return;
-    }
-
-    emit(initial.copyWith(isSaving: true));
-    try {
-      await (wallet as AddressGenerationWallet).setAddressLabel(event.entry, event.label);
-    } catch (e) {
-      printV("AddressesBloc setLabel failed: $e");
-      _fail(emit, const AddressesLabelUpdateFailed());
-      return;
-    }
-    _refreshGroups(emit);
-  }
-
-  Future<void> _onAddressAdded(AddressAdded event, Emitter<AddressesState> emit) async {
-    final initial = state;
-    if (initial is! AddressesLoaded) {
-      return;
-    }
-
-    emit(initial.copyWith(isSaving: true));
-    try {
-      await (wallet as AddressGenerationWallet).generateNewAddress(addressType, label: event.label);
-    } catch (e) {
-      printV("AddressesBloc add address failed: $e");
-      _fail(emit, const AddressesAddFailed());
+      printV("AddressesBloc save failed, ${failure.runtimeType}: $e");
+      _fail(emit, failure);
       return;
     }
     _refreshGroups(emit);

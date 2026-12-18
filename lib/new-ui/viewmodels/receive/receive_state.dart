@@ -20,10 +20,12 @@ final class ReceiveLoaded extends ReceiveState {
     required this.cryptoCurrency,
     required this.fiatCurrency,
     required this.requestedAmount,
+    required this.requestedFiat,
     required this.fiatEquivalent,
     required this.lightningMemo,
     required this.isInfoboxDismissed,
     required this.isFetchingInvoice,
+    required this.isSwitchingCurrency,
     required this.isRotatingAddress,
     required this.paymentUri,
   });
@@ -37,11 +39,13 @@ final class ReceiveLoaded extends ReceiveState {
   final FiatCurrency? fiatCurrency;
 
   final Money? requestedAmount;
+  final Money? requestedFiat;
   final Money? fiatEquivalent;
   final String lightningMemo;
 
   final bool isInfoboxDismissed;
   final bool isFetchingInvoice;
+  final bool isSwitchingCurrency;
   final bool isRotatingAddress;
 
   final PaymentURI paymentUri;
@@ -50,7 +54,10 @@ final class ReceiveLoaded extends ReceiveState {
 
   bool get isLightning => paymentUri is LightningPaymentRequest;
 
-  bool get hasPayjoin => paymentUri.toString().contains("pj=");
+  bool get hasPayjoin => switch (paymentUri) {
+    final BitcoinURI uri => uri.hasPayjoin,
+    _ => false,
+  };
 
   Money? get amountInInputCurrency => fiatCurrency != null ? fiatEquivalent : requestedAmount;
 
@@ -62,10 +69,12 @@ final class ReceiveLoaded extends ReceiveState {
     CryptoCurrency? cryptoCurrency,
     ValueGetter<FiatCurrency?>? fiatCurrency,
     ValueGetter<Money?>? requestedAmount,
+    ValueGetter<Money?>? requestedFiat,
     ValueGetter<Money?>? fiatEquivalent,
     String? lightningMemo,
     bool? isInfoboxDismissed,
     bool? isFetchingInvoice,
+    bool? isSwitchingCurrency,
     bool? isRotatingAddress,
     PaymentURI? paymentUri,
   }) => ReceiveLoaded(
@@ -76,10 +85,12 @@ final class ReceiveLoaded extends ReceiveState {
     cryptoCurrency: cryptoCurrency ?? this.cryptoCurrency,
     fiatCurrency: fiatCurrency != null ? fiatCurrency() : this.fiatCurrency,
     requestedAmount: requestedAmount != null ? requestedAmount() : this.requestedAmount,
+    requestedFiat: requestedFiat != null ? requestedFiat() : this.requestedFiat,
     fiatEquivalent: fiatEquivalent != null ? fiatEquivalent() : this.fiatEquivalent,
     lightningMemo: lightningMemo ?? this.lightningMemo,
     isInfoboxDismissed: isInfoboxDismissed ?? this.isInfoboxDismissed,
     isFetchingInvoice: isFetchingInvoice ?? this.isFetchingInvoice,
+    isSwitchingCurrency: isSwitchingCurrency ?? this.isSwitchingCurrency,
     isRotatingAddress: isRotatingAddress ?? this.isRotatingAddress,
     paymentUri: paymentUri ?? this.paymentUri,
   );
@@ -94,10 +105,12 @@ final class ReceiveLoaded extends ReceiveState {
     cryptoCurrency,
     fiatCurrency,
     requestedAmount,
+    requestedFiat,
     fiatEquivalent,
     lightningMemo,
     isInfoboxDismissed,
     isFetchingInvoice,
+    isSwitchingCurrency,
     isRotatingAddress,
     paymentUri.toString(),
   ];

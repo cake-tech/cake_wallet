@@ -1,3 +1,4 @@
+import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cw_core/receive_page_option.dart";
@@ -21,7 +22,7 @@ class ReceiveAddressTypeDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final walletTypeString = walletTypeToString(walletType);
-    var text = selected.value;
+    String text = selected.value;
 
     if (selected == ReceivePageOption.mainnet) {
       text = largeQrMode
@@ -31,8 +32,10 @@ class ReceiveAddressTypeDisplay extends StatelessWidget {
       text = "$text ${S.of(context).address}";
     }
 
-    var iconPath = selected.iconPath;
-    if (iconPath != null && walletType == WalletType.litecoin && text.contains("Standard")) {
+    String? iconPath = selected.iconPath;
+    if (iconPath != null &&
+        walletType == WalletType.litecoin &&
+        selected == bitcoin?.getBitcoinSegwitPageOption()) {
       iconPath = "assets/new-ui/address-type-picker-icons/litecoin.svg";
     }
 

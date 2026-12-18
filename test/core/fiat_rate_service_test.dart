@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:cake_wallet/core/fiat_conversion_service.dart";
 import "package:cake_wallet/core/fiat_rate_service.dart";
 import "package:cake_wallet/entities/fiat_api_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
@@ -32,6 +33,21 @@ class _FakeSettingsStore extends Fake implements SettingsStore {
   @override
   set fiatApiMode(FiatApiMode next) {
     runInAction(() => _mode.value = next);
+  }
+}
+
+class _Prices implements FiatConversionService {
+  final fetched = <(CryptoCurrency, FiatCurrency)>[];
+  Future<double> Function() answer = () async => 0.0;
+
+  @override
+  Future<double> latestPrice({
+    required CryptoCurrency crypto,
+    required FiatCurrency fiat,
+    required bool torOnly,
+  }) {
+    fetched.add((crypto, fiat));
+    return answer();
   }
 }
 
@@ -285,6 +301,76 @@ void main() {
       await service
           .ensureRateFor(CryptoCurrency.btc, FiatCurrency.usd)
           .timeout(const Duration(milliseconds: 50));
+    });
+  });
+
+  group("fetching a rate the app doesn't keep", () {
+    late _Prices source;
+
+    FiatRateService build() {
+      final service = FiatRateService(
+        fiatConversionStore: prices,
+        settingsStore: settings,
+        conversionService: source,
+      );
+      addTearDown(service.dispose);
+      return service;
+    }
+
+    setUp(() => source = _Prices());
+
+    test("a fetched rate converts the amount", () async {
+      source.answer = () async => 40000;
+      final service = build();
+
+      await service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+
+      expect(
+        service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.eur),
+        Money.parse("40000", FiatCurrency.eur),
+      );
+    });
+
+    test("nothing is fetched with the fiat API turned off", () async {
+      settings = _FakeSettingsStore(mode: FiatApiMode.disabled);
+      final service = build();
+
+      await service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+
+      expect(source.fetched, isEmpty);
+    });
+
+    test("a rate fetched a moment ago isn't fetched again", () async {
+      source.answer = () async => 40000;
+      final service = build();
+
+      await service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+      await service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+
+      expect(source.fetched, hasLength(1));
+    });
+
+    test("two asks at once share one fetch", () async {
+      final price = Completer<double>();
+      source.answer = () => price.future;
+      final service = build();
+
+      final first = service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+      final second = service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+      price.complete(40000);
+      await Future.wait([first, second]);
+
+      expect(source.fetched, hasLength(1));
+    });
+
+    test("a fetch that found no price is tried again right away", () async {
+      final service = build();
+
+      await service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+      await service.ensureRateFor(CryptoCurrency.btc, FiatCurrency.eur);
+
+      expect(source.fetched, hasLength(2));
+      expect(service.convert(Money.parse("1", CryptoCurrency.btc), FiatCurrency.eur), isNull);
     });
   });
 

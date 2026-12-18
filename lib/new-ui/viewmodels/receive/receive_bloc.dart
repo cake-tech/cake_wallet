@@ -49,17 +49,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     on<AddressesPageClosed>(_onAddressesPageClosed, transformer: sequential());
     on<_FiatRateChanged>(_onFiatRateChanged, transformer: sequential());
     on<_PayjoinEndpointChanged>(_onPayjoinEndpointChanged, transformer: sequential());
-
-    _rateSub = fiatRateService.rateChanges.listen((fiat) {
-      if (!isClosed) {
-        add(_FiatRateChanged(fiat));
-      }
-    });
-    _payjoinSub = addressService.payjoinEndpointChanges(wallet).listen((_) {
-      if (!isClosed) {
-        add(const _PayjoinEndpointChanged());
-      }
-    });
+    on<_AddressChanged>(_onAddressChanged, transformer: sequential());
   }
 
   final WalletBase wallet;
@@ -68,8 +58,11 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
   final CryptoCurrency? _initialToken;
   final ReceivePageOption? _initialAddressType;
 
-  late final StreamSubscription<FiatCurrency> _rateSub;
-  late final StreamSubscription<void> _payjoinSub;
+  static const _invoiceTimeout = Duration(seconds: 30);
+
+  StreamSubscription<FiatCurrency>? _rateSub;
+  StreamSubscription<void>? _payjoinSub;
+  StreamSubscription<void>? _addressSub;
 
   AutoGenerateSubaddressStatus get autoGenerateSubaddressStatus =>
       addressService.autoGenerateSubaddressStatus;
@@ -83,6 +76,9 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
 
   bool get canGenerateAddresses => wallet is AddressGenerationWallet;
 
+  bool autoGeneratesAddresses(ReceivePageOption type) =>
+      wallet.walletAddresses.autoGeneratesAddresses(type);
+
   bool isNextAddressPastGap(ReceivePageOption type) =>
       (wallet as AddressGenerationWallet).isNextAddressPastGap(type);
 
@@ -93,7 +89,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
   CryptoCurrency? selectedToken(ReceiveLoaded state) =>
       state.cryptoCurrency == walletCurrency ? null : state.cryptoCurrency;
 
-  String qrEmbeddedIconOf(ReceiveLoaded state) {
+  String qrEmbeddedIcon(ReceiveLoaded state) {
     final token = selectedToken(state);
     if (token != null && token != CryptoCurrency.btcln) {
       return token.iconPath ?? getQrImage(walletType);
@@ -106,8 +102,9 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
 
   @override
   Future<void> close() async {
-    await _rateSub.cancel();
-    await _payjoinSub.cancel();
+    await _rateSub?.cancel();
+    await _payjoinSub?.cancel();
+    await _addressSub?.cancel();
     return super.close();
   }
 
@@ -122,20 +119,11 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
         }
       }
 
-      final requestedType = _initialAddressType;
-      final isRequestedTypeOffered =
-          requestedType == null || addressTypeOptions.contains(requestedType);
-      final type = isRequestedTypeOffered && requestedType != null
-          ? requestedType
-          : wallet.walletAddresses.defaultAddressType;
+      final requested = _initialAddressType;
+      final isRequestedOffered = requested != null && addressTypeOptions.contains(requested);
+      final type = isRequestedOffered ? requested : wallet.walletAddresses.defaultAddressType;
       final groups = wallet.walletAddresses.addressListFor(type);
       final uri = wallet.walletAddresses.paymentUriFor(type, "", token: _initialToken);
-      CryptoCurrency crypto = _initialToken ?? wallet.currency;
-      if (uri is LightningPaymentRequest) {
-        crypto = CryptoCurrency.btcln;
-      } else if (crypto == CryptoCurrency.btcln) {
-        crypto = wallet.currency;
-      }
 
       emit(
         ReceiveLoaded(
@@ -143,22 +131,29 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
           addressEntry: _currentAddressEntry(type, groups),
           hasAddressList: groups.isNotEmpty,
           hasAddressRotation: _hasAddressRotation(type, groups),
-          cryptoCurrency: crypto,
+          cryptoCurrency: _currencyFor(uri, _initialToken ?? walletCurrency),
           fiatCurrency: null,
           requestedAmount: null,
+          requestedFiat: null,
           fiatEquivalent: null,
           lightningMemo: "",
           isInfoboxDismissed: wallet.walletInfo.receiveInfoboxDismissed,
           isFetchingInvoice: false,
+          isSwitchingCurrency: false,
           isRotatingAddress: false,
           paymentUri: uri,
         ),
       );
 
+      _rateSub ??= fiatRateService.rateChanges.listen((fiat) => add(_FiatRateChanged(fiat)));
+      _payjoinSub ??= addressService
+          .payjoinEndpointChanges(wallet)
+          .listen((_) => add(const _PayjoinEndpointChanged()));
+      _watchAddress(type);
       unawaited(addressService.ensurePayjoinSession(wallet, type));
 
-      if (!isRequestedTypeOffered) {
-        emitPresentation(ReceiveAddressTypeUnavailable(requested: requestedType, shown: type));
+      if (requested != null && !isRequestedOffered) {
+        emitPresentation(ReceiveAddressTypeUnavailable(requested: requested, shown: type));
       }
     } catch (e) {
       printV("ReceiveBloc _init failed: $e");
@@ -173,22 +168,35 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     }
 
     final amount = event.amount;
-    Money? requestedAmount;
+    Money? requestedAmount = amount;
+    Money? requestedFiat;
     Money? fiatEquivalent;
 
     if (amount case Money(currency: final FiatCurrency fiat)) {
-      await fiatRateService.ensureRateFor(initial.cryptoCurrency, fiat);
-      if (isClosed) {
-        return;
+      if (amount == initial.fiatEquivalent && initial.requestedAmount != null) {
+        requestedAmount = initial.requestedAmount;
+        requestedFiat = initial.requestedFiat;
+      } else {
+        await fiatRateService.ensureRateFor(initial.cryptoCurrency, fiat);
+        final current = state;
+        if (emit.isDone ||
+            current is! ReceiveLoaded ||
+            current.cryptoCurrency != initial.cryptoCurrency) {
+          return;
+        }
+        requestedAmount = fiatRateService.convert(amount, initial.cryptoCurrency);
+        requestedFiat = amount;
       }
-      requestedAmount = fiatRateService.convert(amount, initial.cryptoCurrency);
       if (requestedAmount == null) {
         if (state case final ReceiveLoaded loaded) {
           emit(
-            loaded.copyWith(
-              requestedAmount: () => null,
-              fiatEquivalent: () => null,
-              paymentUri: loaded.isLightning ? null : _paymentUri(loaded, amount: null),
+            _withCurrentAddress(
+              loaded.copyWith(
+                requestedAmount: () => null,
+                requestedFiat: () => null,
+                fiatEquivalent: () => null,
+                isFetchingInvoice: false,
+              ),
             ),
           );
           emitPresentation(const ReceiveFiatRateUnavailable());
@@ -197,7 +205,6 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       }
       fiatEquivalent = amount;
     } else if (amount != null) {
-      requestedAmount = amount;
       fiatEquivalent = fiatRateService.convert(amount, fiatRateService.currentFiat);
     }
 
@@ -205,6 +212,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       emit(
         loaded.copyWith(
           requestedAmount: () => requestedAmount,
+          requestedFiat: () => requestedFiat,
           fiatEquivalent: () => fiatEquivalent,
           lightningMemo: event.memo.trim(),
           isFetchingInvoice: true,
@@ -214,10 +222,12 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       await _fetchLightningInvoice(emit, amount: requestedAmount);
     } else if (state case final ReceiveLoaded loaded) {
       emit(
-        loaded.copyWith(
-          requestedAmount: () => requestedAmount,
-          fiatEquivalent: () => fiatEquivalent,
-          paymentUri: _paymentUri(loaded, amount: requestedAmount),
+        _withCurrentAddress(
+          loaded.copyWith(
+            requestedAmount: () => requestedAmount,
+            requestedFiat: () => requestedFiat,
+            fiatEquivalent: () => fiatEquivalent,
+          ),
         ),
       );
     }
@@ -236,25 +246,43 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       final FiatCurrency selected => selected,
       _ => null,
     };
-    emit(initial.copyWith(fiatCurrency: () => fiat));
+    final displayFiat = fiat ?? fiatRateService.currentFiat;
 
-    if (fiat != null && fiat != fiatRateService.currentFiat) {
+    if (fiat != null &&
+        initial.requestedAmount != null &&
+        initial.requestedFiat?.currency != fiat) {
+      emit(initial.copyWith(isSwitchingCurrency: true));
       await fiatRateService.ensureRateFor(initial.cryptoCurrency, fiat);
+      if (emit.isDone) {
+        return;
+      }
     }
 
-    if (isClosed) {
-      return;
-    }
-    if (state case final ReceiveLoaded loaded when loaded.requestedAmount != null) {
-      final newFiat = fiatRateService.convert(
-        loaded.requestedAmount!,
-        fiat ?? fiatRateService.currentFiat,
+    if (state case final ReceiveLoaded loaded) {
+      final requestedAmount = loaded.requestedAmount;
+      final requestedFiat = loaded.requestedFiat;
+      final fiatEquivalent = requestedFiat?.currency == displayFiat
+          ? requestedFiat
+          : requestedAmount == null
+          ? null
+          : fiatRateService.convert(requestedAmount, displayFiat);
+      if (fiat != null && requestedAmount != null && fiatEquivalent == null) {
+        emit(loaded.copyWith(isSwitchingCurrency: false));
+        emitPresentation(const ReceiveFiatRateUnavailable());
+        return;
+      }
+
+      emit(
+        loaded.copyWith(
+          fiatCurrency: () => fiat,
+          fiatEquivalent: () => fiatEquivalent,
+          isSwitchingCurrency: false,
+        ),
       );
-      emit(loaded.copyWith(fiatEquivalent: () => newFiat));
     }
   }
 
-  Future<void> _onTokenSelected(TokenSelected event, Emitter<ReceiveState> emit) async {
+  void _onTokenSelected(TokenSelected event, Emitter<ReceiveState> emit) {
     final loaded = state;
     if (loaded is! ReceiveLoaded) {
       return;
@@ -265,15 +293,19 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       return;
     }
 
-    final next = loaded.copyWith(
-      cryptoCurrency: crypto,
-      requestedAmount: () => null,
-      fiatEquivalent: () => null,
+    emit(
+      _withCurrentAddress(
+        loaded.copyWith(
+          cryptoCurrency: crypto,
+          requestedAmount: () => null,
+          requestedFiat: () => null,
+          fiatEquivalent: () => null,
+        ),
+      ),
     );
-    emit(next.copyWith(paymentUri: _paymentUri(next, amount: null)));
 
     if (loaded.fiatCurrency != null) {
-      await fiatRateService.ensureRateFor(crypto, loaded.fiatCurrency!);
+      unawaited(fiatRateService.ensureRateFor(crypto, loaded.fiatCurrency!));
     }
   }
 
@@ -293,13 +325,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
         token: selectedToken(loaded),
       );
       final isLightningNow = newUri is LightningPaymentRequest;
-
-      CryptoCurrency nextCrypto = loaded.cryptoCurrency;
-      if (isLightningNow && !loaded.isLightning) {
-        nextCrypto = CryptoCurrency.btcln;
-      } else if (!isLightningNow && loaded.cryptoCurrency == CryptoCurrency.btcln) {
-        nextCrypto = walletCurrency;
-      }
+      final nextCrypto = _currencyFor(newUri, loaded.cryptoCurrency);
 
       final requestedAmount = loaded.requestedAmount;
       final amountInNextCrypto = requestedAmount != null && nextCrypto != loaded.cryptoCurrency
@@ -322,6 +348,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
           isFetchingInvoice: invoiceAmountToFetch != null,
         ),
       );
+      _watchAddress(type);
     } catch (e) {
       printV("ReceiveBloc address type change failed: $e");
       emitPresentation(const ReceiveAddressTypeChangeFailed());
@@ -350,7 +377,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       );
     } catch (e) {
       printV("ReceiveBloc rotate failed: $e");
-      if (isClosed) {
+      if (emit.isDone) {
         return;
       }
       if (state case final ReceiveLoaded loaded) {
@@ -360,12 +387,11 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       return;
     }
 
-    if (isClosed) {
+    if (emit.isDone) {
       return;
     }
     if (state case final ReceiveLoaded loaded) {
       emit(_withCurrentAddress(loaded).copyWith(isRotatingAddress: false));
-      unawaited(addressService.ensurePayjoinSession(wallet, loaded.addressType));
     }
   }
 
@@ -376,15 +402,15 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     }
 
     try {
-      await (wallet as AddressGenerationWallet).setAddressLabel(initial.addressEntry, event.label);
+      await (wallet as AddressGenerationWallet).setAddressLabel(event.entry, event.label);
     } catch (e) {
       printV("ReceiveBloc setLabel failed: $e");
-      if (!isClosed) {
+      if (!emit.isDone) {
         emitPresentation(const ReceiveLabelUpdateFailed());
       }
       return;
     }
-    if (isClosed) {
+    if (emit.isDone) {
       return;
     }
     if (state case final ReceiveLoaded loaded) {
@@ -405,7 +431,7 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     } catch (e) {
       printV("ReceiveBloc failed to save receiveInfoboxDismissed: $e");
     }
-    if (isClosed) {
+    if (emit.isDone) {
       return;
     }
     if (state case final ReceiveLoaded loaded) {
@@ -419,36 +445,87 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
     }
   }
 
-  void _onFiatRateChanged(_FiatRateChanged event, Emitter<ReceiveState> emit) {
-    final loaded = state;
-    if (loaded is! ReceiveLoaded) {
-      return;
-    }
-    if (loaded.fiatCurrency != null && loaded.fiatEquivalent != null) {
-      if (loaded.isLightning) {
-        return;
-      }
-      final newCrypto = fiatRateService.convert(loaded.fiatEquivalent!, loaded.cryptoCurrency);
-      emit(
-        loaded.copyWith(
-          requestedAmount: () => newCrypto,
-          paymentUri: _paymentUri(loaded, amount: newCrypto),
-        ),
-      );
+  Future<void> _onFiatRateChanged(_FiatRateChanged event, Emitter<ReceiveState> emit) async {
+    final initial = state;
+    if (initial is! ReceiveLoaded) {
       return;
     }
 
-    if (loaded.requestedAmount == null) {
+    final requestedAmount = initial.requestedAmount;
+    if (requestedAmount == null) {
       return;
     }
-    final newFiat = fiatRateService.convert(loaded.requestedAmount!, event.fiat);
-    emit(loaded.copyWith(fiatEquivalent: () => newFiat));
+
+    final requestedFiat = initial.requestedFiat;
+    final pinnedFiat = requestedFiat?.currency;
+    if (requestedFiat == null || pinnedFiat is! FiatCurrency) {
+      final displayFiat = initial.fiatCurrency;
+      if (displayFiat != null) {
+        unawaited(fiatRateService.ensureRateFor(initial.cryptoCurrency, displayFiat));
+      }
+      final fiatEquivalent = fiatRateService.convert(requestedAmount, displayFiat ?? event.fiat);
+      if (fiatEquivalent != null) {
+        emit(initial.copyWith(fiatEquivalent: () => fiatEquivalent));
+      }
+      return;
+    }
+
+    if (initial.isLightning) {
+      return;
+    }
+
+    await fiatRateService.ensureRateFor(initial.cryptoCurrency, pinnedFiat);
+    if (emit.isDone) {
+      return;
+    }
+
+    if (state case final ReceiveLoaded loaded
+        when loaded.requestedFiat == requestedFiat &&
+            loaded.cryptoCurrency == initial.cryptoCurrency &&
+            !loaded.isLightning) {
+      final newCrypto = fiatRateService.convert(requestedFiat, loaded.cryptoCurrency);
+      if (newCrypto == null) {
+        return;
+      }
+
+      final displayFiat = loaded.fiatCurrency ?? fiatRateService.currentFiat;
+      final fiatEquivalent = displayFiat == pinnedFiat
+          ? requestedFiat
+          : fiatRateService.convert(newCrypto, displayFiat);
+      emit(
+        _withCurrentAddress(
+          loaded.copyWith(
+            requestedAmount: () => newCrypto,
+            fiatEquivalent: () => fiatEquivalent,
+          ),
+        ),
+      );
+    }
   }
 
   void _onPayjoinEndpointChanged(_PayjoinEndpointChanged event, Emitter<ReceiveState> emit) {
-    if (state case final ReceiveLoaded loaded when !loaded.isLightning) {
-      emit(loaded.copyWith(paymentUri: _paymentUri(loaded, amount: loaded.requestedAmount)));
+    if (state case final ReceiveLoaded loaded) {
+      emit(_withCurrentAddress(loaded));
     }
+  }
+
+  void _onAddressChanged(_AddressChanged event, Emitter<ReceiveState> emit) {
+    if (state case final ReceiveLoaded loaded) {
+      final moved = _withCurrentAddress(loaded);
+      emit(moved);
+      if (moved.hasAddressRotation &&
+          moved.addressEntry.address != loaded.addressEntry.address) {
+        wallet.walletAddresses.address = moved.addressEntry.address;
+      }
+      unawaited(addressService.ensurePayjoinSession(wallet, loaded.addressType));
+    }
+  }
+
+  void _watchAddress(ReceivePageOption type) {
+    unawaited(_addressSub?.cancel());
+    _addressSub = addressService
+        .addressChanges(wallet, type)
+        .listen((_) => add(const _AddressChanged()));
   }
 
   Future<void> _fetchLightningInvoice(Emitter<ReceiveState> emit, {Money? amount}) async {
@@ -462,46 +539,52 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
         loaded.requestedAmount == amount &&
         loaded.lightningMemo == initial.lightningMemo;
 
+    PaymentURI? uri;
     try {
-      final uri = await wallet.walletAddresses.paymentRequestUriFor(
-        initial.addressType,
-        _rawAmount(amount),
-        description: initial.lightningMemo,
-      );
-      if (isClosed) {
-        return;
-      }
-      if (state case final ReceiveLoaded loaded when matchesRequest(loaded)) {
-        emit(loaded.copyWith(paymentUri: uri, isFetchingInvoice: false));
-      }
+      uri = await wallet.walletAddresses
+          .paymentRequestUriFor(
+            initial.addressType,
+            _rawAmount(amount),
+            description: initial.lightningMemo,
+          )
+          .timeout(_invoiceTimeout);
     } catch (e) {
       printV("ReceiveBloc lightning invoice fetch failed: $e");
-      if (isClosed) {
-        return;
-      }
-      if (state case final ReceiveLoaded loaded when loaded.isLightning) {
-        PaymentURI? plainUri;
-        try {
-          plainUri = wallet.walletAddresses.paymentUriFor(loaded.addressType, "");
-        } catch (e) {
-          printV("ReceiveBloc plain lightning uri rebuild failed: $e");
-        }
-
-        emit(
-          loaded.copyWith(
-            isFetchingInvoice: false,
-            requestedAmount: () => null,
-            fiatEquivalent: () => null,
-            paymentUri: plainUri,
-          ),
-        );
-        emitPresentation(const ReceiveInvoiceFetchFailed());
-      }
     }
-  }
+    if (emit.isDone) {
+      return;
+    }
 
-  PaymentURI _paymentUri(ReceiveLoaded loaded, {required Money? amount}) => wallet.walletAddresses
-      .paymentUriFor(loaded.addressType, _rawAmount(amount), token: selectedToken(loaded));
+    final loaded = state;
+    if (loaded is! ReceiveLoaded || !matchesRequest(loaded)) {
+      return;
+    }
+
+    final hasInvoice =
+        uri is LightningPaymentRequest && (amount == null || uri.bolt11Invoice != null);
+    if (hasInvoice) {
+      emit(loaded.copyWith(paymentUri: uri, isFetchingInvoice: false));
+      return;
+    }
+
+    PaymentURI? plainUri;
+    try {
+      plainUri = wallet.walletAddresses.paymentUriFor(loaded.addressType, "");
+    } catch (e) {
+      printV("ReceiveBloc plain lightning uri rebuild failed: $e");
+    }
+
+    emit(
+      loaded.copyWith(
+        isFetchingInvoice: false,
+        requestedAmount: () => null,
+        requestedFiat: () => null,
+        fiatEquivalent: () => null,
+        paymentUri: plainUri,
+      ),
+    );
+    emitPresentation(const ReceiveInvoiceFetchFailed());
+  }
 
   String _rawAmount(Money? amount) => amount?.toStringWithPrecision() ?? "";
 
@@ -510,8 +593,22 @@ class ReceiveBloc extends Bloc<ReceiveEvent, ReceiveState>
       loaded.addressType,
       wallet.walletAddresses.addressListFor(loaded.addressType),
     ),
-    paymentUri: _paymentUri(loaded, amount: loaded.requestedAmount),
+    paymentUri: loaded.isLightning && loaded.requestedAmount != null
+        ? loaded.paymentUri
+        : wallet.walletAddresses.paymentUriFor(
+            loaded.addressType,
+            _rawAmount(loaded.requestedAmount),
+            token: selectedToken(loaded),
+          ),
   );
+
+  CryptoCurrency _currencyFor(PaymentURI uri, CryptoCurrency current) {
+    if (uri is LightningPaymentRequest) {
+      return CryptoCurrency.btcln;
+    }
+
+    return current == CryptoCurrency.btcln ? walletCurrency : current;
+  }
 
   bool _hasAddressRotation(ReceivePageOption type, List<AddressGroup> groups) =>
       groups.isNotEmpty && canGenerateAddresses && type.canRotateAddress;

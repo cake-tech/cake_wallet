@@ -13,6 +13,7 @@ import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/decimal_input_formatter.dart";
 import "package:cw_core/amount/money.dart";
+import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -52,7 +53,6 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
   @override
   Widget build(BuildContext context) => BlocBuilder<ReceiveBloc, ReceiveState>(
         bloc: widget.bloc,
-        buildWhen: (_, next) => next is ReceiveLoaded,
         builder: (context, state) {
           if (state is! ReceiveLoaded) {
             return const SizedBox.shrink();
@@ -67,6 +67,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
             state: state,
             memoController: _memoController,
             initialAmount: state.amountInInputCurrency ?? amountAtOpenInInput,
+            memoAtOpen: widget.memoAtOpen,
             useBaseUnit: BaseUnit.useBaseUnitOf(context, state.inputCurrency),
           );
         },
@@ -79,6 +80,7 @@ class _AmountForm extends StatefulWidget {
     required this.state,
     required this.memoController,
     required this.initialAmount,
+    required this.memoAtOpen,
     required this.useBaseUnit,
     super.key,
   });
@@ -87,6 +89,7 @@ class _AmountForm extends StatefulWidget {
   final ReceiveLoaded state;
   final TextEditingController memoController;
   final Money? initialAmount;
+  final String memoAtOpen;
   final bool useBaseUnit;
 
   @override
@@ -97,10 +100,12 @@ class _AmountFormState extends State<_AmountForm> {
   static const _maxInvoiceMemoBytes = 120;
 
   late final TextEditingController _amountController;
+  late final Money? _seedAmount;
 
   @override
   void initState() {
     super.initState();
+    _seedAmount = widget.initialAmount;
     _amountController = TextEditingController(
       text: widget.initialAmount?.toStringWithPrecision(useBaseUnit: widget.useBaseUnit) ?? "",
     );
@@ -114,11 +119,8 @@ class _AmountFormState extends State<_AmountForm> {
 
   int get _inputDecimals => widget.useBaseUnit ? 0 : widget.state.inputCurrency.decimals;
 
-  Money? _parseAmount(String raw) => Money.tryParse(
-        raw.replaceAll(",", "."),
-        widget.state.inputCurrency,
-        isBaseUnit: widget.useBaseUnit,
-      );
+  Money? _parseAmount(String raw) =>
+      Money.tryParse(raw, widget.state.inputCurrency, isBaseUnit: widget.useBaseUnit);
 
   Future<void> _pickInputCurrency() => FiatCurrencyPickerSheet.show(
         context: context,
@@ -298,7 +300,9 @@ class _AmountFormState extends State<_AmountForm> {
                                     button: true,
                                     label: S.of(context).select_fiat_currency_title,
                                     child: GestureDetector(
-                                      onTap: _pickInputCurrency,
+                                      onTap: widget.state.isSwitchingCurrency
+                                          ? null
+                                          : _pickInputCurrency,
                                       child: Container(
                                         height: 60,
                                         decoration: BoxDecoration(
@@ -312,12 +316,15 @@ class _AmountFormState extends State<_AmountForm> {
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           spacing: 4,
                                           children: [
-                                            CurrencySymbolText(
-                                              widget.state.inputCurrency,
-                                              style: TextStyle(
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                            if (widget.state.isSwitchingCurrency)
+                                              const CupertinoActivityIndicator()
+                                            else
+                                              CurrencySymbolText(
+                                                widget.state.inputCurrency,
+                                                style: TextStyle(
+                                                  color: Theme.of(context).colorScheme.onSurface,
+                                                ),
                                               ),
-                                            ),
                                             ExcludeSemantics(
                                               child: Icon(
                                                 Icons.keyboard_arrow_down,
@@ -371,19 +378,21 @@ class _AmountFormState extends State<_AmountForm> {
                           NewPrimaryButton(
                             testId: "receive_amount_modal_continue_button_key",
                             text: S.of(context).continue_text,
+                            disabled: widget.state.isSwitchingCurrency,
                             onPressed: () {
                               final raw = _amountController.text.trim();
+                              final hasDigits = raw.contains(RegExp(r"\d"));
+                              final amount = hasDigits ? _parseAmount(raw) : null;
+                              if (hasDigits && amount == null) {
+                                return;
+                              }
+
                               final memo =
                                   _truncateUtf8(widget.memoController.text, _maxInvoiceMemoBytes);
-                              if (raw.isEmpty) {
-                                widget.bloc.add(AmountChanged(null, memo: memo));
-                              } else {
-                                final amount = _parseAmount(raw);
-                                if (amount != null) {
-                                  widget.bloc.add(AmountChanged(amount, memo: memo));
-                                }
+                              if (amount != _seedAmount || memo != widget.memoAtOpen) {
+                                widget.bloc.add(AmountChanged(amount, memo: memo));
                               }
-                              Navigator.of(context).pop();
+                              Navigator.of(context).pop(true);
                             },
                             color: Theme.of(context).colorScheme.primary,
                             textColor: Theme.of(context).colorScheme.onPrimary,

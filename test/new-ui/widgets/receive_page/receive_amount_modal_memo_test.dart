@@ -43,10 +43,12 @@ ReceiveLoaded _loaded({bool isLightning = true, String memo = ""}) => ReceiveLoa
       cryptoCurrency: isLightning ? CryptoCurrency.btcln : CryptoCurrency.btc,
       fiatCurrency: null,
       requestedAmount: null,
+      requestedFiat: null,
       fiatEquivalent: null,
       lightningMemo: memo,
       isInfoboxDismissed: true,
       isFetchingInvoice: false,
+      isSwitchingCurrency: false,
       isRotatingAddress: false,
       paymentUri: isLightning
           ? LightningPaymentRequest(address: "user@cake.cash", amount: "", lnURL: "lnurl1")
@@ -155,6 +157,34 @@ void main() {
     await tapContinue(tester);
 
     expect(submitted().memo, isEmpty);
+  });
+
+  testWidgets("Continue with nothing changed leaves the request alone", (tester) async {
+    state = _loaded(memo: "Dinner").copyWith(
+      requestedAmount: () => Money.parse("0.0001", CryptoCurrency.btcln),
+    );
+
+    await openModal(tester);
+    await tapContinue(tester);
+
+    verifyNever(() => bloc.add(any(that: isA<AmountChanged>())));
+  });
+
+  testWidgets("a price refresh while the sheet is open doesn't count as an edit", (tester) async {
+    state = _loaded(isLightning: false).copyWith(
+      fiatCurrency: () => FiatCurrency.usd,
+      requestedAmount: () => Money.parse("0.0002", CryptoCurrency.btc),
+      fiatEquivalent: () => Money.parse("10", FiatCurrency.usd),
+    );
+    final states = StreamController<ReceiveState>();
+    addTearDown(states.close);
+
+    await openModal(tester, states: states.stream);
+    states.add(state.copyWith(fiatEquivalent: () => Money.parse("10.05", FiatCurrency.usd)));
+    await tester.pumpAndSettle();
+    await tapContinue(tester);
+
+    verifyNever(() => bloc.add(any(that: isA<AmountChanged>())));
   });
 
   testWidgets("reopening shows the memo entered last time", (tester) async {

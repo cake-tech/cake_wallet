@@ -25,24 +25,25 @@ class ReceiveQrCode extends StatelessWidget {
   final bool isFetching;
 
   static const double largeQrModeBottomPadding = 140;
-  static const Duration animationDuration = Duration(milliseconds: 500);
+  static const Duration animDuration = Duration(milliseconds: 500);
 
   @override
   Widget build(BuildContext context) {
     final isLightMode = Theme.of(context).brightness == Brightness.light;
-    final targetY = largeQrMode ? largeQrModeBottomPadding + 50.0 : 0.0;
-    final qrSize = min(MediaQuery.of(context).size.width, MediaQuery.of(context).size.height) * 0.5;
-    final qrScale = largeQrMode ? 1.7 : 1.0;
+    final double targetY = largeQrMode ? largeQrModeBottomPadding + 50 : 0;
+    final double resolvedSize =
+        min(MediaQuery.of(context).size.width, MediaQuery.of(context).size.height) * 0.5;
+    final double resolvedScale = largeQrMode ? 1.7 : 1;
 
     return Stack(
       alignment: Alignment.topCenter,
       children: [
         AnimatedSlide(
           curve: Curves.easeOutCubic,
-          duration: animationDuration,
+          duration: animDuration,
           offset: largeQrMode ? const Offset(0, -1) : Offset.zero,
           child: AnimatedOpacity(
-            duration: animationDuration,
+            duration: animDuration,
             opacity: largeQrMode ? 1 : 0,
             child: CakeImageWidget(
               imageUrl: isLightMode
@@ -55,14 +56,15 @@ class ReceiveQrCode extends StatelessWidget {
         MergeSemantics(
           child: Semantics(
             identifier: "receive_page_qr_code_key",
+            hint: largeQrMode ? S.of(context).qr_close_fullscreen : S.of(context).qr_fullscreen,
             button: true,
-            label: largeQrMode ? S.of(context).close : S.of(context).qr_fullscreen,
+            enabled: true,
             child: GestureDetector(
               onTap: onTap,
               behavior: HitTestBehavior.opaque,
               child: TweenAnimationBuilder<double>(
                 tween: Tween<double>(begin: 0, end: targetY),
-                duration: animationDuration,
+                duration: animDuration,
                 curve: Curves.easeOutCubic,
                 builder: (context, value, child) => Transform.translate(
                   offset: Offset(0, value),
@@ -73,13 +75,13 @@ class ReceiveQrCode extends StatelessWidget {
                     AnimatedScale(
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.bottomCenter,
-                      scale: qrScale,
-                      duration: animationDuration,
+                      scale: resolvedScale,
+                      duration: animDuration,
                       child: AnimatedContainer(
-                        duration: animationDuration,
+                        duration: animDuration,
                         curve: Curves.easeOutCubic,
-                        width: qrSize,
-                        height: qrSize,
+                        width: resolvedSize,
+                        height: resolvedSize,
                         decoration: BoxDecoration(
                           borderRadius: hasPayjoin
                               ? const BorderRadius.vertical(top: Radius.circular(20))
@@ -101,11 +103,11 @@ class ReceiveQrCode extends StatelessWidget {
                               alignment: Alignment.center,
                               children: [
                                 AnimatedOpacity(
-                                  duration: animationDuration,
+                                  duration: animDuration,
                                   opacity: isFetching ? 0.35 : 1,
                                   child: QrImage(
                                     data: qrData,
-                                    size: qrSize,
+                                    size: resolvedSize,
                                     semanticsLabel: S.of(context).qr_code_receive_address,
                                     embeddedImagePath: embeddedIconAsset,
                                   ),
@@ -119,16 +121,16 @@ class ReceiveQrCode extends StatelessWidget {
                     ),
                     ClipRect(
                       child: AnimatedAlign(
-                        duration: animationDuration,
+                        duration: animDuration,
                         curve: Curves.easeOutCubic,
                         heightFactor: hasPayjoin ? 1 : 0,
                         alignment: Alignment.center,
                         child: ExcludeSemantics(
                           excluding: !hasPayjoin,
                           child: AnimatedContainer(
-                            duration: animationDuration,
+                            duration: animDuration,
                             curve: Curves.easeOutCubic,
-                            width: qrSize * qrScale,
+                            width: resolvedSize * resolvedScale,
                             decoration: BoxDecoration(
                               borderRadius:
                                   const BorderRadius.vertical(bottom: Radius.circular(16)),
@@ -150,7 +152,7 @@ class ReceiveQrCode extends StatelessWidget {
                       ),
                     ),
                     AnimatedSize(
-                      duration: animationDuration,
+                      duration: animDuration,
                       curve: Curves.easeOutCubic,
                       child: SizedBox(height: largeQrMode ? largeQrModeBottomPadding + 40 : 0),
                     ),

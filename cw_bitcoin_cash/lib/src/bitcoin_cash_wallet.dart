@@ -170,6 +170,7 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
       index: record.index,
       isHidden: record.isHidden,
       isHiddenChecked: record.isHiddenChecked,
+      isHandedOut: record.isHandedOut,
       isUsed: record.isUsed,
       txCount: record.txCount,
       balance: record.balance,
