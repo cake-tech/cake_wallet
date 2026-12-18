@@ -196,18 +196,13 @@ abstract class CakePayCardsListViewModelBase with Store {
         displayCustomValueCards != _initialDisplayCustomValueCards;
   }
 
-  int _userCardsRequestId = 0;
+  Future<(CakePayServer, bool, String?)> _cardsSession() async =>
+      (CakePayApi.server, await cakePayService.isLogged(), await cakePayService.getUserEmail());
 
   @action
   Future<void> getUserCards({bool showLoading = true}) async {
-    final requestId = ++_userCardsRequestId;
-    bool isStale() => requestId != _userCardsRequestId;
-
-    final isLogged = await cakePayService.isLogged();
-
-    if (isStale()) {
-      return;
-    }
+    final session = await _cardsSession();
+    final (_, isLogged, _) = session;
 
     if (!isLogged) {
       userCards = [];
@@ -222,7 +217,7 @@ abstract class CakePayCardsListViewModelBase with Store {
     try {
       final fetchedCards = await cakePayService.getUserCards();
 
-      if (isStale()) {
+      if (await _cardsSession() != session) {
         return;
       }
 
@@ -234,19 +229,17 @@ abstract class CakePayCardsListViewModelBase with Store {
       // The service already dropped the stored session.
       printV(e);
 
-      if (!isStale()) {
-        await checkAuth();
-      }
+      await checkAuth();
     } catch (e) {
       printV(e);
 
-      if (isStale()) {
+      if (await _cardsSession() != session) {
         return;
       }
 
       // given this function also runs in the background, only fail if on initial load
       // otherwise a page full of cards gets wiped due to a temporary error
-      if (showLoading || userCards.isEmpty || userCardState is UserCakePayCardsStateFetching) {
+      if (showLoading || userCards.isEmpty) {
         userCardState = UserCakePayCardsStateFailure(error: e.toString());
       }
     }
@@ -372,13 +365,20 @@ abstract class CakePayCardsListViewModelBase with Store {
 
   @action
   Future<void> checkMaintenance() async {
+    final server = CakePayApi.server;
+    bool underMaintenance;
+
     try {
-      isUnderMaintenance = await cakePayService.isUnderMaintenance().timeout(
+      underMaintenance = await cakePayService.isUnderMaintenance().timeout(
         const Duration(seconds: 10),
       );
     } catch (e) {
       printV(e);
-      isUnderMaintenance = false;
+      underMaintenance = false;
+    }
+
+    if (server == CakePayApi.server) {
+      isUnderMaintenance = underMaintenance;
     }
   }
 
