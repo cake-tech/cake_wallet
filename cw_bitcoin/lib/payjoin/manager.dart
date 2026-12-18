@@ -329,8 +329,14 @@ class PayjoinManager {
         return;
       }
       await _eventStore.ensureOpen();
-      _classifyReceiver(sessionId, Uint8List.fromList(BytesUtils.fromHexString(txHex)), close: true);
-      _closedReceivers.add(sessionId);
+      final resolvedBy = _classifyReceiver(
+        sessionId,
+        Uint8List.fromList(BytesUtils.fromHexString(txHex)),
+        close: true,
+      );
+      if (resolvedBy != null) {
+        _closedReceivers.add(sessionId);
+      }
     } catch (e) {
       writePayjoinLog("[WARNING] Receiver($sessionId) close: $e");
     }
