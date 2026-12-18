@@ -76,14 +76,31 @@ class ChartsBloc extends Bloc<ChartsEvent, ChartsState> {
       final Map<CryptoCurrency, List<PriceData>> data = {};
       final currencies = s.currencies.toList();
       final range = s.range;
+      final fiat = appStore.settingsStore.fiatCurrency;
+
       for (final curr in currencies) {
         data[curr] = await priceStore.getPrices(
-            appStore.settingsStore.fiatCurrency, currencyFromApiString(curr.apiString), range);
+            fiat, currencyFromApiString(curr.apiString), range);
       }
+
+      final latestPriceEntries = await Future.wait(
+        currencies.map(
+          (curr) async => MapEntry(
+            curr,
+            await priceStore.getLatestPrice(fiat, currencyFromApiString(curr.apiString)),
+          ),
+        ),
+      );
+      final Map<CryptoCurrency, Money> latestPrices = {
+        for (final entry in latestPriceEntries)
+          if (entry.value != null) entry.key: entry.value!,
+      };
+
       emit(
         ChartsLoaded(
           pinnedCurrency: s.pinnedCurrency,
           prices: data,
+          latestPrices: latestPrices,
           range: s.range,
           sortCriterium: s.sortCriterium,
         ),
