@@ -56,6 +56,12 @@ class CakePayVoucher {
     return CakePayVoucherValueKind.redemptionLink;
   }
 
+  String? get secondaryCode =>
+      primaryValueKind == CakePayVoucherValueKind.code ? null : _firstNonEmpty([code]);
+
+  String? get secondaryUrl =>
+      primaryValueKind == CakePayVoucherValueKind.redemptionLink ? null : _firstNonEmpty([url]);
+
   static String? _firstNonEmpty(List<String?> values) {
     for (final value in values) {
       if (value != null && value.isNotEmpty) {

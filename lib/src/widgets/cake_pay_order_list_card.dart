@@ -1,3 +1,4 @@
+import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
@@ -107,7 +108,7 @@ class CakePayOrderListCard extends StatelessWidget {
                             children: [
                               _labelBox(
                                 context,
-                                text: "Created • $create",
+                                text: "${S.of(context).trade_state_created} • $create",
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                                 radius: 8,
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(

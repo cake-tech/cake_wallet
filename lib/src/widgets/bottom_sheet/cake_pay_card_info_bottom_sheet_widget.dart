@@ -30,13 +30,16 @@ class CakePayCardInfoBottomSheet extends BaseBottomSheet {
     required this.cardNumberLabel,
     this.pin,
     this.cvv,
+    this.details = const [],
+    GlobalKey<FlipCardState>? cardKey,
     this.contentImage,
     this.howToUse,
     this.orderId,
     this.applyBoxShadow = false,
     this.isLoading = false,
     Key? key,
-  }) : super(
+  })  : _cardKey = cardKey ?? GlobalKey<FlipCardState>(),
+        super(
             titleText: titleText,
             maxHeight: 900,
             titleIconPath: titleIconPath,
@@ -60,12 +63,13 @@ class CakePayCardInfoBottomSheet extends BaseBottomSheet {
   final String cardNumberLabel;
   final String? pin;
   final String? cvv;
+  final List<(String label, String value)> details;
   final bool applyBoxShadow;
 
   /// The codes and instructions are still being fetched, so show spinners in their place.
   final bool isLoading;
 
-  final _cardKey = GlobalKey<FlipCardState>();
+  final GlobalKey<FlipCardState> _cardKey;
 
   List<ListItemRegularRow> get _copyableItems => [
         if (!isLoading && cardNumber != null)
@@ -90,11 +94,21 @@ class CakePayCardInfoBottomSheet extends BaseBottomSheet {
           ListItemRegularRow(
             keyValue: "cake_pay_card_info_cvv",
             testId: "cake_pay_card_info_cvv_field_key",
-            label: "CVV",
+            label: S.current.cvv,
             subtitle: cvv,
             copyableText: cvv,
             showArrow: false,
           ),
+        if (!isLoading)
+          for (final (index, (label, value)) in details.indexed)
+            ListItemRegularRow(
+              keyValue: "cake_pay_card_info_detail_$index",
+              testId: "cake_pay_card_info_detail_${index}_field_key",
+              label: label,
+              subtitle: value,
+              copyableText: value,
+              showArrow: false,
+            ),
         if (orderId != null)
           ListItemRegularRow(
             keyValue: "cake_pay_card_info_order_id",
@@ -403,7 +417,7 @@ Widget _buildBarcodeSide(
               Align(
                 alignment: Alignment.centerLeft,
                 child: _CardBackField(
-                  label: "CVV",
+                  label: S.of(context).cvv,
                   value: cvv,
                 ),
               ),

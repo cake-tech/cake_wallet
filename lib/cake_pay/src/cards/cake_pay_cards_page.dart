@@ -3,6 +3,7 @@ import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/cake_pay/src/cake_pay_states.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
 import "package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart";
+import "package:cake_wallet/cake_pay/src/widgets/flip_card_widget.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 import "package:cake_wallet/cake_pay/src/widgets/cake_pay_maintenance_widget.dart";
 import 'package:cake_wallet/cake_pay/src/widgets/cake_pay_search_bar_widget.dart';
@@ -340,6 +341,16 @@ class _MyCardsTabState extends State<_MyCardsTab> with WidgetsBindingObserver {
   }
 
   @override
+  void didUpdateWidget(covariant _MyCardsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.cardsListViewModel != widget.cardsListViewModel) {
+      oldWidget.cardsListViewModel.stopUserCardsPolling();
+      _startRefreshing();
+    }
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _viewModel.stopUserCardsPolling();
@@ -414,12 +425,14 @@ class _MyCardsTabState extends State<_MyCardsTab> with WidgetsBindingObserver {
                     itemCount: cards.length,
                     itemBuilder: (_, i) {
                       final card = cards[i];
-                      return UserCardItem(
-                        logoUrl: card.imageUrl,
-                        title: card.name,
-                        subTitle: card.valueLabel,
-                        isNew: viewModel.isNewCard(card),
-                        onTap: () => _showCardInfoBottomSheet(context, _viewModel, card),
+                      return Observer(
+                        builder: (_) => UserCardItem(
+                          logoUrl: card.imageUrl,
+                          title: card.name,
+                          subTitle: card.valueLabel,
+                          isNew: viewModel.isNewCard(card),
+                          onTap: () => _showCardInfoBottomSheet(context, _viewModel, card),
+                        ),
                       );
                     },
                   ),
@@ -428,7 +441,7 @@ class _MyCardsTabState extends State<_MyCardsTab> with WidgetsBindingObserver {
 
               return RefreshIndicator(
                 key: const ValueKey("cake_pay_my_cards_tab_refresh_indicator_key"),
-                onRefresh: () => viewModel.getUserCards(showLoading: false),
+                onRefresh: viewModel.refreshUserCards,
                 child: showThumb
                     ? Scrollbar(
                         key: ValueKey("cake_pay_my_cards_tab_scrollbar_key"),
@@ -481,6 +494,7 @@ class _RedeemedCardSheet extends StatefulWidget {
 }
 
 class _RedeemedCardSheetState extends State<_RedeemedCardSheet> {
+  final _cardKey = GlobalKey<FlipCardState>();
   CakePayVoucher? _voucher;
 
   @override
@@ -511,8 +525,18 @@ class _RedeemedCardSheetState extends State<_RedeemedCardSheet> {
   Future<void> _closeWithMessage(String message) async {
     final navigator = Navigator.of(context);
     final rootContext = navigator.context;
-    navigator.pop();
-    await _showRedemptionMessage(rootContext, message);
+    final route = ModalRoute.of(context);
+
+    if (route == null || !route.isActive) {
+      return;
+    }
+
+    final isOnTop = route.isCurrent;
+    navigator.removeRoute(route);
+
+    if (isOnTop) {
+      await _showRedemptionMessage(rootContext, message);
+    }
   }
 
   @override
@@ -532,6 +556,15 @@ class _RedeemedCardSheetState extends State<_RedeemedCardSheet> {
       },
       pin: voucher?.pin,
       cvv: voucher?.cvv,
+      details: [
+        if (voucher?.secondaryCode case final code?) (S.of(context).gift_card_code, code),
+        if (voucher?.secondaryUrl case final url?) (S.of(context).redemption_link, url),
+        if (voucher?.expirationDate case final date? when date.isNotEmpty)
+          (S.of(context).expiresOn, date),
+        if (voucher?.validityDate case final date? when date.isNotEmpty)
+          (S.of(context).expiry_and_validity, date),
+      ],
+      cardKey: _cardKey,
       howToUse: voucher?.redemptionInstructions,
       orderId: card.orderId,
       footerType: FooterType.singleActionButton,

@@ -739,12 +739,12 @@ class CakePayBuyCardPage extends BasePage {
         final simulatedResponse = cakePayBuyCardViewModel.simulatedResponse;
         cakePayBuyCardViewModel.isSimulatingFlow = false;
 
-        WidgetsBinding.instance.addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!context.mounted) {
             return;
           }
 
-          showPopUp<void>(
+          await showPopUp<void>(
             context: context,
             builder: (context) => AlertWithOneAction(
               key: const ValueKey("cake_pay_buy_page_simulated_payment_dialog_key"),
@@ -754,6 +754,10 @@ class CakePayBuyCardPage extends BasePage {
               buttonAction: () => Navigator.of(context).pop(),
             ),
           );
+
+          if (context.mounted) {
+            Navigator.of(context).pop();
+          }
         });
 
         return;

@@ -240,15 +240,18 @@ abstract class CakePayCardsListViewModelBase with Store {
       // given this function also runs in the background, only fail if on initial load
       // otherwise a page full of cards gets wiped due to a temporary error
       if (showLoading || userCards.isEmpty) {
-        userCardState = UserCakePayCardsStateFailure(error: e.toString());
+        userCardState = UserCakePayCardsStateFailure(error: S.current.cakepay_cards_load_failed);
       }
     }
   }
 
   static const _userCardsPollInterval = Duration(seconds: 5);
+  static const _maxUserCardsRetryDelay = Duration(minutes: 1);
 
   Timer? _userCardsTimer;
-  bool _isRefreshingUserCards = false;
+  Future<void>? _userCardsRefresh;
+  Duration _userCardsRetryDelay = _userCardsPollInterval;
+  DateTime? _nextUserCardsRetry;
 
   /// Refreshes the user's cards in the background every [_userCardsPollInterval], so purchases
   /// made elsewhere (another device, the web) show up. Call it only while the cards are visible.
@@ -262,21 +265,44 @@ abstract class CakePayCardsListViewModelBase with Store {
     _userCardsTimer = null;
   }
 
+  /// Silently re-fetches the user's cards; callers arriving while a refresh runs join it.
+  Future<void> refreshUserCards() => _joinUserCardsRefresh(() => getUserCards(showLoading: false));
+
+  Future<void> _joinUserCardsRefresh(Future<void> Function() refresh) =>
+      _userCardsRefresh ??= refresh().whenComplete(() => _userCardsRefresh = null);
+
   Future<void> _pollUserCards() async {
+    if (_userCardsRefresh != null || userCardState is UserCakePayCardsStateFetching) {
+      return;
+    }
+
     final isLoaded =
         userCardState is UserCakePayCardsStateSuccess ||
         userCardState is UserCakePayCardsStateNoCards;
 
-    if (!isLoaded) {
-      return refreshUserCards();
+    if (isLoaded) {
+      return _joinUserCardsRefresh(_fetchUserCardsIfNewOrders);
     }
 
-    if (_isRefreshingUserCards) {
+    final nextRetry = _nextUserCardsRetry;
+    if (nextRetry != null && DateTime.now().isBefore(nextRetry)) {
       return;
     }
 
-    _isRefreshingUserCards = true;
+    await refreshUserCards();
 
+    if (userCardState is UserCakePayCardsStateFailure) {
+      _nextUserCardsRetry = DateTime.now().add(_userCardsRetryDelay);
+      _userCardsRetryDelay = _userCardsRetryDelay * 2 > _maxUserCardsRetryDelay
+          ? _maxUserCardsRetryDelay
+          : _userCardsRetryDelay * 2;
+    } else {
+      _nextUserCardsRetry = null;
+      _userCardsRetryDelay = _userCardsPollInterval;
+    }
+  }
+
+  Future<void> _fetchUserCardsIfNewOrders() async {
     try {
       final knownOrderIds = userCards.map((card) => card.orderId).toSet();
 
@@ -292,22 +318,6 @@ abstract class CakePayCardsListViewModelBase with Store {
       await checkAuth();
     } catch (e) {
       printV(e);
-    } finally {
-      _isRefreshingUserCards = false;
-    }
-  }
-
-  /// Silently re-fetches the user's cards, skipping if a refresh is already in flight.
-  Future<void> refreshUserCards() async {
-    if (_isRefreshingUserCards) {
-      return;
-    }
-
-    _isRefreshingUserCards = true;
-    try {
-      await getUserCards(showLoading: false);
-    } finally {
-      _isRefreshingUserCards = false;
     }
   }
 

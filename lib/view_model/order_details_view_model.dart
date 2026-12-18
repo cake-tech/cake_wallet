@@ -68,6 +68,9 @@ abstract class OrderDetailsViewModelBase with Store {
   @observable
   bool isCakePaySessionExpired = false;
 
+  @observable
+  bool canOpenInMyCards = false;
+
   final CakePayService cakePayService;
   final Box<Order> orders;
   OrderProvider? _provider;
@@ -101,6 +104,10 @@ abstract class OrderDetailsViewModelBase with Store {
       }
 
       _updateItems();
+
+      if (!canOpenInMyCards) {
+        canOpenInMyCards = await cakePayService.canOpenOrderInMyCards(order);
+      }
     } on CakePayUnauthorizedException {
       timer?.cancel();
       isCakePaySessionExpired = true;

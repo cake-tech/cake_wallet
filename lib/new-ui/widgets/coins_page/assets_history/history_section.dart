@@ -293,33 +293,35 @@ class HistorySection extends StatelessWidget {
   Future<void> _openOrder(BuildContext context, Order order) async {
     final isCakePayOrder = order.orderProvider == OrderProviderDescription.cakePay;
     final navigator = Navigator.of(context, rootNavigator: true);
+    DialogRoute<void>? loadingRoute;
     if (isCakePayOrder) {
       // The My Cards check pages through the API, so show progress while it runs.
-      unawaited(
-        showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => const PopScope(
-            canPop: false,
-            child: Center(
-              key: ValueKey("history_cake_pay_order_loading_key"),
-              child: CircularProgressIndicator(),
-            ),
+      loadingRoute = DialogRoute<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: Center(
+            key: ValueKey("history_cake_pay_order_loading_key"),
+            child: CircularProgressIndicator(),
           ),
         ),
       );
+      unawaited(navigator.push(loadingRoute));
     }
 
     var openInMyCards = false;
+    var isStillOnTop = true;
     try {
       openInMyCards = await getIt.get<CakePayService>().canOpenOrderInMyCards(order);
     } finally {
-      if (isCakePayOrder) {
-        navigator.pop();
+      if (loadingRoute != null && loadingRoute.isActive) {
+        isStillOnTop = loadingRoute.isCurrent;
+        navigator.removeRoute(loadingRoute);
       }
     }
 
-    if (!context.mounted) {
+    if (!context.mounted || !isStillOnTop) {
       return;
     }
 
