@@ -299,6 +299,7 @@ class ExceptionHandler {
     "OS Error: Network is unreachable",
     "ClientException: Write failed, uri=http",
     "Corrupted wallets seeds",
+    "WalletClosedException",
     "bad_alloc",
     "does not correspond",
     "basic_string",
