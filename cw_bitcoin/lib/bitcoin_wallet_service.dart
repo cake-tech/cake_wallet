@@ -7,6 +7,8 @@ import 'package:cw_bitcoin/bitcoin_wallet_creation_credentials.dart';
 import "package:cw_core/coin_control/coin_notes_store.dart";
 import "package:cw_core/coin_control/frozen_coins_store.dart";
 import 'package:cw_core/encryption_file_utils.dart';
+import 'package:cw_core/exceptions/cake_exception.dart';
+import 'package:cw_core/unspent_coins_info.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/utils/zpub.dart';
@@ -23,9 +25,8 @@ class BitcoinWalletService extends WalletService<
     BitcoinRestoreWalletFromSeedCredentials,
     BitcoinWalletFromKeysCredentials,
     BitcoinRestoreWalletFromHardware> {
-  BitcoinWalletService(this.payjoinSessionSource, this.isDirect);
+  BitcoinWalletService(this.isDirect);
 
-  final Box<PayjoinSession> payjoinSessionSource;
   final bool isDirect;
 
   @override
@@ -64,7 +65,6 @@ class BitcoinWalletService extends WalletService<
       password: credentials.password!,
       passphrase: credentials.passphrase,
       walletInfo: credentials.walletInfo!,
-      payjoinBox: payjoinSessionSource,
       network: network,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
     );
@@ -90,7 +90,6 @@ class BitcoinWalletService extends WalletService<
         password: password,
         name: name,
         walletInfo: walletInfo,
-        payjoinBox: payjoinSessionSource,
         encryptionFileUtils: encryptionFileUtilsFor(isDirect),
       );
       await wallet.init();
@@ -102,7 +101,6 @@ class BitcoinWalletService extends WalletService<
         password: password,
         name: name,
         walletInfo: walletInfo,
-        payjoinBox: payjoinSessionSource,
         encryptionFileUtils: encryptionFileUtilsFor(isDirect),
       );
       await wallet.init();
@@ -141,7 +139,6 @@ class BitcoinWalletService extends WalletService<
       derivationInfo: derivationInfo,
       networkParam: network,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
-      payjoinBox: payjoinSessionSource,
       useLightning: false,
     );
     await wallet.save();
@@ -164,7 +161,6 @@ class BitcoinWalletService extends WalletService<
       derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
       networkParam: network,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
-      payjoinBox: payjoinSessionSource,
       useLightning: false,
     );
 
@@ -188,7 +184,6 @@ class BitcoinWalletService extends WalletService<
       passphrase: credentials.passphrase,
       mnemonic: credentials.mnemonic,
       walletInfo: credentials.walletInfo!,
-      payjoinBox: payjoinSessionSource,
       network: network,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
     );

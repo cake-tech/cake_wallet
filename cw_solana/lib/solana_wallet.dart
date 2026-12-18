@@ -5,9 +5,11 @@ import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cw_core/history_fetch_schedule.dart";
 import 'package:cw_core/node.dart';
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
+import "package:cw_core/periodic_updates.dart";
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_priority.dart';
@@ -41,7 +43,7 @@ class SolanaWallet = SolanaWalletBase with _$SolanaWallet;
 
 abstract class SolanaWalletBase
     extends WalletBase<SolanaBalance, SolanaTransactionHistory, SolanaTransactionInfo>
-    with Store, WalletKeysFile {
+    with Store, WalletKeysFile, PeriodicUpdates {
   SolanaWalletBase({
     required WalletInfo walletInfo,
     required DerivationInfo derivationInfo,
@@ -82,7 +84,12 @@ abstract class SolanaWalletBase
   @observable
   Money? estimatedFee;
 
-  Timer? _transactionsUpdateTimer;
+  @override
+  final historyFetchSchedule =
+      HistoryFetchSchedule(firstRefreshInterval: const Duration(minutes: 1));
+
+  @override
+  Duration get updateInterval => const Duration(seconds: 30);
 
   Future<void>? _currentRefresh;
 
@@ -214,7 +221,7 @@ abstract class SolanaWalletBase
   @override
   Future<void> close({bool shouldCleanup = false}) async {
     _client.stop();
-    _transactionsUpdateTimer?.cancel();
+    stopUpdateTimer();
   }
 
   @action
@@ -229,7 +236,7 @@ abstract class SolanaWalletBase
         throw ConnectionException("Solana Node connection failed");
       }
 
-      _setTransactionUpdateTimer();
+      startUpdateTimer();
 
       syncStatus = ConnectedSyncStatus();
     } catch (e) {
@@ -365,13 +372,23 @@ abstract class SolanaWalletBase
 
   @override
   Future<void> updateTransactionsHistory({List<String>? specificTokenMints}) async {
-    _seedTokenInfoCache();
-    await _reparseUnresolvedTokenTransactionsOnce();
+    if (historyFetchSchedule.isFetching) {
+      return;
+    }
 
-    await Future.wait([
-      _updateNativeSOLTransactions(),
-      updateSPLTokenTransactions(specificMints: specificTokenMints),
-    ]);
+    historyFetchSchedule.onFetchStarted(balance);
+
+    try {
+      _seedTokenInfoCache();
+      await _reparseUnresolvedTokenTransactionsOnce();
+
+      await Future.wait([
+        _updateNativeSOLTransactions(),
+        updateSPLTokenTransactions(specificMints: specificTokenMints),
+      ]);
+    } finally {
+      historyFetchSchedule.onFetchFinished(isComplete: !_client.hasUnfinishedHistory);
+    }
   }
 
   static const _nativeSource = 'native';
@@ -396,6 +413,8 @@ abstract class SolanaWalletBase
   }
 
   Future<void> _clearLastSyncedSignature(String source) async {
+    _client.clearFetchedSignatures();
+
     final prefs = await _sharedPrefs.future;
 
     await prefs.remove(_lastSyncedSignatureKey(source));
@@ -593,8 +612,7 @@ abstract class SolanaWalletBase
   // another one
   Future<void> _refresh() {
     return _currentRefresh ??= Future.wait([
-      updateTokenBalance(),
-      updateTransactionsHistory(),
+      updateTokenBalance().then((_) => updateTransactionsHistory()),
       _getEstimatedFees(),
     ]).whenComplete(() => _currentRefresh = null);
   }
@@ -751,7 +769,12 @@ abstract class SolanaWalletBase
   }
 
   @override
-  Future<void>? updateBalance() async => await updateTokenBalance();
+  Future<void>? updateBalance() async {
+    await Future.wait([
+      updateTokenBalance(),
+      if (estimatedFee?.isZero ?? true) _getEstimatedFees(),
+    ]);
+  }
 
   @override
   Future<bool> checkNodeHealth() async {
@@ -988,6 +1011,8 @@ abstract class SolanaWalletBase
       await _clearLastSyncedSignature(source);
     }
 
+    unawaited(updateTransactionsHistory());
+
     await updateTokenBalance();
   }
 
@@ -996,6 +1021,9 @@ abstract class SolanaWalletBase
         .removeWhere((key, value) => value.amount.currency.symbol == token.symbol);
     await transactionHistory.save();
   }
+
+  Future<List<List<int>?>?> getAccountsData(List<String> addresses) =>
+      _client.getAccountsData(addresses);
 
   Future<SPLToken?> getSPLToken(String mintAddress) async {
     try {
@@ -1008,20 +1036,6 @@ abstract class SolanaWalletBase
 
   Future<bool?> isTokenVerifiedOnJupiter(String mintAddress) =>
       _client.isTokenVerifiedOnJupiter(mintAddress);
-
-  void _setTransactionUpdateTimer() {
-    if (_transactionsUpdateTimer?.isActive ?? false) {
-      _transactionsUpdateTimer!.cancel();
-    }
-
-    _transactionsUpdateTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
-      try {
-        await _refresh();
-      } catch (e) {
-        printV('Error on periodic solana refresh: $e');
-      }
-    });
-  }
 
   @override
   Future<String> signMessage(String message, {String? address}) async {

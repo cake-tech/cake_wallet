@@ -11,6 +11,7 @@ class BitcoinTransactionCredentials {
     this.coinTypeToSpendFrom = UnspentCoinType.any,
     this.coinSelection = const AllCoinSelection(),
     this.payjoinUri,
+    this.shouldSaveRecipientAddress = false,
   });
 
   final List<OutputInfo> outputs;
@@ -19,4 +20,5 @@ class BitcoinTransactionCredentials {
   final CoinSelection coinSelection;
   final UnspentCoinType coinTypeToSpendFrom;
   final String? payjoinUri;
+  final bool shouldSaveRecipientAddress;
 }
