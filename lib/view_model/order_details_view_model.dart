@@ -81,6 +81,7 @@ abstract class OrderDetailsViewModelBase with Store {
   static const _maxUpdatesBetweenMyCardsChecks = 16;
   int _updatesBetweenMyCardsChecks = 1;
   int _updatesSinceLastMyCardsCheck = 0;
+  bool _isCheckingMyCards = false;
 
   @action
   Future<void> _updateOrder() async {
@@ -117,19 +118,30 @@ abstract class OrderDetailsViewModelBase with Store {
         _updatesSinceLastMyCardsCheck++;
       }
 
-      final isTimeToCheckMyCards =
-          isWaitingForMyCards && _updatesSinceLastMyCardsCheck >= _updatesBetweenMyCardsChecks;
+      final isTimeToCheckMyCards = isWaitingForMyCards &&
+          !_isCheckingMyCards &&
+          _updatesSinceLastMyCardsCheck >= _updatesBetweenMyCardsChecks;
 
       if (isTimeToCheckMyCards) {
         _updatesSinceLastMyCardsCheck = 0;
-        canOpenInMyCards = await cakePayService.canOpenOrderInMyCards(order);
+        _isCheckingMyCards = true;
 
-        final isStillNotInMyCards = !canOpenInMyCards;
-        final canCheckLessOften = _updatesBetweenMyCardsChecks < _maxUpdatesBetweenMyCardsChecks;
+        try {
+          final isInMyCards = await cakePayService.canOpenOrderInMyCards(order);
 
-        // The codes can take a while after completion, so keep checking, less and less often.
-        if (isStillNotInMyCards && canCheckLessOften) {
-          _updatesBetweenMyCardsChecks *= 2;
+          if (isInMyCards) {
+            canOpenInMyCards = true;
+          }
+
+          final canCheckLessOften =
+              _updatesBetweenMyCardsChecks < _maxUpdatesBetweenMyCardsChecks;
+
+          // The codes can take a while after completion, so keep checking, less and less often.
+          if (!isInMyCards && canCheckLessOften) {
+            _updatesBetweenMyCardsChecks *= 2;
+          }
+        } finally {
+          _isCheckingMyCards = false;
         }
       }
     } on CakePayUnauthorizedException {
