@@ -744,6 +744,9 @@ class CakePayBuyCardPage extends BasePage {
             return;
           }
 
+          final navigator = Navigator.of(context);
+          final pageRoute = ModalRoute.of(context);
+
           await showPopUp<void>(
             context: context,
             builder: (context) => AlertWithOneAction(
@@ -755,8 +758,14 @@ class CakePayBuyCardPage extends BasePage {
             ),
           );
 
-          if (context.mounted) {
-            Navigator.of(context).pop();
+          if (pageRoute == null || !pageRoute.isActive) {
+            return;
+          }
+
+          if (pageRoute.isCurrent) {
+            navigator.pop();
+          } else {
+            navigator.removeRoute(pageRoute);
           }
         });
 

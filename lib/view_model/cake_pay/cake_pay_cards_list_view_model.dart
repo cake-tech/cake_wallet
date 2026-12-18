@@ -199,8 +199,13 @@ abstract class CakePayCardsListViewModelBase with Store {
   Future<(CakePayServer, bool, String?)> _cardsSession() async =>
       (CakePayApi.server, await cakePayService.isLogged(), await cakePayService.getUserEmail());
 
+  int _userCardsRequests = 0;
+  int _appliedUserCardsRequest = 0;
+
   @action
   Future<void> getUserCards({bool showLoading = true}) async {
+    final request = ++_userCardsRequests;
+    final appliedAtStart = _appliedUserCardsRequest;
     final session = await _cardsSession();
     final (_, isLogged, _) = session;
 
@@ -217,10 +222,11 @@ abstract class CakePayCardsListViewModelBase with Store {
     try {
       final fetchedCards = await cakePayService.getUserCards();
 
-      if (await _cardsSession() != session) {
+      if (await _cardsSession() != session || request < _appliedUserCardsRequest) {
         return;
       }
 
+      _appliedUserCardsRequest = request;
       userCards = fetchedCards;
       userCardState = userCards.isEmpty
           ? UserCakePayCardsStateNoCards()
@@ -233,7 +239,8 @@ abstract class CakePayCardsListViewModelBase with Store {
     } catch (e) {
       printV(e);
 
-      if (await _cardsSession() != session) {
+      // A load that succeeded meanwhile has fresher cards than this error.
+      if (await _cardsSession() != session || _appliedUserCardsRequest != appliedAtStart) {
         return;
       }
 
@@ -250,6 +257,7 @@ abstract class CakePayCardsListViewModelBase with Store {
 
   Timer? _userCardsTimer;
   Future<void>? _userCardsRefresh;
+  bool _isFullUserCardsRefresh = false;
   Duration _userCardsRetryDelay = _userCardsPollInterval;
   DateTime? _nextUserCardsRetry;
 
@@ -265,11 +273,21 @@ abstract class CakePayCardsListViewModelBase with Store {
     _userCardsTimer = null;
   }
 
-  /// Silently re-fetches the user's cards; callers arriving while a refresh runs join it.
-  Future<void> refreshUserCards() => _joinUserCardsRefresh(() => getUserCards(showLoading: false));
+  /// Silently re-fetches every page of the user's cards, joining a full refresh already running.
+  Future<void> refreshUserCards() async {
+    // The poll's new-orders check doesn't reload the cards on screen, so wait for it and reload.
+    while (_userCardsRefresh != null && !_isFullUserCardsRefresh) {
+      await _userCardsRefresh;
+    }
 
-  Future<void> _joinUserCardsRefresh(Future<void> Function() refresh) =>
-      _userCardsRefresh ??= refresh().whenComplete(() => _userCardsRefresh = null);
+    return _userCardsRefresh ??
+        _runUserCardsRefresh(() => getUserCards(showLoading: false), isFull: true);
+  }
+
+  Future<void> _runUserCardsRefresh(Future<void> Function() refresh, {required bool isFull}) {
+    _isFullUserCardsRefresh = isFull;
+    return _userCardsRefresh = refresh().whenComplete(() => _userCardsRefresh = null);
+  }
 
   Future<void> _pollUserCards() async {
     if (_userCardsRefresh != null || userCardState is UserCakePayCardsStateFetching) {
@@ -281,7 +299,7 @@ abstract class CakePayCardsListViewModelBase with Store {
         userCardState is UserCakePayCardsStateNoCards;
 
     if (isLoaded) {
-      return _joinUserCardsRefresh(_fetchUserCardsIfNewOrders);
+      return _runUserCardsRefresh(_fetchUserCardsIfNewOrders, isFull: false);
     }
 
     final nextRetry = _nextUserCardsRetry;
