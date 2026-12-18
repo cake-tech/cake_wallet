@@ -6,7 +6,6 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 
@@ -156,7 +155,6 @@ class _NetworkRow extends StatelessWidget {
     final networkIconPath = switch (walletType) {
       null => externalChainIconPath(variant) ?? variant.iconPath,
       WalletType.bitcoin when isLightning => "assets/new-ui/network_icons/lightning.svg",
-      WalletType.robinhood => getCryptoCurrencyIconForWalletListItem(WalletType.robinhood),
       final type => "assets/new-ui/network_icons/${type.name.toLowerCase()}.svg",
     };
     final networkName = isLightning ? "Lightning Network" : chainNameForCurrency(variant);

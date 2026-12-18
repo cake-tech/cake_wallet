@@ -103,6 +103,8 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
     CryptoCurrency.maticpoly,
     CryptoCurrency.baseEth,
     CryptoCurrency.arbEth,
+    CryptoCurrency.opEth,
+    CryptoCurrency.zkSyncEth,
     CryptoCurrency.avaxc,
   ];
 
@@ -676,6 +678,7 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
     "ADA" => "CARDANO",
     "KAS" => "KASPA",
     "OP" => "OPTIMISM",
+    "ZKSYNC" => "ZKSYNC ERA",
     "BCH" => "BITCOIN CASH",
     "ARB" => "ARBITRUM",
     _ => network.toUpperCase(),

@@ -46,9 +46,7 @@ void main() {
             CryptoCurrency.ltc,
             CryptoCurrency.btc,
             CryptoCurrency.btcln,
-            CryptoCurrency.eth,
-            CryptoCurrency.baseEth,
-            CryptoCurrency.arbEth,
+            ...CryptoCurrency.all.where((c) => c.title == "ETH"),
             CryptoCurrency.wbtc,
             wbtcOnArbitrum,
             CryptoCurrency.usdterc20,
@@ -156,6 +154,7 @@ void main() {
       tester.getTopLeft(find.text("Arbitrum")).dy,
       lessThan(tester.getTopLeft(find.text("Ethereum (Native)")).dy),
     );
+    expect(find.text(S.current.picker_more_networks), findsOneWidget);
     await tester.tap(find.text("Arbitrum"));
     await tester.pumpAndSettle();
     expect(otherPicks, [CryptoCurrency.arbEth]);

@@ -14,15 +14,19 @@ const _externalChains = {
   "AVAXC": (name: "Avalanche", icon: "avax"),
   "CELO": (name: "Celo", icon: "celo"),
   "KAIA": (name: "Kaia", icon: "kaia"),
+  "LINEA": (name: "Linea", icon: "linea"),
   "MON": (name: "Monad", icon: "monad"),
   "NEAR": (name: "NEAR", icon: "near"),
-  "OP": (name: "OP", icon: "optimism"),
+  "OP": (name: "Optimism", icon: "optimism"),
   "PLASMA": (name: "Plasma", icon: "plasma"),
+  "SCROLL": (name: "Scroll", icon: "scroll"),
+  "STARKNET": (name: "Starknet", icon: "starknet"),
   "SUI": (name: "Sui", icon: "sui"),
   "TON": (name: "TON", icon: "ton"),
   "XLAYER": (name: "X Layer", icon: "xlayer"),
   "XLM": (name: "Stellar", icon: "stellar"),
   "XRP": (name: "XRP Ledger", icon: "xrp"),
+  "ZKSYNC": (name: "ZKsync Era", icon: "zksync"),
 };
 
 String chainNameForCurrency(CryptoCurrency c) {
