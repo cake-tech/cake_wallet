@@ -1,4 +1,4 @@
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 
 abstract class CakePayUserVerificationState {}
 

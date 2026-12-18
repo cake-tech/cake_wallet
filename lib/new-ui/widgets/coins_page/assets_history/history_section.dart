@@ -1,5 +1,6 @@
-import 'dart:async';
+import "dart:async";
 
+import "package:cake_wallet/cake_pay/src/services/cake_pay_service.dart";
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount_raw.dart';
@@ -12,8 +13,8 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tra
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/payjoin_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/payjoin_history_tile.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction_details_modal.dart';
-import 'package:cake_wallet/order/order.dart';
-import 'package:cake_wallet/order/order_provider_description.dart';
+import "package:cake_wallet/order/order.dart";
+import "package:cake_wallet/order/order_provider_description.dart";
 import 'package:cake_wallet/routes.dart';
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/test_id.dart";
@@ -309,11 +310,15 @@ class HistorySection extends StatelessWidget {
       );
     }
 
-    final openInMyCards = await dashboardViewModel.canOpenCardInMyCards(order).whenComplete(() {
+    var openInMyCards = false;
+    try {
+      openInMyCards = await getIt.get<CakePayService>().canOpenOrderInMyCards(order);
+    } finally {
       if (isCakePayOrder) {
         navigator.pop();
       }
-    });
+    }
+
     if (!context.mounted) {
       return;
     }

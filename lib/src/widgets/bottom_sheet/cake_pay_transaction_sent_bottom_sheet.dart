@@ -1,7 +1,7 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/rounded_icon_button.dart';
-import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -218,8 +218,12 @@ class _StandardTile extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 8),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: ImageUtil.getImageFromPath(
-                            imagePath: imagePath!, height: 40, width: 40),
+                        child: CakeImageWidget(
+                          imageUrl: imagePath,
+                          height: 40,
+                          width: 40,
+                          borderRadius: 12,
+                        ),
                       ),
                     ),
                   Flexible(

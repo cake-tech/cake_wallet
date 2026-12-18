@@ -1,9 +1,9 @@
-import 'dart:async';
-import 'package:cake_wallet/cake_pay/src/services/cake_pay_api.dart';
+import "dart:async";
+import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/cake_pay/src/cake_pay_states.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart';
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart";
+import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 import "package:cake_wallet/cake_pay/src/widgets/cake_pay_maintenance_widget.dart";
 import 'package:cake_wallet/cake_pay/src/widgets/cake_pay_search_bar_widget.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/user_card_item.dart';
@@ -15,11 +15,12 @@ import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/card_item.dart';
 import 'package:cake_wallet/src/screens/dashboard/widgets/filter_widget.dart';
-import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
+import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/cake_pay_card_info_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/gradient_background.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
+import "package:cake_wallet/src/widgets/standard_switch.dart";
 import 'package:cake_wallet/src/widgets/tab_view_wrapper_widget.dart';
 import 'package:cake_wallet/typography.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
@@ -65,14 +66,7 @@ class CakePayCardsPage extends BasePage {
           Navigator.pushNamed(context, Routes.cakePayAccountPage);
           return;
         }
-        final stagingBefore = CakePayApi.useStaging;
         final success = await Navigator.pushNamed<bool>(context, Routes.cakePayWelcomePage);
-
-        // The catalog belongs to the server it was fetched from, so reload it after a switch.
-        if (CakePayApi.useStaging != stagingBefore) {
-          _cardsListViewModel.resetLoadingNextPageState();
-          unawaited(_cardsListViewModel.getVendors());
-        }
 
         if (success == true) await _cardsListViewModel.checkAuth();
       }
@@ -176,6 +170,16 @@ class _CakePayCardsPageBodyState extends State<CakePayCardsPageBody> {
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      children: [
+        if (CakePayApi.canSelectServer)
+          _ServerSwitch(cardsListViewModel: widget._cardsListViewModel),
+        Expanded(child: _buildContent()),
+      ],
+    );
+  }
+
+  Widget _buildContent() {
     return Observer(builder: (_) {
       final isUserAuthenticated = widget._cardsListViewModel.isUserAuthenticated;
 
@@ -216,6 +220,44 @@ class _CakePayCardsPageBodyState extends State<CakePayCardsPageBody> {
           ]));
     });
   }
+}
+
+class _ServerSwitch extends StatefulWidget {
+  const _ServerSwitch({required this.cardsListViewModel});
+
+  final CakePayCardsListViewModel cardsListViewModel;
+
+  @override
+  State<_ServerSwitch> createState() => _ServerSwitchState();
+}
+
+class _ServerSwitchState extends State<_ServerSwitch> {
+  bool _useStaging = CakePayApi.useStaging;
+
+  Future<void> _onSwitched() async {
+    setState(() => _useStaging = !_useStaging);
+    await widget.cardsListViewModel.setUseStagingServer(_useStaging);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _useStaging ? "Server: staging" : "Server: production",
+                style: textLarge(color: Theme.of(context).colorScheme.onSurface),
+              ),
+            ),
+            StandardSwitch(
+              key: const ValueKey("cake_pay_server_switch_key"),
+              value: _useStaging,
+              onTapped: _onSwitched,
+            ),
+          ],
+        ),
+      );
 }
 
 Future<void> showFilterWidget(
@@ -391,11 +433,11 @@ class _MyCardsTabState extends State<_MyCardsTab> with WidgetsBindingObserver {
               );
 
               return RefreshIndicator(
-                key: const ValueKey('cake_pay_my_cards_tab_refresh_indicator_key'),
+                key: const ValueKey("cake_pay_my_cards_tab_refresh_indicator_key"),
                 onRefresh: () => viewModel.getUserCards(showLoading: false),
                 child: showThumb
                     ? Scrollbar(
-                        key: ValueKey('cake_pay_my_cards_tab_scrollbar_key'),
+                        key: ValueKey("cake_pay_my_cards_tab_scrollbar_key"),
                         thumbVisibility: true,
                         trackVisibility: true,
                         child: userCardsList,
@@ -413,7 +455,7 @@ class _MyCardsTabState extends State<_MyCardsTab> with WidgetsBindingObserver {
 Future<void> _showRedemptionMessage(BuildContext context, String message) => showPopUp<void>(
       context: context,
       builder: (context) => AlertWithOneAction(
-        alertTitle: 'Cake Pay',
+        alertTitle: "Cake Pay",
         alertContent: message,
         buttonText: S.of(context).ok,
         buttonAction: () => Navigator.of(context).pop(),
@@ -499,7 +541,7 @@ class _RedeemedCardSheetState extends State<_RedeemedCardSheet> {
       howToUse: voucher?.redemptionInstructions,
       orderId: card.orderId,
       footerType: FooterType.singleActionButton,
-      singleActionButtonKey: const Key('cake_pay_cards_page_card_info_bottom_sheet_close_key'),
+      singleActionButtonKey: const Key("cake_pay_cards_page_card_info_bottom_sheet_close_key"),
       singleActionButtonText: S.of(context).close,
       onSingleActionButtonPressed: () => Navigator.of(context).pop(),
       applyBoxShadow: true,

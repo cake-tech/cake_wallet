@@ -12,7 +12,7 @@ import 'package:cake_wallet/core/execution_state.dart';
 import 'package:cake_wallet/exchange/trade_state.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
-import 'package:cake_wallet/cake_pay/src/services/cake_pay_api.dart';
+import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -174,7 +174,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
     // Staging orders are never funded on-chain: the staging backend can't redeem real payments.
     if (CakePayApi.useStaging && !isSimulating) {
       sendViewModel.state =
-          FailureState('Real purchases are disabled in staging, use the simulate button.');
+          FailureState("Real purchases are disabled in staging, use the simulate button.");
       return;
     }
 

@@ -2,10 +2,10 @@ import 'package:cake_wallet/core/amount_parsing_proxy.dart';
 import 'package:cake_wallet/core/address_validator.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/send_syncing_indicator.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/src/widgets/rounded_icon_button.dart';
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:cake_wallet/utils/address_formatter.dart';
-import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cw_core/amount/amount_sanitizer.dart';
@@ -389,8 +389,12 @@ class AddressTile extends StatelessWidget {
                         padding: const EdgeInsets.only(right: 8),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: ImageUtil.getImageFromPath(
-                              imagePath: imagePath!, height: 40, width: 40),
+                          child: CakeImageWidget(
+                            imageUrl: imagePath,
+                            height: 40,
+                            width: 40,
+                            borderRadius: 12,
+                          ),
                         ),
                       ),
                     Flexible(

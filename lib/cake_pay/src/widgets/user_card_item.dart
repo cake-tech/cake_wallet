@@ -1,4 +1,5 @@
-import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:flutter/material.dart';
 import 'image_placeholder.dart';
 
@@ -43,19 +44,11 @@ class UserCardItem extends StatelessWidget {
                         if (logoUrl == null)
                           CakePayCardImagePlaceholder()
                         else
-                          Image.network(
-                            logoUrl!,
+                          CakeImageWidget(
+                            imageUrl: logoUrl,
                             fit: BoxFit.cover,
-                            loadingBuilder: (BuildContext context, Widget child,
-                                ImageChunkEvent? loadingProgress) {
-                              if (loadingProgress == null) {
-                                return child;
-                              }
-
-                              return Center(child: CircularProgressIndicator());
-                            },
-                            errorBuilder: (context, error, stackTrace) =>
-                                CakePayCardImagePlaceholder(),
+                            borderRadius: 0,
+                            errorWidget: CakePayCardImagePlaceholder(),
                           ),
                         if (isNew) const Positioned(top: 6, right: 6, child: _NewBadge()),
                       ],
@@ -99,23 +92,19 @@ class _NewBadge extends StatelessWidget {
   const _NewBadge();
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: colors.primary,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        S.of(context).new_tag.toUpperCase(),
-        style: TextStyle(
-          color: colors.onPrimary,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary,
+          borderRadius: BorderRadius.circular(8),
         ),
-      ),
-    );
-  }
+        child: Text(
+          S.of(context).new_tag.toUpperCase(),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onPrimary,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
 }

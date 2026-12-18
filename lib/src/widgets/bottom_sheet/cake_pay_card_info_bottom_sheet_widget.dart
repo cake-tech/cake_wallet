@@ -1,12 +1,13 @@
 import 'package:cake_wallet/cake_pay/src/widgets/cake_pay_alert_modal.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/flip_card_widget.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/link_extractor.dart';
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/utils/image_utill.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import 'package:cake_wallet/utils/show_pop_up.dart';
+import "package:flutter/cupertino.dart";
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'base_bottom_sheet_widget.dart';
 
@@ -65,6 +66,45 @@ class CakePayCardInfoBottomSheet extends BaseBottomSheet {
   final bool isLoading;
 
   final _cardKey = GlobalKey<FlipCardState>();
+
+  List<ListItemRegularRow> get _copyableItems => [
+        if (!isLoading && cardNumber != null)
+          ListItemRegularRow(
+            keyValue: "cake_pay_card_info_number",
+            testId: "cake_pay_card_info_number_field_key",
+            label: cardNumberLabel,
+            subtitle: cardNumber,
+            copyableText: cardNumber,
+            showArrow: false,
+          ),
+        if (!isLoading && pin != null)
+          ListItemRegularRow(
+            keyValue: "cake_pay_card_info_pin",
+            testId: "cake_pay_card_info_pin_field_key",
+            label: S.current.pin_number,
+            subtitle: pin,
+            copyableText: pin,
+            showArrow: false,
+          ),
+        if (!isLoading && cvv != null)
+          ListItemRegularRow(
+            keyValue: "cake_pay_card_info_cvv",
+            testId: "cake_pay_card_info_cvv_field_key",
+            label: "CVV",
+            subtitle: cvv,
+            copyableText: cvv,
+            showArrow: false,
+          ),
+        if (orderId != null)
+          ListItemRegularRow(
+            keyValue: "cake_pay_card_info_order_id",
+            testId: "cake_pay_card_info_order_id_tile_key",
+            label: S.current.order_id,
+            subtitle: orderId,
+            copyableText: orderId,
+            showArrow: false,
+          ),
+      ];
 
   @override
   Widget contentWidget(BuildContext context) {
@@ -166,13 +206,13 @@ class CakePayCardInfoBottomSheet extends BaseBottomSheet {
                   tileBackgroundColor: tileBackgroundColor),
               const SizedBox(height: 8),
               _HowToUseTile(
-                howToUse: howToUse ?? '',
+                howToUse: howToUse ?? "",
                 tileBackgroundColor: tileBackgroundColor,
                 isLoading: isLoading,
               ),
-              if (orderId != null) ...[
+              if (_copyableItems.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                _OrderIdTile(orderId: orderId!, tileBackgroundColor: tileBackgroundColor),
+                NewListSections(sections: {"": _copyableItems}),
               ],
               const SizedBox(height: 40),
             ],
@@ -207,11 +247,7 @@ class _HowToUseTile extends StatelessWidget {
             children: [
               Text(S.of(context).how_to_use_card, style: Theme.of(context).textTheme.bodyLarge),
               if (isLoading)
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+                const CupertinoActivityIndicator()
               else
                 Icon(
                   Icons.chevron_right_rounded,
@@ -219,60 +255,6 @@ class _HowToUseTile extends StatelessWidget {
                 ),
             ],
           )),
-    );
-  }
-}
-
-class _OrderIdTile extends StatelessWidget {
-  const _OrderIdTile({required this.orderId, required this.tileBackgroundColor});
-
-  final String orderId;
-  final Color tileBackgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: '${S.of(context).copy} ${S.of(context).order_id}',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () async {
-          await Clipboard.setData(ClipboardData(text: orderId));
-
-          if (context.mounted) {
-            await showBar<void>(context, S.of(context).copied_to_clipboard);
-          }
-        },
-        child: Container(
-          key: const ValueKey('cake_pay_card_info_order_id_tile_key'),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration:
-              BoxDecoration(borderRadius: BorderRadius.circular(10), color: tileBackgroundColor),
-          child: Row(
-            children: [
-              Text(S.of(context).order_id, style: Theme.of(context).textTheme.bodyLarge),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  orderId,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.copy_rounded,
-                size: 16,
-                color: Theme.of(context).textTheme.titleLarge!.color!,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -360,10 +342,7 @@ Widget _buildCardImage(BuildContext ctx, String path, bool addShadow) {
         fit: StackFit.expand,
         children: [
           Container(color: Theme.of(ctx).cardColor.withAlpha(200)),
-          ImageUtil.getImageFromPath(
-            imagePath: path,
-            fit: BoxFit.cover,
-          ),
+          CakeImageWidget(imageUrl: path, fit: BoxFit.cover, borderRadius: 10),
         ],
       ),
     ),
@@ -396,13 +375,7 @@ Widget _buildBarcodeSide(
             ),
             const SizedBox(height: 12),
             if (isLoading)
-              const Center(
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
+              const Center(child: CupertinoActivityIndicator())
             else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -410,16 +383,14 @@ Widget _buildBarcodeSide(
                 children: [
                   if (cardNumber != null)
                     Flexible(
-                      child: _CopyableField(
-                        key: const ValueKey('cake_pay_card_info_number_field_key'),
+                      child: _CardBackField(
                         label: cardNumberLabel,
                         value: cardNumber,
                       ),
                     ),
                   if (pin != null) ...[
                     const SizedBox(width: 12),
-                    _CopyableField(
-                      key: const ValueKey('cake_pay_card_info_pin_field_key'),
+                    _CardBackField(
                       label: S.of(context).pin_number,
                       value: pin,
                     ),
@@ -431,8 +402,7 @@ Widget _buildBarcodeSide(
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: _CopyableField(
-                  key: const ValueKey("cake_pay_card_info_cvv_field_key"),
+                child: _CardBackField(
                   label: "CVV",
                   value: cvv,
                 ),
@@ -443,62 +413,32 @@ Widget _buildBarcodeSide(
       ),
     );
 
-class _CopyableField extends StatelessWidget {
-  const _CopyableField({super.key, required this.label, required this.value});
+class _CardBackField extends StatelessWidget {
+  const _CardBackField({required this.label, required this.value});
 
   final String label;
   final String value;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                    color: Color.fromRGBO(207, 207, 207, 1),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SelectableText(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: Color.fromRGBO(146, 146, 146, 1),
-                  ),
-                ),
-              ],
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: Color.fromRGBO(207, 207, 207, 1),
             ),
           ),
-          const SizedBox(width: 6),
-          Semantics(
-            button: true,
-            label: '${S.of(context).copy} $label',
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () async {
-                await Clipboard.setData(ClipboardData(text: value));
-
-                if (context.mounted) {
-                  await showBar<void>(context, S.of(context).copied_to_clipboard);
-                }
-              },
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(
-                  Icons.copy_rounded,
-                  size: 16,
-                  color: Color.fromRGBO(146, 146, 146, 1),
-                ),
-              ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              color: Color.fromRGBO(146, 146, 146, 1),
             ),
           ),
         ],

@@ -584,8 +584,7 @@ Future<void> setup({
       payjoinTransactionsStore: getIt.get<PayjoinTransactionsStore>(),
       transactionNotesStore: getIt.get<TransactionNotesStore>(),
       sharedPreferences: getIt.get<SharedPreferences>(),
-      keyService: getIt.get<KeyService>(),
-      cakePayService: getIt.get<CakePayService>()));
+      keyService: getIt.get<KeyService>()));
 
   getIt.registerFactoryParam<CardCustomizerBloc, CardCustomizerBlocParams, void>(
       (params, _) {
@@ -1419,10 +1418,7 @@ Future<void> setup({
   getIt.registerFactoryParam<FullscreenQRPage, QrViewData, void>(
       (QrViewData viewData, _) => FullscreenQRPage(qrViewData: viewData));
 
-  getIt.registerFactory(() {
-    CakePayApi.loadServerChoice(getIt.get<SharedPreferences>());
-    return CakePayApi();
-  });
+  getIt.registerFactory(() => CakePayApi(getIt.get<SharedPreferences>()));
 
   getIt.registerFactory(() => AnyPayApi());
 
@@ -1437,9 +1433,7 @@ Future<void> setup({
     ),
   );
 
-  getIt.registerFactory(() => CakePayAuthViewModel(
-      cakePayService: getIt.get<CakePayService>(),
-      sharedPreferences: getIt.get<SharedPreferences>()));
+  getIt.registerFactory(() => CakePayAuthViewModel(cakePayService: getIt.get<CakePayService>()));
 
   getIt.registerFactoryParam<CakePayBuyCardViewModel, CakePayVendor, void>(
       (CakePayVendor vendor, _) {

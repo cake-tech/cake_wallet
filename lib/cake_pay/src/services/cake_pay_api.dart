@@ -3,19 +3,23 @@ import 'dart:convert';
 import "package:cake_wallet/buy/buy_sell_exceptions.dart";
 import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_user_credentials.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_vendor.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/utils/print_verbose.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import "package:shared_preferences/shared_preferences.dart";
 
 class CakePayApi {
+  CakePayApi(SharedPreferences sharedPreferences) {
+    loadServerChoice(sharedPreferences);
+  }
+
   /// Only non-production builds can pick the server; production always uses the prod one.
   static const canSelectServer = FeatureFlag.hasDevOptions;
 
-  static const useStagingPreferencesKey = 'cake_pay_use_staging_server';
+  static const useStagingPreferencesKey = "cake_pay_use_staging_server";
 
   static bool useStaging = canSelectServer;
 
@@ -39,8 +43,8 @@ class CakePayApi {
   static final logoutPath = '/api/accounts/logout';
   static final orderPath = '/api/orders/order';
   static final simulatePaymentPath = '/api/orders/simulate-payment';
-  static final myOrdersPath = '/api/orders/my_orders/';
-  static final redemptionPath = '/api/orders/redemption';
+  static final myOrdersPath = "/api/orders/my_orders/";
+  static final redemptionPath = "/api/orders/redemption";
   static const statusPath = "/api/core/status";
 
   /// AuthenticateUser
@@ -213,11 +217,11 @@ class CakePayApi {
     required String token,
     required int page,
   }) async {
-    final uri = Uri.https(baseCakePayUri, myOrdersPath, {'page': page.toString()});
+    final uri = Uri.https(baseCakePayUri, myOrdersPath, {"page": page.toString()});
     final headers = {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      'Authorization': 'Token $token',
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "Authorization": "Token $token",
     };
     final response = await ProxyWrapper().get(clearnetUri: uri, headers: headers);
 
@@ -226,14 +230,14 @@ class CakePayApi {
     }
 
     if (response.statusCode != 200) {
-      throw CakePayApiException('Unexpected http status: ${response.statusCode}');
+      throw CakePayApiException("Unexpected http status: ${response.statusCode}");
     }
 
     final bodyJson = json.decode(response.body) as Map<String, dynamic>;
 
     return (
-      orders: (bodyJson['results'] as List).cast<Map<String, dynamic>>(),
-      hasNextPage: bodyJson['next'] != null,
+      orders: (bodyJson["results"] as List).cast<Map<String, dynamic>>(),
+      hasNextPage: bodyJson["next"] != null,
     );
   }
 
@@ -248,13 +252,13 @@ class CakePayApi {
   }) async {
     final uri = Uri.https(
       baseCakePayUri,
-      '$redemptionPath/$redemptionToken/',
-      checkOnly ? {'check_only': 'true'} : null,
+      "$redemptionPath/$redemptionToken/",
+      checkOnly ? {"check_only": "true"} : null,
     );
     final headers = {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      'Authorization': 'Token $token',
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "Authorization": "Token $token",
     };
     final response = await ProxyWrapper().get(clearnetUri: uri, headers: headers);
 
@@ -267,7 +271,7 @@ class CakePayApi {
     }
 
     if (response.statusCode != 200 && response.statusCode != 403) {
-      throw CakePayApiException('Unexpected http status: ${response.statusCode}');
+      throw CakePayApiException("Unexpected http status: ${response.statusCode}");
     }
 
     return CakePayRedemption.fromMap(json.decode(response.body) as Map<String, dynamic>);

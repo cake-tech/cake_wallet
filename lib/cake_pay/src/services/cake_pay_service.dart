@@ -2,11 +2,15 @@ import 'package:cake_wallet/.secrets.g.dart' as secrets;
 import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/services/cake_pay_api.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_vendor.dart';
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 import 'package:cake_wallet/core/secure_storage.dart';
-import 'package:cw_core/utils/print_verbose.dart';
+import "package:cake_wallet/exchange/trade_state.dart";
+import "package:cake_wallet/order/order.dart";
+import "package:cake_wallet/order/order_provider_description.dart";
+import "package:cake_wallet/utils/feature_flag.dart";
+import "package:cw_core/utils/print_verbose.dart";
 
 class CakePayService {
   CakePayService(this.secureStorage, this.cakePayApi);
@@ -164,7 +168,7 @@ class CakePayService {
           // Check the raw orders so an order without codes yet still ends the search, even
           // though `fromOrders` drops it from My Cards.
           for (final order in result.orders) {
-            if (order['order_id'] == orderId) {
+            if (order["order_id"] == orderId) {
               return CakePayUserCard.fromOrders([order]).isNotEmpty;
             }
           }
@@ -179,6 +183,26 @@ class CakePayService {
       printV(e);
       return false;
     }
+  }
+
+  /// A finished Cake Pay order opens in My Cards only when its card is listed there.
+  Future<bool> canOpenOrderInMyCards(Order order) async {
+    if (!FeatureFlag.isCakePayRedemptionFlowEnabled) {
+      return false;
+    }
+
+    if (order.orderProvider != OrderProviderDescription.cakePay) {
+      return false;
+    }
+
+    if (order.state != TradeState.complete && order.state != TradeState.confirmed) {
+      return false;
+    }
+
+    return isOrderInMyCards(orderId: order.id).timeout(
+      const Duration(seconds: 15),
+      onTimeout: () => false,
+    );
   }
 
   /// Run the VPN/location checks and reveal the codes of a purchased order.

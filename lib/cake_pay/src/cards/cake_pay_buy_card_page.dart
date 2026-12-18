@@ -26,11 +26,12 @@ import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.da
 import 'package:cake_wallet/src/widgets/bottom_sheet/cake_pay_transaction_sent_bottom_sheet.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/confirm_sending_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/info_bottom_sheet_widget.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/standard_checkbox.dart';
 import 'package:cake_wallet/typography.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
-import 'package:cake_wallet/cake_pay/src/services/cake_pay_api.dart';
+import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
@@ -147,16 +148,11 @@ class CakePayBuyCardPage extends BasePage {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: Image.network(
-                            card.cardImageUrl ?? '',
+                          child: CakeImageWidget(
+                            imageUrl: card.cardImageUrl,
                             fit: BoxFit.cover,
-                            loadingBuilder: (BuildContext context, Widget child,
-                                ImageChunkEvent? loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Center(child: CircularProgressIndicator());
-                            },
-                            errorBuilder: (context, error, stackTrace) =>
-                                CakePayCardImagePlaceholder(),
+                            borderRadius: 0,
+                            errorWidget: CakePayCardImagePlaceholder(),
                           ),
                         ),
                       ),
@@ -751,8 +747,8 @@ class CakePayBuyCardPage extends BasePage {
           showPopUp<void>(
             context: context,
             builder: (context) => AlertWithOneAction(
-              key: const ValueKey('cake_pay_buy_page_simulated_payment_dialog_key'),
-              alertTitle: 'Cake Pay',
+              key: const ValueKey("cake_pay_buy_page_simulated_payment_dialog_key"),
+              alertTitle: "Cake Pay",
               alertContent: simulatedResponse,
               buttonText: S.of(context).ok,
               buttonAction: () => Navigator.of(context).pop(),

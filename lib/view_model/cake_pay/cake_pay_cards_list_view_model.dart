@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart';
+import "package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart";
+import "package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart";
+import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/cake_pay/src/services/cake_pay_service.dart';
 import 'package:cake_wallet/cake_pay/src/cake_pay_states.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_vendor.dart';
@@ -12,7 +13,7 @@ import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/view_model/dashboard/filter_item.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:mobx/mobx.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import "package:shared_preferences/shared_preferences.dart";
 
 part 'cake_pay_cards_list_view_model.g.dart';
 
@@ -61,18 +62,16 @@ abstract class CakePayCardsListViewModelBase with Store {
   final SettingsStore settingsStore;
   final SharedPreferences sharedPreferences;
 
-  static const _openedCardsKey = 'cake_pay_opened_cards';
+  static const _openedCardsKey = "cake_pay_opened_cards";
 
   /// Keys of the cards whose details were revealed at least once.
   final ObservableSet<String> _openedCards;
 
-  static String _cardKey(CakePayUserCard card) => '${card.orderId}:${card.cardId}:${card.unitIndex}';
-
-  bool isNewCard(CakePayUserCard card) => !_openedCards.contains(_cardKey(card));
+  bool isNewCard(CakePayUserCard card) => !_openedCards.contains(card.uniqueKey);
 
   /// Called once the codes are on screen, so a sheet dismissed mid-redeem keeps the badge.
   Future<void> markCardOpened(CakePayUserCard card) async {
-    if (!_openedCards.add(_cardKey(card))) {
+    if (!_openedCards.add(card.uniqueKey)) {
       return;
     }
 
@@ -334,13 +333,28 @@ abstract class CakePayCardsListViewModelBase with Store {
     username = logged ? await cakePayService.getUserEmail() : null;
     authFuture = ObservableFuture.value(logged);
 
-    // Cards are only fetched while logged in, so (re)load them when the session changes.
-    if (logged && wasLogged == false) {
+    final justLoggedIn = logged && wasLogged == false;
+    final justLoggedOut = !logged && wasLogged == true;
+
+    // Cards belong to the session: load them on login, clear them on logout.
+    if (justLoggedIn) {
       await getUserCards();
-    } else if (!logged && wasLogged == true) {
+    } else if (justLoggedOut) {
       userCards = [];
       userCardState = UserCakePayCardsStateInitial();
     }
+  }
+
+  Future<void> setUseStagingServer(bool staging) async {
+    if (!CakePayApi.canSelectServer || staging == CakePayApi.useStaging) {
+      return;
+    }
+
+    await CakePayApi.saveServerChoice(sharedPreferences, staging);
+    await cakePayService.logout();
+
+    resetLoadingNextPageState();
+    await Future.wait([checkAuth(), getVendors()]);
   }
 
   @action
