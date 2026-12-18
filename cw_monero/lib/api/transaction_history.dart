@@ -95,26 +95,30 @@ Future<List<Transaction>> getAllTransactions(Wallet2Wallet w) async {
     mutex.release();
     return [];
   }
-  txHistories[w.ffiAddress()] ??= w.history();
-  final startAddress = txHistories[w.ffiAddress()]!.ffiAddress() * w.ffiAddress();
-  int size = countOfTransactions(w);
   final list = <Transaction>[];
-  for (int index = 0; index < size; index++) {
-    if (index % 25 == 0) {
-      // Give main thread a chance to do other things.
-      await Future.delayed(Duration.zero);
+  try {
+    txHistories[w.ffiAddress()] ??= w.history();
+    final startAddress = txHistories[w.ffiAddress()]!.ffiAddress() * w.ffiAddress();
+    int size = countOfTransactions(w);
+    for (int index = 0; index < size; index++) {
+      if (index % 25 == 0) {
+        // Give main thread a chance to do other things.
+        await Future.delayed(Duration.zero);
+        if (isWalletClosed(w)) break;
+      }
+      if (txHistories[w.ffiAddress()]!.ffiAddress() * w.ffiAddress() != startAddress) {
+        printV("Loop broken because txhistory!.address * wptr!.address != startAddress");
+        break;
+      }
+      final txInfo = txHistories[w.ffiAddress()]!.transaction(index);
+      final txHash = txInfo.hash();
+      txCache[w.ffiAddress()] ??= {};
+      txCache[w.ffiAddress()]![txHash] = Transaction(w, txInfo: txInfo);
+      list.add(txCache[w.ffiAddress()]![txHash]!);
     }
-    if (txHistories[w.ffiAddress()]!.ffiAddress() * w.ffiAddress() != startAddress) {
-      printV("Loop broken because txhistory!.address * wptr!.address != startAddress");
-      break;
-    }
-    final txInfo = txHistories[w.ffiAddress()]!.transaction(index);
-    final txHash = txInfo.hash();
-    txCache[w.ffiAddress()] ??= {};
-    txCache[w.ffiAddress()]![txHash] = Transaction(w, txInfo: txInfo);
-    list.add(txCache[w.ffiAddress()]![txHash]!);
+  } finally {
+    mutex.release();
   }
-  mutex.release();
   if (isWalletClosed(w)) return [];
   final accts = w.numSubaddressAccounts();
   for (var i = 0; i < accts; i++) {
