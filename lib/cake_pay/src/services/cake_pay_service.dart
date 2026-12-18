@@ -1,6 +1,7 @@
 import 'package:cake_wallet/.secrets.g.dart' as secrets;
 import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/services/cake_pay_api.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_my_orders.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
 import "package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_vendor.dart';
@@ -130,7 +131,7 @@ class CakePayService {
 
   /// Gift cards bought by the user, one entry per purchased unit, newest first.
   Future<List<CakePayUserCard>> getUserCards() => _withUserToken((token) async {
-        final orders = <Map<String, dynamic>>[];
+        final orders = <CakePayMyOrder>[];
         var page = 1;
         var hasNextPage = true;
 
@@ -165,10 +166,9 @@ class CakePayService {
         while (hasNextPage) {
           final result = await cakePayApi.getMyOrders(token: token, page: page);
 
-          // Check the raw orders so an order without codes yet still ends the search, even
-          // though `fromOrders` drops it from My Cards.
+          // An order with no codes yet still ends the search, even though My Cards skips it.
           for (final order in result.orders) {
-            if (order["order_id"] == orderId) {
+            if (order.orderId == orderId) {
               return CakePayUserCard.fromOrders([order]).isNotEmpty;
             }
           }

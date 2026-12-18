@@ -1,3 +1,4 @@
+import "package:cake_wallet/cake_pay/src/models/cake_pay_my_orders.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 
 /// A single purchased gift card (one unit of an order line), built from `GET /api/orders/my_orders/`.
@@ -50,38 +51,31 @@ class CakePayUserCard {
 
   /// Expands the orders returned by the API into one entry per purchased unit. Orders without a
   /// `voucher_share_token` have no codes yet and are skipped.
-  static List<CakePayUserCard> fromOrders(List<Map<String, dynamic>> orders) {
+  static List<CakePayUserCard> fromOrders(List<CakePayMyOrder> orders) {
     final result = <CakePayUserCard>[];
 
     for (final order in orders) {
-      final token = order["voucher_share_token"] as String?;
+      final token = order.voucherShareToken;
       if (token == null || token.isEmpty) {
         continue;
       }
 
       final unitsPerCard = <int, int>{};
-      for (final line in (order["cards"] as List? ?? const [])) {
-        final map = line as Map<String, dynamic>;
-        final cardId = map["card_id"] as int;
-        final quantity = map["quantity"] as int? ?? 1;
-        final currencyCode = map["currency_code"] as String? ?? "";
-        // The API may send the price as "25.00" or "25.00 USD".
-        final price = (map["price"] as String? ?? "").trim().split(" ").first;
-
-        for (var i = 0; i < quantity; i++) {
-          final unitIndex = unitsPerCard[cardId] ?? 0;
-          unitsPerCard[cardId] = unitIndex + 1;
+      for (final line in order.cards) {
+        for (var i = 0; i < line.quantity; i++) {
+          final unitIndex = unitsPerCard[line.cardId] ?? 0;
+          unitsPerCard[line.cardId] = unitIndex + 1;
 
           result.add(
             CakePayUserCard(
-              orderId: order["order_id"] as String,
+              orderId: order.orderId,
               redemptionToken: token,
-              cardId: cardId,
+              cardId: line.cardId,
               unitIndex: unitIndex,
-              name: (map["name"] as String?) ?? (map["real_name"] as String?) ?? "",
-              currencyCode: currencyCode,
-              price: price,
-              imageUrl: map["card_image_url"] as String?,
+              name: line.displayName,
+              currencyCode: line.currencyCode,
+              price: line.price,
+              imageUrl: line.imageUrl,
             ),
           );
         }

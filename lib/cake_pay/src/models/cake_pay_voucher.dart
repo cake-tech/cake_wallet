@@ -1,5 +1,10 @@
+import "package:json_annotation/json_annotation.dart";
+
+part "cake_pay_voucher.g.dart";
+
 enum CakePayVoucherValueKind { cardNumber, code, redemptionLink }
 
+@JsonSerializable(createToJson: false)
 class CakePayVoucher {
   const CakePayVoucher({
     required this.cardId,
@@ -13,26 +18,25 @@ class CakePayVoucher {
     this.validityDate,
   });
 
-  factory CakePayVoucher.fromMap(Map<String, dynamic> map) => CakePayVoucher(
-        cardId: map["card_id"] as int?,
-        code: map["code"] as String?,
-        url: map["url"] as String?,
-        pin: map["pin"] as String?,
-        cardNumber: map["cardNumber"] as String?,
-        cvv: map["cvv"] as String?,
-        redemptionInstructions: map["redemption_instructions"] as String?,
-        expirationDate: map["expirationDate"] as String?,
-        validityDate: map["validityDate"] as String?,
-      );
+  factory CakePayVoucher.fromJson(Map<String, dynamic> json) => _$CakePayVoucherFromJson(json);
 
+  @JsonKey(name: "card_id")
   final int? cardId;
+  @JsonKey(name: "code")
   final String? code;
+  @JsonKey(name: "url")
   final String? url;
+  @JsonKey(name: "pin")
   final String? pin;
+  @JsonKey(name: "cardNumber")
   final String? cardNumber;
+  @JsonKey(name: "cvv")
   final String? cvv;
+  @JsonKey(name: "redemption_instructions")
   final String? redemptionInstructions;
+  @JsonKey(name: "expirationDate")
   final String? expirationDate;
+  @JsonKey(name: "validityDate")
   final String? validityDate;
 
   /// The main value to present to the user: card number, falling back to the gift code, then to
@@ -52,15 +56,6 @@ class CakePayVoucher {
     return CakePayVoucherValueKind.redemptionLink;
   }
 
-  static List<CakePayVoucher> listFromJson(dynamic json) {
-    if (json is! List) {
-      return const [];
-    }
-    return json
-        .map((e) => CakePayVoucher.fromMap(e as Map<String, dynamic>))
-        .toList(growable: false);
-  }
-
   static String? _firstNonEmpty(List<String?> values) {
     for (final value in values) {
       if (value != null && value.isNotEmpty) {
@@ -72,27 +67,17 @@ class CakePayVoucher {
 }
 
 enum CakePayRedemptionBlockReason {
-  vpnOrProxy("VPN_OR_PROXY_BLOCKED"),
-  bannedLocation("BANNED_LOCATION");
-
-  const CakePayRedemptionBlockReason(this.apiValue);
-
-  final String apiValue;
-
-  static CakePayRedemptionBlockReason? fromApi(String? value) {
-    for (final reason in values) {
-      if (reason.apiValue == value) {
-        return reason;
-      }
-    }
-    return null;
-  }
+  @JsonValue("VPN_OR_PROXY_BLOCKED")
+  vpnOrProxy,
+  @JsonValue("BANNED_LOCATION")
+  bannedLocation,
 }
 
 /// Result of `GET /api/orders/redemption/<token>/`.
 ///
 /// [allowed] is false when the security check failed (403) or the codes are not ready yet (200);
 /// [message] is meant to be shown to the user as is.
+@JsonSerializable(createToJson: false)
 class CakePayRedemption {
   const CakePayRedemption({
     required this.allowed,
@@ -101,15 +86,15 @@ class CakePayRedemption {
     this.blockReason,
   });
 
-  factory CakePayRedemption.fromMap(Map<String, dynamic> map) => CakePayRedemption(
-        allowed: map["allowed"] as bool? ?? false,
-        message: map["message"] as String?,
-        blockReason: CakePayRedemptionBlockReason.fromApi(map["error_code"] as String?),
-        vouchers: CakePayVoucher.listFromJson(map["vouchers_list"]),
-      );
+  factory CakePayRedemption.fromJson(Map<String, dynamic> json) =>
+      _$CakePayRedemptionFromJson(json);
 
+  @JsonKey(name: "allowed", defaultValue: false)
   final bool allowed;
+  @JsonKey(name: "vouchers_list", defaultValue: <CakePayVoucher>[])
   final List<CakePayVoucher> vouchers;
+  @JsonKey(name: "message")
   final String? message;
+  @JsonKey(name: "error_code", unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
   final CakePayRedemptionBlockReason? blockReason;
 }

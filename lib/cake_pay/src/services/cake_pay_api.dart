@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import "package:cake_wallet/buy/buy_sell_exceptions.dart";
 import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_my_orders.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
 import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_user_credentials.dart';
@@ -211,9 +212,7 @@ class CakePayApi {
   }
 
   /// Get one page of the user's orders (20 per page, newest first).
-  ///
-  /// Returns the raw order maps together with whether another page is available.
-  Future<({List<Map<String, dynamic>> orders, bool hasNextPage})> getMyOrders({
+  Future<CakePayMyOrdersPage> getMyOrders({
     required String token,
     required int page,
   }) async {
@@ -233,12 +232,7 @@ class CakePayApi {
       throw CakePayApiException("Unexpected http status: ${response.statusCode}");
     }
 
-    final bodyJson = json.decode(response.body) as Map<String, dynamic>;
-
-    return (
-      orders: (bodyJson["results"] as List).cast<Map<String, dynamic>>(),
-      hasNextPage: bodyJson["next"] != null,
-    );
+    return CakePayMyOrdersPage.fromJson(json.decode(response.body) as Map<String, dynamic>);
   }
 
   /// Run the security checks and, unless [checkOnly], reveal the codes of an order.
@@ -274,7 +268,7 @@ class CakePayApi {
       throw CakePayApiException("Unexpected http status: ${response.statusCode}");
     }
 
-    return CakePayRedemption.fromMap(json.decode(response.body) as Map<String, dynamic>);
+    return CakePayRedemption.fromJson(json.decode(response.body) as Map<String, dynamic>);
   }
 
   ///Simulate Payment
