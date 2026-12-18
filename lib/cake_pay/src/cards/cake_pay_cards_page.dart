@@ -372,11 +372,7 @@ class _MyCardsTabState extends State<_MyCardsTab> with WidgetsBindingObserver {
   /// This tab is only built while it is on screen, so refresh whenever it appears or the app
   /// returns to the foreground, and keep polling until it goes away.
   void _startRefreshing() {
-    // Skip if already refreshing
-    if (_viewModel.userCardState is! UserCakePayCardsStateFetching) {
-      _viewModel.refreshUserCards();
-    }
-
+    _viewModel.refreshUserCards();
     _viewModel.startUserCardsPolling();
   }
 

@@ -78,7 +78,9 @@ abstract class OrderDetailsViewModelBase with Store {
   List<OrderCard> cards = [];
 
   Timer? timer;
-  bool _checkedMyCards = false;
+  static const _maxUpdatesBetweenMyCardsChecks = 16;
+  int _updatesBetweenMyCardsChecks = 1;
+  int _updatesSinceLastMyCardsCheck = 0;
 
   @action
   Future<void> _updateOrder() async {
@@ -107,10 +109,28 @@ abstract class OrderDetailsViewModelBase with Store {
 
       _updateItems();
 
-      final isFinished = order.state == TradeState.complete || order.state == TradeState.confirmed;
-      if (isFinished && !_checkedMyCards) {
-        _checkedMyCards = true;
+      final isOrderFinished =
+          order.state == TradeState.complete || order.state == TradeState.confirmed;
+      final isWaitingForMyCards = isOrderFinished && !canOpenInMyCards;
+
+      if (isWaitingForMyCards) {
+        _updatesSinceLastMyCardsCheck++;
+      }
+
+      final isTimeToCheckMyCards =
+          isWaitingForMyCards && _updatesSinceLastMyCardsCheck >= _updatesBetweenMyCardsChecks;
+
+      if (isTimeToCheckMyCards) {
+        _updatesSinceLastMyCardsCheck = 0;
         canOpenInMyCards = await cakePayService.canOpenOrderInMyCards(order);
+
+        final isStillNotInMyCards = !canOpenInMyCards;
+        final canCheckLessOften = _updatesBetweenMyCardsChecks < _maxUpdatesBetweenMyCardsChecks;
+
+        // The codes can take a while after completion, so keep checking, less and less often.
+        if (isStillNotInMyCards && canCheckLessOften) {
+          _updatesBetweenMyCardsChecks *= 2;
+        }
       }
     } on CakePayUnauthorizedException {
       timer?.cancel();

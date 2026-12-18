@@ -274,25 +274,30 @@ abstract class CakePayCardsListViewModelBase with Store {
   }
 
   /// Silently re-fetches every page of the user's cards, joining a full refresh already running.
-  Future<void> refreshUserCards() => _loadUserCards(showLoading: false);
-
-  Future<void> _loadUserCards({required bool showLoading}) async {
+  Future<void> refreshUserCards() async {
     // The poll's new-orders check doesn't reload the cards on screen, so wait for it and reload.
     while (_userCardsRefresh != null && !_isFullUserCardsRefresh) {
       await _userCardsRefresh;
     }
 
     return _userCardsRefresh ??
-        _runUserCardsRefresh(() => getUserCards(showLoading: showLoading), isFull: true);
+        _runUserCardsRefresh(() => getUserCards(showLoading: false), isFull: true);
   }
 
   Future<void> _runUserCardsRefresh(Future<void> Function() refresh, {required bool isFull}) {
+    late final Future<void> running;
+    running = refresh().whenComplete(() {
+      if (identical(_userCardsRefresh, running)) {
+        _userCardsRefresh = null;
+      }
+    });
+
     _isFullUserCardsRefresh = isFull;
-    return _userCardsRefresh = refresh().whenComplete(() => _userCardsRefresh = null);
+    return _userCardsRefresh = running;
   }
 
   Future<void> _pollUserCards() async {
-    if (_userCardsRefresh != null || userCardState is UserCakePayCardsStateFetching) {
+    if (_userCardsRefresh != null) {
       return;
     }
 
@@ -382,7 +387,9 @@ abstract class CakePayCardsListViewModelBase with Store {
     username = logged ? await cakePayService.getUserEmail() : null;
     authFuture = ObservableFuture.value(logged);
 
-    await _loadUserCards(showLoading: true);
+    // Always a fresh load: a running one may belong to the previous session, or be the refresh
+    // that called this after its token expired.
+    await _runUserCardsRefresh(getUserCards, isFull: true);
   }
 
   Future<void> setServer(CakePayServer server) async {
