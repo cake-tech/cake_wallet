@@ -2377,7 +2377,7 @@ packages:
     dependency: "direct overridden"
     description:
       path: "payjoin-ffi/dart"
-      ref: "49abe81f80f4d0678ad7cb848145f6a7a26d1911"
+      ref: "cake-payjoin-dart-0.26.0"
       resolved-ref: "49abe81f80f4d0678ad7cb848145f6a7a26d1911"
       url: "https://github.com/cake-tech/rust-payjoin.git"
     source: git
