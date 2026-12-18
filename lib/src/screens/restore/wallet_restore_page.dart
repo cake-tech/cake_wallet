@@ -208,7 +208,11 @@ class WalletRestorePage extends BasePage {
                 -1;
       }
 
-      credentials['passphrase'] = seedSettingsViewModel.passphrase;
+      final enteredPassphrase = seedSettingsViewModel.passphrase;
+
+      credentials['passphrase'] = (enteredPassphrase?.isNotEmpty ?? false)
+          ? enteredPassphrase
+          : walletRestoreViewModel.restoredWallet?.passphrase;
 
       credentials['name'] =
           walletRestoreFromSeedFormKey.currentState!.nameTextEditingController.text;
@@ -329,7 +333,6 @@ class WalletRestorePage extends BasePage {
       this.derivationInfo = dInfo;
 
       await walletRestoreViewModel.create(options: _credentials());
-      seedSettingsViewModel.setPassphrase(null);
     } catch (e) {
       _formProcessing = false;
       rethrow;
