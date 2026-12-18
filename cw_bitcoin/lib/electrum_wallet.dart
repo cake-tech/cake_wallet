@@ -446,35 +446,59 @@ abstract class ElectrumWalletBase
     return result;
   }
 
-  int? _accountForTransaction(
-    ElectrumTransactionBundle bundle,
-    Map<int, Set<String>> addressesByAccount,
-  ) {
-    if (type != WalletType.bitcoin) return null;
+  Set<int> _accountsForTransaction(
+      ElectrumTransactionBundle bundle,
+      Map<int, Set<String>> addressesByAccount,
+      ) {
+    final txAddresses = {..._inputAddresses(bundle), ..._outputAddresses(bundle)};
 
-    int? accountForAddress(String address) {
-      for (final entry in addressesByAccount.entries) {
-        if (entry.value.contains(address)) return entry.key;
-      }
-      return null;
+    return {
+      for (final MapEntry(key: account, value: accountAddresses) in addressesByAccount.entries)
+        if (txAddresses.any(accountAddresses.contains)) account,
+    };
+  }
+
+  List<String> _inputAddresses(ElectrumTransactionBundle bundle) {
+    final inputs = bundle.originalTransaction.inputs;
+    final addresses = <String>[];
+
+    for (var i = 0; i < inputs.length && i < bundle.ins.length; i++) {
+      final spentOutputs = bundle.ins[i]?.outputs;
+      final outputIndex = inputs[i].txIndex;
+      if (spentOutputs == null || outputIndex >= spentOutputs.length) continue;
+
+      addresses.add(addressFromOutputScript(spentOutputs[outputIndex].scriptPubKey, network));
     }
 
-    for (var i = 0; i < bundle.originalTransaction.inputs.length; i++) {
-      final inputTransaction = bundle.ins[i];
-      if (inputTransaction == null) continue;
+    return addresses;
+  }
 
-      final outTransaction = inputTransaction.outputs[bundle.originalTransaction.inputs[i].txIndex];
-      final account =
-          accountForAddress(addressFromOutputScript(outTransaction.scriptPubKey, network));
-      if (account != null) return account;
-    }
+  Iterable<String> _outputAddresses(ElectrumTransactionBundle bundle) => bundle
+      .originalTransaction.outputs
+      .map((output) => addressFromOutputScript(output.scriptPubKey, network));
 
-    for (final out in bundle.originalTransaction.outputs) {
-      final account = accountForAddress(addressFromOutputScript(out.scriptPubKey, network));
-      if (account != null) return account;
-    }
+  List<ElectrumTransactionInfo> _transactionInfosFor(
+      ElectrumTransactionBundle bundle, {
+        required String txId,
+        required Map<int, Set<String>> addressesByAccount,
+        int? height,
+      }) {
+    ElectrumTransactionInfo infoFor(Set<String> addresses, int? accountIndex) =>
+        ElectrumTransactionInfo.fromElectrumBundle(
+          bundle,
+          walletInfo.type,
+          network,
+          addresses: addresses,
+          height: height,
+        )
+          ..id = txId
+          ..accountIndex = accountIndex;
 
-    return null;
+    final owners =
+    hasAccountsSupport ? _accountsForTransaction(bundle, addressesByAccount) : <int>{};
+    if (owners.isEmpty) return [infoFor(addressesSet, null)];
+
+    return [for (final account in owners) infoFor(addressesByAccount[account]!, account)];
   }
 
   Set<String> get addressesSet => walletAddresses.allAddresses
@@ -780,7 +804,7 @@ abstract class ElectrumWalletBase
         height: height,
         chainTip: chainTip,
         electrumClient: electrum.ElectrumClient(),
-        transactionHistoryIds: transactionHistory.transactions.keys.toList(),
+        transactionHistoryIds: transactionHistory.transactions.values.map((tx) => tx.id).toSet().toList(),
         node: (await getNodeSupportsSilentPayments()) == true
             ? ScanNode(node!.uri, node!.useSSL)
             : null,
@@ -803,7 +827,10 @@ abstract class ElectrumWalletBase
           final tx = map.value;
 
           if (tx.unspents != null) {
-            final existingTxInfo = transactionHistory.transactions[txid];
+            final existingTxInfo = transactionHistory
+                .entriesFor(txid)
+                .firstWhereOrNull((entry) => entry.isReceivedSilentPayment);
+
             final txAlreadyExisted = existingTxInfo != null;
 
             // Updating tx after re-scanned
@@ -2000,7 +2027,7 @@ abstract class ElectrumWalletBase
       )..addListener((transaction) async {
           transactionHistory.addOne(transaction);
           if (estimatedTx.spendsSilentPayment) {
-            transactionHistory.transactions.values.forEach((tx) {
+            transactionHistory.transactions.values.toList().forEach((tx) {
               tx.unspents?.removeWhere(
                   (unspent) => estimatedTx.utxos.any((e) => e.utxo.txHash == unspent.hash));
               transactionHistory.addOne(tx);
@@ -2298,7 +2325,7 @@ abstract class ElectrumWalletBase
 
       for (final coins in coinsByScriptHash.values) {
         for (final coin in coins) {
-          final tx = txInfoByHash[coin.hash];
+          final tx = txInfoByHash[coin.hash]?.firstOrNull;
           coin.confirmations = tx?.confirmations;
           coin.isPegOut = tx?.isHogEx;
         }
@@ -2770,7 +2797,11 @@ abstract class ElectrumWalletBase
       return PendingBitcoinTransaction(
         transaction,
         type,
-        accountIndex: transactionHistory.transactions[hash]?.accountIndex ?? currentAccountIndex,
+          accountIndex: transactionHistory
+              .entriesFor(hash)
+              .firstWhereOrNull((tx) => tx.direction == TransactionDirection.outgoing)
+              ?.accountIndex ??
+              currentAccountIndex,
         electrumClient: electrumClient,
         amount: Money.fromInt(sendingAmount, currency),
         fee: Money.fromInt(newFee, currency),
@@ -2779,7 +2810,7 @@ abstract class ElectrumWalletBase
         feeRate: newFee.toString(),
         isViewOnly: keys.privateKey.isEmpty,
       )..addListener((transaction) async {
-          transactionHistory.transactions.values.forEach((tx) {
+        transactionHistory.transactions.values.toList().forEach((tx) {
             if (tx.id == hash) {
               tx.isReplaced = true;
               tx.isPending = false;
@@ -2894,34 +2925,35 @@ abstract class ElectrumWalletBase
   }) async =>
       false;
 
-  Future<ElectrumTransactionInfo?> fetchTransactionInfo(
-      {required String hash, int? height, bool? retryOnFailure}) async {
+  Future<List<ElectrumTransactionInfo>> fetchTransactionInfos(
+      {required String hash, int? height, bool? retryOnFailure,}) async {
     try {
       final bundle = await getTransactionExpanded(hash: hash, height: height);
-      final addressesByAccount = addressesSetByAccount;
-      final owner = _accountForTransaction(bundle, addressesByAccount);
-
-      final info = ElectrumTransactionInfo.fromElectrumBundle(
+      final infos = _transactionInfosFor(
         bundle,
-        walletInfo.type,
-        network,
-        addresses: owner != null ? addressesByAccount[owner]! : addressesSet,
+        txId: hash,
+        addressesByAccount: addressesSetByAccount,
         height: height,
       );
-      info.accountIndex = owner;
-      info.id = hash;
 
-      await applyTransactionMetadata(info, txId: hash);
+      for (final info in infos) {
+        await applyTransactionMetadata(info, txId: hash);
+      }
 
-      return info;
+      return infos;
     } catch (e) {
       if (e is FormatException && retryOnFailure == true) {
         await Future.delayed(const Duration(seconds: 2));
-        return fetchTransactionInfo(hash: hash, height: height);
+        return fetchTransactionInfos(hash: hash, height: height);
       }
-      return null;
+      return const [];
     }
   }
+
+  Future<ElectrumTransactionInfo?> fetchTransactionInfo(
+      {required String hash, int? height, bool? retryOnFailure,}) async =>
+      (await fetchTransactionInfos(hash: hash, height: height, retryOnFailure: retryOnFailure))
+          .firstOrNull;
 
   bool isMine(Script script) {
     final derivedAddress = addressFromOutputScript(script, network);
@@ -2960,7 +2992,7 @@ abstract class ElectrumWalletBase
 
       printV('[QUICK_SYNC] deferred ${_missingHistoryQueue.length} transactions to background');
 
-      transactionHistory.transactions.values.forEach((tx) async {
+      transactionHistory.transactions.values.toList().forEach((tx) async {
         final isPendingSilentPaymentUtxo = (tx.isPending || tx.confirmations == 0) &&
             historiesWithDetails[tx.id] == null &&
             !_missingHistoryQueue.containsKey(tx.id);
@@ -3170,11 +3202,9 @@ abstract class ElectrumWalletBase
         //removes transactions no longer returned by the api, presumed replaced/invalid.
         if (this is BitcoinWallet) {
           final beforeLen = transactionHistory.transactions.length;
-          transactionHistory.transactions.removeWhere((hash, tx) {
-            return tx.outputAddresses != null &&
+          transactionHistory.transactions.removeWhere((_, tx) => tx.outputAddresses != null &&
                 tx.outputAddresses!.contains(addressRecord.address) &&
-                !history.any((h) => h['tx_hash'] == hash);
-          });
+                !history.any((h) => h["tx_hash"] == tx.id));
           if (transactionHistory.transactions.length != beforeLen) {
             didUpdateHistory = true;
           }
@@ -3187,48 +3217,48 @@ abstract class ElectrumWalletBase
 
           lastTxId = txid;
 
-          final storedTx = transactionHistory.transactions[txid];
-          // If we've already tried resolving this tx's account owner
-          // several times and it still can't be determined, stop treating it
-          // as "missing" every scan - otherwise we'd refetch its full raw tx
-          // (and all its inputs' raw txs) forever with no chance of ever
-          // converging.
+          final storedTxs = transactionHistory.entriesFor(txid).toList();
+          final chainTxs = storedTxs.where(
+                  (tx) => !tx.isReceivedSilentPayment && tx.additionalInfo["isLightning"] != true);
           final hasExhaustedAccountRetries =
               (_unresolvedAccountRetryCount[txid] ?? 0) >= _maxUnresolvedAccountRetries;
-          final needsAccount = type == WalletType.bitcoin &&
-              storedTx != null &&
-              storedTx.accountIndex == null &&
+          final needsAccount = hasAccountsSupport &&
+              chainTxs.any((tx) => tx.accountIndex == null) &&
               !hasExhaustedAccountRetries;
+          final missesAccountEntry = hasAccountsSupport &&
+              chainTxs.every((tx) => tx.accountIndex != null) &&
+              !chainTxs.any((tx) => tx.accountIndex == addressRecord.accountIndex);
 
-          if (storedTx != null && !needsAccount) {
-            if (height > 0) {
-              final oldHeight = storedTx.height;
-              final oldConfs = storedTx.confirmations;
-              final oldPending = storedTx.isPending;
+          if (storedTxs.isNotEmpty && !needsAccount && !missesAccountEntry) {
+            for (final storedTx in storedTxs) {
+              if (height > 0) {
+                final oldHeight = storedTx.height;
+                final oldConfs = storedTx.confirmations;
+                final oldPending = storedTx.isPending;
 
-              storedTx.height = height;
+                storedTx.height = height;
 
-              // the tx's block itself is the first confirmation so add 1
-              if ((currentHeight ?? 0) > 0) {
-                storedTx.confirmations = currentHeight! - height + 1;
+                if ((currentHeight ?? 0) > 0) {
+                  storedTx.confirmations = currentHeight! - height + 1;
+                }
+
+                storedTx.isPending = storedTx.confirmations == 0;
+
+                if (storedTx.height != oldHeight ||
+                    storedTx.confirmations != oldConfs ||
+                    storedTx.isPending != oldPending) {
+                  transactionHistory.addOne(storedTx);
+                  didUpdateHistory = true;
+                }
               }
 
-              storedTx.isPending = storedTx.confirmations == 0;
-
-              if (storedTx.height != oldHeight ||
-                  storedTx.confirmations != oldConfs ||
-                  storedTx.isPending != oldPending) {
+              if (await applyTransactionMetadata(storedTx, txId: txid)) {
                 transactionHistory.addOne(storedTx);
                 didUpdateHistory = true;
               }
             }
 
-            if (await applyTransactionMetadata(storedTx, txId: txid)) {
-              transactionHistory.addOne(storedTx);
-              didUpdateHistory = true;
-            }
-
-            transactions[txid] = storedTx;
+            transactions[txid] = storedTxs.first;
           } else {
             missingHistoryItems.add({
               'tx_hash': txid,
@@ -3270,7 +3300,7 @@ abstract class ElectrumWalletBase
   // its owning account. Used by `_markUsedAndSplitHistory` to stop
   // requeueing a tx forever when its account can never be determined.
   void _trackAccountResolution(ElectrumTransactionInfo tx) {
-    if (type != WalletType.bitcoin) return;
+    if (!hasAccountsSupport) return;
 
     if (tx.accountIndex == null) {
       _unresolvedAccountRetryCount.update(tx.id, (count) => count + 1, ifAbsent: () => 1);
@@ -3291,21 +3321,22 @@ abstract class ElectrumWalletBase
         if (txid.isEmpty) return;
 
         try {
-          final tx = await fetchTransactionInfo(
+          final infos = await fetchTransactionInfos(
             hash: txid,
             height: item['height'] as int?,
             retryOnFailure: true,
           );
 
-          if (tx == null) return;
+          if (infos.isEmpty) return;
 
-          resolved[tx.id] = tx;
+          resolved[txid] = infos.first;
+          _trackAccountResolution(infos.first);
 
-          _trackAccountResolution(tx);
+          for (final tx in infos) {
+            _applyLitecoinPegOutTag(tx);
+            transactionHistory.addOne(tx);
+          }
 
-          _applyLitecoinPegOutTag(tx);
-
-          transactionHistory.addOne(tx);
           await transactionHistory.save();
         } catch (e, stacktrace) {
           _onError?.call(FlutterErrorDetails(
@@ -3345,16 +3376,17 @@ abstract class ElectrumWalletBase
         bool chunkUpdatedHistory = false;
 
         for (final txid in hashes) {
-          final tx = infosByHash[txid];
-          if (tx == null) continue;
+          final infos = infosByHash[txid] ?? const [];
+          if (infos.isEmpty) continue;
 
-          resolved[tx.id] = tx;
+          resolved[txid] = infos.first;
+          _trackAccountResolution(infos.first);
 
-          _trackAccountResolution(tx);
+          for (final tx in infos) {
+            _applyLitecoinPegOutTag(tx);
+            transactionHistory.addOne(tx);
+          }
 
-          _applyLitecoinPegOutTag(tx);
-
-          transactionHistory.addOne(tx);
           chunkUpdatedHistory = true;
         }
 
@@ -3601,13 +3633,13 @@ abstract class ElectrumWalletBase
     );
   }
 
-  Future<Map<String, ElectrumTransactionInfo?>> fetchTransactionInfoBatch({
+  Future<Map<String, List<ElectrumTransactionInfo>>> fetchTransactionInfoBatch({
     required List<String> hashes,
     Map<String, int?>? heightsByHash,
     bool retryOnFailure = false,
     Duration retryDelay = const Duration(seconds: 2),
   }) async {
-    final result = <String, ElectrumTransactionInfo?>{};
+    final result = <String, List<ElectrumTransactionInfo>>{};
     final uniqueHashes = hashes.map((h) => h.trim()).where((h) => h.isNotEmpty).toSet().toList();
 
     if (uniqueHashes.isEmpty) return result;
@@ -3619,7 +3651,7 @@ abstract class ElectrumWalletBase
     );
 
     if (retryOnFailure) {
-      final failedHashes = uniqueHashes.where((txId) => result[txId] == null).toList();
+      final failedHashes = uniqueHashes.where((txId) => result[txId]?.isEmpty ?? true).toList();
 
       if (failedHashes.isNotEmpty) {
         await Future.delayed(retryDelay);
@@ -3637,7 +3669,7 @@ abstract class ElectrumWalletBase
 
   Future<void> _processTransactionInfoBatch({
     required List<String> txIds,
-    required Map<String, ElectrumTransactionInfo?> result,
+    required Map<String, List<ElectrumTransactionInfo>> result,
     required Map<String, int?>? heightsByHash,
   }) async {
     final addressesByAccount = addressesSetByAccount;
@@ -3656,27 +3688,24 @@ abstract class ElectrumWalletBase
         try {
           final bundle = bundlesByHash[txId];
           if (bundle == null) {
-            result[txId] = null;
+            result[txId] = const [];
             continue;
           }
 
-          final owner = _accountForTransaction(bundle, addressesByAccount);
-
-          final info = ElectrumTransactionInfo.fromElectrumBundle(
+          final infos = _transactionInfosFor(
             bundle,
-            walletInfo.type,
-            network,
-            addresses: owner != null ? addressesByAccount[owner]! : addressesSet,
+            txId: txId,
+            addressesByAccount: addressesByAccount,
             height: heightsByHash?[txId],
           );
-          info.id = txId;
-          info.accountIndex = owner;
 
-          await applyTransactionMetadata(info, txId: txId);
+          for (final info in infos) {
+            await applyTransactionMetadata(info, txId: txId);
+          }
 
-          result[txId] = info;
+          result[txId] = infos;
         } catch (_) {
-          result[txId] = null;
+          result[txId] = const [];
         }
       }
     }
@@ -3945,7 +3974,7 @@ abstract class ElectrumWalletBase
       currentChainTip = await getUpdatedChainTip();
 
       bool updated = false;
-      transactionHistory.transactions.values.forEach((tx) {
+      transactionHistory.transactions.values.toList().forEach((tx) {
         if ((tx.height ?? 0) > 0 && (currentChainTip ?? 0) > 0) {
           var confirmations = currentChainTip! - tx.height! + 1;
           if (confirmations < 0) {
@@ -4196,22 +4225,13 @@ abstract class ElectrumWalletBase
     final all = transactionHistory.transactions.values;
     if (!hasAccountsSupport) return all.toList();
 
-    final accountIndex = currentAccountIndex;
-    final accountAddresses = walletAddresses.allAddresses
-        .where((a) => a.accountIndex == accountIndex)
-        .map((a) => a.address)
-        .toSet();
+    final accountAddresses = addressesSetByAccount[currentAccountIndex] ?? const <String>{};
 
-    return all.where((tx) {
-      if (tx.additionalInfo["isLightning"] == true) return true;
-      if (tx.isReceivedSilentPayment) return accountIndex == 0;
-
-      // Locally created transactions store the account index explicitly,
-      // so use it first instead of checking the addresses.
-      if (tx.accountIndex != null) return tx.accountIndex == accountIndex;
-
-      return (tx.inputAddresses ?? const <String>[]).any(accountAddresses.contains) ||
-          (tx.outputAddresses ?? const <String>[]).any(accountAddresses.contains);
+    return all.where((tx) => switch (tx) {
+      _ when tx.additionalInfo["isLightning"] == true => true,
+      _ when tx.isReceivedSilentPayment => currentAccountIndex == 0,
+      ElectrumTransactionInfo(accountIndex: final account?) => account == currentAccountIndex,
+      _ => [...?tx.inputAddresses, ...?tx.outputAddresses].any(accountAddresses.contains),
     }).toList();
   }
 

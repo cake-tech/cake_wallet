@@ -634,7 +634,10 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       return wallet.transactionHistory.transactions.values
           .firstWhereOrNull((item) => item.txHash == txIdNoQuotes);
     }
-    return wallet.transactionHistory.transactions[pendingTransaction?.id];
+    final matches = wallet.transactionHistory.transactions.values
+        .where((tx) => tx.id == pendingTransaction?.id);
+    return matches.firstWhereOrNull((tx) => tx.direction == TransactionDirection.outgoing) ??
+        matches.firstOrNull;
   }
 
   //* Still open to further optimize these checks
