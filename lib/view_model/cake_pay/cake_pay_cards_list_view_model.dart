@@ -24,23 +24,23 @@ abstract class CakePayCardsListViewModelBase with Store {
     required this.cakePayService,
     required this.settingsStore,
     required this.sharedPreferences,
-  })  : cakePayVendors = [],
-        _openedCards = ObservableSet.of(
-          sharedPreferences.getStringList(_openedCardsKey) ?? const <String>[],
-        ),
-        userCards = [],
-        availableCountries = ObservableList<Country>.of(Country.allForCakePay),
-        page = 1,
-        displayPrepaidCards = true,
-        displayGiftCards = true,
-        displayDenominationsCards = true,
-        displayCustomValueCards = true,
-        scrollOffsetFromTop = 0.0,
-        vendorsState = InitialCakePayVendorLoadingState(),
-        createCardState = CakePayCreateCardState(),
-        userCardState = UserCakePayCardsStateInitial(),
-        searchString = '',
-        searchMyCardsString = '' {
+  }) : cakePayVendors = [],
+       _openedCards = ObservableSet.of(
+         sharedPreferences.getStringList(_openedCardsKey) ?? const <String>[],
+       ),
+       userCards = [],
+       availableCountries = ObservableList<Country>.of(Country.allForCakePay),
+       page = 1,
+       displayPrepaidCards = true,
+       displayGiftCards = true,
+       displayDenominationsCards = true,
+       displayCustomValueCards = true,
+       scrollOffsetFromTop = 0.0,
+       vendorsState = InitialCakePayVendorLoadingState(),
+       createCardState = CakePayCreateCardState(),
+       userCardState = UserCakePayCardsStateInitial(),
+       searchString = '',
+       searchMyCardsString = '' {
     checkAuth();
     checkMaintenance();
     initialization();
@@ -82,28 +82,30 @@ abstract class CakePayCardsListViewModelBase with Store {
   }
 
   Map<String, List<FilterItem>> get createFilterItems => {
-        'Card Type': [
-          FilterItem(
-              value: () => displayPrepaidCards,
-              caption: S.current.prepaid_cards,
-              onChanged: togglePrepaidCards),
-          FilterItem(
-              value: () => displayGiftCards,
-              caption: S.current.gift_cards,
-              onChanged: toggleGiftCards),
-        ],
-        // Uncomment if will be added to backend
-        // S.current.value_type: [
-        //   FilterItem(
-        //       value: () => displayDenominationsCards,
-        //       caption: S.current.denominations,
-        //       onChanged: toggleDenominationsCards),
-        //   FilterItem(
-        //       value: () => displayCustomValueCards,
-        //       caption: S.current.custom_value,
-        //       onChanged: toggleCustomValueCards),
-        // ],
-      };
+    'Card Type': [
+      FilterItem(
+        value: () => displayPrepaidCards,
+        caption: S.current.prepaid_cards,
+        onChanged: togglePrepaidCards,
+      ),
+      FilterItem(
+        value: () => displayGiftCards,
+        caption: S.current.gift_cards,
+        onChanged: toggleGiftCards,
+      ),
+    ],
+    // Uncomment if will be added to backend
+    // S.current.value_type: [
+    //   FilterItem(
+    //       value: () => displayDenominationsCards,
+    //       caption: S.current.denominations,
+    //       onChanged: toggleDenominationsCards),
+    //   FilterItem(
+    //       value: () => displayCustomValueCards,
+    //       caption: S.current.custom_value,
+    //       onChanged: toggleCustomValueCards),
+    // ],
+  };
 
   String searchString;
   int page;
@@ -194,9 +196,18 @@ abstract class CakePayCardsListViewModelBase with Store {
         displayCustomValueCards != _initialDisplayCustomValueCards;
   }
 
+  int _userCardsRequestId = 0;
+
   @action
   Future<void> getUserCards({bool showLoading = true}) async {
+    final requestId = ++_userCardsRequestId;
+    bool isStale() => requestId != _userCardsRequestId;
+
     final isLogged = await cakePayService.isLogged();
+
+    if (isStale()) {
+      return;
+    }
 
     if (!isLogged) {
       userCards = [];
@@ -209,21 +220,33 @@ abstract class CakePayCardsListViewModelBase with Store {
     }
 
     try {
-      userCards = await cakePayService.getUserCards();
+      final fetchedCards = await cakePayService.getUserCards();
 
-      userCardState =
-          userCards.isEmpty ? UserCakePayCardsStateNoCards() : UserCakePayCardsStateSuccess();
+      if (isStale()) {
+        return;
+      }
+
+      userCards = fetchedCards;
+      userCardState = userCards.isEmpty
+          ? UserCakePayCardsStateNoCards()
+          : UserCakePayCardsStateSuccess();
     } on CakePayUnauthorizedException catch (e) {
       // The service already dropped the stored session.
       printV(e);
 
-      await checkAuth();
+      if (!isStale()) {
+        await checkAuth();
+      }
     } catch (e) {
       printV(e);
 
+      if (isStale()) {
+        return;
+      }
+
       // given this function also runs in the background, only fail if on initial load
       // otherwise a page full of cards gets wiped due to a temporary error
-      if (showLoading || userCards.isEmpty) {
+      if (showLoading || userCards.isEmpty || userCardState is UserCakePayCardsStateFetching) {
         userCardState = UserCakePayCardsStateFailure(error: e.toString());
       }
     }
@@ -247,7 +270,8 @@ abstract class CakePayCardsListViewModelBase with Store {
   }
 
   Future<void> _pollUserCards() async {
-    final isLoaded = userCardState is UserCakePayCardsStateSuccess ||
+    final isLoaded =
+        userCardState is UserCakePayCardsStateSuccess ||
         userCardState is UserCakePayCardsStateNoCards;
 
     if (!isLoaded) {
@@ -343,14 +367,15 @@ abstract class CakePayCardsListViewModelBase with Store {
     await cakePayService.logout();
 
     resetLoadingNextPageState();
-    await Future.wait([checkAuth(), getVendors()]);
+    await Future.wait([checkAuth(), getVendors(), checkMaintenance()]);
   }
 
   @action
   Future<void> checkMaintenance() async {
     try {
-      isUnderMaintenance =
-          await cakePayService.isUnderMaintenance().timeout(const Duration(seconds: 10));
+      isUnderMaintenance = await cakePayService.isUnderMaintenance().timeout(
+        const Duration(seconds: 10),
+      );
     } catch (e) {
       printV(e);
       isUnderMaintenance = false;
@@ -358,19 +383,17 @@ abstract class CakePayCardsListViewModelBase with Store {
   }
 
   @action
-  Future<void> getVendors({
-    String? text,
-    int? currentPage,
-  }) async {
+  Future<void> getVendors({String? text, int? currentPage}) async {
     vendorsState = CakePayVendorLoadingState();
     try {
       searchString = text ?? '';
       var newVendors = await cakePayService.getVendors(
-          countryCode: selectedCountry.countryCode,
-          page: currentPage ?? page,
-          search: searchString,
-          giftCards: displayGiftCards,
-          prepaidCards: displayPrepaidCards);
+        countryCode: selectedCountry.countryCode,
+        page: currentPage ?? page,
+        search: searchString,
+        giftCards: displayGiftCards,
+        prepaidCards: displayPrepaidCards,
+      );
 
       cakePayVendors = newVendors.where((vendor) {
         if (vendor.card == null) return false;
@@ -393,17 +416,20 @@ abstract class CakePayCardsListViewModelBase with Store {
     page++;
     try {
       var newVendors = await cakePayService.getVendors(
-          countryCode: selectedCountry.countryCode,
-          page: page,
-          search: searchString,
-          giftCards: displayGiftCards,
-          prepaidCards: displayPrepaidCards);
+        countryCode: selectedCountry.countryCode,
+        page: page,
+        search: searchString,
+        giftCards: displayGiftCards,
+        prepaidCards: displayPrepaidCards,
+      );
 
-      cakePayVendors.addAll(newVendors.where((vendor) {
-        if (vendor.card == null) return false;
-        if (vendor.available != true) return false;
-        return true;
-      }).toList());
+      cakePayVendors.addAll(
+        newVendors.where((vendor) {
+          if (vendor.card == null) return false;
+          if (vendor.available != true) return false;
+          return true;
+        }).toList(),
+      );
     } catch (error) {
       if (error.toString().contains('detail":"Invalid page."')) {
         hasMoreDataToFetch = false;
