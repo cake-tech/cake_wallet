@@ -432,9 +432,18 @@ abstract class BitcoinWalletBase extends ElectrumWallet
   Future<bool> applyTransactionMetadata(
     ElectrumTransactionInfo info, {
     required String txId,
+    String? txHex,
   }) async {
-    final session =
-        await payjoinManager.sessionForTxIdWithBackfill(txId, info.outputAddresses ?? const []);
+    // A freshly fetched transaction may resolve a payjoin session; one
+    // already in history was classified when it was first fetched.
+    final session = txHex != null
+        ? await payjoinManager.classifyNewTx(
+            txId,
+            txHex,
+            info.confirmations,
+            info.outputAddresses ?? const [],
+          )
+        : await payjoinManager.sessionForStoredTx(txId, info.confirmations);
     if (session == null) {
       return false;
     }
@@ -447,8 +456,6 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       info.additionalInfo["pjNetFlow"] = -session.amount.amount.toInt();
     } else {
       info.direction = TransactionDirection.incoming;
-      // A zero session amount means no proposal was ever processed —
-      // keep the amount derived from the actual transaction.
       if (session.amount > Money.zero(info.amount.currency)) {
         info.amount = session.amount;
         info.additionalInfo["pjNetFlow"] = session.amount.amount.toInt();
