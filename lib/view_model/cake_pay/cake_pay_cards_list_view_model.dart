@@ -55,7 +55,6 @@ abstract class CakePayCardsListViewModelBase with Store {
 
   void initialization() async {
     getVendors();
-    getUserCards();
   }
 
   final CakePayService cakePayService;
@@ -328,21 +327,11 @@ abstract class CakePayCardsListViewModelBase with Store {
 
   @action
   Future<void> checkAuth() async {
-    final wasLogged = isUserAuthenticated;
     final logged = await cakePayService.isLogged();
     username = logged ? await cakePayService.getUserEmail() : null;
     authFuture = ObservableFuture.value(logged);
 
-    final justLoggedIn = logged && wasLogged == false;
-    final justLoggedOut = !logged && wasLogged == true;
-
-    // Cards belong to the session: load them on login, clear them on logout.
-    if (justLoggedIn) {
-      await getUserCards();
-    } else if (justLoggedOut) {
-      userCards = [];
-      userCardState = UserCakePayCardsStateInitial();
-    }
+    await getUserCards();
   }
 
   Future<void> setServer(CakePayServer server) async {
