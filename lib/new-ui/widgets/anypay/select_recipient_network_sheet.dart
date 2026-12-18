@@ -74,7 +74,6 @@ class SelectRecipientNetworkSheet extends StatelessWidget {
               testId: "select_recipient_network_sheet_top_bar",
               title: "",
               trailingIcon: const Icon(Icons.close),
-              trailingSemanticLabel: S.of(context).close,
               onTrailingPressed: () => Navigator.of(context).maybePop(),
             ),
             const SizedBox(height: 32),

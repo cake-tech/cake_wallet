@@ -274,12 +274,6 @@ class CWBitcoin extends Bitcoin {
   TransactionPriority getLitecoinTransactionPrioritySlow() => LitecoinTransactionPriority.slow;
 
   @override
-  ReceivePageOption getSelectedAddressType(Object wallet) {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    return BitcoinReceivePageOption.fromType(bitcoinWallet.walletAddresses.addressPageType);
-  }
-
-  @override
   BitcoinReceivePageOption getBitcoinLightningReceivePageOption() =>
       BitcoinReceivePageOption.lightning;
   @override
@@ -498,11 +492,6 @@ class CWBitcoin extends Bitcoin {
       trezor.TrezorConnect? connect, trezor.TrezorClient? client, bool isBitcoin) {
     if (isBitcoin) return BitcoinTrezorService(client!);
     return LitecoinTrezorService(connect!);
-  }
-
-  @override
-  bool isBitcoinReceivePageOption(ReceivePageOption option) {
-    return option is BitcoinReceivePageOption;
   }
 
   @override

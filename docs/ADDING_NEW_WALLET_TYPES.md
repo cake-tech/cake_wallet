@@ -708,36 +708,42 @@ case WalletType.walletx:
 
 ## Step 9: Receive Functionality
 
-**Files**: `lib/core/address_service.dart` (fan-out in `computeAddressList`, plus per-chain
-URI arms in `buildPaymentUri`) and `cw_core/lib/wallet_addresses.dart`
-(`getPaymentUri` / `getPaymentRequestUri` on the wallet base).
+**File**: your wallet's addresses class, which extends `WalletAddresses`
+(`cw_core/lib/wallet_addresses.dart`). `getPaymentUri` is required. Override `paymentUriFor` for
+tokens, and `addressListFor` / `defaultAddressType` when the wallet has several addresses or address
+types. A wallet that can create new addresses also implements `AddressGenerationWallet`.
 
-### 9.1 Create PaymentUri Implementation
+### 9.1 Create PaymentURI Implementation
+
+**File**: `cw_core/lib/payment_uris.dart`. The receive page shows `toString()` in the QR code.
 
 ```dart
-class WalletXPaymentUri implements PaymentUri {
-  final String address;
-  final CryptoCurrency currency;
-  
-  WalletXPaymentUri(this.address, this.currency);
-  
+class WalletXURI extends PaymentURI {
+  WalletXURI({required super.amount, required super.address});
+
   @override
-  String get uri => 'walletx:$address'; // Adjust scheme as needed
+  String toString() {
+    var base = "walletx:$address"; // Adjust scheme as needed
+
+    if (amount.isNotEmpty) {
+      base += "?amount=$amount";
+    }
+
+    return base;
+  }
 }
 ```
 
-### 9.2 Update URI Getter
-
-In the `uri` getter:
+### 9.2 Return It From The Addresses Class
 
 ```dart
-case WalletType.walletx:
-  return WalletXPaymentUri(address, currency);
+@override
+PaymentURI getPaymentUri(String amount) => WalletXURI(amount: amount, address: address);
 ```
 
-### 9.3 Update Address List
+### 9.3 Address List
 
-In the `addressList` getter, add logic to return addresses for walletx.
+If the wallet has more than one receive address, override `addressListFor` to return them.
 
 ---
 

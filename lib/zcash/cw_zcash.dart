@@ -160,23 +160,6 @@ class CWZcash extends Zcash {
   }
 
   @override
-  ReceivePageOption getSelectedAddressType(Object wallet) {
-    final zcashWallet = wallet as ZcashWallet;
-    final addresses = zcashWallet.walletAddresses as ZcashWalletAddresses;
-    final type = ZcashReceivePageOption.typeFromString(addresses.walletInfo.addressPageType ?? "");
-    if (type == ZcashAddressType.transparentRotated && !zcashWallet.canRotateTransparentAddress) {
-      return ZcashReceivePageOption.transparent;
-    }
-    if (type == ZcashAddressType.shieldedSapling && !zcashWallet.canUseLegacyShielded) {
-      return ZcashReceivePageOption.shieldedOrchard(ironwood: addresses.ironwoodActive);
-    }
-    if (type == ZcashAddressType.shieldedOrchard) {
-      return ZcashReceivePageOption.shieldedOrchard(ironwood: addresses.ironwoodActive);
-    }
-    return ZcashReceivePageOption.fromType(type);
-  }
-
-  @override
   void unlockDatabase(String password) {
     return ZcashWalletBase.unlockDatabase(password);
   }
@@ -191,11 +174,6 @@ class CWZcash extends Zcash {
 
   @override
   Future<void> rescanInternalChange(WalletBase wallet) async {}
-
-  @override
-  bool ironwoodActive(WalletAddresses walletAddresses) {
-    return (walletAddresses as ZcashWalletAddresses).ironwoodActive;
-  }
 
   @override
   bool hasOrchardMigratableBalance(WalletBase wallet) {

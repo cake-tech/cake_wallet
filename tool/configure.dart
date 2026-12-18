@@ -219,12 +219,10 @@ abstract class Bitcoin {
   Future<List<DerivationInfo>> getDerivationsFromMnemonic(
       {required String mnemonic, required Node node, String? passphrase});
   Map<DerivationType, List<DerivationInfo>> getElectrumDerivations();
-  ReceivePageOption getSelectedAddressType(Object wallet);
   ReceivePageOption getBitcoinLightningReceivePageOption();
   ReceivePageOption getBitcoinSegwitPageOption();
   ReceivePageOption getLitecoinMwebReceivePageOption();
   bool isPayjoinAvailable(Object wallet);
-  bool isBitcoinReceivePageOption(ReceivePageOption option);
   bool hasTaprootInput(PendingTransaction pendingTransaction);
   bool getScanningActive(Object wallet);
   Future<void> setScanningActive(Object wallet, bool active);
@@ -1719,8 +1717,6 @@ import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_credentials.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
-import 'package:cw_core/receive_page_option.dart';
-import 'package:cw_core/wallet_addresses.dart';
 import 'package:cw_core/hardware/hardware_wallet_service.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/exceptions/cake_exception.dart';
@@ -1731,7 +1727,6 @@ import 'package:ledger_flutter_plus/ledger_flutter_plus.dart' as ledger;
 import 'package:cw_zcash/cw_zcash.dart';
 import 'package:cw_zcash/src/hardware/zcash_hardware_wallet_service.dart';
 import 'package:cw_zcash/src/hardware/zcash_ledger_service.dart';
-import 'package:cw_zcash/src/zcash_wallet_addresses.dart';
 
 """;
   const zcashCwPart = "part 'cw_zcash.dart';";
@@ -1805,12 +1800,10 @@ abstract class Zcash {
   TransactionPriority getZcashTransactionPriorityAutomatic();
   TransactionPriority deserializeZcashTransactionPriority({required int raw});
   List<TransactionPriority> getTransactionPriorities();
-  ReceivePageOption getSelectedAddressType(Object wallet);
   void unlockDatabase(String password);
   Future<int> getHeightByDate(DateTime date);
   bool showMissingFundsCard(WalletBase wallet);
   Future<void> rescanInternalChange(WalletBase wallet);
-  bool ironwoodActive(WalletAddresses walletAddresses);
   bool hasOrchardMigratableBalance(WalletBase wallet);
   Future<void> commitZcashPcztUR(Object wallet, String ur);
   ZcashAccountsQr? decodeZcashAccountsQr(String code);

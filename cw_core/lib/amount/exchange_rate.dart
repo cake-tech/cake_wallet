@@ -32,13 +32,7 @@ class ExchangeRate implements Comparable<ExchangeRate> {
   /// (e.g. 45000 USD in a BTC/USD pair).
   final Money quote;
 
-  /// Builds a pair from a raw [rate], the price of one whole [base] unit in
-  /// [quoteCurrency].
-  ///
-  /// Returns null unless [rate] is a finite positive number. The quote only
-  /// keeps [quoteCurrency]'s decimal places, so a small rate is stored
-  /// flipped to keep its precision: 0.00002 USD per SHIB would round down
-  /// to 0.00 USD, while the flipped 50000 SHIB per USD stores exactly.
+  /// Builds the pair from a positive [rate], flipped when too small for [quoteCurrency]'s decimals.
   static ExchangeRate? tryFromDouble({
     required Currency base,
     required Currency quoteCurrency,
