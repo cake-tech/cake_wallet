@@ -2891,6 +2891,7 @@ abstract class ElectrumWalletBase
   Future<bool> applyTransactionMetadata(
     ElectrumTransactionInfo info, {
     required String txId,
+    String? txHex,
   }) async =>
       false;
 
@@ -2911,7 +2912,7 @@ abstract class ElectrumWalletBase
       info.accountIndex = owner;
       info.id = hash;
 
-      await applyTransactionMetadata(info, txId: hash);
+      await applyTransactionMetadata(info, txId: hash, txHex: bundle.hex);
 
       return info;
     } catch (e) {
@@ -3672,7 +3673,7 @@ abstract class ElectrumWalletBase
           info.id = txId;
           info.accountIndex = owner;
 
-          await applyTransactionMetadata(info, txId: txId);
+          await applyTransactionMetadata(info, txId: txId, txHex: bundle.hex);
 
           result[txId] = info;
         } catch (_) {
