@@ -384,7 +384,7 @@ class CakePayBuyCardPage extends BasePage {
                       padding: const EdgeInsets.only(top: 12),
                       child: SendSyncingIndicator(status: _sendViewModel.wallet.syncStatus),
                     ),
-                  if (CakePayApi.useStaging && FeatureFlag.isCakePayPurchaseSimulationEnabled)
+                  if (CakePayApi.isATestServer && FeatureFlag.isCakePayPurchaseSimulationEnabled)
                     Padding(
                       padding: EdgeInsets.only(top: 10, bottom: 0, right: 20, left: 20),
                       child: LoadingPrimaryButton(
@@ -407,7 +407,7 @@ class CakePayBuyCardPage extends BasePage {
                         textColor: Theme.of(context).colorScheme.onPrimary,
                       ),
                     ),
-                  if (!CakePayApi.useStaging)
+                  if (!CakePayApi.isATestServer)
                     Padding(
                       padding: EdgeInsets.only(top: 10, bottom: 34, right: 20, left: 20),
                       child: LoadingPrimaryButton(

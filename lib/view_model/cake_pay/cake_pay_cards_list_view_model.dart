@@ -345,12 +345,12 @@ abstract class CakePayCardsListViewModelBase with Store {
     }
   }
 
-  Future<void> setUseStagingServer(bool staging) async {
-    if (!CakePayApi.canSelectServer || staging == CakePayApi.useStaging) {
+  Future<void> setServer(CakePayServer server) async {
+    if (!CakePayApi.canSelectServer || server == CakePayApi.server) {
       return;
     }
 
-    await CakePayApi.saveServerChoice(sharedPreferences, staging);
+    await CakePayApi.saveServerChoice(sharedPreferences, server);
     await cakePayService.logout();
 
     resetLoadingNextPageState();

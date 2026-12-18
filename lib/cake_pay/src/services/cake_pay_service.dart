@@ -1,6 +1,7 @@
 import 'package:cake_wallet/.secrets.g.dart' as secrets;
 import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/services/cake_pay_api.dart';
+import "package:cake_wallet/cake_pay/src/services/cake_pay_mock_api.dart";
 import "package:cake_wallet/cake_pay/src/models/cake_pay_my_orders.dart";
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
 import "package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart";
@@ -14,7 +15,7 @@ import "package:cake_wallet/utils/feature_flag.dart";
 import "package:cw_core/utils/print_verbose.dart";
 
 class CakePayService {
-  CakePayService(this.secureStorage, this.cakePayApi);
+  CakePayService(this.secureStorage, this._cakePayApi);
 
   /// `_v2` was added to log out users so they can login using the new backend
   static const cakePayEmailStorageKey = 'cake_pay_email_v2';
@@ -31,7 +32,11 @@ class CakePayService {
   static String get authorization => secrets.authorization;
 
   final SecureStorage secureStorage;
-  final CakePayApi cakePayApi;
+  final CakePayApi _cakePayApi;
+
+  CakePayApi get cakePayApi => FeatureFlag.hasDevOptions && CakePayApi.server == CakePayServer.mock
+      ? CakePayMockApi(_cakePayApi)
+      : _cakePayApi;
 
   /// Get Vendors
   Future<List<CakePayVendor>> getVendors({

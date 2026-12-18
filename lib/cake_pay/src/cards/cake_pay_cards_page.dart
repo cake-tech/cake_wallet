@@ -20,7 +20,6 @@ import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.da
 import 'package:cake_wallet/src/widgets/bottom_sheet/cake_pay_card_info_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/gradient_background.dart';
 import 'package:cake_wallet/src/widgets/picker.dart';
-import "package:cake_wallet/src/widgets/standard_switch.dart";
 import 'package:cake_wallet/src/widgets/tab_view_wrapper_widget.dart';
 import 'package:cake_wallet/typography.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
@@ -173,7 +172,7 @@ class _CakePayCardsPageBodyState extends State<CakePayCardsPageBody> {
     return Column(
       children: [
         if (CakePayApi.canSelectServer)
-          _ServerSwitch(cardsListViewModel: widget._cardsListViewModel),
+          _ServerPicker(cardsListViewModel: widget._cardsListViewModel),
         Expanded(child: _buildContent()),
       ],
     );
@@ -222,40 +221,35 @@ class _CakePayCardsPageBodyState extends State<CakePayCardsPageBody> {
   }
 }
 
-class _ServerSwitch extends StatefulWidget {
-  const _ServerSwitch({required this.cardsListViewModel});
+class _ServerPicker extends StatefulWidget {
+  const _ServerPicker({required this.cardsListViewModel});
 
   final CakePayCardsListViewModel cardsListViewModel;
 
   @override
-  State<_ServerSwitch> createState() => _ServerSwitchState();
+  State<_ServerPicker> createState() => _ServerPickerState();
 }
 
-class _ServerSwitchState extends State<_ServerSwitch> {
-  bool _useStaging = CakePayApi.useStaging;
+class _ServerPickerState extends State<_ServerPicker> {
+  CakePayServer _server = CakePayApi.server;
 
-  Future<void> _onSwitched() async {
-    setState(() => _useStaging = !_useStaging);
-    await widget.cardsListViewModel.setUseStagingServer(_useStaging);
+  Future<void> _onSelected(Set<CakePayServer> selection) async {
+    setState(() => _server = selection.first);
+    await widget.cardsListViewModel.setServer(_server);
   }
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                _useStaging ? "Server: staging" : "Server: production",
-                style: textLarge(color: Theme.of(context).colorScheme.onSurface),
-              ),
-            ),
-            StandardSwitch(
-              key: const ValueKey("cake_pay_server_switch_key"),
-              value: _useStaging,
-              onTapped: _onSwitched,
-            ),
+        child: SegmentedButton<CakePayServer>(
+          key: const ValueKey("cake_pay_server_picker_key"),
+          showSelectedIcon: false,
+          segments: [
+            for (final server in CakePayServer.values)
+              ButtonSegment(value: server, label: Text(server.name)),
           ],
+          selected: {_server},
+          onSelectionChanged: _onSelected,
         ),
       );
 }

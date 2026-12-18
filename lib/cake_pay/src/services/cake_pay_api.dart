@@ -12,6 +12,8 @@ import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import "package:shared_preferences/shared_preferences.dart";
 
+enum CakePayServer { production, staging, mock }
+
 class CakePayApi {
   CakePayApi(SharedPreferences sharedPreferences) {
     loadServerChoice(sharedPreferences);
@@ -20,17 +22,33 @@ class CakePayApi {
   /// Only non-production builds can pick the server; production always uses the prod one.
   static const canSelectServer = FeatureFlag.hasDevOptions;
 
-  static const useStagingPreferencesKey = "cake_pay_use_staging_server";
+  static const serverPreferencesKey = "cake_pay_server";
 
-  static bool useStaging = canSelectServer;
+  static CakePayServer server = canSelectServer ? CakePayServer.staging : CakePayServer.production;
+
+  static bool get useStaging => server == CakePayServer.staging;
+
+  static bool get isATestServer => server != CakePayServer.production;
 
   static void loadServerChoice(SharedPreferences preferences) {
-    useStaging = canSelectServer && (preferences.getBool(useStagingPreferencesKey) ?? true);
+    if (!canSelectServer) {
+      return;
+    }
+
+    final saved = preferences.getString(serverPreferencesKey);
+    server = CakePayServer.values.firstWhere(
+      (choice) => choice.name == saved,
+      orElse: () => CakePayServer.staging,
+    );
   }
 
-  static Future<void> saveServerChoice(SharedPreferences preferences, bool staging) async {
-    useStaging = canSelectServer && staging;
-    await preferences.setBool(useStagingPreferencesKey, useStaging);
+  static Future<void> saveServerChoice(SharedPreferences preferences, CakePayServer choice) async {
+    if (!canSelectServer) {
+      return;
+    }
+
+    server = choice;
+    await preferences.setString(serverPreferencesKey, choice.name);
   }
 
   static const baseTestCakePayUri = 'api-stg.cakepay.com';

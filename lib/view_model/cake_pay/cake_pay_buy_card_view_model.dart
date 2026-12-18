@@ -114,7 +114,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
   @computed
   bool get isSimulating =>
       isSimulatingFlow &&
-      CakePayApi.useStaging &&
+      CakePayApi.isATestServer &&
       FeatureFlag.isCakePayPurchaseSimulationEnabled;
 
   @computed
@@ -171,10 +171,10 @@ abstract class CakePayBuyCardViewModelBase with Store {
 
   @action
   Future<void> createOrder() async {
-    // Staging orders are never funded on-chain: the staging backend can't redeem real payments.
-    if (CakePayApi.useStaging && !isSimulating) {
+    // Test-server orders are never funded on-chain: those backends can't redeem real payments.
+    if (CakePayApi.isATestServer && !isSimulating) {
       sendViewModel.state =
-          FailureState("Real purchases are disabled in staging, use the simulate button.");
+          FailureState("Real purchases are disabled on test servers, use the simulate button.");
       return;
     }
 
