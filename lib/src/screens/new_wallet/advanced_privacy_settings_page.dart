@@ -28,6 +28,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 class AdvancedPrivacySettingsPage extends BasePage {
   AdvancedPrivacySettingsPage({
     required this.isFromRestore,
+    required this.isSeedRestore,
     required this.isChildWallet,
     required this.useTestnet,
     required this.toggleUseTestnet,
@@ -50,6 +51,7 @@ class AdvancedPrivacySettingsPage extends BasePage {
   String get title => S.current.privacy_settings;
 
   final bool isFromRestore;
+  final bool isSeedRestore;
   final bool isChildWallet;
   final bool useTestnet;
   final Function(bool? val) toggleUseTestnet;
@@ -63,6 +65,7 @@ class AdvancedPrivacySettingsPage extends BasePage {
   @override
   Widget body(BuildContext context) => _AdvancedPrivacySettingsBody(
         isFromRestore,
+        isSeedRestore,
         isChildWallet,
         useTestnet,
         toggleUseTestnet,
@@ -81,6 +84,7 @@ class AdvancedPrivacySettingsPage extends BasePage {
 class _AdvancedPrivacySettingsBody extends StatefulWidget {
   const _AdvancedPrivacySettingsBody(
     this.isFromRestore,
+    this.isSeedRestore,
     this.isChildWallet,
     this.useTestnet,
     this.toggleUseTestnet,
@@ -100,6 +104,7 @@ class _AdvancedPrivacySettingsBody extends StatefulWidget {
   final SeedSettingsViewModel seedTypeViewModel;
 
   final bool isFromRestore;
+  final bool isSeedRestore;
   final bool isChildWallet;
   final bool useTestnet;
   final Function(bool? val) toggleUseTestnet;
@@ -357,7 +362,7 @@ class _AdvancedPrivacySettingsBodyState extends State<_AdvancedPrivacySettingsBo
                       widget.toggleUseTestnet.call(testnetValue);
                     });
               }),
-            if (widget.isFromRestore && widget.privacySettingsViewModel.type == WalletType.bitcoin)
+            if (widget.isSeedRestore && widget.privacySettingsViewModel.type == WalletType.bitcoin)
               Builder(builder: (_) {
                 final currentValue = alwaysScanSilentPaymentsValue ?? false;
 

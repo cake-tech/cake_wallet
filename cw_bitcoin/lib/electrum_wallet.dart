@@ -593,9 +593,8 @@ abstract class ElectrumWalletBase
   @observable
   bool silentPaymentsScanningActive = false;
 
-  /// Set by the wallet service for a new wallet, or a seed restore with no restoreHeight
-  /// so if restoreHeight is defaulted to 0 the wallet birthday is pending, if it was
-  /// already 0, the wallet info snapshot defaults it to not pending birthday (pre-existing)
+  /// Set by the wallet service only for a freshly generated seed, so its restoreHeight becomes
+  /// the chain tip. Restores and pre-existing wallets keep their height (snapshot defaults to false).
   bool birthdayPending = false;
 
   bool _isTryingToConnect = false;
@@ -4472,7 +4471,7 @@ abstract class ElectrumWalletBase
 
         if (wasPending && !birthdayPending && alwaysScan == true) {
           silentPaymentsScanningActive = true;
-          _setListeners(walletInfo.restoreHeight, chainTipParam: height);
+          syncStatus = SyncedSyncStatus();
         } else if (alwaysScan == true && syncStatus is SyncedSyncStatus) {
           _setListeners(walletInfo.restoreHeight);
         }

@@ -28,17 +28,9 @@ class CWBitcoin extends Bitcoin {
     required String password,
     required String xpub,
     HardwareWalletType? hardwareWalletType,
-    int? height,
-    bool? alwaysScan,
   }) =>
       BitcoinWalletFromKeysCredentials(
-        name: name,
-        password: password,
-        xpub: xpub,
-        hardwareWalletType: hardwareWalletType,
-        height: height,
-        alwaysScan: alwaysScan,
-      );
+          name: name, password: password, xpub: xpub, hardwareWalletType: hardwareWalletType);
 
   @override
   WalletCredentials createLitecoinWalletFromKeys({
@@ -48,7 +40,6 @@ class CWBitcoin extends Bitcoin {
     required String scanSecret,
     required String spendPubkey,
     HardwareWalletType? hardwareWalletType,
-    int? height,
   }) =>
       LitecoinWalletFromKeysCredentials(
         name: name,
@@ -57,7 +48,6 @@ class CWBitcoin extends Bitcoin {
         scanSecret: scanSecret,
         spendPubkey: spendPubkey,
         hardwareWalletType: hardwareWalletType,
-        height: height,
       );
 
   @override

@@ -68,13 +68,10 @@ class BitcoinWalletFromKeysCredentials extends WalletCredentials {
       required String password,
       required this.xpub,
       WalletInfo? walletInfo,
-      int? height,
-      this.alwaysScan,
       super.hardwareWalletType})
-      : super(name: name, password: password, walletInfo: walletInfo, height: height);
+      : super(name: name, password: password, walletInfo: walletInfo);
 
   final String xpub;
-  final bool? alwaysScan;
 }
 
 class LitecoinWalletFromKeysCredentials extends WalletCredentials {
@@ -85,9 +82,8 @@ class LitecoinWalletFromKeysCredentials extends WalletCredentials {
       required this.scanSecret,
       required this.spendPubkey,
       WalletInfo? walletInfo,
-      int? height,
       super.hardwareWalletType})
-      : super(name: name, password: password, walletInfo: walletInfo, height: height);
+      : super(name: name, password: password, walletInfo: walletInfo);
 
   final String xpub;
   final String scanSecret;

@@ -16,12 +16,15 @@ class SilentPaymentsSettingsPage extends StatelessWidget {
   final SilentPaymentsSettingsViewModel _silentPaymentsSettingsViewModel;
 
   Future<void> _onAlwaysScanChanged(BuildContext context, bool value) async {
-    final alwaysScanningOff = !value;
+    if (!value) {
+      _silentPaymentsSettingsViewModel.setSilentPaymentsAlwaysScan(false);
+      return;
+    }
+
     final canScanFromNode = await _silentPaymentsSettingsViewModel.nodeSupportsSilentPayments;
 
-    // No popup needed: turning scanning off, or the current node already supports it then no change
-    if (alwaysScanningOff || canScanFromNode) {
-      _silentPaymentsSettingsViewModel.setSilentPaymentsAlwaysScan(value);
+    if (canScanFromNode) {
+      _silentPaymentsSettingsViewModel.setSilentPaymentsAlwaysScan(true);
       return;
     }
 

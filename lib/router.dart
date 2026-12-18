@@ -772,6 +772,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
       final args = settings.arguments as Map<String, dynamic>;
       final type = args['type'] as WalletType;
       final isFromRestore = args['isFromRestore'] as bool? ?? false;
+      final isSeedRestore = args['isSeedRestore'] as bool? ?? false;
       final isChildWallet = args['isChildWallet'] as bool? ?? false;
       final useTestnet = args['useTestnet'] as bool;
       final toggleTestnet = args['toggleTestnet'] as Function(bool? val);
@@ -789,6 +790,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
       return handleRouteWithPlatformAwareness(
         (context) => AdvancedPrivacySettingsPage(
           isFromRestore: isFromRestore,
+          isSeedRestore: isSeedRestore,
           isChildWallet: isChildWallet,
           useTestnet: useTestnet,
           toggleUseTestnet: toggleTestnet,

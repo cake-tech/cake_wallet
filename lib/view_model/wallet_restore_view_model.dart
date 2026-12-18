@@ -275,14 +275,11 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
 
       switch (type) {
         case WalletType.bitcoin:
-          // xpub-only restore has no seed/scan key, so Silent Payments scanning can never
-          // run for this wallet - alwaysScan is intentionally not forwarded here.
           return bitcoin!.createBitcoinWalletFromKeys(
             name: name,
             password: password,
             xpub: viewKey!,
             hardwareWalletType: hardwareWalletType,
-            height: height,
           );
 
         case WalletType.litecoin:
@@ -292,7 +289,6 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
             xpub: viewKey!,
             scanSecret: scanSecret!,
             spendPubkey: spendPubkey!,
-            height: height,
             hardwareWalletType: hardwareWalletType,
           );
 

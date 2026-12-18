@@ -67,7 +67,7 @@ class BitcoinWalletService extends WalletService<
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
     );
 
-    wallet.birthdayPending = true;
+    wallet.birthdayPending = credentials.mnemonic == null;
 
     await wallet.save();
     await wallet.init();
@@ -173,7 +173,6 @@ class BitcoinWalletService extends WalletService<
       networkParam: network,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
       useLightning: false,
-      alwaysScan: credentials.alwaysScan,
     );
 
     await wallet.save();
@@ -201,7 +200,6 @@ class BitcoinWalletService extends WalletService<
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
       alwaysScan: credentials.alwaysScan,
     );
-    wallet.birthdayPending = (credentials.height ?? 0) == 0;
     await wallet.save();
     await wallet.init();
     return wallet;
