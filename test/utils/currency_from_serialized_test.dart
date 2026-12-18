@@ -15,7 +15,12 @@ void main() {
     });
 
     test("round trips native and tagged currencies", () async {
-      for (final currency in [CryptoCurrency.btc, CryptoCurrency.xmr, CryptoCurrency.usdt]) {
+      for (final currency in [
+        CryptoCurrency.btc,
+        CryptoCurrency.xmr,
+        CryptoCurrency.usdterc20,
+        CryptoCurrency.usdtOmni,
+      ]) {
         expect(await currencyFromSerialized(currency.serialized), currency);
       }
     });

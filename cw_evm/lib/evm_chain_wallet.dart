@@ -9,9 +9,11 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/erc20_token.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cw_core/history_fetch_schedule.dart";
 import 'package:cw_core/node.dart';
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
+import "package:cw_core/periodic_updates.dart";
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_priority.dart';
@@ -76,7 +78,7 @@ class EVMChainWallet = EVMChainWalletBase with _$EVMChainWallet;
 
 abstract class EVMChainWalletBase
     extends WalletBase<EVMChainERC20Balance, EVMChainTransactionHistory, EVMChainTransactionInfo>
-    with Store, WalletKeysFile {
+    with Store, WalletKeysFile, PeriodicUpdates {
   EVMChainWalletBase({
     required WalletInfo walletInfo,
     required DerivationInfo derivationInfo,
@@ -165,7 +167,11 @@ abstract class EVMChainWalletBase
 
   bool _isTransactionUpdating;
 
-  Timer? _transactionsUpdateTimer;
+  @override
+  final historyFetchSchedule = HistoryFetchSchedule();
+
+  @override
+  Duration get updateInterval => const Duration(seconds: 20);
 
   @override
   WalletAddresses walletAddresses;
@@ -425,6 +431,8 @@ abstract class EVMChainWalletBase
 
     await save();
   }
+
+  static const _maxTokenDecimals = 255;
 
   static const _urlLikeSuspiciousMarkers = [
     't.me',
@@ -793,7 +801,7 @@ abstract class EVMChainWalletBase
   @override
   Future<void> close({bool shouldCleanup = false}) async {
     _client.stop();
-    _transactionsUpdateTimer?.cancel();
+    stopUpdateTimer();
   }
 
   @action
@@ -810,7 +818,7 @@ abstract class EVMChainWalletBase
 
       _client.setListeners(_evmChainPrivateKey.address, _onNewTransaction);
 
-      _setTransactionUpdateTimer();
+      startUpdateTimer();
 
       syncStatus = ConnectedSyncStatus();
     } catch (e) {
@@ -1133,11 +1141,15 @@ abstract class EVMChainWalletBase
       }
 
       _isTransactionUpdating = true;
-      final transactions = await fetchTransactions();
-      transactionHistory.addMany(transactions);
+      historyFetchSchedule.onFetchStarted(balance);
+      final history = await _fetchHistory();
+      transactionHistory.addMany(history.transactions);
       await transactionHistory.save();
+      historyFetchSchedule.onFetchFinished(isComplete: history.isComplete);
       _isTransactionUpdating = false;
-    } catch (_) {
+    } catch (e) {
+      printV("Error updating transactions: $e");
+      historyFetchSchedule.onFetchFinished(isComplete: false);
       _isTransactionUpdating = false;
     }
   }
@@ -1148,12 +1160,29 @@ abstract class EVMChainWalletBase
       return {};
     }
 
+    return (await _fetchHistory()).transactions;
+  }
+
+  Future<_HistoryFetchResult> _fetchHistory() async {
+    bool isComplete = true;
+
+    Future<List<EVMChainTransactionModel>> fetchPart(
+      Future<List<EVMChainTransactionModel>> request,
+    ) async {
+      try {
+        return await request;
+      } catch (e) {
+        printV("Error fetching transactions: $e");
+        isComplete = false;
+        return [];
+      }
+    }
+
     final List<EVMChainTransactionModel> transactions = [];
-    final List<Future<List<EVMChainTransactionModel>>> erc20TokensTransactions = [];
 
     final address = _evmChainPrivateKey.address.hex;
-    final externalTransactions = await _client.fetchTransactions(address);
-    final internalTransactions = await _client.fetchInternalTransactions(address);
+    final externalTransactions = await fetchPart(_client.fetchTransactions(address));
+    final internalTransactions = await fetchPart(_client.fetchInternalTransactions(address));
 
     for (var transaction in externalTransactions) {
       final evmSignatureName = analyzeTransaction(transaction.input);
@@ -1164,17 +1193,11 @@ abstract class EVMChainWalletBase
       }
     }
 
-    for (var token in balance.keys) {
-      if (token is Erc20Token) {
-        erc20TokensTransactions.add(_client.fetchTransactions(
-          address,
-          contractAddress: token.contractAddress,
-        ));
-      }
-    }
-
-    final tokensTransaction = await Future.wait(erc20TokensTransactions);
-    transactions.addAll(tokensTransaction.expand((element) => element));
+    final enabledTokenAddresses =
+        balance.keys.whereType<Erc20Token>().map((token) => token.contractAddress).toList();
+    final tokenTransactions =
+        await fetchPart(_client.fetchTokenTransactions(address, enabledTokenAddresses));
+    transactions.addAll(tokenTransactions);
     transactions.addAll(internalTransactions);
 
     final Map<String, EVMChainTransactionInfo> result = {};
@@ -1211,7 +1234,7 @@ abstract class EVMChainWalletBase
       }
     }
 
-    return result;
+    return _HistoryFetchResult(transactions: result, isComplete: isComplete);
   }
 
   bool _hasEvmTokenContractAddress(EVMChainTransactionInfo info) {
@@ -1333,7 +1356,7 @@ abstract class EVMChainWalletBase
       }
 
       try {
-        if (token.enabled) {
+        if (token.enabled && token.decimal <= _maxTokenDecimals) {
           balance[token] = await _client.fetchERC20Balances(_evmChainPrivateKey.address, token);
         } else {
           balance.remove(token);
@@ -1435,7 +1458,7 @@ abstract class EVMChainWalletBase
 
     final newToken = createNewErc20TokenObject(token, iconPath);
 
-    if (newToken.enabled) {
+    if (newToken.enabled && newToken.decimal <= _maxTokenDecimals) {
       try {
         balance[newToken] = await _client.fetchERC20Balances(_evmChainPrivateKey.address, newToken);
       } catch (_) {
@@ -1568,17 +1591,6 @@ abstract class EVMChainWalletBase
     );
   }
 
-  void _setTransactionUpdateTimer() {
-    if (_transactionsUpdateTimer?.isActive ?? false) {
-      _transactionsUpdateTimer!.cancel();
-    }
-
-    _transactionsUpdateTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      _updateTransactions();
-      _updateBalance();
-    });
-  }
-
   /// Scan Providers:
   ///
   /// EtherScan for Ethereum.
@@ -1591,7 +1603,7 @@ abstract class EVMChainWalletBase
   void updateScanProviderUsageState(bool isEnabled) {
     if (isEnabled) {
       _updateTransactions();
-      _setTransactionUpdateTimer();
+      startUpdateTimer();
     }
   }
 
@@ -1699,4 +1711,14 @@ class WalletConnectBufferedFeeData {
   final int maxFeePerGasWei;
   final int maxPriorityFeePerGasWei;
   final int? latestBaseFeeWei;
+}
+
+class _HistoryFetchResult {
+  const _HistoryFetchResult({
+    required this.transactions,
+    required this.isComplete,
+  });
+
+  final Map<String, EVMChainTransactionInfo> transactions;
+  final bool isComplete;
 }
