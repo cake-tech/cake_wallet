@@ -264,7 +264,7 @@ class _SendPage {
     _setUp(
       type: WalletType.bitcoin,
       funds: [CryptoCurrency.btc, CryptoCurrency.btcln],
-      syncStatus: const NotConnectedSyncStatus(),
+      syncStatus: SyncedSyncStatus(),
       isSoftwareWallet: isSoftwareWallet,
       coinType: coinType,
     );
@@ -330,6 +330,7 @@ class _SendPage {
     when(() => settings.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settings.displayAmountsInSatoshi)
         .thenReturn(BitcoinAmountDisplayMode.satoshiForLightning);
+    when(() => settings.shouldSaveRecipientAddress).thenReturn(false);
 
     when(() => wallet.type).thenReturn(type);
     when(() => wallet.currency).thenReturn(currency);

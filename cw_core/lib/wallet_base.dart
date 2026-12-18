@@ -92,6 +92,10 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
 
   Future<void> stopSync() async {}
 
+  void pauseUpdates() {}
+
+  Future<void> resumeUpdates() async {}
+
   Future<PendingTransaction> createTransaction(Object credentials);
 
   int calculateEstimatedFee(TransactionPriority priority, int? amount);
