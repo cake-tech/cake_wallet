@@ -1,4 +1,5 @@
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/tron_energy_shortage.dart";
 
 class PendingChange {
   final String address;
@@ -20,6 +21,7 @@ mixin PendingTransaction {
   String? feeRate;
   String get hex;
   String? get evmTxHashFromRawHex => null;
+  TronEnergyShortage? get tronEnergyShortage => null;
   int? get outputCount => null;
   PendingChange? change;
 

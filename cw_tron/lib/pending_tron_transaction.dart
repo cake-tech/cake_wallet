@@ -1,5 +1,6 @@
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/pending_transaction.dart';
+import "package:cw_core/tron_energy_shortage.dart";
 import 'package:web3dart/crypto.dart';
 
 class PendingTronTransaction with PendingTransaction {
@@ -12,6 +13,7 @@ class PendingTronTransaction with PendingTransaction {
     required this.fee,
     required this.amount,
     required this.id,
+    this.tronEnergyShortage,
   });
 
   @override
@@ -19,6 +21,9 @@ class PendingTronTransaction with PendingTransaction {
 
   @override
   final Money fee;
+
+  @override
+  final TronEnergyShortage? tronEnergyShortage;
 
   @override
   String get amountFormatted => amount.toString();

@@ -10,6 +10,7 @@ import "package:cake_wallet/core/anypay/anypay_parser.dart";
 import "package:cake_wallet/core/anypay/anypay_service.dart";
 import "package:cake_wallet/core/auth_service.dart";
 import "package:cake_wallet/core/execution_state.dart";
+import "package:cake_wallet/core/tron_energy/energy_rental_service.dart";
 import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/contact_base.dart";
@@ -20,6 +21,8 @@ import "package:cake_wallet/entities/wallet_contact.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
+import "package:cake_wallet/new-ui/services/transaction_service.dart";
+import "package:cake_wallet/new-ui/viewmodels/energy_rental/energy_rental_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart";
@@ -30,6 +33,7 @@ import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_memo_input.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
+import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/themes/theme_classes/dark_theme.dart";
 import "package:cake_wallet/utils/payment_request.dart";
@@ -97,6 +101,12 @@ class _MockLinkViewModel extends Mock implements LinkViewModel {}
 class _MockWalletSwitcherViewModel extends Mock implements WalletSwitcherViewModel {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockEnergyRentalService extends Mock implements EnergyRentalService {}
+
+class _MockTransactionNotesStore extends Mock implements TransactionNotesStore {}
+
+class _MockTransactionService extends Mock implements TransactionService {}
 
 class _MockZcash extends Mock implements Zcash {}
 
@@ -416,6 +426,13 @@ class _SendPage {
         home: Scaffold(
           body: NewSendPage(
             sendViewModel: viewModel,
+            energyRentalBloc: EnergyRentalBloc(
+              rentalService: _MockEnergyRentalService(),
+              transactionService: _MockTransactionService(),
+              fiatConversionStore: fiatStore,
+              transactionNotesStore: _MockTransactionNotesStore(),
+              appStore: appStore,
+            ),
             anyPayService: anyPay,
             linkViewModel: link,
             walletSwitcherViewModel: _MockWalletSwitcherViewModel(),

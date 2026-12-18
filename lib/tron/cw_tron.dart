@@ -123,6 +123,13 @@ class CWTron extends Tron {
   Money? getTronTRC20EstimatedFee(WalletBase wallet) => (wallet as TronWallet).trc20EstimatedFee;
 
   @override
+  Future<int> getAvailableEnergy(WalletBase wallet) => (wallet as TronWallet).getAvailableEnergy();
+
+  @override
+  Future<bool> hasTransactionOnChain(WalletBase wallet, String txId) =>
+      (wallet as TronWallet).hasTransactionOnChain(txId);
+
+  @override
   void updateTronGridUsageState(WalletBase wallet, bool isEnabled) {
     (wallet as TronWallet).updateScanProviderUsageState(isEnabled);
   }

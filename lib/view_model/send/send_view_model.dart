@@ -67,6 +67,7 @@ import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/transaction_priority.dart';
+import "package:cw_core/tron_energy_shortage.dart";
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -336,6 +337,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   @observable
   PendingTransaction? pendingTransaction;
 
+  @observable
+  TronEnergyShortage? tronEnergyShortage;
+
   // Bumped when a preparation is dismissed or replaced.
   //
   // Finished call sets pendingTransaction only if it matches this value to
@@ -439,6 +443,15 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   @computed
   String get pendingTransactionFeeFiatAmountFormatted =>
       isFiatDisabled ? '' : '$pendingTransactionFeeFiatAmount ${fiat.title}';
+
+  String feeFiatAmountFormatted(Money fee) {
+    final price = _fiatConversationStore.prices[wallet.currency];
+    if (isFiatDisabled || price == null) {
+      return "";
+    }
+
+    return "${calculateFiatAmount(price: price, cryptoAmount: fee.toString())} ${fiat.title}";
+  }
 
   @computed
   bool get canSendWithoutSync => [...electrumWalletTypes, ...evmWalletTypes, WalletType.solana, WalletType.tron].contains(wallet.type);
@@ -768,6 +781,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     _ledgerTxStateTimer?.cancel();
     _ledgerTxStateTimer = null;
     pendingTransaction = null;
+    tronEnergyShortage = null;
     Timer? preparationTimer;
 
     bool replaced() {
@@ -817,6 +831,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         return null;
       }
       pendingTransaction = prepared;
+      tronEnergyShortage = prepared.tronEnergyShortage;
 
 
 
@@ -836,6 +851,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         return null;
       }
       _ledgerTxStateTimer?.cancel();
+      if (e is InsufficientTronFeeException) {
+        tronEnergyShortage = e.energyShortage;
+      }
       // if (e is LedgerException) {
       //   final errorCode = e.errorCode.toRadixString(16);
       //   final fallbackMsg =

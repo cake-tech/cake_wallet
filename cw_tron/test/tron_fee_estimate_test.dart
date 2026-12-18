@@ -19,6 +19,7 @@ void main() {
         bandwidthUsed: transactionBytes,
         isBandwidthBurned: isBandwidthBurned,
         bandwidthPrice: bandwidthPrice,
+        availableBandwidth: 0,
         memoFee: memoFee,
       );
 
@@ -66,6 +67,7 @@ void main() {
       bandwidthUsed: 268,
       isBandwidthBurned: true,
       bandwidthPrice: bandwidthPrice,
+      availableBandwidth: 0,
     );
 
     expect(result.feeLimit, 0);

@@ -88,29 +88,10 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
                                 widget.transactionDetailsViewModel.formattedStatus,
                             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
                           ),
-                          Observer(
-                            builder: (_) => CopyWrapper(
-                              requireLongPress: true,
-                              data: ClipboardData(
-                                text: widget.transactionDetailsViewModel.transactionCopyAmount,
-                              ),
-                              builder: (context, copied) => AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 300),
-                                child: Text(
-                                  key: ValueKey(copied),
-                                  copied
-                                      ? S.of(context).copied
-                                      : widget.transactionDetailsViewModel.transactionAmount,
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    color: copied
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(context).colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
+                          if (widget.transactionDetailsViewModel.transactionAmount.isNotEmpty)
+                            _TransactionAmount(
+                              transactionDetailsViewModel: widget.transactionDetailsViewModel,
                             ),
-                          ),
                           Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
@@ -160,6 +141,9 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
                                         TextField(
                                           focusNode: noteFocusNode,
                                           controller: noteController,
+                                          maxLines: null,
+                                          keyboardType: TextInputType.text,
+                                          textInputAction: TextInputAction.done,
                                           decoration: InputDecoration(
                                             hintText: S.of(context).add_a_note,
                                             border: InputBorder.none,
@@ -280,4 +264,31 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
       ],
     );
   }
+}
+
+class _TransactionAmount extends StatelessWidget {
+  const _TransactionAmount({required this.transactionDetailsViewModel});
+
+  final TransactionDetailsViewModel transactionDetailsViewModel;
+
+  @override
+  Widget build(BuildContext context) => Observer(
+        builder: (_) => CopyWrapper(
+          requireLongPress: true,
+          data: ClipboardData(text: transactionDetailsViewModel.transactionCopyAmount),
+          builder: (context, copied) => AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: Text(
+              key: ValueKey(copied),
+              copied ? S.of(context).copied : transactionDetailsViewModel.transactionAmount,
+              style: TextStyle(
+                fontSize: 28,
+                color: copied
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      );
 }

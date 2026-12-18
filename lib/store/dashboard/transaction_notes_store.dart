@@ -24,6 +24,11 @@ abstract class TransactionNotesStoreBase with Store {
   String noteOf(String txHash, String primaryAddress) =>
       notes["${txHash}_$primaryAddress"] ?? notes[txHash] ?? "";
 
+  Future<void> addNote(String txHash, String primaryAddress, String note) =>
+      transactionDescriptionSource.add(
+        TransactionDescription(id: "${txHash}_$primaryAddress", transactionNote: note),
+      );
+
   void _scheduleUpdate() => _scheduledUpdate ??= Timer(Duration.zero, _updateNotes);
 
   @action

@@ -31,6 +31,8 @@ import 'package:cake_wallet/core/reset_service.dart';
 import 'package:cake_wallet/core/secure_storage.dart';
 import 'package:cake_wallet/core/totp_request_details.dart';
 import 'package:cake_wallet/core/trade_monitor.dart';
+import "package:cake_wallet/core/tron_energy/energy_rental_service.dart";
+import "package:cake_wallet/core/tron_energy/now_nodes_energy_api.dart";
 import 'package:cake_wallet/core/wallet_creation_service.dart';
 import 'package:cake_wallet/core/wallet_loading_service.dart';
 import 'package:cake_wallet/decred/decred.dart';
@@ -68,6 +70,8 @@ import 'package:cake_wallet/new-ui/pages/receive_page.dart';
 import "package:cake_wallet/new-ui/pages/seed/pre_seed_page.dart";
 import "package:cake_wallet/new-ui/pages/seed/show_keys_disclaimer_page.dart";
 import 'package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart';
+import "package:cake_wallet/new-ui/viewmodels/energy_rental/energy_rental_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/energy_rental/energy_rental_card_cubit.dart";
 import "package:cake_wallet/new-ui/services/transaction_service.dart";
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
 import 'package:cake_wallet/new-ui/viewmodels/lightning_username/lightning_username_bloc.dart';
@@ -540,6 +544,30 @@ Future<void> setup({
 
   getIt.registerSingleton<FeesHelper>(FeesHelper(appStore: getIt.get<AppStore>()));
 
+  getIt.registerLazySingleton<EnergyRentalService>(
+    () => EnergyRentalService(
+      api: NowNodesEnergyApi(),
+      preferences: getIt.get<SharedPreferences>(),
+    ),
+  );
+
+  getIt.registerFactory<EnergyRentalBloc>(
+    () => EnergyRentalBloc(
+      rentalService: getIt.get<EnergyRentalService>(),
+      transactionService: getIt.get<TransactionService>(),
+      fiatConversionStore: getIt.get<FiatConversionStore>(),
+      transactionNotesStore: getIt.get<TransactionNotesStore>(),
+      appStore: getIt.get<AppStore>(),
+    ),
+  );
+
+  getIt.registerFactory<EnergyRentalCardCubit>(
+    () => EnergyRentalCardCubit(
+      rentalService: getIt.get<EnergyRentalService>(),
+      appStore: getIt.get<AppStore>(),
+    ),
+  );
+
   getIt.registerFactory<SwapBloc>(() =>
       SwapBloc(
         feesHelper: getIt.get<FeesHelper>(),
@@ -780,6 +808,7 @@ Future<void> setup({
   getIt.registerFactory<NewHomePage>(() => NewHomePage(
         dashboardViewModel: getIt.get<DashboardViewModel>(),
         nftViewModel: getIt.get<NFTViewModel>(),
+        energyRentalCardCubit: getIt.get<EnergyRentalCardCubit>(),
       ));
 
   getIt.registerFactory<Setup2FAInfoPage>(() => Setup2FAInfoPage());
@@ -847,6 +876,7 @@ Future<void> setup({
     params ??= SendPageParams();
     return NewSendPage(
       sendViewModel: getIt.get<SendViewModel>(param1: params.unspentCoinType),
+      energyRentalBloc: getIt.get<EnergyRentalBloc>(),
       authService: getIt.get<AuthService>(),
       settingsStore: getIt.get<SettingsStore>(),
       params: params,

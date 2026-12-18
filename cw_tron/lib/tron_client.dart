@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
+import "dart:math" show max;
 
 import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency.dart';
+import "package:cw_core/exceptions.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/node.dart';
+import "package:cw_core/tron_energy_shortage.dart";
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_tron/default_tron_tokens.dart';
 import 'package:cw_tron/pending_tron_transaction.dart';
@@ -30,6 +33,7 @@ class TronClient {
   int _nativeTxEstimatedFee = 0;
 
   static const _historyRequestTimeout = Duration(seconds: 30);
+  static final _placeholderFeeLimit = TronHelper.toSun("100");
 
   Future<List<TronTransactionModel>> fetchTransactions(String address) async {
     final rows = await _fetchHistoryRows("/v1/accounts/$address/transactions");
@@ -92,6 +96,19 @@ class TronClient {
     return accountDetails?.balance ?? BigInt.zero;
   }
 
+  Future<int> getAvailableEnergy(TronAddress address) async {
+    final accountResource =
+        await _provider!.request(TronRequestGetAccountResource(address: address));
+
+    return accountResource.howManyEnergy.toInt();
+  }
+
+  Future<bool> hasTransaction(String txId) async {
+    final transaction = await _provider!.request(TronRequestGetTransactionById(value: txId));
+
+    return transaction["txID"] == txId;
+  }
+
   Future<TronFeeEstimate> getFeeEstimate(
     TransactionRaw rawTransaction,
     TronAddress address,
@@ -118,28 +135,29 @@ class TronClient {
       // Calculate the total size of the fake transaction, considering the required network overhead.
       final transactionSize = fakeTransaction.length + 64;
 
-      // Assign the calculated size to the variable representing the required bandwidth.
       final neededBandWidth = transactionSize;
       log('Initial Needed Bandwidth: $neededBandWidth');
       log("Initial Needed Energy: $energyUsed");
 
-      // Fetch account resources to assess the available bandwidth and energy
       final accountResource =
           await _provider!.request(TronRequestGetAccountResource(address: address));
 
       final availableEnergy = accountResource.howManyEnergy.toInt();
       log("Account resource energy: $availableEnergy");
 
-      final BigInt accountBandWidth = accountResource.howManyBandwIth;
-      log("Account resource bandwidth: ${accountBandWidth.toInt()}");
+      final stakedBandwidth = accountResource.netLimit - accountResource.netUsed;
+      final freeBandwidth = accountResource.freeNetLimit - accountResource.freeNetUsed;
+      final availableBandwidth = max(stakedBandwidth.toInt(), freeBandwidth.toInt());
+      log("Account resource bandwidth: $availableBandwidth");
 
       final feeEstimate = TronFeeEstimate.calculate(
         energyUsed: energyUsed,
         availableEnergy: availableEnergy,
         energyPrice: energyInSun.toInt(),
         bandwidthUsed: neededBandWidth,
-        isBandwidthBurned: isEstimatedFeeFlow || accountBandWidth < BigInt.from(neededBandWidth),
+        isBandwidthBurned: isEstimatedFeeFlow || availableBandwidth < neededBandWidth,
         bandwidthPrice: bandWidthInSun,
+        availableBandwidth: availableBandwidth,
         memoFee: rawTransaction.data != null ? chainParams.getMemoFee! : 0,
       );
 
@@ -299,7 +317,8 @@ class TronClient {
         amount: totalAmount,
         fee: Money(BigInt.from(preparedTransaction.estimatedFee), CryptoCurrency.trx),
         sendTransaction: sendTx,
-        id: rawTransaction.txID);
+        id: rawTransaction.txID,
+        tronEnergyShortage: preparedTransaction.energyShortage);
   }
 
   Future<_PreparedTronTransaction> _signNativeTransaction(
@@ -339,21 +358,32 @@ class TronClient {
       timestamp: block.blockHeader.rawData.timestamp,
     );
 
-    final feeEstimate = await getFeeEstimate(rawTransaction, ownerAddress, receiverAddress);
-    final feeLimit = feeEstimate.estimatedBurn;
-    final feeLimitToUse = feeLimit != 0 ? feeLimit : defaultFeeLimit;
-    final tronBalanceInt = tronBalance.toInt();
+    int? estimatedBurn;
+    try {
+      final feeEstimate = await getFeeEstimate(
+        rawTransaction.copyWith(feeLimit: BigInt.from(defaultFeeLimit)),
+        ownerAddress,
+        receiverAddress,
+        throwOnError: true,
+      );
+      estimatedBurn = feeEstimate.estimatedBurn;
+    } catch (e) {
+      log("Could not estimate the fee, showing the default fee limit instead: $e");
+    }
 
-    if (feeLimit > tronBalanceInt) {
-      final feeInTrx = TronHelper.fromSun(BigInt.parse(feeLimit.toString()));
+    if (estimatedBurn != null && estimatedBurn > tronBalance.toInt()) {
+      final feeInTrx = TronHelper.fromSun(BigInt.from(estimatedBurn));
       throw TransactionGenerationException(
         'You don\'t have enough TRX to cover the transaction fee for this transaction. Please top up.\nTransaction fee: $feeInTrx TRX',
       );
     }
 
+    final estimatedFee = estimatedBurn ?? defaultFeeLimit;
+    final feeLimitToUse = estimatedFee != 0 ? estimatedFee : defaultFeeLimit;
+
     return _PreparedTronTransaction(
       rawTransaction: rawTransaction.copyWith(feeLimit: BigInt.from(feeLimitToUse)),
-      estimatedFee: feeLimitToUse,
+      estimatedFee: estimatedFee,
     );
   }
 
@@ -390,23 +420,44 @@ class TronClient {
     }
 
     final feeEstimate = await getFeeEstimate(
-      request.transactionRaw!,
+      request.transactionRaw!.copyWith(feeLimit: _placeholderFeeLimit),
       ownerAddress,
       receiverAddress,
       energyUsed: energyUsed,
       throwOnError: true,
     );
 
+    final energyShortage = feeEstimate.energyToBurn == 0
+        ? null
+        : TronEnergyShortage(
+            requiredEnergy: energyUsed,
+            missingEnergy: feeEstimate.energyToBurn,
+            normalFee: Money.fromInt(feeEstimate.estimatedBurn, CryptoCurrency.trx),
+            networkFeeWhenRenting:
+                Money.fromInt(feeEstimate.burnWhenRenting, CryptoCurrency.trx),
+          );
+
     if (feeEstimate.estimatedBurn > tronBalance.toInt()) {
+      if (energyShortage != null) {
+        throw InsufficientTronFeeException(energyShortage);
+      }
+
       final feeInTrx = TronHelper.fromSun(BigInt.from(feeEstimate.estimatedBurn));
       throw TransactionGenerationException(
         'You don\'t have enough TRX to cover the transaction fee for this transaction. Please top up. Transaction fee: $feeInTrx TRX',
       );
     }
 
+    final expiration =
+        request.transactionRaw!.timestamp + BigInt.from(const Duration(minutes: 30).inMilliseconds);
+
     return _PreparedTronTransaction(
-      rawTransaction: request.transactionRaw!.copyWith(feeLimit: BigInt.from(feeEstimate.feeLimit)),
+      rawTransaction: request.transactionRaw!.copyWith(
+        feeLimit: BigInt.from(feeEstimate.feeLimit),
+        expiration: expiration,
+      ),
       estimatedFee: feeEstimate.estimatedBurn,
+      energyShortage: energyShortage,
     );
   }
 
@@ -526,8 +577,10 @@ class _PreparedTronTransaction {
   const _PreparedTronTransaction({
     required this.rawTransaction,
     required this.estimatedFee,
+    this.energyShortage,
   });
 
   final TransactionRaw rawTransaction;
   final int estimatedFee;
+  final TronEnergyShortage? energyShortage;
 }

@@ -6,10 +6,14 @@ import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/contact.dart';
 import 'package:cake_wallet/entities/contact_record.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/viewmodels/energy_rental/energy_rental_bloc.dart";
 import 'package:cake_wallet/new-ui/widgets/animated_dropdown.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/new-ui/widgets/send_page/energy_rental/energy_fee_options.dart";
+import "package:cake_wallet/new-ui/widgets/send_page/energy_rental/energy_ready_banner.dart";
+import "package:cake_wallet/new-ui/widgets/send_page/energy_rental/energy_rental_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/generating_transaction_overlay.dart";
 import 'package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart';
 import 'package:cake_wallet/routes.dart';
@@ -24,14 +28,21 @@ import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import "package:flutter_bloc/flutter_bloc.dart";
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
 
 class SendConfirmSheet extends StatefulWidget {
   const SendConfirmSheet(
-      {super.key, required this.sendViewModel, this.isPage = false, this.title, this.iconPath});
+      {super.key,
+      required this.sendViewModel,
+      required this.energyRentalBloc,
+      this.isPage = false,
+      this.title,
+      this.iconPath});
 
   final SendViewModel sendViewModel;
+  final EnergyRentalBloc energyRentalBloc;
   final bool isPage;
   final String? title;
   final String? iconPath;
@@ -90,11 +101,22 @@ class _SendConfirmSheetState extends State<SendConfirmSheet> {
                         // Both screens stay mounted; only the visible one may be reachable.
                         child: ExcludeSemantics(
                           excluding: _committed,
-                          child: SendTransactionDetails(
-                            sendViewModel: widget.sendViewModel,
-                            isPage: widget.isPage,
-                            title: widget.title,
-                            iconPath: widget.iconPath,
+                          child: BlocBuilder<EnergyRentalBloc, EnergyRentalState>(
+                            bloc: widget.energyRentalBloc,
+                            builder: (context, rentalState) => rentalState is EnergyRentalStep
+                                ? EnergyRentalSheet(
+                                    bloc: widget.energyRentalBloc,
+                                    step: rentalState,
+                                    sendViewModel: widget.sendViewModel,
+                                  )
+                                : SendTransactionDetails(
+                                    sendViewModel: widget.sendViewModel,
+                                    energyRentalBloc: widget.energyRentalBloc,
+                                    energyRentalState: rentalState,
+                                    isPage: widget.isPage,
+                                    title: widget.title,
+                                    iconPath: widget.iconPath,
+                                  ),
                           ),
                         ),
                       ),
@@ -126,11 +148,19 @@ class _SendConfirmSheetState extends State<SendConfirmSheet> {
 
 class SendTransactionDetails extends StatelessWidget {
   const SendTransactionDetails(
-      {super.key, required this.sendViewModel, required this.isPage, this.title, this.iconPath});
+      {super.key,
+      required this.sendViewModel,
+      required this.energyRentalBloc,
+      required this.energyRentalState,
+      required this.isPage,
+      this.title,
+      this.iconPath});
 
   static const _memoLinesPerRecipient = 3;
 
   final SendViewModel sendViewModel;
+  final EnergyRentalBloc energyRentalBloc;
+  final EnergyRentalState energyRentalState;
   final bool isPage;
   final String? title;
   final String? iconPath;
@@ -206,6 +236,8 @@ class SendTransactionDetails extends StatelessWidget {
   Widget _buildMainContent(BuildContext context) => Observer(builder: (context) {
       final transaction = sendViewModel.pendingTransaction;
       final additionalCostNotice = sendViewModel.pendingTransactionAdditionalCostNotice;
+      final unpaidFee = transaction == null ? sendViewModel.tronEnergyShortage?.normalFee : null;
+      final rentalState = energyRentalState;
 
       final currencySymbol =
           sendViewModel.amountParsingProxy.getCryptoSymbol(sendViewModel.selectedCryptoCurrency);
@@ -223,11 +255,12 @@ class SendTransactionDetails extends StatelessWidget {
           : sendViewModel.amountParsingProxy.asDisplayString(transaction.amount);
 
       final fee = (transaction == null)
-          ? sendViewModel.amountParsingProxy.asDisplayString(sumByMoney(
-              sendViewModel.outputs,
-              (o) => o.estimatedFee,
-              sendViewModel.currency,
-            ))
+          ? sendViewModel.amountParsingProxy.asDisplayString(unpaidFee ??
+              sumByMoney(
+                sendViewModel.outputs,
+                (o) => o.estimatedFee,
+                sendViewModel.currency,
+              ))
           : sendViewModel.amountParsingProxy.asDisplayString(transaction.fee);
 
       final fiatAmount = (transaction == null)
@@ -239,11 +272,13 @@ class SendTransactionDetails extends StatelessWidget {
           : sendViewModel.pendingTransactionFiatAmountFormatted;
 
       final fiatFee = (transaction == null)
-          ? sumWithUnit(
-              sendViewModel.outputs,
-              (o) => double.tryParse(o.estimatedFeeFiatAmount.replaceAll(",", "")) ?? 0,
-              sendViewModel.fiatCurrency.title,
-              decimals: 2)
+          ? unpaidFee != null
+              ? sendViewModel.feeFiatAmountFormatted(unpaidFee)
+              : sumWithUnit(
+                  sendViewModel.outputs,
+                  (o) => double.tryParse(o.estimatedFeeFiatAmount.replaceAll(",", "")) ?? 0,
+                  sendViewModel.fiatCurrency.title,
+                  decimals: 2)
           : sendViewModel.pendingTransactionFeeFiatAmountFormatted;
 
       final showAddress = !sendViewModel.outputs.any((e) =>
@@ -276,6 +311,11 @@ class SendTransactionDetails extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.start,
             spacing: 24,
             children: [
+              if (rentalState is EnergyRentalReady)
+                EnergyReadyBanner(
+                  endsAt: rentalState.rental.endsAt,
+                  tokenSymbol: currencySymbol,
+                ),
               // The amount being sent is the value under review: announce it as one group.
               MergeSemantics(
                 child: Column(
@@ -411,90 +451,42 @@ class SendTransactionDetails extends StatelessWidget {
                     ],
                   ),
                 ),
-              Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12.0),
-                      child: MergeSemantics(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(S.of(context).fee,
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w400,
-                                    color: Theme.of(context).colorScheme.onSurface)),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  "${fee.withLocalSeperator(sendViewModel.languageCode)} ${sendViewModel.currencySymbol}",
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w400,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                ),
-                                Text(fiatFee.withLocalSeperator(sendViewModel.languageCode),
-                                    style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w400,
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant))
-                              ],
-                            )
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (additionalCostNotice != null) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Container(
-                          height: 1,
-                          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(
-                          additionalCostNotice,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w400,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (sendViewModel.isElectrumWallet) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Container(
-                          height: 1,
-                          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                        ),
-                      ),
+              if (rentalState is EnergyRentalOffered)
+                EnergyFeeOptions(
+                  bloc: energyRentalBloc,
+                  offer: rentalState,
+                  sendViewModel: sendViewModel,
+                )
+              else
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
                       Padding(
                         padding: const EdgeInsets.all(12.0),
                         child: MergeSemantics(
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(S.of(context).network,
+                              Text(S.of(context).fee,
                                   style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w400,
                                       color: Theme.of(context).colorScheme.onSurface)),
                               Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                      sendViewModel.selectedCryptoCurrency == CryptoCurrency.btcln
-                                          ? "Lightning"
-                                          : bitcoin!.getNetworkName(sendViewModel.wallet),
+                                    "${fee.withLocalSeperator(sendViewModel.languageCode)} ${sendViewModel.currencySymbol}",
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w400,
+                                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                  ),
+                                  Text(fiatFee.withLocalSeperator(sendViewModel.languageCode),
                                       style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w400,
@@ -504,12 +496,84 @@ class SendTransactionDetails extends StatelessWidget {
                             ],
                           ),
                         ),
-                      )
+                      ),
+                      if (additionalCostNotice != null) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Container(
+                            height: 1,
+                            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            additionalCostNotice,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (sendViewModel.isElectrumWallet) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Container(
+                            height: 1,
+                            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(12.0),
+                          child: MergeSemantics(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(S.of(context).network,
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w400,
+                                        color: Theme.of(context).colorScheme.onSurface)),
+                                Column(
+                                  children: [
+                                    Text(
+                                        sendViewModel.selectedCryptoCurrency == CryptoCurrency.btcln
+                                            ? "Lightning"
+                                            : bitcoin!.getNetworkName(sendViewModel.wallet),
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w400,
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant))
+                                  ],
+                                )
+                              ],
+                            ),
+                          ),
+                        )
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              SendConfirmBottomWidget(sendViewModel: sendViewModel),
+              if (rentalState is EnergyRentalOffered && rentalState.isCreatingOrder)
+                // As tall as the button it replaces, so the sheet keeps its height.
+                SizedBox(
+                  height: 52,
+                  child: LoadingBottomWidget(text: "${S.of(context).preparing}..."),
+                )
+              else if (rentalState is EnergyRentalOffered && rentalState.isRentSelected)
+                NewPrimaryButton(
+                  key: const ValueKey("send_confirm_sheet_rent_energy_button_key"),
+                  onPressed: () => energyRentalBloc.add(const RentRequested()),
+                  text: S.of(context).continue_text,
+                  color: Theme.of(context).colorScheme.primary,
+                  textColor: Theme.of(context).colorScheme.onPrimary,
+                )
+              else if (rentalState is EnergyRentalCheckingPrice)
+                LoadingBottomWidget(text: "${S.of(context).preparing}...")
+              else
+                SendConfirmBottomWidget(sendViewModel: sendViewModel),
               if (Platform.isAndroid) // spacing between bottom widget and system navbar
                 const SizedBox(),
             ],

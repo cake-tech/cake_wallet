@@ -19,6 +19,7 @@ import "package:cake_wallet/new-ui/pages/coin_control_page.dart";
 import "package:cake_wallet/new-ui/pages/explainers/explainer_page.dart";
 import "package:cake_wallet/new-ui/pages/explainers/lightning_deposit_explainer.dart";
 import "package:cake_wallet/new-ui/pages/explainers/lightning_withdraw_explainer.dart";
+import "package:cake_wallet/new-ui/viewmodels/energy_rental/energy_rental_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/animated_dropdown.dart";
 import "package:cake_wallet/new-ui/widgets/anypay/anypay_flow.dart";
 import "package:cake_wallet/new-ui/widgets/anypay/recipient_network_row.dart";
@@ -67,6 +68,7 @@ import "package:cw_core/erc20_token.dart";
 import "package:cw_core/lnurl.dart";
 import "package:cw_core/payjoin_session.dart";
 import "package:cw_core/transaction_priority.dart";
+import "package:cw_core/tron_token.dart";
 import "package:cw_core/unspent_coin_type.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_type.dart";
@@ -177,6 +179,7 @@ class SendPageParams {
 class NewSendPage extends StatefulWidget {
   NewSendPage({
     required this.sendViewModel,
+    required this.energyRentalBloc,
     required this.anyPayService,
     required this.linkViewModel,
     required this.walletSwitcherViewModel,
@@ -194,6 +197,7 @@ class NewSendPage extends StatefulWidget {
   }
 
   final SendViewModel sendViewModel;
+  final EnergyRentalBloc energyRentalBloc;
   final AnyPayService anyPayService;
   final LinkViewModel linkViewModel;
   final WalletSwitcherViewModel walletSwitcherViewModel;
@@ -218,6 +222,8 @@ class _NewSendPageState extends State<NewSendPage> {
   final _addressFocusNode = FocusNode();
   final _disposers = <ReactionDisposer>[];
   StreamSubscription<Uri>? _deepLinkSubscription;
+  late final StreamSubscription<EnergyRentalState> _energyRentalSubscription;
+  late final StreamSubscription<EnergyRentalPresentationEvent> _energyRentalEventSubscription;
   late final AnyPayFlow _anyPayFlow;
   ContactRecord? newContactAddress;
 
@@ -233,6 +239,19 @@ class _NewSendPageState extends State<NewSendPage> {
       walletSwitcherViewModel: widget.walletSwitcherViewModel,
     );
     _addInputControllers();
+
+    EnergyRentalState previousRentalState = widget.energyRentalBloc.state;
+    _energyRentalSubscription = widget.energyRentalBloc.stream.listen((state) {
+      final hasEnergyArrived =
+          previousRentalState is EnergyRentalWaiting && state is EnergyRentalReady;
+      previousRentalState = state;
+
+      if (hasEnergyArrived || state is EnergyRentalEnded) {
+        unawaited(_rebuildTransaction());
+      }
+    });
+    _energyRentalEventSubscription =
+        widget.energyRentalBloc.presentation.listen(_showEnergyRentalError);
 
     _disposers.add(
       reaction((_) => widget.sendViewModel.outputs[_selectedOutput].sendAll, (all) {
@@ -322,6 +341,9 @@ class _NewSendPageState extends State<NewSendPage> {
   @override
   void dispose() {
     _deepLinkSubscription?.cancel();
+    unawaited(_energyRentalSubscription.cancel());
+    unawaited(_energyRentalEventSubscription.cancel());
+    unawaited(widget.energyRentalBloc.close());
     for (final disposer in _disposers) {
       disposer();
     }
@@ -986,8 +1008,17 @@ class _NewSendPageState extends State<NewSendPage> {
               title: widget.mode.title,
               iconPath: widget.mode.helpContent?.imagePath ?? widget.mode.confirmSheetIconPath,
               sendViewModel: widget.sendViewModel,
+              energyRentalBloc: widget.energyRentalBloc,
             ),
           ).then((value) {
+            if (!widget.energyRentalBloc.isClosed) {
+              widget.energyRentalBloc.add(
+                SendSheetClosed(
+                  isTokenSent: widget.sendViewModel.state is TransactionCommitted &&
+                      widget.sendViewModel.selectedCryptoCurrency is TronToken,
+                ),
+              );
+            }
             if (widget.sendViewModel.state is TransactionCommitted &&
                 widget.mode.popOnConfirmation) {
               if (!mounted) {
@@ -998,9 +1029,59 @@ class _NewSendPageState extends State<NewSendPage> {
             widget.sendViewModel.dismissTransaction();
           });
 
-          await widget.sendViewModel.createTransaction();
+          await _createTransaction();
         }
       },
+    );
+  }
+
+  Future<void> _createTransaction() async {
+    await widget.sendViewModel.createTransaction();
+
+    final shortage = widget.sendViewModel.tronEnergyShortage;
+    final token = widget.sendViewModel.selectedCryptoCurrency;
+    if (token is! TronToken || widget.energyRentalBloc.isClosed) {
+      return;
+    }
+
+    if (shortage == null) {
+      if (widget.sendViewModel.pendingTransaction != null) {
+        widget.energyRentalBloc.add(const EnergyCovered());
+      }
+      return;
+    }
+
+    final output = widget.sendViewModel.outputs.first;
+    widget.energyRentalBloc.add(
+      EnergyShortageFound(
+        shortage: shortage,
+        recipient: output.isParsedAddress ? output.extractedAddress : output.address,
+        amount: output.sendAll ? output.cryptoFullBalance : output.cryptoAmount,
+        tokenContract: token.contractAddress,
+      ),
+    );
+  }
+
+  Future<void> _rebuildTransaction() async {
+    final state = widget.sendViewModel.state;
+    if (state is TransactionCommitting || state is TransactionCommitted) {
+      return;
+    }
+    await _createTransaction();
+  }
+
+  void _showEnergyRentalError(EnergyRentalPresentationEvent event) {
+    showPopUp<void>(
+      context: navigatorKey.currentContext ?? context,
+      builder: (context) => AlertWithOneAction(
+        alertTitle: S.of(context).error,
+        alertContent: switch (event) {
+          EnergyOrderFailed() => S.of(context).energy_order_failed,
+          EnergyPaymentNotConfirmed() => S.of(context).energy_payment_not_confirmed,
+        },
+        buttonText: S.of(context).ok,
+        buttonAction: () => Navigator.of(context).pop(),
+      ),
     );
   }
 
