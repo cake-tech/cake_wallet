@@ -5,6 +5,7 @@ import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
 import 'package:cake_wallet/cake_pay/src/services/cake_pay_service.dart';
 import 'package:cake_wallet/core/utilities.dart';
+import 'package:cake_wallet/exchange/trade_state.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/order/order.dart';
 import 'package:cake_wallet/order/order_provider.dart';
@@ -77,6 +78,7 @@ abstract class OrderDetailsViewModelBase with Store {
   List<OrderCard> cards = [];
 
   Timer? timer;
+  bool _checkedMyCards = false;
 
   @action
   Future<void> _updateOrder() async {
@@ -105,7 +107,9 @@ abstract class OrderDetailsViewModelBase with Store {
 
       _updateItems();
 
-      if (!canOpenInMyCards) {
+      final isFinished = order.state == TradeState.complete || order.state == TradeState.confirmed;
+      if (isFinished && !_checkedMyCards) {
+        _checkedMyCards = true;
         canOpenInMyCards = await cakePayService.canOpenOrderInMyCards(order);
       }
     } on CakePayUnauthorizedException {

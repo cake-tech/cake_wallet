@@ -274,14 +274,16 @@ abstract class CakePayCardsListViewModelBase with Store {
   }
 
   /// Silently re-fetches every page of the user's cards, joining a full refresh already running.
-  Future<void> refreshUserCards() async {
+  Future<void> refreshUserCards() => _loadUserCards(showLoading: false);
+
+  Future<void> _loadUserCards({required bool showLoading}) async {
     // The poll's new-orders check doesn't reload the cards on screen, so wait for it and reload.
     while (_userCardsRefresh != null && !_isFullUserCardsRefresh) {
       await _userCardsRefresh;
     }
 
     return _userCardsRefresh ??
-        _runUserCardsRefresh(() => getUserCards(showLoading: false), isFull: true);
+        _runUserCardsRefresh(() => getUserCards(showLoading: showLoading), isFull: true);
   }
 
   Future<void> _runUserCardsRefresh(Future<void> Function() refresh, {required bool isFull}) {
@@ -363,10 +365,14 @@ abstract class CakePayCardsListViewModelBase with Store {
       await checkAuth();
 
       return CakePayRedemptionStateFailure(error: e.toString());
-    } catch (e) {
+    } on CakePayRedemptionLinkInvalidException catch (e) {
       printV(e);
 
       return CakePayRedemptionStateFailure(error: e.toString());
+    } catch (e) {
+      printV(e);
+
+      return CakePayRedemptionStateFailure(error: S.current.cakepay_redemption_unavailable);
     }
   }
 
@@ -376,7 +382,7 @@ abstract class CakePayCardsListViewModelBase with Store {
     username = logged ? await cakePayService.getUserEmail() : null;
     authFuture = ObservableFuture.value(logged);
 
-    await getUserCards();
+    await _loadUserCards(showLoading: true);
   }
 
   Future<void> setServer(CakePayServer server) async {
