@@ -1,17 +1,23 @@
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
+import "package:cw_bitcoin/bitcoin_unspent.dart";
+import "package:cw_bitcoin/electrum_account_balance_calculator.dart";
+import "package:cw_bitcoin/electrum_balance.dart";
 import "package:cw_bitcoin/electrum_wallet_addresses.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/utils/print_verbose.dart";
+import "package:cw_core/wallet_account.dart";
+import "package:mobx/mobx.dart";
 
 int purposeForType(BitcoinAddressType type) {
   switch (type.value) {
-    case 'P2PKH':
+    case "P2PKH":
       return 44;
-    case 'P2SH/P2WPKH':
+    case "P2SH/P2WPKH":
       return 49;
-    case 'P2WPKH':
+    case "P2WPKH":
       return 84;
-    case 'P2TR':
+    case "P2TR":
       return 86;
     default:
       return 84;
@@ -21,6 +27,7 @@ int purposeForType(BitcoinAddressType type) {
 class ElectrumAccounts {
   ElectrumAccounts({
     required List<BitcoinAddressType> primaryTypes,
+    required this.currency,
     required Bip32Slip10Secp256k1 accountHd,
     Bip32Slip10Secp256k1? masterHd,
     int? coinType,
@@ -33,13 +40,17 @@ class ElectrumAccounts {
 
   final List<BitcoinAddressType> _primaryTypes;
   final List<BitcoinAddressType> _extraTypes;
+  final CryptoCurrency currency;
   final Bip32Slip10Secp256k1 _accountHd;
   final Bip32Slip10Secp256k1? _masterHd;
   final int? _coinType;
-  final Map<int, ElectrumAccount> _byIndex = {};
+  final ObservableMap<int, ElectrumAccount> _byIndex = ObservableMap<int, ElectrumAccount>();
   final Map<int, AccountHdKeys> _hdByIndex = {};
 
   List<int> get indexes => _byIndex.keys.toList()..sort();
+
+  List<ElectrumAccount> get all =>
+      _byIndex.values.toList()..sort((a, b) => a.index.compareTo(b.index));
 
   ElectrumAccount? operator [](int index) => _byIndex[index];
 
@@ -51,18 +62,19 @@ class ElectrumAccounts {
   }) =>
       _hdByIndex[accountIndex]?.branch(type, isChange: isChange, isLegacy: isLegacy);
 
-  ElectrumAccount getOrCreate(int index) {
+  ElectrumAccount getOrCreate(int index, {String? label}) {
     final existing = _byIndex[index];
     if (existing != null) return existing;
 
     final account = ElectrumAccount(
       index: index,
-      label: index == 0 ? "Primary account" : "Account $index",
+      label: _labelOrNull(label),
       supportedTypes: index == 0 ? _primaryTypes : _extraTypes,
+      initialBalance: ElectrumBalance.zero(currency),
     );
 
     _hdByIndex[index] = _deriveHd(index, account.supportedTypes);
-    _byIndex[index] = account;
+    runInAction(() => _byIndex[index] = account);
 
     printV("[ELECTRUM ACCOUNTS] added account $index "
         '(${account.supportedTypes.map((t) => t.value).join('/')}), now $indexes');
@@ -73,15 +85,57 @@ class ElectrumAccounts {
 
   void remove(int index) {
     _hdByIndex.remove(index);
-    if (_byIndex.remove(index) != null) {
+    final removed = runInAction(() => _byIndex.remove(index));
+    if (removed != null) {
       printV("[ELECTRUM ACCOUNTS] removed account $index, now $indexes");
     }
+  }
+
+  void setLabel(int index, String? label) {
+    final account = _byIndex[index];
+    if (account == null) return;
+    runInAction(() => account._label.value = _labelOrNull(label));
   }
 
   Bip32Slip10Secp256k1? receiveHd(int index, BitcoinAddressType type) =>
       _hdByIndex[index]?.receive(type);
 
   bool isLegacyChange(Bip32Slip10Secp256k1 hd) => _hdByIndex[0]?.isLegacyChange(hd) ?? false;
+
+  void setBalances(Map<int, ElectrumBalance> byAccount) {
+    final unknown = byAccount.keys.where((index) => !_byIndex.containsKey(index)).toList();
+    if (unknown.isNotEmpty) {
+      printV("[ELECTRUM ACCOUNTS] ignoring balances for unknown accounts $unknown");
+    }
+
+    runInAction(() {
+      for (final account in _byIndex.values) {
+        final next = byAccount[account.index];
+        account._balance.value = next?.copy() ?? ElectrumBalance.zero(currency);
+      }
+    });
+  }
+
+  void setBalancesFromCoins(Iterable<BitcoinUnspent> coins) =>
+      setBalances(AccountBalanceCalculator.fromCoins(coins, currency: currency));
+
+  void setBalancesFromTotals({
+    Map<int, int> confirmed = const {},
+    Map<int, int> unconfirmed = const {},
+    Map<int, int> frozen = const {},
+  }) =>
+      setBalances(AccountBalanceCalculator.fromTotals(
+        confirmed: confirmed,
+        unconfirmed: unconfirmed,
+        frozen: frozen,
+        currency: currency,
+      ));
+
+  Map<String, String> balancesToJson() => {
+        for (final account in all) "${account.index}": account._balance.value.toJSON(),
+      };
+
+  String? _labelOrNull(String? label) => label == null || label.isEmpty ? null : label;
 
   AccountHdKeys _deriveHd(int index, List<BitcoinAddressType> types) {
     final hd = AccountHdKeys();
@@ -127,20 +181,39 @@ class ElectrumAccounts {
       'ElectrumAccounts(${indexes.map((i) => '${_byIndex[i]} ${_hdByIndex[i]}').join(',\n')})';
 }
 
-class ElectrumAccount {
+class ElectrumAccount implements WalletAccount<ElectrumBalance> {
   ElectrumAccount({
     required this.index,
-    required this.label,
+    String? label,
     required List<BitcoinAddressType> supportedTypes,
-  }) : supportedTypes = List.unmodifiable(supportedTypes);
-
-  final int index;
-  String label;
-  final List<BitcoinAddressType> supportedTypes;
+    required ElectrumBalance initialBalance,
+  })  : supportedTypes = List.unmodifiable(supportedTypes),
+        _label = Observable(label),
+        _balance = Observable(initialBalance);
 
   @override
-  String toString() =>
-      'ElectrumAccount(index: $index, label: $label, types: ${supportedTypes.map((t) => t.value).join('/')})';
+  final int index;
+
+  final List<BitcoinAddressType> supportedTypes;
+
+  final Observable<String?> _label;
+  final Observable<ElectrumBalance> _balance;
+
+  @override
+  String? get label => _label.value;
+
+  @override
+  ElectrumBalance get balance => _balance.value.copy();
+
+  bool supports(BitcoinAddressType type) => supportedTypes.contains(type);
+
+  @override
+  String toString() {
+    final b = _balance.value;
+    return "ElectrumAccount(index: $index, label: $label, "
+        'types: ${supportedTypes.map((t) => t.value).join('/')}, '
+        "balance: c=${b.confirmed} u=${b.unconfirmed} f=${b.frozen})";
+  }
 }
 
 class AccountHdKeys {

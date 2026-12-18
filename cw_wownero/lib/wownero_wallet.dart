@@ -138,10 +138,10 @@ abstract class WowneroWalletBase
   bool get hasRescan => true;
 
   @override
-  bool get hasCoinControl => true;
+  bool get hasBlockSync => true;
 
   @override
-  bool get hasAccountsSupport => true;
+  bool get hasCoinControl => true;
 
   @override
   MoneroWalletKeys get keys => MoneroWalletKeys(

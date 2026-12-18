@@ -39,7 +39,8 @@ class SwapOptionsPage extends StatelessWidget {
           onLeadingPressed: Navigator.of(context).pop,
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0) +
+              MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
           child: Column(
             spacing: 24,
             crossAxisAlignment: CrossAxisAlignment.start,

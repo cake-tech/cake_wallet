@@ -39,9 +39,29 @@ class AppDelegate: FlutterAppDelegate {
                 } else {
                     result(false)
                 }
+            case "saveFile":
+                let args = call.arguments as? [String: Any]
+                let panel = NSSavePanel()
+                panel.message = args?["dialogTitle"] as? String ?? ""
+                panel.nameFieldStringValue = args?["fileName"] as? String ?? ""
+                showFilePanel(panel, on: self?.mainFlutterWindow, result: result)
+            case "pickFile":
+                showFilePanel(NSOpenPanel(), on: self?.mainFlutterWindow, result: result)
             default:
                 result(FlutterMethodNotImplemented)
             }
         })
+    }
+}
+
+@MainActor
+private func showFilePanel(_ panel: NSSavePanel, on window: NSWindow?, result: @escaping FlutterResult) {
+    let complete = { (response: NSApplication.ModalResponse) in
+        result(response == .OK ? panel.url?.path : nil)
+    }
+    if let window = window {
+        panel.beginSheetModal(for: window, completionHandler: complete)
+    } else {
+        complete(panel.runModal())
     }
 }

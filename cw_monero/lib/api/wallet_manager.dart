@@ -1,3 +1,4 @@
+import "dart:async";
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -359,9 +360,9 @@ Future<void> loadWallet({required String path, required String password, int net
 
   if (currentWallet != null) {
     final addr = currentWallet!.ffiAddress();
-    Isolate.run(() {
+    unawaited(Isolate.run(() {
       monero.Wallet_store(Pointer.fromAddress(addr));
-    });
+    }));
   }
   txhistory = null;
 

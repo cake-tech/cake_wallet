@@ -555,7 +555,7 @@ class ElectrumTransactionResolver {
       return existingTxInfo;
     }
 
-    ElectrumTransactionInfo buildTransactionAndAddToHistory() {
+    Future<ElectrumTransactionInfo> buildTransactionAndAddToHistory() async {
       final ins = targetOriginal.inputs.map((v) => parsedInputTxById[v.txId]).toList();
       final bundle = ElectrumTransactionBundle(
         targetOriginal,
@@ -580,6 +580,7 @@ class ElectrumTransactionResolver {
         throw Exception("fromElectrumBundle failed to build info for txid=$txId");
       }
       info.id = txId;
+      await _wallet.applyTransactionMetadata(info, txId: txId);
 
       // Read at write time: a long resolution may have seen the record change
       // (e.g. a sync update) since [existingTxInfo] was captured at its start.
@@ -600,7 +601,7 @@ class ElectrumTransactionResolver {
     reportProgress();
 
     if (uncachedInputTxids.isEmpty) {
-      final result = buildTransactionAndAddToHistory();
+      final result = await buildTransactionAndAddToHistory();
       _consecutiveFailures.remove(txId);
       _dropParentsOf(allInputTxids);
       await _maybePersistHistory();
@@ -642,7 +643,7 @@ class ElectrumTransactionResolver {
           !isLastChunk && _shouldPauseForOpenedTransaction(txId);
 
       if (isHistoryUpdateDue || isLastChunk || shouldPauseForOpenedTransaction) {
-        latestResolvedInfo = buildTransactionAndAddToHistory();
+        latestResolvedInfo = await buildTransactionAndAddToHistory();
         // Always durable on the last chunk - a large single transaction's
         // final resolved state shouldn't be left waiting for the throttle.
         await _maybePersistHistory(force: isLastChunk);

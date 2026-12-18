@@ -121,6 +121,7 @@ class ElectrumTransactionInfo extends TransactionInfo {
     var amount = 0;
     var totalOutAmount = 0;
 
+    var walletInputCount = 0;
     for (dynamic vin in vins) {
       final vout = vin['vout'] as int;
       final out = vin['tx']['vout'][vout] as Map;
@@ -129,8 +130,11 @@ class ElectrumTransactionInfo extends TransactionInfo {
 
       if (outAddresses?.intersection(addressesSet).isNotEmpty ?? false) {
         direction = TransactionDirection.outgoing;
+        walletInputCount++;
       }
     }
+
+    final isPayjoin = walletInputCount > 0 && walletInputCount < vins.length;
 
     for (dynamic out in vout) {
       final outAddresses = out['scriptPubKey']['addresses'] as List<Object>? ?? [];
@@ -155,7 +159,11 @@ class ElectrumTransactionInfo extends TransactionInfo {
         direction: direction,
         amount: Money.fromInt(amount, walletTypeToCryptoCurrency(type)),
         date: date,
-        confirmations: confirmations);
+        confirmations: confirmations,
+        additionalInfo: {
+          if (isPayjoin) 'isPayjoin': true,
+          if (isPayjoin) 'payjoinDirection': direction.name,
+        });
   }
 
   factory ElectrumTransactionInfo.fromElectrumBundle(
@@ -247,6 +255,15 @@ class ElectrumTransactionInfo extends TransactionInfo {
       }
     }
 
+    // Payjoin detection requires full input data: with a missing input transaction,
+    // ownedInputTotal is undercounted and ownedInputCount no longer reflects the
+    // wallet's true input contribution, so a normal send with change can look like a
+    // payjoin (spurious isPayjoin / pjNetFlow flip the tx direction in the UI).
+    final hasMissingInputTx = unresolvedInputTxids.isNotEmpty;
+    final isPayjoin = !hasMissingInputTx &&
+        ownedInputCount > 0 &&
+        ownedInputCount < bundle.originalTransaction.inputs.length;
+
     final receivedAmounts = <int>[];
     for (var voutIndex = 0; voutIndex < bundle.originalTransaction.outputs.length; voutIndex++) {
       final out = bundle.originalTransaction.outputs[voutIndex];
@@ -335,6 +352,29 @@ class ElectrumTransactionInfo extends TransactionInfo {
       }
     }
 
+    final receivedSum = receivedAmounts.isEmpty ? 0 : receivedAmounts.reduce((a, b) => a + b);
+    final netFlow = receivedSum - ownedInputTotal;
+
+    if (!hasMissingInputTx &&
+        direction == TransactionDirection.outgoing &&
+        ownedInputTotal > 0 &&
+        netFlow > 0) {
+      // Payjoin receive: wallet contributes input but receives net positive.
+      // Only trustworthy when all input transactions resolved; otherwise
+      // ownedInputTotal is undercounted and netFlow is meaningless.
+      direction = TransactionDirection.incoming;
+      walletDisplayAmount = netFlow;
+    } else if (isPayjoin && direction == TransactionDirection.outgoing) {
+      // Payjoin send: net debit minus fee = intended amount. Skipped when the
+      // data is inconsistent (negative fee, or a result that isn't positive
+      // because the counterparty's input doesn't cover the fee).
+      final txFee = inputAmount - totalOutAmount;
+      final intendedAmount = ownedInputTotal - receivedSum - txFee;
+      if (txFee >= 0 && intendedAmount > 0) {
+        walletDisplayAmount = intendedAmount;
+      }
+    }
+
     // MWEB HogEx. Needs only the first parent, which the first-pass sync
     // fetches for HogEx candidates (see ElectrumTransactionInfo.isHogExCandidate).
     final firstInput = bundle.ins.isNotEmpty ? bundle.ins.first : null;
@@ -417,6 +457,11 @@ class ElectrumTransactionInfo extends TransactionInfo {
         // Size of the address set this was classified against; see
         // ElectrumTransactionResolver.needsAddressRecheck.
         'addressSetSizeKey': addresses.length,
+        if (isPayjoin) 'isPayjoin': true,
+        if (isPayjoin) 'payjoinDirection': direction.name,
+        if (isPayjoin) 'pjWalletInput': ownedInputTotal,
+        if (isPayjoin) 'pjReceived': receivedSum,
+        if (isPayjoin) 'pjNetFlow': netFlow,
       },
       confirmations: bundle.confirmations,
     );
