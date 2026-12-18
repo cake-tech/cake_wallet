@@ -127,7 +127,6 @@ dependencies:
   trezor_flutter:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       path: trezor-flutter
   bitbox_flutter:
     git:
@@ -191,6 +190,10 @@ dev_dependencies:
 # These are required for the app to build.
 # Note that this comment is parsed by scripts/create_overrides.sh, so plz don't break/remove it.
 # dependency_overrides:
+#   toml:
+#     git:
+#       url: https://github.com/just95/toml.dart
+#       ref: 743536b80032143280ec8e0908339b3171d2f115
 #   bech32:
 #     git:
 #       url: https://github.com/cake-tech/bech32.git

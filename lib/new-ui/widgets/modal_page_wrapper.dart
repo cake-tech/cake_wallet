@@ -42,7 +42,11 @@ class ModalPageWrapper extends StatelessWidget {
                       slivers: [
                         SliverToBoxAdapter(child: SizedBox(height: verticalPadding)),
                         if (header != null) ...[
-                          SliverToBoxAdapter(child: header),
+                          SliverSafeArea(
+                            top: false,
+                            bottom: false,
+                            sliver: SliverToBoxAdapter(child: header),
+                          ),
                           SliverToBoxAdapter(child: SizedBox(height: 20)),
                         ],
                         SliverSafeArea(sliver: SliverToBoxAdapter(child: content)),
