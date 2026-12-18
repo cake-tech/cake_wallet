@@ -2374,13 +2374,14 @@ packages:
     source: git
     version: "3.1.0+3"
   payjoin:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: payjoin
-      sha256: "2ed55d9abf8c5be8a0604a94a75eacd54ad8245613ee319456012bfbdc361f3e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.25.1"
+      path: "payjoin-ffi/dart"
+      ref: "49abe81f80f4d0678ad7cb848145f6a7a26d1911"
+      resolved-ref: "49abe81f80f4d0678ad7cb848145f6a7a26d1911"
+      url: "https://github.com/cake-tech/rust-payjoin.git"
+    source: git
+    version: "0.26.0"
   pedantic:
     dependency: "direct dev"
     description:
