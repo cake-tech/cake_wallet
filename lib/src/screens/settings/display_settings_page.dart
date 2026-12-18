@@ -169,13 +169,6 @@ class DisplaySettingsPage extends StatelessWidget {
                         onChanged: _displaySettingsViewModel.setShouldShowCallScamWarning,
                       ),
                     ListItemToggle(
-                      keyValue: "display_settings_show_nfts_tab",
-                      label: S.of(context).show_nfts_tab,
-                      subtitle: S.of(context).on_networks_that_support_them,
-                      value: _displaySettingsViewModel.shouldShowNftsTab,
-                      onChanged: _displaySettingsViewModel.setShouldShowNftsTab,
-                    ),
-                    ListItemToggle(
                       keyValue: "display_settings_show_address_book_popup",
                       label: S.of(context).show_address_book_popup,
                       subtitle: S.of(context).after_successful_transaction,

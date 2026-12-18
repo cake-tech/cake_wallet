@@ -198,6 +198,7 @@ void main() {
     when(() => balance.showCombinedBalance).thenReturn(false);
     when(() => dashboard.mwebEnabled).thenReturn(false);
     when(() => dashboard.hasMweb).thenReturn(false);
+    when(() => dashboard.hasBalance).thenReturn(true);
     when(() => dashboard.isEnabledTradeAction).thenReturn(false);
     when(() => dashboard.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.fiatCurrency).thenReturn(FiatCurrency.usd);

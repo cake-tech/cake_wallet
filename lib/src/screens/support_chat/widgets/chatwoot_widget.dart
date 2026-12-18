@@ -1,12 +1,12 @@
-import 'dart:convert';
+import "dart:convert";
 
-import 'package:cake_wallet/core/secure_storage.dart';
-import 'package:cake_wallet/src/screens/support_chat/support_chat_navigation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:url_launcher/url_launcher.dart';
+import "package:cake_wallet/core/secure_storage.dart";
+import "package:cake_wallet/src/screens/support_chat/support_chat_navigation.dart";
+import "package:flutter/material.dart";
+import "package:flutter_inappwebview/flutter_inappwebview.dart";
+import "package:url_launcher/url_launcher.dart";
 
-const COOKIE_KEY = 'chatwootCookie';
+const chatwootCookieKey = "chatwootCookie";
 
 class ChatwootWidget extends StatefulWidget {
   const ChatwootWidget(
@@ -77,17 +77,16 @@ class ChatwootWidgetState extends State<ChatwootWidget> {
           }
           return false;
         },
-        onWebViewCreated: (InAppWebViewController controller) {
+        onWebViewCreated: (controller) {
           controller.addWebMessageListener(
             WebMessageListener(
-              jsObjectName: 'ReactNativeWebView',
-              onPostMessage: (WebMessage? message, WebUri? sourceOrigin, bool isMainFrame,
-                  PlatformJavaScriptReplyProxy replyProxy) {
+              jsObjectName: "ReactNativeWebView",
+              onPostMessage: (message, sourceOrigin, isMainFrame, replyProxy) {
                 final shortenedMessage = message?.data.toString().substring(16);
                 if (shortenedMessage != null && _isJsonString(shortenedMessage)) {
                   final parsedMessage = jsonDecode(shortenedMessage);
                   final eventType = parsedMessage["event"];
-                  if (eventType == 'loaded') {
+                  if (eventType == "loaded") {
                     final authToken = parsedMessage["config"]["authToken"];
                     _storeCookie(authToken as String);
                     _setCustomAttributes(controller, {
@@ -125,13 +124,12 @@ class ChatwootWidgetState extends State<ChatwootWidget> {
       "event": "set-custom-attributes",
       "customAttributes": customAttributes,
     };
-    return controller.postWebMessage(
-      message: WebMessage(
-        data: "chatwoot-widget:${jsonEncode(attributeObject)}",
-      ),
+    final message = "chatwoot-widget:${jsonEncode(attributeObject)}";
+    return controller.evaluateJavascript(
+      source: 'window.postMessage(${jsonEncode(message)}, "*");',
     );
   }
 
   Future<void> _storeCookie(String value) =>
-      widget.secureStorage.write(key: COOKIE_KEY, value: value);
+      widget.secureStorage.write(key: chatwootCookieKey, value: value);
 }
