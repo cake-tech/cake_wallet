@@ -346,7 +346,7 @@ jobs:
           GREP: "${{ inputs.grep || 'funded: (history order|multi-recipient|MWEB peg-in|transparent balance|POL and USDT)' }}"
         run: |
           set -euo pipefail
-          nohup node tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          nohup node tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
           sleep 2
           CW_IOS_DEVICE="$UDID" UDID="$UDID" node node_modules/.bin/e2e run --target sim tests/shadow/funds.e2e.ts --reporter list,junit,markdown --grep "$GREP"
 
@@ -496,6 +496,7 @@ jobs:
             printf '%s\n\n#### QA e2e funded (iOS · `%s`) — run ended before QA summary extraction\n\nSee [run](%s/%s/actions/runs/%s).\n' \
               "$MARKER" "${HEAD_SHA:0:9}" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/comment.md"
           fi
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post or update PR comment
         if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' && steps.render_comment.outcome == 'success' }}

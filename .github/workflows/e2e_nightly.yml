@@ -528,7 +528,7 @@ jobs:
           pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
           print(rt['identifier'], pick['identifier'])")
           echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
-          nohup node tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+          nohup node tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
           sleep 2
           IDS=()
           SHARDS=()
