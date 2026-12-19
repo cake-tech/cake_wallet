@@ -117,6 +117,15 @@ class HistoryTile extends StatelessWidget {
             child: TokenImageWidget(
               imageUrl: asset?.iconPath ?? "",
               size: 34,
+              errorWidget: ExcludeSemantics(
+                child: Text(
+                  asset?.title.characters.take(2).toString() ?? "",
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ),
             ),
           ),
           Align(

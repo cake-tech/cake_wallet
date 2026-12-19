@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:cake_wallet/core/address_validator.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart';
@@ -191,7 +189,7 @@ class HomeSettingsPage extends BasePage {
                               width: 30.0,
                               child: Center(
                                 child: Text(
-                                  token.title.substring(0, min(token.title.length, 2)),
+                                  token.title.characters.take(2).toString(),
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 11,
                                         color: Theme.of(context).colorScheme.onSurfaceVariant,

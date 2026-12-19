@@ -15,7 +15,6 @@ import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/dashboard/home_settings_view_model.dart';
 import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
@@ -238,54 +237,29 @@ class _EditTokenPageBodyState extends State<EditTokenPageBody> {
                               return;
                             }
 
-                            final isWhitelisted = await widget.homeSettingsViewModel
-                                .checkIfTokenIsWhitelisted(_contractAddressController.text);
-
-                            final isTrusted = isWhitelisted || _isJupiterVerifiedForCurrentAddress;
-
-                            final hasPotentialError = !isTrusted &&
-                                await widget.homeSettingsViewModel
-                                    .checkIfERC20TokenContractAddressIsAPotentialScamAddress(
-                                  _contractAddressController.text,
-                                );
-
-                            bool isPotentialScam = hasPotentialError && !isTrusted;
-
-                            // Normalize to catch homoglyph spoofing attacks
-                            final tokenSymbol = normalizeHomoglyphs(
-                              _tokenSymbolController.text.trim().toUpperCase(),
+                            final token = CryptoCurrency(
+                              name: _tokenNameController.text,
+                              title: _tokenSymbolController.text.toUpperCase(),
+                              decimals: int.parse(_tokenDecimalController.text),
+                              iconPath: _tokenIconPathController.text.isNotEmpty
+                                  ? _tokenIconPathController.text
+                                  : null,
                             );
 
-                            // check if the token symbol is the same as the native token symbol
-                            // to prevent token impersonation
-                            // (e.g. fake ETH on Ethereum, fake SOL on Solana)
-                            final nativeSymbol =
-                                widget.homeSettingsViewModel.nativeToken.title.toUpperCase();
-                            if (tokenSymbol == nativeSymbol && !isTrusted) {
-                              isPotentialScam = true;
-                            }
+                            final isPotentialScam =
+                                await widget.homeSettingsViewModel.isPotentialScam(
+                              token,
+                              _contractAddressController.text,
+                            );
 
-                            // check if the token symbol is the same as any of the default token symbols
-                            // (e.g. fake USDC, USDT with wrong contract address)
-                            if (widget.homeSettingsViewModel.checkIfTokenSymbolMatchesDefaultToken(
-                                  tokenSymbol,
-                                ) &&
-                                !isTrusted) {
-                              isPotentialScam = true;
+                            if (!mounted) {
+                              return;
                             }
 
                             final actionCall = () async {
                               try {
                                 await widget.homeSettingsViewModel.addToken(
-                                  token: CryptoCurrency(
-                                    name: _tokenNameController.text,
-                                    title: _tokenSymbolController.text.toUpperCase(),
-                                    decimals: int.parse(_tokenDecimalController.text),
-                                    iconPath: _tokenIconPathController.text.isNotEmpty
-                                        ? _tokenIconPathController.text
-                                        : null,
-                                    isPotentialScam: isPotentialScam,
-                                  ),
+                                  token: token.copyWith(isPotentialScam: isPotentialScam),
                                   contractAddress: _contractAddressController.text,
                                 );
 
@@ -305,7 +279,7 @@ class _EditTokenPageBodyState extends State<EditTokenPageBody> {
                               }
                             };
 
-                            if (hasPotentialError && !isTrusted) {
+                            if (isPotentialScam) {
                               showPopUp<void>(
                                 context: context,
                                 builder: (dialogContext) => AlertWithTwoActions(

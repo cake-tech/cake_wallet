@@ -54,7 +54,7 @@ class SolanaWalletClient {
 
   bool get isStopped => _isStopped;
 
-  final Map<String, bool> _jupiterVerificationCache = {};
+  final Map<String, JupiterRating> _jupiterRatings = {};
 
   bool connect(Node node) {
     try {
@@ -2218,47 +2218,59 @@ class SolanaWalletClient {
     }
   }
 
-  Future<bool?> isTokenVerifiedOnJupiter(String mintAddress) async {
-    if (_jupiterVerificationCache.containsKey(mintAddress)) {
-      return _jupiterVerificationCache[mintAddress];
-    }
+  Future<bool?> isTokenVerifiedOnJupiter(String mintAddress) async =>
+      (await fetchJupiterRatings([mintAddress]))[mintAddress]?.isVerified;
 
-    try {
-      final uri = Uri.https(
-        "lite-api.jup.ag",
-        "/tokens/v2/search",
-        {"query": mintAddress},
-      );
+  static const _maxMintsPerJupiterSearch = 100;
 
-      final response = await client.get(
-        uri,
-        headers: {"Accept": "application/json"},
-      );
+  Future<Map<String, JupiterRating>> fetchJupiterRatings(List<String> mints) async {
+    final missing = mints.where((mint) => !_jupiterRatings.containsKey(mint)).toList();
 
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        printV("Jupiter token API returned status: ${response.statusCode}");
-        return null;
-      }
+    for (int i = 0; i < missing.length; i += _maxMintsPerJupiterSearch) {
+      try {
+        final uri = Uri.https(
+          "lite-api.jup.ag",
+          "/tokens/v2/search",
+          {"query": missing.skip(i).take(_maxMintsPerJupiterSearch).join(",")},
+        );
 
-      final decodedResponse = jsonDecode(response.body) as List;
+        final response = await client.get(
+          uri,
+          headers: {"Accept": "application/json"},
+        ).timeout(const Duration(seconds: 15));
 
-      for (final item in decodedResponse) {
-        final tokenData = item as Map<String, dynamic>;
-
-        if (tokenData["id"] == mintAddress) {
-          final isVerified = tokenData["isVerified"] as bool? ?? false;
-          _jupiterVerificationCache[mintAddress] = isVerified;
-          return isVerified;
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          printV("Jupiter token API returned status: ${response.statusCode}");
+          break;
         }
-      }
 
-      // this means Jupiter doesn't index this mint at all, so we can't say either
-      return null;
-    } catch (e) {
-      printV("Error checking Jupiter verification: ${e.toString()}");
-      return null;
+        for (final item in jsonDecode(response.body) as List) {
+          final tokenData = item as Map<String, dynamic>;
+          final audit = tokenData["audit"] as Map<String, dynamic>?;
+
+          _jupiterRatings[tokenData["id"] as String] = JupiterRating(
+            isVerified: tokenData["isVerified"] as bool? ?? false,
+            isSuspicious: audit?["isSus"] as bool? ?? false,
+          );
+        }
+      } catch (e) {
+        printV("Error fetching Jupiter ratings: $e");
+        break;
+      }
     }
+
+    return {
+      for (final mint in mints)
+        if (_jupiterRatings[mint] case final rating?) mint: rating,
+    };
   }
+}
+
+class JupiterRating {
+  const JupiterRating({required this.isVerified, required this.isSuspicious});
+
+  final bool isVerified;
+  final bool isSuspicious;
 }
 
 class NFTOnChainMetadata {

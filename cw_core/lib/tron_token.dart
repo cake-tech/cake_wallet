@@ -9,12 +9,13 @@ class TronToken extends CryptoCurrency {
     required this.contractAddress,
     required this.decimal,
     bool enabled = true,
-    this.iconPath,
+    String? iconPath,
     this.tag = "TRX",
     this.isPotentialScam = false,
     this.id = 0,
     this.walletName,
   })  : _enabled = enabled,
+        _iconPath = iconPath,
         super(
           name: symbol.toLowerCase(),
           title: symbol.toUpperCase(),
@@ -50,7 +51,7 @@ class TronToken extends CryptoCurrency {
         decimal = other.decimal,
         _enabled = enabled ?? other.enabled,
         tag = tag ?? other.tag,
-        iconPath = icon ?? other.iconPath,
+        _iconPath = icon ?? other._iconPath,
         isPotentialScam = other.isPotentialScam,
         id = 0,
         walletName = walletName ?? other.walletName,
@@ -70,13 +71,15 @@ class TronToken extends CryptoCurrency {
   final String symbol;
 
   @override
-  final String? iconPath;
+  String? get iconPath => isPotentialScam ? null : _iconPath;
+
+  set iconPath(String? value) => _iconPath = value;
 
   @override
   final String? tag;
 
   @override
-  final bool isPotentialScam;
+  bool isPotentialScam;
 
   @override
   bool get enabled => _enabled;
@@ -86,6 +89,7 @@ class TronToken extends CryptoCurrency {
 
   int id;
   bool _enabled;
+  String? _iconPath;
   final int decimal;
   String? walletName;
   final String contractAddress;
@@ -108,7 +112,7 @@ class TronToken extends CryptoCurrency {
         "contractAddress": contractAddress,
         "decimal": decimal,
         "enabled": _enabled ? 1 : 0,
-        "iconPath": iconPath,
+        "iconPath": _iconPath,
         "tag": tag,
         "isPotentialScam": isPotentialScam ? 1 : 0,
       };

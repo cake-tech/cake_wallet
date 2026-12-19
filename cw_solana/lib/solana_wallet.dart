@@ -16,6 +16,7 @@ import "package:cw_core/transaction_dust.dart";
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import "package:cw_core/utils/suspicious_token_text.dart";
 import 'package:cw_core/wallet_addresses.dart';
 import "package:cw_core/coin_control/coin_selection.dart";
 import 'package:cw_core/wallet_base.dart';
@@ -999,13 +1000,19 @@ abstract class SolanaWalletBase
       if (address.isEmpty) return SolanaMoralisDiscoveryResult.empty;
 
       final walletTokens = await _client.fetchWalletTokensFromMoralis(address);
-      if (walletTokens.isEmpty) return SolanaMoralisDiscoveryResult.empty;
+      final defaultMints = DefaultSPLTokens().initialSPLTokens.map((t) => t.mintAddress).toSet();
+
+      final customMints = {
+        for (final token in walletTokens) token.mint,
+        for (final token in _splTokens) token.mintAddress,
+      }.difference(defaultMints);
+
+      final ratings = await _client.fetchJupiterRatings(customMints.toList());
+      await _recheckSavedTokens(ratings);
 
       final existingMints = {
         for (final token in _splTokens) token.mintAddress: token,
       };
-
-      final defaultMints = DefaultSPLTokens().initialSPLTokens.map((t) => t.mintAddress).toSet();
 
       final newTokens = <DiscoveredSPLToken>[];
 
@@ -1035,10 +1042,14 @@ abstract class SolanaWalletBase
           tag: 'SOL',
         );
 
+        final rating = ratings[mint];
+        discoveredToken.isPotentialScam = _isPotentialScam(discoveredToken, rating);
+
         newTokens.add(
           DiscoveredSPLToken(
             token: discoveredToken,
             balance: moralisToken.amount,
+            isVerified: rating?.isVerified ?? false,
           ),
         );
       }
@@ -1050,24 +1061,28 @@ abstract class SolanaWalletBase
     }
   }
 
-  static const _urlLikeSuspiciousMarkers = [
-    't.me',
-    '.me',
-    'telegram',
-    'http',
-    'https',
-    '.com',
-    '.org',
-    '.top',
-    '.live',
-    '.xyz',
-    'www',
-    '🎁',
-    'airdrop',
-    'distribution',
-  ];
+  Future<void> _recheckSavedTokens(Map<String, JupiterRating> ratings) async {
+    for (final token in _splTokens.toList()) {
+      final rating = ratings[token.mintAddress];
 
-  static final _suspiciousWordPattern = RegExp(r'\b(bot|claim|reward)\b', caseSensitive: false);
+      if (rating == null) {
+        continue;
+      }
+
+      final isPotentialScam = _isPotentialScam(token, rating);
+
+      if (isPotentialScam != token.isPotentialScam && (isPotentialScam || rating.isVerified)) {
+        token.isPotentialScam = isPotentialScam;
+        await token.save();
+
+        final tokenBalance = balance.remove(token);
+
+        if (tokenBalance != null) {
+          balance[token] = tokenBalance;
+        }
+      }
+    }
+  }
 
   static const _knownNonSolanaNativeSymbols = {
     'BTC',
@@ -1093,14 +1108,25 @@ abstract class SolanaWalletBase
     'KAS',
   };
 
-  static bool _hasSuspiciousData(String normalized) {
-    final lower = normalized.toLowerCase();
-    if (_urlLikeSuspiciousMarkers.any(lower.contains)) return true;
-    return _suspiciousWordPattern.hasMatch(lower);
+  Future<bool> isPotentialScam(SPLToken token) async {
+    final ratings = await _client.fetchJupiterRatings([token.mintAddress]);
+
+    return _isPotentialScam(token, ratings[token.mintAddress]);
+  }
+
+  bool _isPotentialScam(SPLToken token, JupiterRating? rating) {
+    final isVerified = rating?.isVerified ?? false;
+
+    if (isTokenPropertiesSuspicious(token, isVerified: isVerified)) {
+      return true;
+    }
+
+    return !isVerified && (rating?.isSuspicious ?? false);
   }
 
   bool isTokenPropertiesSuspicious(
     SPLToken token, {
+    bool isVerified = false,
     Set<String>? cachedDefaultMints,
     Set<String>? cachedDefaultSymbolsUpper,
   }) {
@@ -1109,35 +1135,26 @@ abstract class SolanaWalletBase
     final defaultSymbolsUpper = cachedDefaultSymbolsUpper ??
         DefaultSPLTokens().initialSPLTokens.map((t) => t.symbol.toUpperCase()).toSet();
 
-    final isTokenWhitelisted = defaultMints.contains(token.mintAddress);
+    if (defaultMints.contains(token.mintAddress)) {
+      return false;
+    }
 
-    final normalizedName = normalizeHomoglyphs(token.name.trim().toUpperCase());
     final normalizedSymbol = normalizeHomoglyphs(token.symbol.trim().toUpperCase());
-    final normalizedTitle = normalizeHomoglyphs(token.title.trim().toUpperCase());
 
-    final hasSuspiciousData = _hasSuspiciousData(normalizedName) ||
-        _hasSuspiciousData(normalizedSymbol) ||
-        _hasSuspiciousData(normalizedTitle);
+    if (normalizedSymbol == "SOL" || defaultSymbolsUpper.contains(normalizedSymbol)) {
+      return true;
+    }
 
-    const nativeSymbol = 'SOL';
-    final hasSuspiciousNativeSymbol = normalizedSymbol == nativeSymbol && !isTokenWhitelisted;
+    if (isVerified) {
+      return false;
+    }
 
-    final hasSuspiciousDefaultTokenSymbol =
-        defaultSymbolsUpper.contains(normalizedSymbol) && !isTokenWhitelisted;
-
-    final hasSuspiciousNonSolanaNativeSymbol =
-        _knownNonSolanaNativeSymbols.contains(normalizedSymbol) && !isTokenWhitelisted;
-
-    return hasSuspiciousData ||
-        hasSuspiciousNativeSymbol ||
-        hasSuspiciousDefaultTokenSymbol ||
-        hasSuspiciousNonSolanaNativeSymbol;
+    return _knownNonSolanaNativeSymbols.contains(normalizedSymbol) ||
+        hasSuspiciousTokenText(token.name) ||
+        hasSuspiciousTokenText(token.symbol);
   }
 
   Future<void> addSPLToken(SPLToken token) async {
-    final isSuspicious = isTokenPropertiesSuspicious(token);
-    token.isPotentialScam = token.isPotentialScam || isSuspicious;
-
     token.walletName = walletInfo.name;
     await token.save();
     _upsertCachedToken(token);
@@ -1147,6 +1164,7 @@ abstract class SolanaWalletBase
           balance[token] ??
           SolanaBalance.zero(token);
 
+      balance.remove(token);
       balance[token] = tokenBalance;
     } else {
       balance.remove(token);
@@ -1242,10 +1260,12 @@ abstract class SolanaWalletBase
 class DiscoveredSPLToken {
   final SPLToken token;
   final double balance;
+  final bool isVerified;
 
   const DiscoveredSPLToken({
     required this.token,
     required this.balance,
+    required this.isVerified,
   });
 }
 

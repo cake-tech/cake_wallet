@@ -9,7 +9,7 @@ class Erc20Token extends CryptoCurrency {
     required this.contractAddress,
     required this.decimal,
     bool enabled = true,
-    this.iconPath,
+    String? iconPath,
     this.tag,
     this.isPotentialScam = false,
     this.id = 0,
@@ -17,6 +17,7 @@ class Erc20Token extends CryptoCurrency {
     this.chainId,
     Set<String> groups = const {},
   })  : _enabled = enabled,
+        _iconPath = iconPath,
         super(
           name: symbol.toLowerCase(),
           title: symbol.toUpperCase(),
@@ -41,7 +42,7 @@ class Erc20Token extends CryptoCurrency {
         decimal = other.decimal,
         _enabled = enabled ?? other.enabled,
         tag = tag ?? other.tag,
-        iconPath = icon ?? other.iconPath,
+        _iconPath = icon ?? other._iconPath,
         isPotentialScam = other.isPotentialScam,
         id = 0,
         walletName = walletName ?? other.walletName,
@@ -78,7 +79,9 @@ class Erc20Token extends CryptoCurrency {
   final String symbol;
 
   @override
-  String? iconPath;
+  String? get iconPath => isPotentialScam ? null : _iconPath;
+
+  set iconPath(String? value) => _iconPath = value;
 
   @override
   final String? tag;
@@ -95,6 +98,7 @@ class Erc20Token extends CryptoCurrency {
   int id;
   int? chainId;
   bool _enabled;
+  String? _iconPath;
   final int decimal;
   String? walletName;
   final String contractAddress;
@@ -118,7 +122,7 @@ class Erc20Token extends CryptoCurrency {
         "contractAddress": contractAddress.toLowerCase(),
         "decimal": decimal,
         "enabled": _enabled ? 1 : 0,
-        "iconPath": iconPath,
+        "iconPath": _iconPath,
         "tag": tag,
         "isPotentialScam": isPotentialScam ? 1 : 0,
       };

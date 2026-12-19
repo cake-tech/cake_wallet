@@ -212,7 +212,6 @@ class CWEVM extends EVM {
     final evmWallet = wallet as EVMChainWallet;
 
     final nativeCurrency = evmWallet.currency;
-    final nativeCurrencyTitle = nativeCurrency.title;
     final currentChainId = evmWallet.selectedChainId;
 
     // If transaction is from a different chain, we will return native currency as fallback
@@ -221,23 +220,21 @@ class CWEVM extends EVM {
       return nativeCurrency;
     }
 
-    if (transaction.tokenSymbol == CryptoCurrency.maticpoly.title ||
-        transaction.tokenSymbol == "MATIC") {
-      return CryptoCurrency.maticpoly;
-    }
-
-    if (transaction.tokenSymbol == nativeCurrencyTitle) {
-      return nativeCurrency;
-    }
-
-    // Otherwise, it's an ERC20 token
-    // Also using firstWhereOrNull to handle cases where token isn't found (e.g., during chain switch)
     final erc20Token = evmWallet.erc20Currencies.firstWhereOrNull(
       (element) =>
           transaction.contractAddress?.toLowerCase() == element.contractAddress.toLowerCase(),
     );
 
-    return erc20Token ?? nativeCurrency;
+    if (erc20Token != null) {
+      return erc20Token;
+    }
+
+    if (transaction.tokenSymbol == CryptoCurrency.maticpoly.title ||
+        transaction.tokenSymbol == "MATIC") {
+      return CryptoCurrency.maticpoly;
+    }
+
+    return nativeCurrency;
   }
 
   @override
@@ -360,11 +357,21 @@ class CWEVM extends EVM {
   }
 
   @override
-  List<String> getDefaultTokenSymbols(WalletBase wallet) {
-    final chainId = getSelectedChainId(wallet);
-    if (chainId == null) return [];
-    return EVMChainDefaultTokens.getDefaultTokenSymbols(chainId);
-  }
+  bool isTokenPropertiesSuspicious(
+    WalletBase wallet,
+    CryptoCurrency token,
+    String contractAddress, {
+    bool isVerified = false,
+  }) =>
+      (wallet as EVMChainWallet).isTokenPropertiesSuspicious(
+        Erc20Token(
+          name: token.name,
+          symbol: token.title,
+          contractAddress: contractAddress,
+          decimal: token.decimals,
+        ),
+        isVerified: isVerified,
+      );
 
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
@@ -732,7 +739,8 @@ class CWEVM extends EVM {
         tokenChecks.add((() async {
           final token = item.token;
 
-          final isPropertiesSuspicious = wallet.isTokenPropertiesSuspicious(token);
+          final isPropertiesSuspicious =
+              wallet.isTokenPropertiesSuspicious(token, isVerified: item.verifiedContract);
           final isWhitelisted = whitelistedContracts.contains(token.contractAddress.toLowerCase());
 
           final moralisPrice = item.moralisUsdPrice;

@@ -81,6 +81,16 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
                             imageUrl:
                                 widget.transactionDetailsViewModel.transactionAsset.iconPath ?? "",
                             size: 64,
+                            errorWidget: ExcludeSemantics(
+                              child: Text(
+                                widget.transactionDetailsViewModel.transactionAsset.title.characters
+                                    .take(2)
+                                    .toString(),
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 10),
                           Text(

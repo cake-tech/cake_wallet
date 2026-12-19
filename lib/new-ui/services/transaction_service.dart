@@ -17,6 +17,7 @@ import "package:cake_wallet/zano/zano.dart";
 import "package:cake_wallet/zcash/zcash.dart";
 import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/erc20_token.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/transaction_direction.dart";
 import "package:cw_core/unspent_coin_type.dart";
@@ -195,8 +196,9 @@ class TransactionService {
       // instead, they rely on the tx to eventually get fetched at sync time, which can take a while
       if (isEVMCompatibleChain(_appStore.wallet!.type)) {
         final currency = transaction.amount.currency as CryptoCurrency;
-        final selectedToken =
-            evm!.getERC20Currencies(_appStore.wallet!).firstWhereOrNull(currency.isSameAsset);
+        final selectedToken = currency is Erc20Token || currency == _appStore.wallet!.currency
+            ? currency
+            : evm!.getERC20Currencies(_appStore.wallet!).firstWhereOrNull(currency.isSameAsset);
 
         _appStore.wallet!.transactionHistory.addOne(evm!.getTransactionInfo(
           id: transaction.evmTxHashFromRawHex!,
@@ -209,7 +211,7 @@ class TransactionService {
           date: DateTime.now(),
           confirmations: 0,
           chainId: _appStore.wallet!.chainId ?? 0,
-          contractAddress: selectedToken?.contractAddress,
+          contractAddress: selectedToken is Erc20Token ? selectedToken.contractAddress : null,
         ));
       }
 

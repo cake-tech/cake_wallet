@@ -9,7 +9,7 @@ class SPLToken extends CryptoCurrency {
     required this.mintAddress,
     required this.decimal,
     required this.mint,
-    this.iconPath,
+    String? iconPath,
     this.tag = "SOL",
     bool enabled = true,
     this.isPotentialScam = false,
@@ -17,6 +17,7 @@ class SPLToken extends CryptoCurrency {
     this.id = 0,
     this.walletName,
   })  : _enabled = enabled,
+        _iconPath = iconPath,
         super(
           name: mint.toLowerCase(),
           title: symbol.toUpperCase(),
@@ -54,7 +55,7 @@ class SPLToken extends CryptoCurrency {
         _enabled = enabled ?? other.enabled,
         mint = other.mint,
         tag = tag ?? other.tag,
-        iconPath = icon ?? other.iconPath,
+        _iconPath = icon ?? other._iconPath,
         isPotentialScam = other.isPotentialScam,
         id = 0,
         walletName = walletName ?? other.walletName,
@@ -95,10 +96,12 @@ class SPLToken extends CryptoCurrency {
 
   bool _enabled;
 
+  final String? _iconPath;
+
   final String mint;
 
   @override
-  final String? iconPath;
+  String? get iconPath => isPotentialScam ? null : _iconPath;
 
   @override
   final String? tag;
@@ -134,7 +137,7 @@ class SPLToken extends CryptoCurrency {
         "decimal": decimal,
         "mint": mint,
         "enabled": _enabled ? 1 : 0,
-        "iconPath": iconPath,
+        "iconPath": _iconPath,
         "tag": tag,
         "isPotentialScam": isPotentialScam ? 1 : 0,
       };
