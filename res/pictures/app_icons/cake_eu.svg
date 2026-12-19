@@ -1,0 +1,23 @@
+<svg width="60" height="60" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g clip-path="url(#tile)">
+<rect width="60" height="60" fill="url(#bg)"/>
+<g transform="translate(14.265 10.394)">
+<g clip-path="url(#clip0_25989_684345)">
+<use xlink:href="#stroke0_25989_684345" fill="#FFCC00"/>
+<use xlink:href="#stroke0_25989_684345" fill="url(#paint0_linear_25989_684345)"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="tile"><rect width="60" height="60" rx="11.68"/></clipPath>
+<linearGradient id="bg" x1="30" y1="0" x2="30" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="#003FBC"/><stop offset="1" stop-color="#003399"/></linearGradient>
+<linearGradient id="paint0_linear_25989_684345" x1="15.4688" y1="0.00390625" x2="15.4688" y2="41.2489" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFCC00"/>
+<stop offset="1" stop-color="#FFA600"/>
+</linearGradient>
+<clipPath id="clip0_25989_684345">
+<rect width="30.9375" height="41.25" fill="white"/>
+</clipPath>
+<path id="stroke0_25989_684345" d="M30.6006 2.15765C30.8206 1.9239 30.9375 1.61452 30.9375 1.2914C30.9375 0.899521 30.7588 0.535146 30.4563 0.287646C30.1606 0.0470208 29.7825 -0.0423541 29.4112 0.0263959L1.0175 6.22077C0.419375 6.34452 0 6.86702 0 7.4789V28.2551C0 28.5989 0.1375 28.9289 0.378125 29.1695L12.0656 40.8708C12.3063 41.1114 12.6363 41.2489 12.9731 41.2489C13.31 41.2489 13.64 41.1114 13.8806 40.8708L30.5594 24.1714C30.8 23.9308 30.9375 23.6008 30.9375 23.257C30.9375 22.1089 29.5487 21.5314 28.7375 22.3495L14.245 36.8626L14.2381 30.0908L28.3594 14.8489L30.5938 12.4426C30.8138 12.202 30.9375 11.8926 30.9375 11.5695C30.9375 10.4008 29.5006 9.83702 28.7031 10.6964L14.2381 26.3026L14.2313 19.7783L30.6006 2.15765ZM12.0244 18.362C11.7975 18.5958 11.6531 18.912 11.6531 19.2695L11.6738 36.8351L2.57812 27.7189V8.51702L25.905 3.42952L12.0244 18.362Z"/>
+</defs>
+</svg>
