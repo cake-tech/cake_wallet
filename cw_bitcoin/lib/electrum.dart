@@ -111,6 +111,8 @@ class ElectrumClient {
 
     socket = newSocket;
 
+    final pending = BytesBuilder();
+
     // use ping to determine actual connection status since we could've just not timed out yet:
     // _setConnectionStatus(ConnectionStatus.connected);
     newSocket.listen(
@@ -120,8 +122,16 @@ class ElectrumClient {
           return;
         }
         try {
-          final msg = utf8.decode(event.toList());
-          final messagesList = msg.split("\n");
+          // A message ends at its newline. TCP may split or join messages anywhere.
+          final end = event.lastIndexOf(0x0a) + 1;
+          if (end == 0) {
+            pending.add(event);
+            return;
+          }
+          pending.add(Uint8List.sublistView(event, 0, end));
+          final complete = pending.takeBytes();
+          pending.add(Uint8List.sublistView(event, end));
+          final messagesList = utf8.decode(complete).split("\n");
           for (var message in messagesList) {
             if (message.isEmpty) {
               continue;
