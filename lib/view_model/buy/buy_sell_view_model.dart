@@ -13,6 +13,7 @@ import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/entities/provider_types.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_amount_page.dart";
+import "package:cake_wallet/new-ui/viewmodels/onramper_headless_checkout/onramper_headless_checkout_args.dart";
 import 'package:cake_wallet/new-ui/widgets/buy_sell/buy_sell_selector_modal.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/store/app_store.dart';
@@ -23,6 +24,7 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:mobx/mobx.dart';
+import "package:onramper_flutter/onramper_flutter.dart";
 
 part 'buy_sell_view_model.g.dart';
 
@@ -639,6 +641,24 @@ abstract class BuySellViewModelBase extends WalletChangeListenerViewModel with S
     } else if (enteredFiat != null) {
       _cryptoAmount = (enteredFiat / rate).toString().withMaxDecimals(cryptoCurrency.decimals);
     }
+  }
+
+  OnramperHeadlessCheckoutArgs? headlessCheckoutArgs({required CheckoutButtonStyle buttonStyle}) {
+    final quote = selectedQuote;
+    final provider = quote?.provider;
+
+    if (quote == null ||
+        provider is! OnRamperBuyProvider ||
+        !provider.supportsHeadlessCheckout(quote, isBuyAction: mode == BuySellPageMode.buy)) {
+      return null;
+    }
+
+    return provider.headlessCheckoutArgs(
+      quote: quote,
+      amount: amount,
+      cryptoCurrencyAddress: cryptoCurrencyAddress,
+      buttonStyle: buttonStyle,
+    );
   }
 
   @action
