@@ -387,11 +387,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: build_daemon
-      ref: "565856b394c26a0d4c8cda88b69b6dcfaa2acd1f"
-      resolved-ref: "565856b394c26a0d4c8cda88b69b6dcfaa2acd1f"
+      ref: f20f2a24e0e1259f6ee53c6828d7c396d5b23bbf
+      resolved-ref: f20f2a24e0e1259f6ee53c6828d7c396d5b23bbf
       url: "https://github.com/dart-lang/build"
     source: git
-    version: "4.1.2"
+    version: "4.1.5"
   build_runner:
     dependency: "direct dev"
     description:
@@ -2194,12 +2194,13 @@ packages:
     source: git
     version: "0.19.2"
   native_toolchain_rust:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: native_toolchain_rust
-      sha256: dc8e5f20c0cb7052372bc302f075607086d86354b37199e89ec9d3d35589e519
-      url: "https://pub.dev"
-    source: hosted
+      path: native_toolchain_rust
+      ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      resolved-ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      url: "https://github.com/GregoryConrad/native_toolchain_rust"
+    source: git
     version: "1.0.7"
   nested:
     dependency: "direct overridden"
@@ -3171,10 +3172,11 @@ packages:
   toml:
     dependency: "direct overridden"
     description:
-      name: toml
-      sha256: d968d149c8bd06dc14e09ea3a140f90a3f2ba71949e7a91df4a46f3107400e71
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "743536b80032143280ec8e0908339b3171d2f115"
+      resolved-ref: "743536b80032143280ec8e0908339b3171d2f115"
+      url: "https://github.com/just95/toml.dart"
+    source: git
     version: "0.16.0"
   torch_dart:
     dependency: "direct main"
@@ -3205,8 +3207,8 @@ packages:
     dependency: "direct main"
     description:
       path: trezor-flutter
-      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
-      resolved-ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
+      ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
+      resolved-ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.1.0"
@@ -3214,8 +3216,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: trezor_usb_transport
-      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
-      resolved-ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
+      ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
+      resolved-ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.0.1"

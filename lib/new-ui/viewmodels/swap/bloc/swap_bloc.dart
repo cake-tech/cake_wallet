@@ -126,6 +126,14 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     super.emitPresentation(event);
   }
 
+  @override
+  void add(SwapEvent event) {
+    if(isClosed) {
+      return;
+    }
+    super.add(event);
+  }
+
   Money get spendingBalance {
     if (state case final SwapStateWithInputs s) {
       final currency = s.depositAmount.currency;
