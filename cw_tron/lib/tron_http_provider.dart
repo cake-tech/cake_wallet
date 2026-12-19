@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:on_chain/tron/tron.dart';
 import '.secrets.g.dart' as secrets;
@@ -19,8 +20,7 @@ class TronHTTPProvider implements TronServiceProvider {
       if (url.contains("trongrid")) 'TRON-PRO-API-KEY': secrets.tronGridApiKey,
       if (url.contains("nownodes")) 'api-key': secrets.tronNowNodesApiKey,
     }).timeout(timeout ?? defaultRequestTimeout);
-    final data = json.decode(response.body) as Map<String, dynamic>;
-    return data;
+    return _decode(response.statusCode, response.body);
   }
 
   @override
@@ -34,7 +34,13 @@ class TronHTTPProvider implements TronServiceProvider {
             },
             body: params.toRequestBody())
         .timeout(timeout ?? defaultRequestTimeout);
-    final data = json.decode(response.body) as Map<String, dynamic>;
-    return data;
+    return _decode(response.statusCode, response.body);
+  }
+
+  Map<String, dynamic> _decode(int statusCode, String body) {
+    if (statusCode < 200 || statusCode >= 300) {
+      throw ServerResponseException("Tron node request failed with $statusCode");
+    }
+    return json.decode(body) as Map<String, dynamic>;
   }
 }

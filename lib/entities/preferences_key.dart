@@ -166,4 +166,5 @@ class PreferencesKey {
   static const giftCardsExplainerViewed = "gift_cards_explainer_viewed";
   static const lightningDepositExplainerViewed = "lightning_deposit_explainer_viewed";
   static const lightningWithdrawExplainerViewed = "lightning_withdraw_explainer_viewed";
+  static String tronEnergyRental(String address) => "tron_energy_rental_$address";
 }

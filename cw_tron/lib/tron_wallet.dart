@@ -302,6 +302,10 @@ abstract class TronWalletBase
     }
   }
 
+  Future<int> getAvailableEnergy() => _client.getAvailableEnergy(_tronPublicKey.toAddress());
+
+  Future<bool> hasTransactionOnChain(String txId) => _client.hasTransaction(txId);
+
   @action
   @override
   Future<void> startSync() async {
@@ -459,17 +463,23 @@ abstract class TronWalletBase
               await _getTrc20Currency(contractAddress, contract, ownerAddress);
         }
 
+        final isSignedByWallet =
+            TronAddress(transactionModel.from!, visible: false).toAddress() == address;
+
         result[transactionModel.hash] = TronTransactionInfo(
           id: transactionModel.hash,
           amount: Money(transactionModel.amount ?? BigInt.zero, txCurrency),
-          direction: TronAddress(transactionModel.from!, visible: false).toAddress() == address
-              ? TransactionDirection.outgoing
-              : TransactionDirection.incoming,
+          direction:
+              isSignedByWallet ? TransactionDirection.outgoing : TransactionDirection.incoming,
           blockTime: transactionModel.date,
           fee: transactionModel.fee != null ? Money.fromInt(transactionModel.fee!, currency) : null,
           to: transactionModel.to,
           from: transactionModel.from,
           isPending: false,
+          additionalInfo: {
+            if (!isSignedByWallet && transactionModel.isEnergyDelegation) "isEnergyReceived": true,
+            if (!isSignedByWallet && transactionModel.isEnergyReclaim) "isEnergyReturned": true,
+          },
         );
       } catch (e) {
         printV("Skipping Tron transaction ${transactionModel.txID}: $e");

@@ -55,7 +55,14 @@ class TransactionListItem extends ActionListItem with Keyable {
     return transaction.amount;
   }
 
+  bool get _isEnergyChange =>
+      transaction.additionalInfo["isEnergyReceived"] == true ||
+      transaction.additionalInfo["isEnergyReturned"] == true;
+
   String get formattedCryptoAmount {
+    if (_isEnergyChange) {
+      return "";
+    }
     if (displayMode == BalanceDisplayMode.hiddenBalance) return '---';
     if (balanceViewModel.wallet.type == WalletType.bitcoin) {
       return _appStore.amountParsingProxy
@@ -90,6 +97,10 @@ class TransactionListItem extends ActionListItem with Keyable {
       return "";
     }
 
+    if (note.startsWith(S.current.energy_rental)) {
+      return S.current.energy_rental;
+    }
+
     return note.replaceAll(_whitespace, " ").trim();
   }
 
@@ -97,6 +108,12 @@ class TransactionListItem extends ActionListItem with Keyable {
 
     if (transaction.additionalInfo['isIronwoodMigration'] == true) {
       return 'Migration';
+    }
+    if (transaction.additionalInfo["isEnergyReceived"] == true) {
+      return S.current.energy_received;
+    }
+    if (transaction.additionalInfo["isEnergyReturned"] == true) {
+      return S.current.energy_returned;
     }
     final isPayjoin = transaction.additionalInfo['isPayjoin'] == true;
     final displayDirection = this.displayDirection;
@@ -238,6 +255,10 @@ class TransactionListItem extends ActionListItem with Keyable {
   }
 
   String get formattedFiatAmount {
+    if (_isEnergyChange) {
+      return "";
+    }
+
     var amount = '';
     final amt = double.parse(displayAmount.toString());
 

@@ -368,9 +368,14 @@ abstract class TransactionDetailsViewModelBase with Store {
     return transactionInfo.direction;
   }
 
+  bool get _isEnergyChange =>
+      transactionInfo.additionalInfo["isEnergyReceived"] == true ||
+      transactionInfo.additionalInfo["isEnergyReturned"] == true;
+
   @computed
-  String get transactionAmount =>
-      _appStore.amountParsingProxy.asDisplayStringWithSymbol(_transactionAmount);
+  String get transactionAmount => _isEnergyChange
+      ? ""
+      : _appStore.amountParsingProxy.asDisplayStringWithSymbol(_transactionAmount);
 
   @computed
   String get feeAmount =>
@@ -461,6 +466,12 @@ abstract class TransactionDetailsViewModelBase with Store {
     }
     if (transactionInfo.additionalInfo['isAutoShield'] == true) {
       return S.current.shielding;
+    }
+    if (transactionInfo.additionalInfo["isEnergyReceived"] == true) {
+      return S.current.energy_received;
+    }
+    if (transactionInfo.additionalInfo["isEnergyReturned"] == true) {
+      return S.current.energy_returned;
     }
     if (_transactionDirection == TransactionDirection.incoming) {
       return S.current.received;

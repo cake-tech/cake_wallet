@@ -84,6 +84,13 @@ class TronTransactionModel {
 
   bool get isTrc20TransferCall => contracts?.first.parameter?.value?.isTrc20TransferCall ?? false;
 
+  bool get isEnergyDelegation => _isEnergyContract("DelegateResourceContract");
+
+  bool get isEnergyReclaim => _isEnergyContract("UnDelegateResourceContract");
+
+  bool _isEnergyContract(String type) =>
+      contracts?.first.type == type && contracts?.first.parameter?.value?.resource == "ENERGY";
+
   TronTransactionModel({
     this.ret,
     this.txID,
@@ -154,6 +161,7 @@ class Value {
   int? callValue;
   String? toAddress;
   String? assetName;
+  String? resource;
 
   /// Function selector of TRC20 `transfer(address,uint256)`.
   static const _transferSelector = "a9059cbb";
@@ -212,7 +220,8 @@ class Value {
       this.amount,
       this.callValue,
       this.toAddress,
-      this.assetName});
+      this.assetName,
+      this.resource});
 
   Value.fromJson(Map<String, dynamic> json) {
     data = json['data'] as String?;
@@ -222,6 +231,7 @@ class Value {
     callValue = int.tryParse(json['call_value']?.toString() ?? "");
     toAddress = json['to_address'] as String?;
     assetName = json['asset_name'] as String?;
+    resource = json["resource"] as String?;
   }
 
   /// To get the address from the encoded data field

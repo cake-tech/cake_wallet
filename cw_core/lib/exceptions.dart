@@ -1,5 +1,6 @@
 import 'package:cw_core/crypto_currency.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cw_core/tron_energy_shortage.dart";
 
 class TransactionWrongBalanceException extends TransactionGenerationException {
   TransactionWrongBalanceException(this.currency, {this.amount}) : super( "wrong balance: ${currency.symbol} $amount");
@@ -86,6 +87,13 @@ class TransactionMemoNotAcceptedException extends TransactionGenerationException
 class SignNativeTokenTransactionRentException extends TransactionGenerationException {
   SignNativeTokenTransactionRentException()
       : super("Transaction cannot be completed. Insufficient SOL left for rent after transaction. Kindly top up your SOL balance or reduce the amount of SOL you are sending.");
+}
+
+class InsufficientTronFeeException extends TransactionGenerationException {
+  InsufficientTronFeeException(this.energyShortage)
+      : super("You don't have enough TRX to cover the transaction fee for this transaction. Please top up. Transaction fee: ${energyShortage.normalFee.toStringWithSymbol()}");
+
+  final TronEnergyShortage energyShortage;
 }
 
 class CreateAssociatedTokenAccountException extends CakeException {

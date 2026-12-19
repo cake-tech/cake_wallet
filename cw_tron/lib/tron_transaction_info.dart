@@ -14,7 +14,10 @@ class TronTransactionInfo extends TransactionInfo {
     required this.to,
     required this.from,
     required this.isPending,
-  });
+    Map<String, dynamic>? additionalInfo,
+  }) {
+    this.additionalInfo = additionalInfo ?? {};
+  }
 
   @override
   final String id;
@@ -53,6 +56,7 @@ class TronTransactionInfo extends TransactionInfo {
       to: data['to'] as String?,
       from: data['from'] as String?,
       isPending: data['isPending'] as bool,
+      additionalInfo: data["additionalInfo"] as Map<String, dynamic>?,
     );
   }
 
@@ -66,7 +70,8 @@ class TronTransactionInfo extends TransactionInfo {
         'from': from,
         'isPending': isPending,
         'tokenSymbol': amount.currency.symbol,
-        'decimals': amount.currency.decimals
+        "decimals": amount.currency.decimals,
+        "additionalInfo": additionalInfo,
       };
 
   @override

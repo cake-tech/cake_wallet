@@ -1168,6 +1168,8 @@ abstract class Tron {
 
   Money? getTronNativeEstimatedFee(WalletBase wallet);
   Money? getTronTRC20EstimatedFee(WalletBase wallet);
+  Future<int> getAvailableEnergy(WalletBase wallet);
+  Future<bool> hasTransactionOnChain(WalletBase wallet, String txId);
 
   void updateTronGridUsageState(WalletBase wallet, bool isEnabled);
   List<TronToken> getDefaultTronTokens();

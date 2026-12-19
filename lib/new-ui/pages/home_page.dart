@@ -2,6 +2,8 @@ import "dart:async";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/auth_service.dart";
+import "package:cake_wallet/core/tron_energy/energy_rental.dart";
+import "package:cake_wallet/core/utilities.dart";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/main.dart";
@@ -15,18 +17,22 @@ import "package:cake_wallet/new-ui/pages/seed/seed_backup_reminder_page.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
 import "package:cake_wallet/new-ui/pages/settings_page.dart";
 import "package:cake_wallet/new-ui/pages/wallet_accounts_page.dart";
+import "package:cake_wallet/new-ui/viewmodels/energy_rental/energy_rental_card_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/buy_sell/buy_sell_selector_modal.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/action_row/coin_action_row.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_history_section.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/cards_view.dart";
+import "package:cake_wallet/new-ui/widgets/coins_page/energy_rental_card.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/mweb_ad.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/seed_backup_reminder_card.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/top_bar_widget/top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/unconfirmed_balance_widget.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/zcash_migration_modal.dart";
 import "package:cake_wallet/routes.dart";
+import "package:cake_wallet/tron/tron.dart";
 import "package:cake_wallet/utils/payment_request.dart";
+import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/nft_view_model.dart";
 import "package:cw_core/unspent_coin_type.dart";
@@ -38,10 +44,16 @@ import "package:mobx/mobx.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class NewHomePage extends StatefulWidget {
-  const NewHomePage({required this.dashboardViewModel, required this.nftViewModel, super.key});
+  const NewHomePage({
+    required this.dashboardViewModel,
+    required this.nftViewModel,
+    required this.energyRentalCardCubit,
+    super.key,
+  });
 
   final DashboardViewModel dashboardViewModel;
   final NFTViewModel nftViewModel;
+  final EnergyRentalCardCubit energyRentalCardCubit;
 
   @override
   State<NewHomePage> createState() => _NewHomePageState();
@@ -50,12 +62,17 @@ class NewHomePage extends StatefulWidget {
 class _NewHomePageState extends State<NewHomePage> with RouteAware {
   late final ReactionDisposer _walletReaction;
   late final ReactionDisposer _migrationReaction;
+  late final EnergyRentalCardCubit _energyRentalCardCubit;
 
   @override
   void initState() {
     super.initState();
 
+    _energyRentalCardCubit = widget.energyRentalCardCubit;
+    unawaited(_energyRentalCardCubit.start());
+
     _walletReaction = reaction((_) => widget.dashboardViewModel.wallet, (_) {
+      unawaited(_energyRentalCardCubit.refresh());
       setState(() {});
     });
 
@@ -88,6 +105,7 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
   void dispose() {
     _walletReaction();
     _migrationReaction();
+    unawaited(_energyRentalCardCubit.close());
     routeObserver.unsubscribe(this);
     super.dispose();
   }
@@ -237,6 +255,10 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
                                 MwebAd(
                                   dashboardViewModel: widget.dashboardViewModel,
                                 ),
+                                EnergyRentalCard(
+                                  cubit: _energyRentalCardCubit,
+                                  onFinish: _finishEnergySend,
+                                ),
                               ],
                             )
                           ],
@@ -290,6 +312,39 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
       lightningMode: widget.dashboardViewModel.lightningMode,
     );
     await widget.dashboardViewModel.loadCardDesigns();
+  }
+
+  Future<void> _finishEnergySend(EnergyRental rental) async {
+    final token = tron!
+        .getTronTokenCurrencies(widget.dashboardViewModel.wallet)
+        .firstWhereOrNull((token) => tron!.getTokenAddress(token) == rental.tokenContract);
+    if (token == null) {
+      await showPopUp<void>(
+        context: context,
+        builder: (context) => AlertWithOneAction(
+          alertTitle: S.of(context).error,
+          alertContent: S.of(context).energy_token_missing,
+          buttonText: S.of(context).ok,
+          buttonAction: () => Navigator.of(context).pop(),
+        ),
+      );
+      return;
+    }
+
+    final sendPage = getIt.get<NewSendPage>(
+      param1: SendPageParams(
+        initialCurrency: token,
+        initialPaymentRequest: PaymentRequest(rental.recipient, rental.amount, "", "", null),
+      ),
+    );
+
+    await CupertinoScaffold.showCupertinoModalBottomSheet(
+      context: context,
+      barrierColor: Colors.black.withAlpha(60),
+      builder: (context) => Material(
+        child: ModalNavigator(rootPage: sendPage, parentContext: context),
+      ),
+    );
   }
 
   void openSeedBackupReminder() {
