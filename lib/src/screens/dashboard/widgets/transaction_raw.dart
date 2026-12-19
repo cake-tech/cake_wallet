@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:flutter_svg/svg.dart';
@@ -126,7 +127,7 @@ class TxTag extends StatelessWidget {
     return Container(
       height: 17,
       padding: EdgeInsets.only(left: 6, right: 6),
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: BorderRadius.all(Radius.circular(8.5)),
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
       ),

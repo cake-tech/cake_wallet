@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
@@ -35,7 +36,7 @@ class StandardSwitchState extends State<StandardSwitch> {
           duration: Duration(milliseconds: 250),
           width: 50,
           height: 28,
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             color: widget.value
                 ? widget.backgroundColorActive ?? Theme.of(context).colorScheme.primary
                 : widget.backgroundColor ?? context.currentTheme.customColors.toggleColorOffState,

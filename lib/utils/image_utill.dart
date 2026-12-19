@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
@@ -62,7 +63,7 @@ class ImageUtil {
     }
 
     if (borderRadius != null && borderRadius > 0) {
-      img = ClipRRect(
+      img = RoundedClip(
         borderRadius: BorderRadius.circular(borderRadius),
         child: img,
       );

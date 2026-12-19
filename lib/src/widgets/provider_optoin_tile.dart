@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:flutter/material.dart';
 
@@ -93,7 +94,7 @@ class ProviderOptionTile extends StatelessWidget {
       child: Container(
         width: double.infinity,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.all(Radius.circular(borderRadius ?? 12)),
           border: isSelected && !isLightMode ? Border.all(color: textColor) : null,
           color: backgroundColor,
@@ -248,7 +249,7 @@ class Badge extends StatelessWidget {
         fit: BoxFit.fitHeight,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4),
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
               borderRadius: BorderRadius.all(Radius.circular(24)), color: backgroundColor),
           alignment: Alignment.center,
           child: Text(
@@ -327,7 +328,7 @@ class _OptionTilePlaceholderState extends State<OptionTilePlaceholder>
             width: double.infinity,
             padding: widget.padding ?? EdgeInsets.all(16),
             alignment: Alignment.center,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.all(
                 Radius.circular(widget.borderRadius ?? 12),
               ),
@@ -362,7 +363,7 @@ class _OptionTilePlaceholderState extends State<OptionTilePlaceholder>
                     width: double.infinity,
                     padding: widget.padding ?? EdgeInsets.all(16),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       borderRadius: BorderRadius.all(Radius.circular(widget.borderRadius ?? 12)),
                       color: backgroundColor,
                     ),
@@ -388,7 +389,7 @@ class _OptionTilePlaceholderState extends State<OptionTilePlaceholder>
                                     Container(
                                       height: 20,
                                       width: 70,
-                                      decoration: BoxDecoration(
+                                      decoration: RoundedDecoration(
                                         color: titleColor,
                                         borderRadius: BorderRadius.all(Radius.circular(8)),
                                       ),
@@ -410,7 +411,7 @@ class _OptionTilePlaceholderState extends State<OptionTilePlaceholder>
                                 Container(
                                   height: 20,
                                   width: 170,
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                     color: titleColor,
                                     borderRadius: BorderRadius.all(Radius.circular(8)),
                                   ),
@@ -426,7 +427,7 @@ class _OptionTilePlaceholderState extends State<OptionTilePlaceholder>
                                 Container(
                                   height: 30,
                                   width: 70,
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                     color: titleColor,
                                     borderRadius: BorderRadius.all(Radius.circular(20)),
                                   ),
@@ -435,7 +436,7 @@ class _OptionTilePlaceholderState extends State<OptionTilePlaceholder>
                                 Container(
                                   height: 30,
                                   width: 70,
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                     color: titleColor,
                                     borderRadius: BorderRadius.all(Radius.circular(20)),
                                   ),
@@ -448,7 +449,7 @@ class _OptionTilePlaceholderState extends State<OptionTilePlaceholder>
                   ),
                   Positioned.fill(
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         borderRadius: BorderRadius.all(Radius.circular(widget.borderRadius ?? 12)),
                         gradient: LinearGradient(
                           begin: Alignment(-2, -4),

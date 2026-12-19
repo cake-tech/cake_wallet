@@ -6,6 +6,7 @@ import 'package:cake_wallet/src/screens/transaction_details/address_list_item.da
 import 'package:cake_wallet/src/screens/transaction_details/transaction_details_list_item.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/themes/core/custom_theme_colors.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/address_formatter.dart';
 import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cake_wallet/view_model/bridge/bridge_details_view_model.dart';
@@ -37,7 +38,7 @@ class BridgeDetailPage extends StatelessWidget {
             child: GestureDetector(
               onTap: () => FocusScope.of(context).unfocus(),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   color: theme.colorScheme.surface,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                 ),
@@ -122,7 +123,7 @@ class BridgeDetailPage extends StatelessWidget {
           Container(
             height: 8,
             width: 8,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               color: isCompleted ? CustomThemeColors.syncGreen : CustomThemeColors.syncYellow,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(

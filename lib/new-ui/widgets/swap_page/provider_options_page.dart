@@ -9,6 +9,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/new-ui/widgets/swap_page/trocador_providers_settings.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/settings/trocador_providers_view_model.dart';
 import 'package:flutter/cupertino.dart';
@@ -183,7 +184,7 @@ class ProviderOptionsPage extends StatelessWidget {
                             if (s.forceDecentralizedProviders)
                               Positioned.fill(
                                   child: Container(
-                                    decoration: BoxDecoration(
+                                    decoration: RoundedDecoration(
                                         color: Colors.black12.withAlpha(128),
                                         borderRadius: BorderRadius.circular(16)),
                                   ))

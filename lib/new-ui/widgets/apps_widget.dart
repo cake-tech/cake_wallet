@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -51,7 +52,7 @@ class AppsWidget extends StatelessWidget {
             margin: EdgeInsets.symmetric(horizontal: marginH ?? 20, vertical: marginV ?? 5),
             width: double.infinity,
             decoration: ShapeDecoration(
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
               gradient: LinearGradient(
                 colors: [
                   context.customColors.cardGradientColorPrimary,
@@ -69,7 +70,7 @@ class AppsWidget extends StatelessWidget {
                 child: TextButton(
                   onPressed: onTap,
                   style: TextButton.styleFrom(
-                    shape: RoundedSuperellipseBorder(
+                    shape: RoundedBorder(
                       borderRadius: BorderRadius.circular(18),
                       side: BorderSide(
                           width: 1.25, color: Theme.of(context).colorScheme.surfaceContainerHigh),

@@ -8,6 +8,7 @@ import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_model.dart";
@@ -110,7 +111,7 @@ class UnconfirmedBalanceWidget extends StatelessWidget {
                     return Container(
                       width: MediaQuery.sizeOf(context).width * 0.87,
                       height: 48,
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -207,14 +208,14 @@ class UnconfirmedBalanceWarningRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         width: MediaQuery.sizeOf(context).width * 0.87,
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            customBorder: RoundedBorder(borderRadius: BorderRadius.circular(16)),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -269,7 +270,7 @@ class UnconfirmedBalanceModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       child: SafeArea(
@@ -296,7 +297,7 @@ class UnconfirmedBalanceModal extends StatelessWidget {
                       Container(
                         width: 36,
                         height: 36,
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                             border:
                                 Border.all(color: Theme.of(context).colorScheme.surface, width: 3),
                             borderRadius: BorderRadius.circular(12),

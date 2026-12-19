@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/src/screens/wallet_connect/widgets/wc_warning_row.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/themes/core/custom_theme_colors.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:reown_walletkit/reown_walletkit.dart';
 
@@ -42,7 +43,7 @@ class WCDappCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(20),
       ),

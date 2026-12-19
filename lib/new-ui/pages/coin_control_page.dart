@@ -3,6 +3,7 @@ import 'package:cake_wallet/new-ui/widgets/coin_control_page/coin_control_list_i
 import 'package:cake_wallet/new-ui/widgets/modal_header.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/routes.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/unspent_coins/unspent_coins_list_view_model.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:flutter/cupertino.dart';
@@ -46,10 +47,10 @@ class _NewCoinControlPageState extends State<NewCoinControlPage> {
         if (!didPop && mounted) Navigator.of(context).pop();
       },
       child: Material(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        shape: const RoundedBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
         color: Colors.transparent,
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
           child: Column(
@@ -60,7 +61,7 @@ class _NewCoinControlPageState extends State<NewCoinControlPage> {
                 trailingWidget: GestureDetector(
                   onTap: Navigator.of(context).pop,
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(99999)),
                     child: Padding(

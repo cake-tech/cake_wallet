@@ -10,6 +10,7 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/new-ui/widgets/modern_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/payment_request.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/unspent_coin_type.dart';
@@ -53,7 +54,7 @@ class AssetDetailsModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       child: Column(
@@ -88,7 +89,7 @@ class AssetDetailsModal extends StatelessWidget {
                             Container(
                               width: 75,
                               height: 75,
-                              decoration: BoxDecoration(
+                              decoration: RoundedDecoration(
                                   color: Theme.of(context).colorScheme.primary,
                                   borderRadius: BorderRadius.circular(99999)),
                               child: Center(
@@ -136,7 +137,7 @@ class AssetDetailsModal extends StatelessWidget {
                             ),
                             if (asset != null)
                               Container(
-                                decoration: BoxDecoration(
+                                decoration: RoundedDecoration(
                                     color: Theme.of(context).colorScheme.surfaceContainer,
                                     borderRadius: BorderRadius.circular(999999999)),
                                 child: Padding(

@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
 
@@ -22,7 +23,7 @@ class CurrencyPickerSearchField extends StatelessWidget {
       child: Container(
         height: 44,
         padding: const EdgeInsets.only(right: 16),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: colors.surfaceContainer,
           border: Border.all(color: colors.surfaceContainer, width: 1),
           borderRadius: BorderRadius.circular(28),

@@ -31,6 +31,7 @@ import "package:cake_wallet/new-ui/widgets/swap_page/swap_source_selector.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/list_extension.dart";
 import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
@@ -108,7 +109,7 @@ class _NewSwapPageState extends State<NewSwapPage> {
   Widget build(BuildContext context) => KeyboardHideOverlay(
     unfocusOnTap: true,
     child: Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -520,7 +521,7 @@ class SwapProviderPreview extends StatelessWidget {
           },
           child: Container(
             height: 48,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(16),
             ),

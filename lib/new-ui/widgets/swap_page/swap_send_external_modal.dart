@@ -5,6 +5,7 @@ import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_modal_header.dart";
 import "package:cake_wallet/src/screens/receive/widgets/qr_image.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/address_formatter.dart";
 import "package:cake_wallet/utils/clipboard_util.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -60,7 +61,7 @@ class _SwapSendExternalModalState extends State<SwapSendExternalModal> {
       child: SafeArea(
         bottom:false,
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
@@ -99,7 +100,7 @@ class _SwapSendExternalModalState extends State<SwapSendExternalModal> {
                                 fontWeight: FontWeight.w500),
                           ),
                           Container(
-                              decoration: BoxDecoration(
+                              decoration: RoundedDecoration(
                                   color: Theme.of(context).colorScheme.surfaceContainer,
                                   borderRadius: BorderRadius.circular(12)),
                               child: Padding(
@@ -156,7 +157,7 @@ class _SwapSendExternalModalState extends State<SwapSendExternalModal> {
                             builder: (context, animatedSize, child) => SizedBox(
                               width: animatedSize,
                               height: animatedSize,
-                              child: ClipRRect(
+                              child: RoundedClip(
                                 borderRadius: BorderRadius.circular(16),
                                 child: QrImage(
                                   size: animatedSize,
@@ -175,7 +176,7 @@ class _SwapSendExternalModalState extends State<SwapSendExternalModal> {
                               .onSurface, fontFamily: "IBM Plex Mono", fontSize: 16),
                           textAlign: TextAlign.center),
                       Container(
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             color: warningBackgroundColor,
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -194,7 +195,7 @@ class _SwapSendExternalModalState extends State<SwapSendExternalModal> {
                               text: widget.extraId!),
                           builder: (context, copied) => Container(
                             width: double.infinity,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: Theme.of(context).colorScheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(12),
                             ),

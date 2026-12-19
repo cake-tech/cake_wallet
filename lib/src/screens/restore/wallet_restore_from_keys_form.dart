@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/address_text_field.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/restore/restore_wallet.dart';
 import 'package:cake_wallet/view_model/wallet_restore_view_model.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -169,7 +170,7 @@ class WalletRestoreFromKeysFormState extends State<WalletRestoreFromKeysForm> {
                 },
                 icon: Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                     borderRadius: BorderRadius.circular(6.0),
                     color: Theme.of(context).colorScheme.surface,
                   ),

@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_edit_or_create_view_model.dart';
 import 'package:flutter/material.dart';
 
@@ -20,7 +21,7 @@ class AddressInfoPopup extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadiusGeometry.lerp(
                   BorderRadius.circular(12),

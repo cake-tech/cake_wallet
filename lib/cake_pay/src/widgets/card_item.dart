@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'image_placeholder.dart';
 
@@ -26,7 +27,7 @@ class CardItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(10),
           ),
@@ -35,7 +36,7 @@ class CardItem extends StatelessWidget {
               if (logoUrl != null)
                 AspectRatio(
                   aspectRatio: 1.8,
-                  child: ClipRRect(
+                  child: RoundedClip(
                     borderRadius: BorderRadius.all(Radius.circular(10)),
                     child: Image.network(
                       logoUrl!,

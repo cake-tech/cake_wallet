@@ -6,6 +6,7 @@ import 'package:cake_wallet/new-ui/viewmodels/lightning_username/lightning_usern
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_store.dart';
 import 'package:cw_core/generate_name.dart';
 import 'package:flutter/material.dart';
@@ -247,7 +248,7 @@ class LightningUsernameEditor extends StatelessWidget {
             children: [
               Expanded(
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                       color: Theme.of(context).colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.horizontal(left: Radius.circular(16))),
                   child: Row(
@@ -278,7 +279,7 @@ class LightningUsernameEditor extends StatelessWidget {
               Container(
                 alignment: Alignment.center,
                 height: 56,
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.horizontal(right: Radius.circular(16))),
                 child: Padding(

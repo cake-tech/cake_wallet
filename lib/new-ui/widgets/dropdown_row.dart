@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 
@@ -18,7 +19,7 @@ class DropdownRow extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(18),

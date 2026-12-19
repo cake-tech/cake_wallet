@@ -7,6 +7,7 @@ import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/seedphrase_grid_widget.dart';
 import 'package:cake_wallet/src/widgets/text_info_box.dart';
 import 'package:cake_wallet/src/widgets/warning_box_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/clipboard_util.dart';
 import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cake_wallet/view_model/wallet_keys_view_model.dart';
@@ -233,7 +234,7 @@ class _WalletKeysPageBodyState extends State<WalletKeysPageBody>
   Widget _buildHeightBox() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: BorderRadius.circular(18),
         color: Theme.of(context).colorScheme.surfaceContainer,
       ),
@@ -290,7 +291,7 @@ class _WalletKeysPageBodyState extends State<WalletKeysPageBody>
     if (widget.walletKeysViewModel.passphrase.isEmpty) return null;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: BorderRadius.circular(18),
         color: Theme.of(context).colorScheme.surfaceContainer,
       ),

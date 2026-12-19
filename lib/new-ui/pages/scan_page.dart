@@ -8,6 +8,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/new-ui/widgets/scan_page/network_list.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:fast_scanner/fast_scanner.dart';
@@ -135,7 +136,7 @@ class _ScanPageState extends State<ScanPage> {
                 child: Container(
                   width: cutoutSize,
                   height: cutoutSize,
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                     border: Border.all(color: Colors.white, width: 4.0),
                     borderRadius: BorderRadius.circular(radius),
                   ),
@@ -239,7 +240,7 @@ class _ScanPageState extends State<ScanPage> {
                 opacity: _textInputMode ? 1 : 0,
                 duration: textModeSwitchDuration,
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                       color: Theme.of(context).colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(18)),
                   child: Row(
@@ -512,7 +513,7 @@ class ScanPageButton extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: Container(
               decoration:
-                  BoxDecoration(color: buttonColor, borderRadius: BorderRadius.circular(99999)),
+                  RoundedDecoration(color: buttonColor, borderRadius: BorderRadius.circular(99999)),
               child: Padding(
                 padding: EdgeInsets.only(
                     top: 10,

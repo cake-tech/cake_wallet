@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/src/widgets/search_bar_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -175,13 +176,13 @@ class _PickerState<Item> extends State<Picker<Item>> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: padding),
           child: Container(
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(30),
               border: Border.all(
                 color: widget.borderColor ?? Colors.transparent,
               ),
             ),
-            child: ClipRRect(
+            child: RoundedClip(
               borderRadius: BorderRadius.all(Radius.circular(30)),
               child: Container(
                 color: Theme.of(context).colorScheme.surface,
@@ -364,7 +365,7 @@ class _PickerState<Item> extends State<Picker<Item>> {
                               ),
                         ),
                       ),
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         borderRadius: BorderRadius.circular(6.0),
                         //border: Border.all(color: ),
                         color: Theme.of(context).colorScheme.surfaceVariant,
@@ -459,7 +460,7 @@ class _PickerState<Item> extends State<Picker<Item>> {
                               ),
                         ),
                       ),
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         borderRadius: BorderRadius.circular(6.0),
                         //border: Border.all(color: ),
                         color: Theme.of(context).colorScheme.surfaceVariant,

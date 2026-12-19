@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class CurrencyPickerListContainer extends StatelessWidget {
@@ -22,7 +23,7 @@ class CurrencyPickerListContainer extends StatelessWidget {
       }
     }
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(18),
       ),

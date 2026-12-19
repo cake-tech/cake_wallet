@@ -8,6 +8,7 @@ import "package:cake_wallet/src/widgets/base_text_form_field.dart";
 import "package:cake_wallet/src/widgets/blockchain_height_widget.dart";
 import "package:cake_wallet/src/widgets/primary_button.dart";
 import "package:cake_wallet/src/widgets/scrollable_with_bottom_section.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/responsive_layout_util.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/wallet_hardware_restore_view_model.dart";
@@ -106,7 +107,7 @@ class _HardwareWalletAccountOptionsFormState extends State<_HardwareWalletAccoun
                                 onPressed: _onGenerateName,
                                 icon: Container(
                                   padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                     borderRadius: BorderRadius.circular(6),
                                     color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                   ),

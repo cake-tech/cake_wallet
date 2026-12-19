@@ -1,4 +1,5 @@
 import 'package:cake_wallet/new-ui/widgets/dropdown_row.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class AnimatedDropdown extends StatefulWidget {
@@ -16,11 +17,11 @@ class _AnimatedDropdownState extends State<AnimatedDropdown> {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRSuperellipse(
+    return RoundedClip(
       borderRadius: BorderRadius.circular(20),
       child: Container(
         decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(
+          shape: RoundedBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           color: Theme.of(context).colorScheme.surfaceContainer,

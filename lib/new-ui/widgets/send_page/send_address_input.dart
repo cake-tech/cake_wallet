@@ -3,6 +3,7 @@ import 'package:cake_wallet/entities/qr_scanner.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart';
 import 'package:cake_wallet/routes.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/permission_handler.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/currency.dart';
@@ -163,7 +164,7 @@ class _NewSendAddressInputState extends State<NewSendAddressInput> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(18)),
               child: Row(
@@ -354,7 +355,7 @@ class SendAddressOverlay extends StatelessWidget {
         displayName != null && displayName!.isNotEmpty && displayName != address;
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(16)),
       child: Padding(

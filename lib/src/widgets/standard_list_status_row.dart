@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/screens/dashboard/widgets/sync_indicator_icon.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class StandardListStatusRow extends StatelessWidget {
@@ -27,7 +28,7 @@ class StandardListStatusRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(30.0),
               ),

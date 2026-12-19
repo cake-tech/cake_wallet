@@ -1,5 +1,6 @@
 import 'package:cake_wallet/core/wallet_name_validator.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/generate_name.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
@@ -109,7 +110,7 @@ class _SelectHardwareWalletAccountFormState extends State<SelectHardwareWalletAc
                               },
                               icon: Container(
                                 padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
+                                decoration: RoundedDecoration(
                                   borderRadius: BorderRadius.circular(6.0),
                                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                 ),

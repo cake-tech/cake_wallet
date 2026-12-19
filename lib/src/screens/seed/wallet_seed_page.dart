@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/seedphrase_grid_widget.dart';
 import 'package:cake_wallet/src/widgets/warning_box_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/clipboard_util.dart';
 import 'package:cake_wallet/utils/share_util.dart';
 import 'package:cake_wallet/utils/show_bar.dart';
@@ -44,7 +45,7 @@ class WalletSeedPage extends BasePage {
               width: 40,
               alignment: Alignment.center,
               margin: EdgeInsets.only(left: 10),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 borderRadius: BorderRadius.all(Radius.circular(8)),
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
               ),

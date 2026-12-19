@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class ModalHeader extends StatelessWidget {
@@ -17,7 +18,7 @@ class ModalHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(16)),
       child: Column(
@@ -56,7 +57,7 @@ class ModalHeader extends StatelessWidget {
               child:
                   Container(height: 1, color: Theme.of(context).colorScheme.surfaceContainerHigh),
             ),
-            ClipRRect(
+            RoundedClip(
                 borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
                 child: bottomWidget!)
           ]

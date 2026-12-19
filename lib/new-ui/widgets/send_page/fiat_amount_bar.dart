@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/amount/money.dart";
 import "package:flutter/material.dart";
 
@@ -80,19 +81,19 @@ class FiatAmountBar extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(999999)),
+                  decoration: RoundedDecoration(borderRadius: BorderRadius.circular(999999)),
                   child: Material(
                     color: allAmountColor ??
                         foregroundElementColor ??
                         Theme.of(context).colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(99999),
+                    shape: RoundedBorder(borderRadius: BorderRadius.circular(99999)),
                     child: MergeSemantics(
                       child: Semantics(
                         button: true,
                         enabled: onAllButtonPressed != null,
                         label: S.of(context).max,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(99999),
+                          customBorder: RoundedBorder(borderRadius: BorderRadius.circular(99999)),
                           onTap: onAllButtonPressed,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

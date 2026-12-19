@@ -1,5 +1,6 @@
 import 'package:cake_wallet/src/widgets/alert_background.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class CakePayAlertModal extends StatelessWidget {
@@ -32,7 +33,7 @@ class CakePayAlertModal extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                   color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(30)),
               padding: const EdgeInsets.all(24),
               child: Column(

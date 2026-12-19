@@ -4,6 +4,7 @@ import 'package:cake_wallet/src/screens/receive/widgets/qr_image.dart';
 import 'package:cake_wallet/src/screens/ur/widgets/qr_format_info_bottom_sheet.dart';
 import 'package:cake_wallet/src/screens/ur/widgets/qr_selection_dialog.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cw_core/wallet_info.dart';
@@ -138,14 +139,14 @@ All frames:
         const SizedBox(height: 16),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              customBorder: RoundedBorder(borderRadius: BorderRadius.circular(12)),
               onTap: () => _showFormatSelectionDialog(context),
               child: Padding(
                 padding: EdgeInsets.all(16),
@@ -155,10 +156,10 @@ All frames:
                       Container(
                         width: 40,
                         height: 40,
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: ClipRRect(
+                        child: RoundedClip(
                           borderRadius: BorderRadius.circular(8),
                           child: SvgPicture.asset(
                             'assets/images/cupcake.svg',

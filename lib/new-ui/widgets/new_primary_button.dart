@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
@@ -35,8 +36,8 @@ class NewPrimaryButton extends StatelessWidget {
             backgroundColor: WidgetStateProperty.all(
               disabled ? color.withAlpha(128) : color,
             ),
-            shape: WidgetStateProperty.all<RoundedSuperellipseBorder>(
-              RoundedSuperellipseBorder(
+            shape: WidgetStateProperty.all<RoundedBorder>(
+              RoundedBorder(
                 borderRadius: BorderRadius.circular(18),
               ),
             ),

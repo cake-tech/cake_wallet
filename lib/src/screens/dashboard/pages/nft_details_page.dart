@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/entities/solana_nft_asset_model.dart';
 import 'package:cake_wallet/entities/wallet_nft_response.dart';
@@ -71,7 +72,7 @@ class NFTDetailsPage extends BasePage {
             Container(
               width: double.infinity,
               margin: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 borderRadius: BorderRadius.circular(24.0),
                 border: Border.all(
                   color: Theme.of(context).colorScheme.outline,
@@ -123,7 +124,7 @@ class _NFTImageWidget extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.all(8),
       clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: BorderRadius.circular(24.0),
         border: Border.all(
           color: Theme.of(context).colorScheme.outline,

@@ -1,5 +1,6 @@
 import 'package:cake_wallet/src/widgets/standard_list.dart';
 import 'package:cake_wallet/src/widgets/standard_switch.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 
@@ -55,7 +56,7 @@ class SettingsSwitcherCell extends StandardListRow {
           padding: WidgetStateProperty.all(padding ?? null),
           //backgroundColor: MaterialStateProperty.all(Theme.of(context).colorScheme.surfaceContainer),
           shape: WidgetStateProperty.all(
-            RoundedRectangleBorder(
+            RoundedBorder(
               borderRadius: BorderRadius.all(Radius.circular(10)),
             ),
           ),

@@ -8,6 +8,7 @@ import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/src/screens/settings/widgets/account_creation_modal.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:mobx/mobx.dart";
 import "package:cake_wallet/generated/i18n.dart";
@@ -199,7 +200,7 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -500,10 +501,10 @@ class _AccountCards extends StatelessWidget {
                       child: Semantics(
                         button: true,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(999999),
+                          customBorder: RoundedBorder(borderRadius: BorderRadius.circular(999999)),
                           onTap: onAddAccount,
                           child: Container(
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: Theme.of(context).colorScheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(999999),
                             ),

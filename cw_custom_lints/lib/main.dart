@@ -12,6 +12,8 @@ import "package:cw_custom_lints/test_key_interpolation/test_key_interpolation_ru
 import "package:cw_custom_lints/test_key_semantics/test_key_semantics_fix.dart";
 import "package:cw_custom_lints/test_key_semantics/test_key_semantics_rule.dart";
 import "package:cw_custom_lints/use_cake_exception/use_cake_exception_rule.dart";
+import "package:cw_custom_lints/use_rounded_shapes/use_rounded_shapes_fix.dart";
+import "package:cw_custom_lints/use_rounded_shapes/use_rounded_shapes_rule.dart";
 
 final plugin = CwCustomLintsPlugin();
 
@@ -30,6 +32,7 @@ class CwCustomLintsPlugin extends Plugin {
     registry.registerWarningRule(TestKeySemanticsRule());
     registry.registerWarningRule(TestKeyInterpolationRule());
     registry.registerWarningRule(UseCakeExceptionRule());
+    registry.registerWarningRule(UseRoundedShapesRule());
 
     registry.registerFixForRule(PrintVerboseRule.code, ReplaceWithPrintV.new);
     registry.registerFixForRule(MoneyAmountToStringRule.code, ReplaceWithMoneyToString.new);
@@ -38,5 +41,6 @@ class CwCustomLintsPlugin extends Plugin {
       ReplaceWithMoneyToStringInBaseUnit.new,
     );
     registry.registerFixForRule(TestKeySemanticsRule.code, WrapInTestIdMerge.new);
+    registry.registerFixForRule(UseRoundedShapesRule.code, ReplaceWithRoundedShape.new);
   }
 }

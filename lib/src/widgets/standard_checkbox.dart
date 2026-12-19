@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class StandardCheckbox extends StatelessWidget {
@@ -31,14 +32,14 @@ class StandardCheckbox extends StatelessWidget {
       width: 2.0,
     );
 
-    final checkedBoxDecoration = BoxDecoration(
+    final checkedBoxDecoration = RoundedDecoration(
       gradient: gradientBackground ? baseGradient : null,
       border: gradientBackground ? null : boxBorder,
       borderRadius: BorderRadius.all(Radius.circular(8.0)),
     );
 
     final uncheckedBoxDecoration =
-        BoxDecoration(border: boxBorder, borderRadius: BorderRadius.all(Radius.circular(8.0)));
+        RoundedDecoration(border: boxBorder, borderRadius: BorderRadius.all(Radius.circular(8.0)));
 
     return GestureDetector(
       onTap: onChanged == null ? null : () => onChanged!(!value),

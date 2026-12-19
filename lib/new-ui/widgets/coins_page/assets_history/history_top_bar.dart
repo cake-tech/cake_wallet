@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class HistoryTopBar extends StatelessWidget {
@@ -23,7 +24,7 @@ class HistoryTopBar extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(left: 16, right: 16, top: 20),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                   color: Theme.of(context).colorScheme.surfaceContainer,
                   // Covers the faint antialiased line where the first row meets this bar.

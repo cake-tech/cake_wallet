@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
 
@@ -51,7 +52,7 @@ class CakePayOrderListCard extends StatelessWidget {
   }) {
     return Container(
       padding: padding,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: background ?? _labelBackground(context),
         borderRadius: BorderRadius.circular(radius),
       ),
@@ -75,9 +76,9 @@ class CakePayOrderListCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        customBorder: RoundedBorder(borderRadius: BorderRadius.circular(16)),
         onTap: () => onTap(context),
-        child: ClipRRect(
+        child: RoundedClip(
           borderRadius: BorderRadius.circular(16),
           child: AspectRatio(
             aspectRatio: aspectRatio,
@@ -166,7 +167,7 @@ class CakePayOrderListCard extends StatelessWidget {
                 ),
                 IgnorePointer(
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: Theme.of(context)

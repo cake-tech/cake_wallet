@@ -9,6 +9,7 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/decimal_input_formatter.dart';
 import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -61,7 +62,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
       bottom: false,
       child: Container(
         margin: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
           color: Theme.of(context).colorScheme.surface,
         ),
@@ -101,7 +102,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                             child: Observer(
                               builder: (_) => Container(
                                 height: 60,
-                                decoration: BoxDecoration(
+                                decoration: RoundedDecoration(
                                   color: Theme.of(context).colorScheme.surfaceContainer,
                                   borderRadius: BorderRadius.circular(16),
                                 ),
@@ -157,7 +158,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                           child: AnimatedContainer(
                             duration: Duration(milliseconds: 300),
                             height: 60,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: Theme.of(context).colorScheme.surfaceContainer,
                               borderRadius: BorderRadius.only(
                                 topLeft: Radius.circular(16),
@@ -224,7 +225,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                                 },
                                 child: Container(
                                   height: 60,
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                     borderRadius: BorderRadius.only(
                                       topLeft: Radius.circular(0),
                                       bottomLeft: Radius.circular(0),
@@ -264,7 +265,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                       const SizedBox(),
                       ExcludeSemantics(child: Text(S.of(context).memo_optional)),
                       Container(
-                        decoration: BoxDecoration(
+                        decoration: RoundedDecoration(
                           color: Theme.of(context).colorScheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(16),
                         ),

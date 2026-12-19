@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
@@ -36,13 +37,13 @@ class OptionTile extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        shape: RoundedBorder(borderRadius: BorderRadius.circular(15)),
       ),
       child: TextButton(
         style: TextButton.styleFrom(
           side: BorderSide(width: 1.25, color: Theme.of(context).colorScheme.surfaceContainerHigh),
           backgroundColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          shape: RoundedBorder(borderRadius: BorderRadius.circular(15)),
           padding: EdgeInsets.all(24),
         ),
         onPressed: onPressed,
@@ -68,7 +69,7 @@ class OptionTile extends StatelessWidget {
                         ),
                         if (tag != null)
                           Container(
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               border: Border.all(style: BorderStyle.none),
                               borderRadius: BorderRadius.circular(20),
                               color: Theme.of(context).colorScheme.onSurfaceVariant,

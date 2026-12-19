@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -44,7 +45,7 @@ class InfoStepsBottomSheet extends BaseBottomSheet {
                                 Container(
                                   padding: EdgeInsets.all(10),
                                   alignment: Alignment.center,
-                                  decoration: BoxDecoration(
+                                  decoration: RoundedDecoration(
                                     borderRadius: BorderRadius.circular(15),
                                     color: Theme.of(context).colorScheme.surfaceContainer,
                                   ),

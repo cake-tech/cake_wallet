@@ -1,4 +1,5 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/sync_status.dart';
 import 'package:flutter/material.dart';
 
@@ -35,7 +36,7 @@ class SendSyncingIndicator extends StatelessWidget {
       child: Container(
         height: 48,
         decoration:
-            BoxDecoration(color: backgroundColor, borderRadius: BorderRadius.circular(99999)),
+            RoundedDecoration(color: backgroundColor, borderRadius: BorderRadius.circular(99999)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12.0),
           child: Row(

@@ -4,6 +4,7 @@ import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/receive/widgets/qr_image.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_store.dart';
 import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -85,20 +86,20 @@ class ReceiveQrCode extends StatelessWidget {
                           curve: Curves.easeOutCubic,
                           width: resolvedSize,
                           height: resolvedSize,
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             borderRadius: addressListViewModel.hasPayjoin
                                 ? const BorderRadius.vertical(top: Radius.circular(20))
                                 : BorderRadius.circular(20),
                             color: Colors.white,
                           ),
                           child: Container(
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                               color: addressListViewModel.hasPayjoin && !largeQrMode
                                   ? Theme.of(context).colorScheme.surfaceContainer
                                   : Colors.transparent,
                             ),
-                            child: ClipRRect(
+                            child: RoundedClip(
                               borderRadius: addressListViewModel.hasPayjoin
                                   ? const BorderRadius.vertical(top: Radius.circular(20))
                                   : BorderRadius.circular(20),
@@ -130,7 +131,7 @@ class ReceiveQrCode extends StatelessWidget {
                               duration: animDuration,
                               curve: Curves.easeOutCubic,
                               width: resolvedSize * resolvedScale,
-                              decoration: BoxDecoration(
+                              decoration: RoundedDecoration(
                                 borderRadius:
                                     const BorderRadius.vertical(bottom: Radius.circular(16)),
                                 color: Theme.of(context).colorScheme.surfaceContainer,

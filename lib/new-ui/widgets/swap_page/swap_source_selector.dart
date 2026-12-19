@@ -4,6 +4,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
@@ -60,7 +61,7 @@ class SwapSourceSelector extends StatelessWidget {
               child: Container(
                 height: 52,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   color: colors.surfaceContainer,
                   borderRadius: BorderRadius.circular(18),
                 ),

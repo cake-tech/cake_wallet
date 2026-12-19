@@ -3,6 +3,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/wallet_info.dart";
@@ -26,7 +27,7 @@ class WalletRemovalPopup extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Container(
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(18),
             ),

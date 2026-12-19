@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:flutter/material.dart';
 
@@ -46,7 +47,7 @@ class _AddPassphraseBottomSheetState extends State<AddPassphraseBottomSheet> {
         context.currentTheme.isDark ? passphraseImageDark : passphraseImageLight;
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30.0)),
         color: Theme.of(context).colorScheme.surface,
       ),
@@ -61,7 +62,7 @@ class _AddPassphraseBottomSheetState extends State<AddPassphraseBottomSheet> {
                   flex: 2,
                   child: Container(
                     height: 6,
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       borderRadius: BorderRadius.circular(4),
                       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                     ),

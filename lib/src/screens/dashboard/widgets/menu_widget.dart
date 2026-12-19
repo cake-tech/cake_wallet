@@ -1,6 +1,7 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/setting_action_button.dart';
 import 'package:cake_wallet/src/widgets/setting_actions.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:flutter/material.dart';
 import "package:flutter_svg/svg.dart";
@@ -138,7 +139,7 @@ class MenuWidgetState extends State<MenuWidget> {
           child: Container(
             height: 60,
             width: 4,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.all(Radius.circular(2)),
               color: Theme.of(context).colorScheme.outline,
             ),
@@ -146,7 +147,7 @@ class MenuWidgetState extends State<MenuWidget> {
         ),
         SizedBox(width: 12),
         Expanded(
-          child: ClipRRect(
+          child: RoundedClip(
             borderRadius: BorderRadius.only(
               topLeft: Radius.circular(24),
               bottomLeft: Radius.circular(24),
@@ -159,7 +160,7 @@ class MenuWidgetState extends State<MenuWidget> {
                   if (index == 0) {
                     return Container(
                       height: headerHeight,
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         borderRadius: BorderRadius.only(bottomLeft: Radius.circular(24)),
                         color: Theme.of(context).colorScheme.surface,
                       ),

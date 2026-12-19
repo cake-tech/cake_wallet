@@ -1,5 +1,6 @@
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class FiatCurrencyRow extends StatelessWidget {
@@ -22,7 +23,7 @@ class FiatCurrencyRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         child: Row(
           children: [
-            ClipRRect(
+            RoundedClip(
               borderRadius: BorderRadius.circular(4),
               child: CakeImageWidget(
                 imageUrl: 'assets/images/flags/${currency.countryCode}.png',

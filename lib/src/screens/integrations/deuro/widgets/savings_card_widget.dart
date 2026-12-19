@@ -4,6 +4,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/cupertino.dart';
@@ -46,7 +47,7 @@ class SavingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.circular(15),
           color: Theme.of(context).colorScheme.surfaceContainerLowest,
         ),
@@ -77,7 +78,7 @@ class SavingsCard extends StatelessWidget {
             ),
           ),
           Container(
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(15),
               gradient: LinearGradient(
                 colors: [
@@ -201,7 +202,7 @@ class SavingsCard extends StatelessWidget {
             color: Theme.of(context).colorScheme.outlineVariant.withAlpha(0),
             width: 0,
           ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedBorder(borderRadius: BorderRadius.circular(10)),
         ),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),

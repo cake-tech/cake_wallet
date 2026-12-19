@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
 
@@ -82,7 +83,7 @@ class HistoryTileBase extends StatelessWidget {
       children: [
         Container(
           decoration: ShapeDecoration(
-            shape: RoundedSuperellipseBorder(
+            shape: RoundedBorder(
                 borderRadius: BorderRadius.only(
               topLeft: Radius.circular(roundedTop ? 22 : 0),
               topRight: Radius.circular(roundedTop ? 22 : 0),

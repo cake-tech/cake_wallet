@@ -1,5 +1,6 @@
 import "package:cake_wallet/exchange/trade_state.dart";
 import "package:cake_wallet/palette.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/image_utill.dart";
 import "package:flutter/material.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
@@ -42,7 +43,7 @@ class TradeRow extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                ClipRRect(
+                RoundedClip(
                   borderRadius: BorderRadius.circular(50),
                   child:
                       ImageUtil.getImageFromPath(imagePath: provider.image, height: 36, width: 36),
@@ -54,7 +55,7 @@ class TradeRow extends StatelessWidget {
                     height: 8,
                     width: 8,
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       color: _statusColor(context, swapState),
                       borderRadius: BorderRadius.circular(12),
                     ),

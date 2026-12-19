@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
@@ -30,9 +31,9 @@ class FloatingIconButton extends StatelessWidget {
         enabled: true,
         child: Material(
           color: Colors.transparent,
-          borderRadius: const BorderRadius.all(Radius.circular(6)),
+          shape: const RoundedBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
           child: InkWell(
-              borderRadius: const BorderRadius.all(Radius.circular(6)),
+              customBorder: const RoundedBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
               onTap: onPressed,
               child: Padding(
                 padding: const EdgeInsets.all(4.0),

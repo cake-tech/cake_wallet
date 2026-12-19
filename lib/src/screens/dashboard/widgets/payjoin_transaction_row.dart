@@ -1,4 +1,5 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class PayjoinTransactionRow extends StatelessWidget {
@@ -74,7 +75,7 @@ class PayjoinTransactionRow extends StatelessWidget {
         ));
   }
 
-  Widget _getImage() => ClipRRect(
+  Widget _getImage() => RoundedClip(
         borderRadius: BorderRadius.circular(50),
         child: Image.asset(
           'assets/images/payjoin.png',

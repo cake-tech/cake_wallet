@@ -1,6 +1,7 @@
 import 'package:cake_wallet/entities/qr_view_data.dart';
 import 'package:cake_wallet/src/widgets/gradient_background.dart';
 import 'package:cake_wallet/src/screens/receive/widgets/qr_image.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 
@@ -55,7 +56,7 @@ class FullscreenQRPage extends BasePage {
             aspectRatio: 1.0,
             child: Container(
               padding: EdgeInsets.all(10),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 border: Border.all(
                   width: 3,
                   color: Theme.of(context).colorScheme.primary,

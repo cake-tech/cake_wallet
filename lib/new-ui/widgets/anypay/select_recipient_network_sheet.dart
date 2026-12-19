@@ -1,6 +1,7 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:flutter/material.dart";
 
@@ -62,7 +63,7 @@ class SelectRecipientNetworkSheet extends StatelessWidget {
     }
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         color: colors.surface,
       ),
@@ -163,7 +164,7 @@ class NetworkListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(20),
       ),

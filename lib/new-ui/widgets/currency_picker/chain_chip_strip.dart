@@ -1,4 +1,5 @@
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 
@@ -63,10 +64,10 @@ class _ChainChip extends StatelessWidget {
           inMutuallyExclusiveGroup: true,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(80),
+            customBorder: RoundedBorder(borderRadius: BorderRadius.circular(80)),
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: isSelected ? 12 : 10),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: isSelected ? colors.primary : colors.surfaceContainer,
                 borderRadius: BorderRadius.circular(80),
               ),

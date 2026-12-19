@@ -4,6 +4,7 @@ import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/view_model/wallet_account_list/account_edit_or_create_view_model.dart";
 import "package:cw_core/generate_name.dart";
 import "package:flutter/material.dart";
@@ -90,7 +91,7 @@ class _AccountCreationModalState extends State<AccountCreationModal> {
       );
 
   Widget _buildContent(BuildContext context) => Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         ),
@@ -126,7 +127,7 @@ class _AccountCreationModalState extends State<AccountCreationModal> {
                           ),
                         ),
                         Container(
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             color: Theme.of(context).colorScheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -157,7 +158,7 @@ class _AccountCreationModalState extends State<AccountCreationModal> {
                                     child: GestureDetector(
                                       onTap: _generateAccountName,
                                       child: Container(
-                                        decoration: BoxDecoration(
+                                        decoration: RoundedDecoration(
                                           color: Theme.of(context).colorScheme.surfaceContainerHigh,
                                           borderRadius: BorderRadius.circular(5),
                                         ),

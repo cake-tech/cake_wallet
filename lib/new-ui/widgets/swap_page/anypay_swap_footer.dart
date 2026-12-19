@@ -5,6 +5,7 @@ import "package:cake_wallet/new-ui/viewmodels/swap/rates/rate_cubit.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/provider_selector_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/list_extension.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
@@ -29,7 +30,7 @@ class AnyPaySwapFooter extends StatelessWidget {
               alignment: Alignment.center,
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: colors.error),
               ),
@@ -59,7 +60,7 @@ class AnyPaySwapFooter extends StatelessWidget {
                   alignment: Alignment.center,
                   height: 48,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: colors.primary),
                   ),
@@ -92,7 +93,7 @@ class AnyPaySwapFooter extends StatelessWidget {
                 child: Container(
                   height: 48,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                     color: colors.surfaceContainer,
                     borderRadius: BorderRadius.circular(24),
                   ),

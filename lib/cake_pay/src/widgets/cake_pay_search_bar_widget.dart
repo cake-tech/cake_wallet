@@ -1,5 +1,6 @@
 import 'package:cake_wallet/entities/country.dart';
 import 'package:cake_wallet/src/widgets/search_bar_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/debounce.dart';
 import 'package:flutter/material.dart';
 
@@ -75,7 +76,7 @@ class _CakePayFilterButton extends StatelessWidget {
       child: Container(
           width: 32,
           padding: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(10)),
           child: Image.asset('assets/images/filter_icon.png',
@@ -99,7 +100,7 @@ class _CountryPickerWidget extends StatelessWidget {
         child: Container(
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(10)),
           child: Row(

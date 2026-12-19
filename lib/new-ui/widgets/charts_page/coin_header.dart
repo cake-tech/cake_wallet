@@ -1,4 +1,5 @@
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
 
@@ -35,7 +36,7 @@ class ChartViewCoinHeader extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                       borderRadius: BorderRadius.circular(9999999),
                       color: Theme.of(context).colorScheme.surfaceContainer,
                     ),

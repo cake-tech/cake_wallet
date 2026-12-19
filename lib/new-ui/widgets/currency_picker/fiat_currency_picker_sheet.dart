@@ -6,6 +6,7 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_row.dar
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_search_result.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
@@ -108,7 +109,7 @@ class _FiatCurrencyPickerSheetState extends State<FiatCurrencyPickerSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           color: colors.surface,
         ),

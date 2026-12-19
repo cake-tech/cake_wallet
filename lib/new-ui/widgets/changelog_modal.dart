@@ -4,6 +4,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/wallet_type_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -82,7 +83,7 @@ class _ChangelogModalState extends State<ChangelogModal> {
     if (_items.isEmpty) return SizedBox.shrink();
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -151,7 +152,7 @@ class VersionNumberHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           border: Border.all(color: Theme.of(context).colorScheme.primary, width: 2),
           borderRadius: BorderRadius.circular(99999999)),
       child: Padding(

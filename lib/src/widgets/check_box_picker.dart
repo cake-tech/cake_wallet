@@ -1,4 +1,5 @@
 import 'package:cake_wallet/src/widgets/standard_checkbox.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/src/widgets/picker_wrapper_widget.dart';
@@ -49,7 +50,7 @@ class CheckBoxPickerState extends State<CheckBoxPicker> {
           ),
         Padding(
           padding: EdgeInsets.only(left: 24, right: 24, top: 24),
-          child: ClipRRect(
+          child: RoundedClip(
             borderRadius: BorderRadius.all(Radius.circular(30)),
             child: Container(
               color: Theme.of(context).colorScheme.surfaceContainer,

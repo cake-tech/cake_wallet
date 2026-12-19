@@ -10,6 +10,7 @@ import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/gradient_background.dart";
 import "package:cake_wallet/src/widgets/primary_button.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/nft_send_view_model.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -99,7 +100,7 @@ class _NFTSendPage extends BasePage {
               Container(
                 height: MediaQuery.sizeOf(context).height / 3.5,
                 clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: colorScheme.outline),
                   color: colorScheme.surface,
@@ -118,7 +119,7 @@ class _NFTSendPage extends BasePage {
               const SizedBox(height: 24),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                decoration: BoxDecoration(
+                decoration: RoundedDecoration(
                   borderRadius: BorderRadius.circular(16),
                   color: colorScheme.surfaceContainer,
                 ),

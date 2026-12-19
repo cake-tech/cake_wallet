@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class RoundedOverlayCards extends StatelessWidget {
@@ -13,11 +14,11 @@ class RoundedOverlayCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
 
-    return ClipRRect(
+    return RoundedClip(
       borderRadius:
           BorderRadius.only(bottomLeft: Radius.circular(25), bottomRight: Radius.circular(25)),
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             borderRadius: const BorderRadius.only(
               bottomLeft: Radius.circular(24),
               bottomRight: Radius.circular(24),
@@ -28,13 +29,13 @@ class RoundedOverlayCards extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              child: ClipRRect(
+              child: RoundedClip(
                 borderRadius: const BorderRadius.only(
                   bottomLeft: Radius.circular(25),
                   bottomRight: Radius.circular(25),
                 ),
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: RoundedDecoration(
                     borderRadius: const BorderRadius.only(
                       bottomLeft: Radius.circular(24),
                       bottomRight: Radius.circular(24),

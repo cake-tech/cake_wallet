@@ -6,6 +6,7 @@ import "package:cake_wallet/new-ui/widgets/hardware_wallet/proceed_on_device_mes
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_send_external_modal.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/view_model/send/send_view_model_state.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -237,7 +238,7 @@ class TransactionErrorActions extends StatelessWidget {
           label: "${S.of(context).transaction_error}\n$errorText",
           excludeSemantics: true,
           child:Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.errorContainer.withAlpha(64),
           borderRadius: BorderRadius.circular(16),
         ),

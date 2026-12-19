@@ -1,6 +1,7 @@
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile_base.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/transaction_direction.dart';
@@ -123,7 +124,7 @@ class HistoryTile extends StatelessWidget {
               alignment: Alignment.bottomRight,
               child: Container(
                   decoration: ShapeDecoration(
-                      shape: RoundedSuperellipseBorder(
+                      shape: RoundedBorder(
                           borderRadius: BorderRadius.circular(5),
                           side: BorderSide(color: Colors.black)),
                       color: Colors.white),

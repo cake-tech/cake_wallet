@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -76,7 +77,7 @@ class GroupedWalletExpansionTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Material(
           color: backgroundColor,
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+          shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
           clipBehavior: Clip.antiAlias,
           child: ListTile(
             contentPadding:
@@ -103,8 +104,8 @@ class GroupedWalletExpansionTile extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 6),
       child: ExpansionTile(
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
-        collapsedShape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
+        collapsedShape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
         collapsedBackgroundColor: backgroundColor,
         backgroundColor: backgroundColor,
         onExpansionChanged: onExpansionChanged,
@@ -150,7 +151,7 @@ class GroupedWalletExpansionTile extends StatelessWidget {
                         ? Container(
                             height: 35,
                             width: 6,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               borderRadius: BorderRadius.only(
                                 topRight: Radius.circular(16),
                                 bottomRight: Radius.circular(16),

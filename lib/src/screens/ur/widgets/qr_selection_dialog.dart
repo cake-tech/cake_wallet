@@ -1,6 +1,7 @@
 // ignore: must_be_immutable
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/widgets/base_alert_dialog.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/svg.dart';
@@ -41,7 +42,7 @@ class QRFormatSelectionDialog extends BaseAlertDialog {
 
             return Container(
               margin: EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: isSelected
                     ? Theme.of(context).colorScheme.primaryContainer
                     : Theme.of(context).colorScheme.surfaceContainer,
@@ -56,7 +57,7 @@ class QRFormatSelectionDialog extends BaseAlertDialog {
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  customBorder: RoundedBorder(borderRadius: BorderRadius.circular(12)),
                   onTap: () => onFormatSelected(index),
                   child: Padding(
                     padding: EdgeInsets.all(16),
@@ -66,10 +67,10 @@ class QRFormatSelectionDialog extends BaseAlertDialog {
                           Container(
                             width: 32,
                             height: 32,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: ClipRRect(
+                            child: RoundedClip(
                               borderRadius: BorderRadius.circular(6),
                               child: SvgPicture.asset(
                                 'assets/images/cupcake.svg',

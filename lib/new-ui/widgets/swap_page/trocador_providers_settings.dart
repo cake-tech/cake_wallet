@@ -3,6 +3,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/modal_header.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/settings/trocador_providers_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -14,7 +15,7 @@ class TrocadorProvidersSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
       ),
@@ -78,7 +79,7 @@ class TrocadorProvidersSettings extends StatelessWidget {
                                             : Container(
                                                 width: 18,
                                                 height: 18,
-                                                decoration: BoxDecoration(
+                                                decoration: RoundedDecoration(
                                                     border: Border.all(
                                                         color: Theme.of(context)
                                                             .colorScheme

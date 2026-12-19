@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/settings/widgets/settings_switcher_cell.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/themes/theme_classes/black_theme.dart';
 import 'package:cake_wallet/view_model/settings/display_settings_view_model.dart';
 import 'package:flutter/material.dart';
@@ -59,14 +60,14 @@ class SettingsThemeChoicesCell extends StatelessWidget {
                           curve: Curves.easeInOut,
                           margin: EdgeInsets.only(right: 24),
                           decoration: ShapeDecoration(
-                              shape: RoundedSuperellipseBorder(
+                              shape: RoundedBorder(
                                   borderRadius: BorderRadius.circular(cellRadius),
                                   side: BorderSide(
                                       color: isSelected
                                           ? Theme.of(context).colorScheme.primary
                                           : Colors.transparent,
                                       strokeAlign: BorderSide.strokeAlignOutside))),
-                          child: ClipRRect(
+                          child: RoundedClip(
                             borderRadius: BorderRadius.circular(cellRadius),
                             child: CakeImageWidget(
                               imageUrl: _displaySettingsViewModel.getImageForTheme(theme),
@@ -128,7 +129,7 @@ class SettingsThemeChoicesCell extends StatelessWidget {
                                           child: Container(
                                               width: 28,
                                               height: 28,
-                                              decoration: BoxDecoration(
+                                              decoration: RoundedDecoration(
                                                   borderRadius: BorderRadius.circular(99999999),
                                                   border: Border.all(
                                                       color: Theme.of(context)
@@ -141,7 +142,7 @@ class SettingsThemeChoicesCell extends StatelessWidget {
                                           child: Container(
                                             width: 28,
                                             height: 28,
-                                            decoration: BoxDecoration(
+                                            decoration: RoundedDecoration(
                                                 borderRadius: BorderRadius.circular(99999999),
                                                 color: accentColor.color),
                                           ),

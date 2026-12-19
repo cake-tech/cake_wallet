@@ -5,6 +5,7 @@ import "package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/view_model/node_list/node_list_view_model.dart" show NodeSpeed;
 import "package:cake_wallet/view_model/payjoin/payjoin_server_list_view_model.dart";
 import "package:flutter/cupertino.dart";
@@ -103,11 +104,11 @@ class _ManagePayjoinServersBodyState extends State<_ManagePayjoinServersBody> {
             ),
           ),
           Container(
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(18),
             ),
-            child: ClipRRect(
+            child: RoundedClip(
               borderRadius: BorderRadius.circular(18),
               child: ListView.separated(
                 shrinkWrap: true,
@@ -327,7 +328,7 @@ class _PayjoinServerRow extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
+      shape: const RoundedBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => SafeArea(

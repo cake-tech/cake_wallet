@@ -4,6 +4,7 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import 'package:cake_wallet/new-ui/widgets/currency_picker/multi_network_currency_picker.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/single_network_currency_picker.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:flutter/cupertino.dart";
 import 'package:flutter/material.dart';
 
@@ -26,7 +27,7 @@ class CurrencyPickerSheet extends StatelessWidget {
       isDismissible: false,
       backgroundColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
-      shape: const RoundedRectangleBorder(
+      shape: const RoundedBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) => ModalNavigator(
@@ -51,7 +52,7 @@ class CurrencyPickerSheet extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           color: colors.surface,
         ),

@@ -5,6 +5,7 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_fil
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_section.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +20,7 @@ class HistoryModal extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: const ValueKey("history_modal_key"),
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       child: Column(
@@ -83,10 +84,10 @@ class HistoryModal extends StatelessWidget {
                   right: 12,
                   bottom: MediaQuery.of(context).viewPadding.bottom + 24,
                   child: Material(
-                    borderRadius: BorderRadius.circular(18),
+                    shape: RoundedBorder(borderRadius: BorderRadius.circular(18)),
                     color: Theme.of(context).colorScheme.surfaceContainer,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
+                      customBorder: RoundedBorder(borderRadius: BorderRadius.circular(18)),
                       onTap: () {
                         Navigator.of(context).push(CupertinoPageRoute(
                             builder: (context) =>
@@ -95,7 +96,7 @@ class HistoryModal extends StatelessWidget {
                       child: Material(
                         color: Colors.transparent,
                         child: Container(
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                   color: Theme.of(context).colorScheme.primary, width: 1)),

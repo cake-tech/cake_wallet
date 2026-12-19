@@ -12,6 +12,7 @@ import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_menu.dart"
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_popup.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/app_store.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -131,7 +132,7 @@ class ChartsAssetCard extends StatelessWidget {
           }
         },
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                   width: 1, color: Theme.of(context).colorScheme.surfaceContainerHighest,),

@@ -4,6 +4,7 @@ import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -43,7 +44,7 @@ class ZcashManualShieldModal extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
         bottom: false,
         child: Container(
-          decoration: BoxDecoration(
+          decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
@@ -91,7 +92,7 @@ class ZcashManualShieldModal extends StatelessWidget {
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             borderRadius: BorderRadius.circular(16),
                             color: context.customColors.warningContainerColor,
                           ),
@@ -194,7 +195,7 @@ class _InfoCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.circular(16),
           color: Theme.of(context).colorScheme.surfaceContainer,
         ),

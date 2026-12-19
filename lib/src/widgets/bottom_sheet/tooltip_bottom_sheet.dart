@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class TooltipSheet extends BaseBottomSheet {
@@ -24,7 +25,7 @@ class TooltipSheet extends BaseBottomSheet {
 
   @override
   Widget contentWidget(BuildContext context) => Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             borderRadius: BorderRadius.circular(10),
             color: Theme.of(context).colorScheme.surfaceContainer),
         margin: const EdgeInsets.all(12),

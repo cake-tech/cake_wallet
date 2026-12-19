@@ -3,6 +3,7 @@ import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/settings/manage_nodes_page.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cw_core/sync_status.dart';
@@ -79,7 +80,7 @@ class SyncBar extends StatelessWidget {
                     maxHeight: barHeight,
                     child: Container(
                       height: barHeight,
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         borderRadius: BorderRadius.circular(9999),
                         border: _getBorder(context, status.runtimeType),
                         color: _getBackgroundColor(context, status.runtimeType),

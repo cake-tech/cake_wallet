@@ -3,6 +3,7 @@ import 'package:cake_wallet/src/widgets/alert_close_button.dart';
 import 'package:cake_wallet/src/screens/dashboard/widgets/filter_tile.dart';
 import 'package:cake_wallet/src/widgets/section_divider.dart';
 import 'package:cake_wallet/src/widgets/standard_checkbox.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/dashboard/filter_item.dart';
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -56,7 +57,7 @@ class _FilterWidgetState extends State<FilterWidget> {
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.7,
               ),
-              child: ClipRRect(
+              child: RoundedClip(
                 borderRadius: BorderRadius.circular(24),
                 child: Container(
                   color: Theme.of(context).colorScheme.surface,

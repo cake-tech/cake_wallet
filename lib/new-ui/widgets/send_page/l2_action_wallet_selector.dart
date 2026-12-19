@@ -9,6 +9,7 @@ import "package:cake_wallet/new-ui/widgets/send_page/send_address_input.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_send_external_modal.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/view_model/contact_list/contact_list_view_model.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/view_model/wallet_switcher_view_model.dart";
@@ -220,15 +221,15 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
                         const SizedBox(),
                         Container(
                           height: 52,
-                          decoration: BoxDecoration(
+                          decoration: RoundedDecoration(
                             borderRadius: BorderRadius.circular(16),
                             color: Theme.of(context).colorScheme.surfaceContainer,
                           ),
                           child: Material(
-                            borderRadius: BorderRadius.circular(16),
+                            shape: RoundedBorder(borderRadius: BorderRadius.circular(16)),
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
+                              customBorder: RoundedBorder(borderRadius: BorderRadius.circular(16)),
                               onTap: () {
                                 final output = widget.sendViewModel.outputs.first;
                                 final isLitecoin =
@@ -370,15 +371,15 @@ class WalletRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(child: Container(
       height: isCurrent ? 64 : 48,
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Material(
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedBorder(borderRadius: BorderRadius.circular(16)),
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          customBorder: RoundedBorder(borderRadius: BorderRadius.circular(16)),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),

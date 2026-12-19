@@ -5,6 +5,7 @@ import 'package:cake_wallet/new-ui/widgets/keyboard_hide_overlay.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/new-ui/widgets/send_page/send_address_input.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/bridge/bridge_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -46,7 +47,7 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
     return KeyboardHideOverlay(
       unfocusOnTap: true,
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           color: theme.colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
@@ -140,7 +141,7 @@ class _BridgeReceiveAddressInputPageState extends State<BridgeReceiveAddressInpu
                             },
                             style: FilledButton.styleFrom(
                               padding: const EdgeInsets.all(16),
-                              shape: RoundedRectangleBorder(
+                              shape: RoundedBorder(
                                 borderRadius: BorderRadius.circular(18),
                               ),
                             ),

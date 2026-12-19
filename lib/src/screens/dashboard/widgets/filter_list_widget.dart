@@ -2,6 +2,7 @@ import 'package:cake_wallet/entities/list_order_mode.dart';
 import 'package:cake_wallet/entities/wallet_list_order_types.dart';
 import 'package:cake_wallet/src/screens/settings/widgets/settings_choices_cell.dart';
 import 'package:cake_wallet/src/widgets/section_divider.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/view_model/settings/choices_list_item.dart';
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/src/widgets/picker_wrapper_widget.dart';
@@ -50,7 +51,7 @@ class FilterListWidgetState extends State<FilterListWidget> {
       children: [
         Padding(
           padding: EdgeInsets.only(left: 24, right: 24, top: 24),
-          child: ClipRRect(
+          child: RoundedClip(
             borderRadius: BorderRadius.all(Radius.circular(24)),
             child: Container(
               color: Theme.of(context).colorScheme.surface,

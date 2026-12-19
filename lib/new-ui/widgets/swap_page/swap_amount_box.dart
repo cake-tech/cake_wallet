@@ -11,6 +11,7 @@ import "package:cake_wallet/new-ui/widgets/swap_page/refund_address_modal.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_address_selection_modal.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_source_selector.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/decimal_input_formatter.dart";
 import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/utils/permission_handler.dart";
@@ -101,7 +102,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
           Container(
             decoration: ShapeDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)),
+              shape: RoundedBorder(borderRadius: BorderRadius.circular(24)),
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -224,7 +225,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                   ? "swap_amount_box_receive_currency_button_key"
                                   : "swap_amount_box_deposit_currency_button_key"),onTap: _presentCurrencyPicker,
                           child: Container(
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: Theme.of(context).colorScheme.surface,
                               borderRadius: BorderRadius.circular(999999),
                             ),
@@ -257,7 +258,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                   Container(
                                     width: 16,
                                     height: 16,
-                                    decoration: BoxDecoration(
+                                    decoration: RoundedDecoration(
                                       borderRadius: BorderRadius.circular(9999999999),
                                       color: Theme.of(context).colorScheme.surfaceContainerHigh,
                                     ),
@@ -321,7 +322,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                           onTap: _presentWalletPicker,
                           child: Container(
                             height: 36,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               color: (state.payoutAddress == null && widget.isReceiverCard)
                                   ? Theme.of(context).colorScheme.primary
                                   : Theme.of(context).colorScheme.surfaceContainerHigh,

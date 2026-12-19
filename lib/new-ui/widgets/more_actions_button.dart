@@ -5,6 +5,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/more_actions_modal.dart";
 import "package:cake_wallet/src/screens/dashboard/widgets/new_main_navbar_widget.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
@@ -156,14 +157,14 @@ class _MoreActionsButtonState extends State<MoreActionsButton> with SingleTicker
     );
   }
 
-  Widget _buildSurface(double progress, {required Widget child}) => ClipRRect(
+  Widget _buildSurface(double progress, {required Widget child}) => RoundedClip(
         borderRadius: BorderRadius.circular(NewMainNavBar.barHeight / 2),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
           child: Container(
             width: NewMainNavBar.barHeight,
             height: NewMainNavBar.barHeight,
-            decoration: BoxDecoration(
+            decoration: RoundedDecoration(
               borderRadius: BorderRadius.circular(NewMainNavBar.barHeight / 2),
               color: Color.lerp(
                 Theme.of(context).colorScheme.surfaceContainer.withAlpha(127),

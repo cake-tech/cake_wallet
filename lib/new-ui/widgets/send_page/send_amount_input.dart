@@ -2,6 +2,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/decimal_input_formatter.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:flutter/material.dart";
@@ -51,7 +52,7 @@ class _NewSendAmountInputState extends State<NewSendAmountInput> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              decoration: BoxDecoration(
+              decoration: RoundedDecoration(
                 color: widget.hasPicker
                     ? Theme.of(context).colorScheme.surfaceContainerHighest
                     : Theme.of(context).colorScheme.surfaceContainer,
@@ -61,7 +62,7 @@ class _NewSendAmountInputState extends State<NewSendAmountInput> {
                 children: [
                   Expanded(
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)),
                       ),
@@ -134,7 +135,7 @@ class _NewSendAmountInputState extends State<NewSendAmountInput> {
                           child: Container(
                             alignment: Alignment.center,
                             width: double.infinity,
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                               borderRadius: const BorderRadius.only(
                                 topRight: Radius.circular(18),
                                 bottomRight: Radius.circular(18),

@@ -3,6 +3,7 @@ import 'package:cake_wallet/new-ui/widgets/animated_dropdown.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ class WalletDeprecationPopup extends StatelessWidget {
     final curr = walletTypeToCryptoCurrency(type);
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: RoundedDecoration(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           color: Theme.of(context).colorScheme.surface),
       child: SafeArea(

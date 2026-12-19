@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 import "package:flutter/services.dart";
@@ -147,7 +148,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
           duration: barResizeDuration,
           curve: Curves.easeOutCubic,
           width: barWidth,
-          child: ClipRSuperellipse(
+          child: RoundedClip(
             borderRadius: BorderRadius.circular(barBorderRadius),
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
@@ -155,7 +156,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                   height: NewMainNavBar.barHeight,
                   decoration: ShapeDecoration(
                     color: backgroundColor,
-                    shape: RoundedSuperellipseBorder(
+                    shape: RoundedBorder(
                       borderRadius: BorderRadius.circular(barBorderRadius),
                       side: const BorderSide(color: Color(0x14FFFFFF), width: barBorderWidth),
                     ),
@@ -199,7 +200,9 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                                 key: visibleActions[i].key,
                                 splashFactory: NoSplash.splashFactory,
                                 splashColor: Colors.transparent,
-                                borderRadius: BorderRadius.circular(pillBorderRadius),
+                                customBorder: RoundedBorder(
+                                  borderRadius: BorderRadius.circular(pillBorderRadius),
+                                ),
                                 onTap: () => _onItemTap(NewMainActions.all.indexOf(visibleActions[i])),
                                 child: AnimatedContainer(
                                   duration:
@@ -303,7 +306,7 @@ class AnimatedPill extends StatelessWidget {
           width: estimateWidthForAction,
           decoration: ShapeDecoration(
             color: pillColor,
-            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(pillBorderRadius)),
+            shape: RoundedBorder(borderRadius: BorderRadius.circular(pillBorderRadius)),
           ),
           clipBehavior: Clip.hardEdge,
           alignment: Alignment.center,

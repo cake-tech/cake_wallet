@@ -1,3 +1,4 @@
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 
 class InfoChip extends StatelessWidget {
@@ -14,7 +15,7 @@ class InfoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
           borderRadius: BorderRadius.circular(100),
           color: Theme.of(context).colorScheme.surfaceContainer,
         ),

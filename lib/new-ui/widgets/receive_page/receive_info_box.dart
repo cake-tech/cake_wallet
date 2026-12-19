@@ -4,6 +4,7 @@ import 'package:cake_wallet/entities/auto_generate_subaddress_status.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cw_core/crypto_currency.dart';
 import "package:cw_core/currency_for_wallet_type.dart";
 import 'package:cw_core/wallet_type.dart';
@@ -68,7 +69,7 @@ class ReceiveInfoBox extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 25),
       child: Container(
-        decoration: BoxDecoration(
+        decoration: RoundedDecoration(
             color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(16)),
         child: Padding(
@@ -179,7 +180,7 @@ class InfoboxCurrencyRow extends StatelessWidget {
                   child: Container(
                     width: 24,
                     height: 24,
-                    decoration: BoxDecoration(
+                    decoration: RoundedDecoration(
                         color: Colors.white.withAlpha(25),
                         borderRadius: BorderRadius.circular(9999999)),
                     child: Icon(
@@ -195,7 +196,7 @@ class InfoboxCurrencyRow extends StatelessWidget {
                     .map((entry) => Positioned(
                           left: 16.0 * entry.key,
                           child: Container(
-                            decoration: BoxDecoration(
+                            decoration: RoundedDecoration(
                                 border: Border.all(
                                     color: Theme.of(context).colorScheme.surfaceContainer,
                                     width: iconBorder),

@@ -7,6 +7,7 @@ import 'package:cake_wallet/reactions/wallet_utils.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/wallet_types.g.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
@@ -146,10 +147,10 @@ class WalletTypeFormState extends State<WalletTypeForm> {
               child: SingleChildScrollView(
                 child: Padding(
                   padding: const EdgeInsets.only(left: 18, right: 18, bottom: 12),
-                  child: ClipRRect(
+                  child: RoundedClip(
                     borderRadius: BorderRadius.circular(18),
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: RoundedDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(18),
                       ),

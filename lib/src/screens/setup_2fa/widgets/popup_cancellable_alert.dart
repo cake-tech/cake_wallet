@@ -1,5 +1,6 @@
 import 'package:cake_wallet/src/widgets/alert_close_button.dart';
 import 'package:cake_wallet/src/widgets/primary_button.dart';
+import "package:cake_wallet/themes/core/rounded_shapes.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/src/widgets/alert_background.dart';
 
@@ -47,7 +48,7 @@ class PopUpCancellableAlertDialog extends StatelessWidget {
                 children: [
                   Padding(
                     padding: EdgeInsets.only(left: 24, right: 24, top: 24),
-                    child: ClipRRect(
+                    child: RoundedClip(
                       borderRadius: BorderRadius.all(Radius.circular(30)),
                       child: Container(
                         width: 340,
