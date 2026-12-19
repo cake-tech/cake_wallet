@@ -181,7 +181,6 @@ import 'package:cake_wallet/store/bridge_transfers_store.dart';
 import 'package:cake_wallet/store/dashboard/trades_store.dart';
 import 'package:cake_wallet/store/dashboard/transaction_filter_store.dart';
 import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
-import 'package:cake_wallet/store/seed_settings_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/store/wallet_list_store.dart';
 import 'package:cake_wallet/themes/core/theme_store.dart';
@@ -375,7 +374,6 @@ Future<void> setup({
   getIt.registerSingleton<FiatConversionStore>(FiatConversionStore(getIt.get<SettingsStore>()));
   getIt.registerSingleton<AnonpayTransactionsStore>(
       AnonpayTransactionsStore(anonpayInvoiceInfoSource: _anonpayInvoiceInfoSource));
-  getIt.registerSingleton<SeedSettingsStore>(SeedSettingsStore());
 
   getIt.registerFactoryParam<HardwareWalletViewModel, HardwareWalletType, void>((type, _) {
     switch (type) {
@@ -961,7 +959,7 @@ Future<void> setup({
   getIt.registerFactory(() => WalletSeedViewModel(getIt.get<AppStore>().wallet!));
 
   getIt.registerFactory<SeedSettingsViewModel>(
-      () => SeedSettingsViewModel(getIt.get<AppStore>(), getIt.get<SeedSettingsStore>()));
+      () => SeedSettingsViewModel(getIt.get<AppStore>()));
 
   getIt.registerFactory(() => DevMoneroBackgroundSync(getIt.get<AppStore>().wallet!));
 
@@ -1244,8 +1242,7 @@ Future<void> setup({
 
   getIt.registerFactoryParam<WalletRestorePage, WalletType, Map<String, dynamic>?>(
       (type, additionalParams) => WalletRestorePage(
-          getIt.get<WalletRestoreViewModel>(param1: type, param2: additionalParams),
-          getIt.get<SeedSettingsViewModel>()));
+          getIt.get<WalletRestoreViewModel>(param1: type, param2: additionalParams)));
 
   getIt.registerFactoryParam<WalletRestoreChooseDerivationViewModel, List<DerivationInfo>, void>(
       (derivations, _) => WalletRestoreChooseDerivationViewModel(derivationInfos: derivations));
