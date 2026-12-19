@@ -858,6 +858,7 @@
   "percentageOf": "${amount}의",
   "picker_chip_all": "모두",
   "picker_more_networks": "더 많은 네트워크",
+  "picker_native": "네이티브",
   "picker_no_matches": "일치하는 항목 없음",
   "picker_section_all_assets": "모든 자산(A-Z)",
   "picker_section_all_currencies": "모든 통화",

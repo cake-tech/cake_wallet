@@ -19,8 +19,6 @@ import "package:cake_wallet/utils/list_extension.dart";
 import "package:cake_wallet/view_model/send/send_view_model_state.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/currency_for_wallet_type.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
@@ -126,7 +124,7 @@ class SwapTransactionDetails extends StatelessWidget {
                         keyValue: "send value",
                         label: state.depositAmount.currency.fullName ?? "",
                         iconPath: state.depositAmount.currency.iconPath ?? "",
-                        badgeIconPath: _resolveChainBadgePath(state.depositAmount.currency),
+                        badgeIconPath: chainBadgePathForCurrency(state.depositAmount.currency),
                         trailingText: state.depositAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
                       ListItemRegularRow(
@@ -154,7 +152,7 @@ class SwapTransactionDetails extends StatelessWidget {
                         keyValue: "receive value",
                         label: state.payoutAmount.currency.fullName ?? "",
                         iconPath: state.payoutAmount.currency.iconPath ?? "",
-                        badgeIconPath: _resolveChainBadgePath(state.payoutAmount.currency),
+                        badgeIconPath: chainBadgePathForCurrency(state.payoutAmount.currency),
                         trailingText: state.payoutAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
                       ListItemRegularRow(
@@ -235,22 +233,4 @@ class SwapTransactionDetails extends StatelessWidget {
 );
 
 
-}
-
-String? _resolveChainBadgePath(CryptoCurrency currency) {
-  try {
-    if (currency.chainIconPath != null) return currency.chainIconPath;
-
-    final tag = currency.tag;
-    if (tag != null && tag.isNotEmpty) {
-      final byTag = CryptoCurrency.fromString(tag);
-      if (byTag.chainIconPath != null) return byTag.chainIconPath;
-    }
-
-    final walletType = cryptoCurrencyOrTokenToWalletType(currency);
-    if (walletType != null) {
-      return walletTypeToCryptoCurrency(walletType).chainIconPath;
-    }
-  } catch (_) {}
-  return null;
 }

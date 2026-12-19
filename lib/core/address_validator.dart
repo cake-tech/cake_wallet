@@ -130,6 +130,13 @@ class AddressValidator extends TextValidator {
         pattern = '[0-9a-zA-Z_]+';
       case CryptoCurrency.banano:
         pattern = '[0-9a-zA-Z_]+';
+      case CryptoCurrency.opEth:
+      case CryptoCurrency.scrollEth:
+      case CryptoCurrency.lineaEth:
+      case CryptoCurrency.zkSyncEth:
+        pattern = "0x[0-9a-fA-F]{40}";
+      case CryptoCurrency.starknetEth:
+        pattern = "0x0[0-7][0-9a-fA-F]{62}";
       case CryptoCurrency.usdc:
       case CryptoCurrency.usdcpoly:
       case CryptoCurrency.usdtPoly:
@@ -336,6 +343,10 @@ class AddressValidator extends TextValidator {
       case CryptoCurrency.baseEth:
       case CryptoCurrency.arbEth:
       case CryptoCurrency.robEth:
+      case CryptoCurrency.opEth:
+      case CryptoCurrency.scrollEth:
+      case CryptoCurrency.lineaEth:
+      case CryptoCurrency.zkSyncEth:
       case CryptoCurrency.usdeEth:
       case CryptoCurrency.usdsEth:
       case CryptoCurrency.usd1Bsc:
@@ -436,6 +447,7 @@ class AddressValidator extends TextValidator {
       case CryptoCurrency.usdcApt:
       case CryptoCurrency.usd1Apt:
       case CryptoCurrency.usdcSui:
+      case CryptoCurrency.starknetEth:
         return [66];
       case CryptoCurrency.usdcAlgo:
         return [58];

@@ -4,12 +4,12 @@ import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_list_container.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 
-typedef _Network = ({CryptoCurrency variant, WalletType? walletType});
+typedef _Network = ({Key key, CryptoCurrency variant, WalletType? walletType});
 
 class SelectNetworkPage extends StatelessWidget {
   const SelectNetworkPage({
@@ -33,10 +33,17 @@ class SelectNetworkPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final networks = [
-      for (final variant in variants)
-        (variant: variant, walletType: cryptoCurrencyOrTokenToWalletType(variant)),
+      for (final (index, variant) in variants.indexed)
+        (
+          key: ValueKey("select_network_page_network_${index}_key"),
+          variant: variant,
+          walletType: cryptoCurrencyOrTokenToWalletType(variant),
+        ),
     ];
-    bool isCurrent(_Network n) => currentNetwork != null && n.walletType == currentNetwork;
+    bool isCurrent(_Network n) =>
+        currentNetwork != null &&
+        n.walletType == currentNetwork &&
+        n.variant != CryptoCurrency.btcln;
     final nativeNetworks = [
       ...networks.where(isCurrent),
       ...networks.where((n) => n.walletType != null && !isCurrent(n)),
@@ -47,6 +54,7 @@ class SelectNetworkPage extends StatelessWidget {
           rows: [
             for (final network in group)
               _NetworkRow(
+                key: network.key,
                 variant: network.variant,
                 walletType: network.walletType,
                 isCurrent: isCurrent(network),
@@ -136,6 +144,7 @@ class _NetworkRow extends StatelessWidget {
     required this.walletType,
     required this.isCurrent,
     required this.onTap,
+    super.key,
   });
 
   final CryptoCurrency variant;
@@ -146,25 +155,28 @@ class _NetworkRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final wt = walletType;
-    final networkIconPath = wt != null
-        ? getCryptoCurrencyIconForWalletListItem(wt)
-        : externalChainIconPath(variant) ?? variant.iconPath;
-    final networkName = chainNameForCurrency(variant);
+    final isLightning = variant == CryptoCurrency.btcln;
+    final networkIconPath = switch (walletType) {
+      null => externalChainIconPath(variant) ?? variant.iconPath,
+      WalletType.bitcoin when isLightning => "assets/new-ui/network_icons/lightning.svg",
+      final type => "assets/new-ui/network_icons/${type.name.toLowerCase()}.svg",
+    };
+    final networkName = isLightning ? "Lightning Network" : chainNameForCurrency(variant);
     return MergeSemantics(
       child: Semantics(
+        identifier: TestId.fromKey(key),
         button: true,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 ExcludeSemantics(
                   child: CakeImageWidget(
                     imageUrl: networkIconPath,
-                    width: 28,
-                    height: 28,
+                    width: 24,
+                    height: 24,
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -174,8 +186,19 @@ class _NetworkRow extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        networkName,
+                      Text.rich(
+                        TextSpan(
+                          text: networkName,
+                          children: [
+                            if (variant == CryptoCurrency.eth || variant == CryptoCurrency.btc)
+                              TextSpan(
+                                text: " (${S.of(context).picker_native})",
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                              ),
+                          ],
+                        ),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w500,
                             ),

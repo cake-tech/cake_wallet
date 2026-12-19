@@ -859,6 +859,7 @@
   "percentageOf": "của ${amount}",
   "picker_chip_all": "Tất cả",
   "picker_more_networks": "Thêm mạng",
+  "picker_native": "Gốc",
   "picker_no_matches": "Không có kết quả phù hợp",
   "picker_section_all_assets": "Tất cả tài sản (A-Z)",
   "picker_section_all_currencies": "Tất cả các loại tiền tệ",

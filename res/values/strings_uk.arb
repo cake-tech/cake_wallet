@@ -858,6 +858,7 @@
   "percentageOf": "з ${amount}",
   "picker_chip_all": "все",
   "picker_more_networks": "Більше мереж",
+  "picker_native": "Нативний",
   "picker_no_matches": "Немає збігів",
   "picker_section_all_assets": "Усі активи (A-Z)",
   "picker_section_all_currencies": "Усі валюти",
