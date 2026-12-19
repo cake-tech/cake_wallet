@@ -78,7 +78,7 @@ runs:
         fi
         MAX_ATTEMPTS=$(( 1 + MAX_INFRA_RETRIES ))
 
-        nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+        nohup node cake-qa/tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
         PROXY_PID=$!
         trap 'kill "$PROXY_PID" 2>/dev/null || true' EXIT
         sleep 2
@@ -111,14 +111,15 @@ runs:
               "DEVICE_NOT_FOUND",
               "ANDROID_A11Y_HELPER_UNAVAILABLE",
             ]);
-            const TEXT_ELIGIBLE_CODES = new Set(["", "TEST_ERROR", "APP_UNREACHABLE"]);
-            const INFRA_MSG_RE = /Android snapshot helper failed|Android accessibility capture remained incomplete|can\x27t find service:\s*(?:package|activity|window|settings)|service\s+(?:package|activity):?\s+not found|StorageCipher\.encrypt|PlatformException[^\n]*flutter_secure_storage[^\n]*NullPointerException|adb:?\s+device\s+offline|error:\s+device\s+offline|error:\s+device\s+\x27[^\x27]+\x27\s+not found|adb:?\s+device\s+\x27[^\x27]+\x27\s+not found/i;
+            const TEXT_ELIGIBLE_CODES = new Set(["", "TEST_ERROR", "TEST_SETUP_FAILED", "APP_UNREACHABLE"]);
+            const INFRA_MSG_RE = /Android snapshot helper failed|Android accessibility capture remained incomplete|can\x27t find service:\s*(?:package|activity|window|settings)|service\s+(?:package|activity):?\s+not found|StorageCipher\.encrypt|NullPointerException[\s\S]*flutter_secure_storage|flutter_secure_storage[\s\S]*NullPointerException|BadPaddingException[\s\S]*BAD_DECRYPT|BAD_DECRYPT[\s\S]*FlutterSecureStorage|FlutterSecureStorage[\s\S]*BAD_DECRYPT|device storage is 100% full|no space left on device|\bENOSPC\b|adb:?\s+device\s+offline|error:\s+device\s+offline|error:\s+device\s+\x27[^\x27]+\x27\s+not found|adb:?\s+device\s+\x27[^\x27]+\x27\s+not found/i;
             const TIER2_RE = /Tier-2 (?:iOS simulator|device) log assertion failed/i;
             const classifyErr = (err) => {
               const code = String(err?.code || "").trim().toUpperCase();
               const msg = String(err?.message || "");
               if (TIER2_RE.test(msg)) return null;
               if (INFRA_CODES.has(code)) return code;
+              if (code === "TEST_SETUP_FAILED" && /survived clearState/i.test(msg)) return "REDROID_CLEARSTATE_STALE";
               if (TEXT_ELIGIBLE_CODES.has(code) && INFRA_MSG_RE.test(msg)) return "REDROID_INFRA_TEXT";
               return null;
             };

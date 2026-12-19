@@ -40,6 +40,7 @@ import 'package:cake_wallet/themes/utils/theme_provider.dart';
 import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/exception_handler.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
+import "package:cake_wallet/utils/macos_file_picker.dart";
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/view_model/link_view_model.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
@@ -63,6 +64,7 @@ import 'package:cw_core/utils/tor/abstract.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_core/window_size.dart';
+import "package:file_picker/file_picker.dart";
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -89,6 +91,10 @@ Future<void> runAppWithZone({Key? topLevelKey}) async {
 
   await runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+
+    if (Platform.isMacOS) {
+      FilePicker.platform = MacOSFilePicker();
+    }
 
     final Completer<String?> initialShortcutCompleter = Completer<String?>();
 
@@ -285,6 +291,7 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
   await performErc20TokenHiveMigration();
   await performSplTokenHiveMigration();
   await performTronTokenHiveMigration();
+  await performUnspentCoinsInfoHiveMigration();
 
   final secureStorage = secureStorageShared;
   final transactionDescriptionsBoxKey =
@@ -314,7 +321,6 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     sharedPreferences: await SharedPreferences.getInstance(),
     contactSource: contacts,
     ordersSource: orders,
-    unspentCoinsInfoSource: unspentCoinsInfoSource,
     // fiatConvertationService: fiatConvertationService,
     templates: templates,
     exchangeTemplates: exchangeTemplates,
@@ -337,7 +343,6 @@ Future<void> initialSetup({
   required Box<TransactionDescription> transactionDescriptions,
   required SecureStorage secureStorage,
   required Box<AnonpayInvoiceInfo> anonpayInvoiceInfo,
-  required Box<UnspentCoinsInfo> unspentCoinsInfoSource,
   required Box<HavenSeedStore> havenSeedStore,
   required int initialMigrationVersion,
 }) async {
@@ -357,7 +362,6 @@ Future<void> initialSetup({
     exchangeTemplates: exchangeTemplates,
     transactionDescriptionBox: transactionDescriptions,
     anonpayInvoiceInfoSource: anonpayInvoiceInfo,
-    unspentCoinsInfoSource: unspentCoinsInfoSource,
     navigatorKey: navigatorKey,
     secureStorage: secureStorage,
   );

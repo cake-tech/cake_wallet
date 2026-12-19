@@ -9,9 +9,11 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/erc20_token.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
+import "package:cw_core/history_fetch_schedule.dart";
 import 'package:cw_core/node.dart';
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/pending_transaction.dart';
+import "package:cw_core/periodic_updates.dart";
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import "package:cw_core/transaction_dust.dart";
@@ -19,6 +21,7 @@ import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_addresses.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_keys_file.dart';
@@ -77,7 +80,7 @@ class EVMChainWallet = EVMChainWalletBase with _$EVMChainWallet;
 
 abstract class EVMChainWalletBase
     extends WalletBase<EVMChainERC20Balance, EVMChainTransactionHistory, EVMChainTransactionInfo>
-    with Store, WalletKeysFile {
+    with Store, WalletKeysFile, PeriodicUpdates {
   EVMChainWalletBase({
     required WalletInfo walletInfo,
     required DerivationInfo derivationInfo,
@@ -166,23 +169,11 @@ abstract class EVMChainWalletBase
 
   bool _isTransactionUpdating;
 
-  Timer? _transactionsUpdateTimer;
+  @override
+  final historyFetchSchedule = HistoryFetchSchedule();
 
-  static const _historyFetchesAfterBalanceChange = 3;
-
-  static const _historyRefreshInterval = Duration(minutes: 5);
-
-  static const _maxHistoryFetchRetries = 3;
-
-  bool _isUpdatesPaused = false;
-
-  String? _balanceSnapshotAtLastHistoryFetch;
-
-  DateTime? _lastHistoryFetchTime;
-
-  int _remainingHistoryFetchesAfterBalanceChange = 0;
-
-  int _failedHistoryFetchesInARow = 0;
+  @override
+  Duration get updateInterval => const Duration(seconds: 20);
 
   @override
   WalletAddresses walletAddresses;
@@ -378,17 +369,19 @@ abstract class EVMChainWalletBase
   @override
   Future<bool> checkNodeHealth() async {
     try {
-      await _client.getBalance(_evmChainPrivateKey.address);
-
       final usdcAddress = _getUSDCContractAddress();
-      if (usdcAddress != null) {
-        final usdcContractAddress =
-            Erc20Token(name: "USDC", symbol: "USDC", contractAddress: usdcAddress, decimal: 6);
+      final tokens = [
+        if (usdcAddress != null)
+          Erc20Token(name: "USDC", symbol: "USDC", contractAddress: usdcAddress, decimal: 6),
+      ];
 
-        await _client.fetchERC20Balances(_evmChainPrivateKey.address, usdcContractAddress);
-      }
+      final balances = await _client.fetchBalances(
+        _evmChainPrivateKey.address,
+        nativeCurrency: currency,
+        tokens: tokens,
+      );
 
-      return true;
+      return balances.containsKey(currency) && tokens.every(balances.containsKey);
     } catch (e) {
       return false;
     }
@@ -634,76 +627,45 @@ abstract class EVMChainWalletBase
   }
 
   @override
-  int calculateEstimatedFee(TransactionPriority priority, int? amount) => 0;
+  Future<int> calculateEstimatedFee(TransactionPriority priority, int? amount,
+          {CoinSelection selection = const AllCoinSelection()}) async =>
+      0;
 
   @override
   Future<void> updateEstimatedFeesParams(TransactionPriority? priority) async =>
       await _getEstimatedFees(priority);
 
   Future<void> _getEstimatedFees(TransactionPriority? priority) async {
-    final nativeFee = await _getNativeTxFee(priority);
-    nativeTxEstimatedFee = nativeFee.toString();
-
-    final erc20Fee = await _getErc20TxFee(priority);
-    erc20TxEstimatedFee = erc20Fee.toString();
-  }
-
-  Future<int> _getNativeTxFee(TransactionPriority? priority) async {
     try {
       int priorityFee = 0;
-      if (hasPriorityFee) {
-        if (priority is EVMChainTransactionPriority) {
-          priorityFee = getTotalPriorityFee(priority);
-        }
+      if (hasPriorityFee && priority is EVMChainTransactionPriority) {
+        priorityFee = getTotalPriorityFee(priority);
       }
 
       final gasPrice = await _client.getGasUnitPrice();
       final gasBaseFee = await _client.getGasBaseFee();
+      final maxFeePerGas = (gasBaseFee ?? gasPrice) + priorityFee;
 
-      final gasUnits = await _client.getEstimatedGasUnitsForTransaction(
-        senderAddress: evmChainPrivateKey.address,
-        toAddress: evmChainPrivateKey.address,
-        gasPrice: EtherAmount.fromInt(EtherUnit.wei, gasPrice),
-        value: EtherAmount.fromBigInt(EtherUnit.wei, BigInt.from(0.0000000001)),
-      );
+      final nativeGasUnits = await _estimateSelfTransferGasUnits();
+      nativeTxEstimatedFee = (nativeGasUnits * maxFeePerGas).toString();
 
-      int maxFeePerGas = gasBaseFee != null ? (gasBaseFee + priorityFee) : (gasPrice + priorityFee);
-      final totalGasFee = gasUnits * maxFeePerGas;
-      return totalGasFee;
+      final erc20GasUnits =
+          await _estimateSelfTransferGasUnits(contractAddress: _getUSDCContractAddress());
+      erc20TxEstimatedFee = (erc20GasUnits * maxFeePerGas).toString();
     } catch (e) {
       printV(e.toString());
-      return 0;
+      nativeTxEstimatedFee = "0";
+      erc20TxEstimatedFee = "0";
     }
   }
 
-  Future<int> _getErc20TxFee(TransactionPriority? priority) async {
-    try {
-      int priorityFee = 0;
-      if (hasPriorityFee) {
-        if (priority is EVMChainTransactionPriority) {
-          priorityFee = getTotalPriorityFee(priority);
-        }
-      }
-
-      final gasPrice = await _client.getGasUnitPrice();
-      final gasBaseFee = await _client.getGasBaseFee();
-
-      final gasUnits = await _client.getEstimatedGasUnitsForTransaction(
+  Future<int> _estimateSelfTransferGasUnits({String? contractAddress}) =>
+      _client.getEstimatedGasUnitsForTransaction(
         senderAddress: evmChainPrivateKey.address,
         toAddress: evmChainPrivateKey.address,
-        contractAddress: _getUSDCContractAddress(), // Using USDC for default estimation
-        gasPrice: EtherAmount.fromInt(EtherUnit.wei, gasPrice),
-        value: EtherAmount.fromBigInt(EtherUnit.wei, BigInt.from(0.0000000001)),
+        contractAddress: contractAddress,
+        value: EtherAmount.zero(),
       );
-
-      int maxFeePerGas = gasBaseFee != null ? (gasBaseFee + priorityFee) : (gasPrice + priorityFee);
-      final totalGasFee = gasUnits * maxFeePerGas;
-      return totalGasFee;
-    } catch (e) {
-      printV(e.toString());
-      return 0;
-    }
-  }
 
   int getTotalPriorityFee(EVMChainTransactionPriority priority) =>
       EVMChainUtils.getTotalPriorityFee(priority, selectedChainId);
@@ -814,7 +776,7 @@ abstract class EVMChainWalletBase
   @override
   Future<void> close({bool shouldCleanup = false}) async {
     _client.stop();
-    _transactionsUpdateTimer?.cancel();
+    stopUpdateTimer();
   }
 
   @action
@@ -831,7 +793,7 @@ abstract class EVMChainWalletBase
 
       _client.setListeners(_evmChainPrivateKey.address, _onNewTransaction);
 
-      _setTransactionUpdateTimer();
+      startUpdateTimer();
 
       syncStatus = ConnectedSyncStatus();
     } catch (e) {
@@ -880,13 +842,7 @@ abstract class EVMChainWalletBase
           '0x${opReturnMemo.codeUnits.map((char) => char.toRadixString(16).padLeft(2, '0')).join()}';
     }
 
-    final transactionCurrency = balance.keys.firstWhere(
-        (currency) =>
-            currency.title == _credentials.currency.title &&
-            (currency.tag == _credentials.currency.tag ||
-                currency.tag == _credentials.currency.title),
-        orElse: () => throw BadCurrencyException(
-            'Currency ${_credentials.currency.title} ${_credentials.currency.tag} is not accessible in the wallet, try to enable it first.', _credentials.currency));
+    final transactionCurrency = resolveTransactionCurrency(_credentials.currency, balance.keys);
 
     final currencyBalance = balance[transactionCurrency]!;
     final toAddress = _credentials.outputs.first.isParsedAddress
@@ -1007,6 +963,18 @@ abstract class EVMChainWalletBase
     return pendingEVMChainTransaction;
   }
 
+  static CryptoCurrency resolveTransactionCurrency(
+    CryptoCurrency requestedCurrency,
+    Iterable<CryptoCurrency> availableCurrencies,
+  ) =>
+      availableCurrencies.firstWhere(
+        requestedCurrency.isSameAsset,
+        orElse: () => throw BadCurrencyException(
+          "Currency ${requestedCurrency.title} ${requestedCurrency.tag} is not accessible in the wallet, try to enable it first.",
+          requestedCurrency,
+        ),
+      );
+
   Future<PendingTransaction> createCallDataTransaction(
     String to,
     String dataHex,
@@ -1104,7 +1072,7 @@ abstract class EVMChainWalletBase
       Money amount, String spender, EVMChainTransactionPriority? priority,
       {bool useBlinkProtection = true}) async {
     final transactionCurrency =
-        balance.keys.firstWhere((element) => element.symbol == amount.currency.symbol);
+        resolveTransactionCurrency(amount.currency as CryptoCurrency, balance.keys);
     assert(transactionCurrency is Erc20Token);
 
     final data = _client.getEncodedDataForApprovalTransaction(
@@ -1154,16 +1122,15 @@ abstract class EVMChainWalletBase
       }
 
       _isTransactionUpdating = true;
-      _balanceSnapshotAtLastHistoryFetch = _getBalanceSnapshot();
-      _lastHistoryFetchTime = DateTime.now();
+      historyFetchSchedule.onFetchStarted(balance);
       final history = await _fetchHistory();
       transactionHistory.addMany(history.transactions);
       await transactionHistory.save();
-      _failedHistoryFetchesInARow = history.isComplete ? 0 : _failedHistoryFetchesInARow + 1;
+      historyFetchSchedule.onFetchFinished(isComplete: history.isComplete);
       _isTransactionUpdating = false;
     } catch (e) {
       printV("Error updating transactions: $e");
-      _failedHistoryFetchesInARow++;
+      historyFetchSchedule.onFetchFinished(isComplete: false);
       _isTransactionUpdating = false;
     }
   }
@@ -1338,20 +1305,27 @@ abstract class EVMChainWalletBase
       });
 
   Future<void> _updateBalance() async {
-    balance[currency] = await _fetchEVMChainBalance();
+    final chainIdAtStart = selectedChainId;
 
-    await _fetchErc20Balances();
-    await save();
-  }
+    balance.putIfAbsent(currency, () => EVMChainERC20Balance(Money.zero(currency)));
 
-  Future<EVMChainERC20Balance> _fetchEVMChainBalance() async {
+    final tokens = await _removeStaleAndGetEnabledTokens();
+
     try {
-      final balance = await _client.getBalance(_evmChainPrivateKey.address);
+      final balances = await _client.fetchBalances(
+        _evmChainPrivateKey.address,
+        nativeCurrency: currency,
+        tokens: tokens,
+      );
 
-      return EVMChainERC20Balance(Money(balance.getInWei, currency));
-    } catch (_) {
-      return balance[currency] ?? EVMChainERC20Balance(Money.zero(currency));
+      if (chainIdAtStart == selectedChainId) {
+        balance.addAll(balances);
+      }
+    } catch (e) {
+      printV("Error fetching balances: ${e.runtimeType}");
     }
+
+    await save();
   }
 
   bool _isTokenMatchingChain(Erc20Token token) {
@@ -1367,7 +1341,7 @@ abstract class EVMChainWalletBase
     return token.tag?.toLowerCase() == currency.tag?.toLowerCase();
   }
 
-  Future<void> _fetchErc20Balances() async {
+  Future<List<Erc20Token>> _removeStaleAndGetEnabledTokens() async {
     // First, clean up any tokens in balance map that don't belong to current chain
     // This handles tokens from previous chains that might still be in the balance map
     final tokensInBalance = balance.keys.whereType<Erc20Token>().toList();
@@ -1382,6 +1356,8 @@ abstract class EVMChainWalletBase
       }
     }
 
+    final enabledTokens = <Erc20Token>[];
+
     for (var token in tokens) {
       if (!_isTokenMatchingChain(token)) {
         printV('NOTEE!!!: Token ${token.title} is not matching the currency ${currency.title}');
@@ -1394,14 +1370,14 @@ abstract class EVMChainWalletBase
         continue;
       }
 
-      try {
-        if (token.enabled && token.decimal <= _maxTokenDecimals) {
-          balance[token] = await _client.fetchERC20Balances(_evmChainPrivateKey.address, token);
-        } else {
-          balance.remove(token);
-        }
-      } catch (_) {}
+      if (token.enabled && token.decimal <= _maxTokenDecimals) {
+        enabledTokens.add(token);
+      } else {
+        balance.remove(token);
+      }
     }
+
+    return enabledTokens;
   }
 
   Future<bool> isApprovalRequired(
@@ -1630,77 +1606,6 @@ abstract class EVMChainWalletBase
     );
   }
 
-  void _setTransactionUpdateTimer() {
-    if (_transactionsUpdateTimer?.isActive ?? false) {
-      _transactionsUpdateTimer!.cancel();
-    }
-
-    if (_isUpdatesPaused) {
-      return;
-    }
-
-    _transactionsUpdateTimer = Timer.periodic(
-      const Duration(seconds: 20),
-      (_) => unawaited(_updateBalanceAndHistoryIfDue()),
-    );
-  }
-
-  Future<void> _updateBalanceAndHistoryIfDue() async {
-    try {
-      await _updateBalance();
-    } catch (e) {
-      printV("Error updating balance: $e");
-    }
-
-    if (_getBalanceSnapshot() != _balanceSnapshotAtLastHistoryFetch) {
-      _remainingHistoryFetchesAfterBalanceChange = _historyFetchesAfterBalanceChange;
-    }
-
-    final isHistoryRefreshDue = _lastHistoryFetchTime == null ||
-        DateTime.now().difference(_lastHistoryFetchTime!) >= _historyRefreshInterval;
-
-    final isRetryDue =
-        _failedHistoryFetchesInARow > 0 && _failedHistoryFetchesInARow <= _maxHistoryFetchRetries;
-
-    if (_remainingHistoryFetchesAfterBalanceChange == 0 && !isHistoryRefreshDue && !isRetryDue) {
-      return;
-    }
-
-    if (_remainingHistoryFetchesAfterBalanceChange > 0) {
-      _remainingHistoryFetchesAfterBalanceChange--;
-    }
-
-    await _updateTransactions();
-  }
-
-  String _getBalanceSnapshot() {
-    final balances = balance.entries.map((entry) {
-      final currency = entry.key;
-      final id = currency is Erc20Token ? currency.contractAddress.toLowerCase() : currency.title;
-      return "$id:${entry.value.available.amount}";
-    }).toList()
-      ..sort();
-
-    return balances.join(",");
-  }
-
-  @override
-  void pauseUpdates() {
-    _isUpdatesPaused = true;
-    _transactionsUpdateTimer?.cancel();
-  }
-
-  @override
-  Future<void> resumeUpdates() async {
-    if (!_isUpdatesPaused) {
-      return;
-    }
-
-    _isUpdatesPaused = false;
-    _setTransactionUpdateTimer();
-    await _updateBalanceAndHistoryIfDue();
-  }
-
   /// Scan Providers:
   ///
   /// EtherScan for Ethereum.
@@ -1713,7 +1618,7 @@ abstract class EVMChainWalletBase
   void updateScanProviderUsageState(bool isEnabled) {
     if (isEnabled) {
       _updateTransactions();
-      _setTransactionUpdateTimer();
+      startUpdateTimer();
     }
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:cake_wallet/.secrets.g.dart' as secrets;
@@ -20,10 +21,12 @@ import 'package:cake_wallet/src/screens/wallet_connect/widgets/wc_connection_req
 import 'package:cake_wallet/src/screens/wallet_connect/widgets/wc_signing_request_sheet.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
+import "package:connectivity_plus/connectivity_plus.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:eth_sig_util/util/utils.dart";
 import "package:flutter/material.dart";
 import "package:mobx/mobx.dart";
+import "package:reown_core/connectivity/i_connectivity.dart";
 import "package:reown_walletkit/reown_walletkit.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -88,6 +91,10 @@ abstract class WalletKitServiceBase with Store {
         redirect: Redirect(native: 'cakewallet://'),
       ),
     );
+
+    if (Platform.isLinux) {
+      _walletKit.core.connectivity = _LinuxConnectivity(_walletKit.core.connectivity);
+    }
 
     _walletKit.core.addLogListener(_logListener);
 
@@ -854,6 +861,38 @@ abstract class WalletKitServiceBase with Store {
       final jsonString = jsonEncode(pairingTopicsForWallet);
 
       await sharedPreferences.setString(key, jsonString);
+    }
+  }
+}
+
+/// connectivity_plus on Linux needs NetworkManager (D-Bus). Without it reown's
+/// connectivity init throws and WalletKit never initializes, so assume online.
+class _LinuxConnectivity implements IConnectivity {
+  _LinuxConnectivity(this._inner);
+
+  final IConnectivity _inner;
+  final _fallbackIsOnline = ValueNotifier<bool>(true);
+  bool _useFallback = false;
+
+  @override
+  ValueNotifier<bool> get isOnline => _useFallback ? _fallbackIsOnline : _inner.isOnline;
+
+  @override
+  Future<void> init() async {
+    try {
+      await Connectivity().checkConnectivity();
+    } catch (e) {
+      printV('WalletKit connectivity unavailable, assuming online: $e');
+      _useFallback = true;
+      return;
+    }
+    await _inner.init();
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (!_useFallback) {
+      await _inner.dispose();
     }
   }
 }
