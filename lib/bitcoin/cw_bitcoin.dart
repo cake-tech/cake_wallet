@@ -936,29 +936,16 @@ class CWBitcoin extends Bitcoin {
 
   @override
   String? getBreezSdkError(Object exception) {
-    if (exception is SdkError_SparkError) {
-      return exception.field0.toString();
-    }
-    if (exception is SdkError_InvalidUuid) {
-      return exception.field0.toString();
-    }
-    if (exception is SdkError_InvalidInput) {
-      return exception.field0.toString();
-    }
-    if (exception is SdkError_NetworkError) {
-      return exception.field0.toString();
-    }
-    if (exception is SdkError_StorageError) {
-      return exception.field0.toString();
-    }
-    if (exception is SdkError_ChainServiceError) {
-      return exception.field0.toString();
-    }
-    if (exception is SdkError_LnurlError) {
-      return exception.field0.toString();
-    }
-    if (exception is SdkError_Generic) {
-      return exception.field0.toString();
+    switch (exception) {
+      case SparkExceptionSdkException(): return exception.v0;
+      case InvalidUuidSdkException(): return exception.v0;
+      case InvalidInputSdkException(): return exception.v0;
+      case NetworkExceptionSdkException(): return exception.v0;
+      case StorageExceptionSdkException(): return exception.v0;
+      case ChainServiceExceptionSdkException(): return exception.v0;
+      case LnurlExceptionSdkException(): return exception.v0;
+      case SignerSdkException(): return exception.v0;
+      case GenericSdkException(): return exception.v0;
     }
     return null;
   }
