@@ -166,6 +166,9 @@ class RobinhoodBuyProvider extends BuyProvider {
     });
   }
 
+  @override
+  String launchAddress(String cryptoCurrencyAddress) => wallet.walletAddresses.address;
+
   Future<void>? launchProvider(
       {required BuildContext context,
       required Quote quote,

@@ -164,6 +164,8 @@ abstract class BuySellViewModelBase extends WalletChangeListenerViewModel with S
   @observable
   String cryptoCurrencyAddress;
 
+  String get launchAddress => selectedQuote!.provider.launchAddress(cryptoCurrencyAddress);
+
   @observable
   bool isCryptoCurrencyAddressEnabled;
 

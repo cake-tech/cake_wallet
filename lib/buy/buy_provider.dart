@@ -45,6 +45,8 @@ abstract class BuyProvider {
           String? countryCode}) =>
       null;
 
+  String launchAddress(String cryptoCurrencyAddress) => cryptoCurrencyAddress;
+
   Future<String> requestUrl(String amount, String sourceCurrency) => throw UnimplementedError();
 
   Future<Order> findOrderById(String id) => throw UnimplementedError();
