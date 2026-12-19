@@ -439,7 +439,7 @@ jobs:
           cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post or update PR comment
-        if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' && steps.render_comment.outcome == 'success' && steps.checkout_qa.outcome == 'success' }}
+        if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' && steps.render_comment.outcome == 'success' && steps.verify_qa.outcome == 'success' }}
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
