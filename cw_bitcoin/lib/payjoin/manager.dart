@@ -47,7 +47,7 @@ class PayjoinManager {
 
   /// True when the wallet has at least one spendable, non-frozen UTXO.
   /// Required to contribute a receiver input to a payjoin proposal.
-  bool get canCreateReceiver => _wallet.isPayjoinAvailable;
+  Future<bool> get canCreateReceiver => _wallet.isPayjoinAvailable;
   final PayjoinEventStore _eventStore = PayjoinEventStore();
   final Map<String, PayjoinReceiverWorker> _runningReceivers = {};
   final Map<String, PayjoinSenderWorker> _runningSenders = {};
@@ -457,7 +457,7 @@ class PayjoinManager {
           // The FFI's Closed(Success) PSBT strips the sender's witness data
           // (final_script_witness = null) while keeping the receiver's. Re-sign
           // to populate the sender's signature before broadcasting.
-          final utxos = _wallet.getUtxoWithPrivateKeys();
+          final utxos = await _wallet.getUtxoWithPrivateKeys();
           final finalizedPsbt = await _wallet.signPsbt(psbt, utxos);
           final txId = getTxIdFromPsbtV0(finalizedPsbt);
           try {
@@ -711,7 +711,7 @@ class PayjoinManager {
     // wallet has no spendable UTXOs. Without a receiver input the proposal
     // can never be finalized and the session would be marked unrecoverable
     // after wasting directory/OHTTP round-trips.
-    if (!_wallet.isPayjoinAvailable) {
+    if (!(await _wallet.isPayjoinAvailable)) {
       writePayjoinLog("Refusing to create payjoin receiver session: no spendable UTXOs available");
       throw StateError("Cannot start payjoin receiver: no spendable UTXOs available");
     }
@@ -947,10 +947,10 @@ class PayjoinManager {
     int? accountIndex,
   ) async {
     final released = await _payjoinStorage.readReleasedReceivers(_receiverReservations.keys);
-    var utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
+    var utxos = await _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
     if (utxos.isEmpty) {
       await _wallet.updateAllUnspents();
-      utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
+      utxos = await _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
     }
 
     final reservedSince = DateTime.now().subtract(_reservationLifetime);
@@ -1113,7 +1113,7 @@ class PayjoinManager {
         return;
       }
 
-      final utxos = _wallet.getUtxoWithPrivateKeys();
+      final utxos = await _wallet.getUtxoWithPrivateKeys();
       writePayjoinLog(
         "Sender($endpoint) utxos=${utxos.length}; types=${utxos.map((u) => u.utxo.scriptType.value).toList()}",
       );
