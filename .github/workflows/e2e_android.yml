@@ -524,7 +524,9 @@ jobs:
                 const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
                 if (meta && meta.shouldCreateNewComment === false) shouldCreateNew = false;
               }
-            } catch {}
+            } catch (err) {
+              core.warning(`Failed to parse comment-meta.json (${err?.message || err}); falling back to posting PR comment.`);
+            }
             const { owner, repo } = context.repo;
             const issue_number = Number(process.env.PR_NUMBER);
             if (!Number.isInteger(issue_number) || issue_number <= 0) return;
