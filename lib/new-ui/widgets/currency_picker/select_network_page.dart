@@ -9,7 +9,7 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 
-typedef _Network = ({int index, CryptoCurrency variant, WalletType? walletType});
+typedef _Network = ({Key key, CryptoCurrency variant, WalletType? walletType});
 
 class SelectNetworkPage extends StatelessWidget {
   const SelectNetworkPage({
@@ -34,7 +34,11 @@ class SelectNetworkPage extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final networks = [
       for (final (index, variant) in variants.indexed)
-        (index: index, variant: variant, walletType: cryptoCurrencyOrTokenToWalletType(variant)),
+        (
+          key: ValueKey("select_network_page_network_${index}_key"),
+          variant: variant,
+          walletType: cryptoCurrencyOrTokenToWalletType(variant),
+        ),
     ];
     bool isCurrent(_Network n) =>
         currentNetwork != null &&
@@ -50,7 +54,7 @@ class SelectNetworkPage extends StatelessWidget {
           rows: [
             for (final network in group)
               _NetworkRow(
-                key: ValueKey("select_network_page_network_${network.index}_key"),
+                key: network.key,
                 variant: network.variant,
                 walletType: network.walletType,
                 isCurrent: isCurrent(network),

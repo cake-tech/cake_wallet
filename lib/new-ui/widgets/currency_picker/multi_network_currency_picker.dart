@@ -179,16 +179,17 @@ class _GroupedPickerAssets {
     required bool Function(CryptoCurrency) matchesNetwork,
   }) : _groupKeyFor = args.assetGroup ?? _stablecoinKey,
        collapseGroups = args.assetGroup != null {
-    final groupNameMatches = <String, bool>{};
+    final groupMatchesQuery = <String, bool>{};
 
     bool isVisible(CryptoCurrency currency, String? groupKey) =>
         matchesNetwork(currency) &&
-        (currencyMatchesQuery(currency, query) || groupNameMatches[groupKey] == true);
+        (currencyMatchesQuery(currency, query) || groupMatchesQuery[groupKey] == true);
 
     for (final currency in args.items) {
       final groupKey = _groupKeyFor(currency);
       if (collapseGroups && query.isNotEmpty && groupKey != null) {
-        groupNameMatches[groupKey] ??= groupedAssetName(currency).toLowerCase().contains(query);
+        groupMatchesQuery[groupKey] ??= groupKey.toLowerCase().contains(query) ||
+            groupedAssetName(currency).toLowerCase().contains(query);
       }
       if (!isVisible(currency, groupKey)) {
         continue;

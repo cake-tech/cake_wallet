@@ -24,11 +24,13 @@ void main() {
   );
   late List<CryptoCurrency> walletPicks;
   late List<CryptoCurrency> otherPicks;
+  late CryptoCurrency selectedOtherAsset;
   late bool sheetClosed;
 
   setUp(() {
     walletPicks = [];
     otherPicks = [];
+    selectedOtherAsset = CryptoCurrency.baseEth;
     sheetClosed = false;
   });
 
@@ -65,7 +67,7 @@ void main() {
             CryptoCurrency.pyusdEth,
           ],
           currentNetwork: WalletType.arbitrum,
-          selected: CryptoCurrency.baseEth,
+          selected: selectedOtherAsset,
           onSelected: otherPicks.add,
           symbolResolver: (currency) => currency.title,
         ),
@@ -200,16 +202,17 @@ void main() {
     expect(otherPicks, [CryptoCurrency.usdc]);
   });
 
-  test("a known token keeps its catalog group when its saved symbol differs", () {
-    final token = Erc20Token(
-      name: "USD Coin",
-      symbol: "USDT",
-      contractAddress: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-      decimal: 6,
-      tag: "BASE",
+  testWidgets("searching by catalog symbol keeps a renamed token's group selected", (tester) async {
+    selectedOtherAsset = Erc20Token(
+      name: wbtcOnArbitrum.name,
+      symbol: "BTC",
+      contractAddress: wbtcOnArbitrum.contractAddress,
+      decimal: wbtcOnArbitrum.decimal,
+      tag: wbtcOnArbitrum.tag,
     );
 
-    expect(SwapCurrencyStore.assetGroup(token), "USDC");
+    await searchOtherAssets(tester, "WBTC");
+    expect(tester.widget<CurrencyPickerRow>(rowFor(CryptoCurrency.wbtc)).isSelected, isTrue);
   });
 
   testWidgets("picking a stablecoin network closes the whole sheet", (tester) async {
