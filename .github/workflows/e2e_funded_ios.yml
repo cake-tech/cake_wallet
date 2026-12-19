@@ -238,27 +238,8 @@ jobs:
     env:
       SPEND: ${{ inputs.spend }}
     steps:
-      - name: Check LLM router health
-        env:
-          GLM_BASE_URL: https://llm.cakewallet.com/v1
-          GLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-        run: |
-          set -euo pipefail
-          [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
-          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 3 \
-            -H "Authorization: Bearer $GLM_API_KEY" \
-            "$GLM_BASE_URL/models" || echo "000")
-          if [ "$STATUS" != "200" ]; then
-            echo "::error::LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
-            head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
-            exit 1
-          fi
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" || {
-            echo "::error::LLM router returned no available models at $GLM_BASE_URL/models"
-            exit 1
-          }
-
       - name: Checkout the QA project
+        id: checkout_qa
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: cake-tech/cake-qa
@@ -277,61 +258,34 @@ jobs:
         working-directory: cake-qa
         run: npm ci
 
+      - name: Check LLM router health
+        id: llm_health
+        env:
+          LLM_BASE_URL: https://llm.cakewallet.com/v1
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          SOFT_FAIL: "false"
+        run: bash cake-qa/scripts/ci/llm-health.sh
+
       - name: Download the simulator app
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: e2e-funded-ios-app
-          path: ${{ runner.temp }}
+          path: ${{ runner.temp }}/funded-app-dl
 
       - name: Unpack the simulator app
-        run: |
-          mkdir -p app
-          tar -C app -xzf "$RUNNER_TEMP/Runner.app.tgz"
-          test -d app/Runner.app
-          SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' app/Runner.app/Info.plist 2>/dev/null || true)
-          BLD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' app/Runner.app/Info.plist 2>/dev/null || true)
-          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' app/Runner.app/Info.plist 2>/dev/null || true)
-          BUILD_VERSION=""
-          if [ -n "$SHORT" ]; then BUILD_VERSION="v${SHORT}${BLD:+ (build ${BLD})}"; fi
-          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
-          echo "CW_PACKAGE=$BUNDLE_ID" >> "$GITHUB_ENV"
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh extract-app-meta "$RUNNER_TEMP/funded-app-dl" app
 
       - name: Simulator runtime
-        run: |
-          set -euo pipefail
-          available() {
-            xcrun simctl list runtimes -j | python3 -c "
-          import json,sys
-          sys.exit(0 if any(r.get('platform')=='iOS' and r.get('isAvailable') for r in json.load(sys.stdin)['runtimes']) else 1)"
-          }
-          available || xcodebuild -downloadPlatform iOS
-          available
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh ensure-runtime
 
       - name: Boot the simulator and install
-        run: |
-          set -euo pipefail
-          read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
-          import json,re,sys
-          rts=[r for r in json.load(sys.stdin)['runtimes'] if r.get('platform')=='iOS' and r.get('isAvailable',True)]
-          rts.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
-          rt=rts[-1]
-          ds=[d for d in rt['supportedDeviceTypes'] if d.get('productFamily')=='iPhone']
-          pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
-          print(rt['identifier'], pick['identifier'])")
-          echo "runtime=$RUNTIME device=$DEVICE_TYPE"
-          echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
-          UDID=$(xcrun simctl create qa-funded-ios "$DEVICE_TYPE" "$RUNTIME")
-          echo "$UDID" > "$RUNNER_TEMP/sim-udid.txt"
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" app/Runner.app
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh boot-single qa-funded-ios app/Runner.app
 
       - name: Run funded tests
-        working-directory: cake-qa
         env:
-          GLM_BASE_URL: https://llm.cakewallet.com/v1
-          GLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          SUITE: tests/shadow/funds.e2e.ts
+          LLM_BASE_URL: https://llm.cakewallet.com/v1
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           NOWNODES_API_KEY: ${{ secrets.NOWNODES_API_KEY }}
           E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
           E2E_SECRET_SEED_ZEC: ${{ secrets.E2E_SECRET_SEED_ZEC }}
@@ -344,20 +298,11 @@ jobs:
           CW_IOS_SESSION: qa-funded-ios
           SHADOW_BUILD: ${{ format('run-{0}', needs.resolve.outputs.run_id) }}
           GREP: "${{ inputs.grep || 'funded: (history order|multi-recipient|MWEB peg-in|transparent balance|POL and USDT)' }}"
-        run: |
-          set -euo pipefail
-          nohup node tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
-          sleep 2
-          CW_IOS_DEVICE="$UDID" UDID="$UDID" node node_modules/.bin/e2e run --target sim tests/shadow/funds.e2e.ts --reporter list,junit,markdown --grep "$GREP"
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh run-single
 
       - name: Clean up simulator
-        if: always()
-        run: |
-          [ -f "$RUNNER_TEMP/sim-udid.txt" ] || exit 0
-          u=$(cat "$RUNNER_TEMP/sim-udid.txt")
-          [ -n "$u" ] || exit 0
-          xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
-          xcrun simctl delete "$u" >/dev/null 2>&1 || true
+        if: always() && steps.checkout_qa.outcome == 'success'
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh cleanup
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -368,7 +313,7 @@ jobs:
           fi
 
       - name: Extract PR summary
-        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.node.outcome == 'success' && steps.llm_health.outcome == 'success'
         env:
           PLATFORM: ios
           LANE: funded
@@ -400,28 +345,13 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt the agent trace and screenshots
-        if: always() && steps.redact.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.checkout_qa.outcome == 'success'
         env:
           QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
-        run: |
-          set -euo pipefail
-          [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
-          [ -d cake-qa/.e2e ] || exit 0
-          cd cake-qa/.e2e
-          FILES=$(ls -d report.json junit.xml results artifacts 2>/dev/null || true)
-          [ -n "$FILES" ] || exit 0
-          command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
-          export GNUPGHOME
-          GNUPGHOME=$(mktemp -d)
-          chmod 700 "$GNUPGHOME"
-          trap 'rm -rf "$GNUPGHOME"' EXIT
-          printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
-          RECIPIENTS=()
-          while IFS= read -r fpr; do
-            [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
-          done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
-          [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
-          tar czf - $FILES | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/e2e-funded-ios-trace.tgz.gpg"
+          TRACE_ENTRIES: report.json junit.xml results artifacts
+          OUT_FILE: e2e-funded-ios-trace.tgz.gpg
+          INSTALL_GPG_MACOS: "true"
+        run: bash cake-qa/scripts/ci/encrypt-trace.sh
 
       - name: Upload the encrypted trace
         if: always() && steps.redact.outcome == 'success'
@@ -499,22 +429,13 @@ jobs:
           cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post or update PR comment
-        if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' && steps.render_comment.outcome == 'success' }}
+        if: ${{ !cancelled() && env.PR != '' && steps.redact.outcome == 'success' && steps.render_comment.outcome == 'success' && steps.checkout_qa.outcome == 'success' }}
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
-            const fs = require('fs');
+            const { pathToFileURL } = require('url');
             const path = require('path');
-            const body = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'comment.md'), 'utf8').trim();
-            const { owner, repo } = context.repo;
-            const issue_number = Number(process.env.PR);
-            if (!Number.isInteger(issue_number) || issue_number <= 0) return;
-            const markerMatch = body.match(/^<!--\s*[A-Za-z0-9._-]+\s*-->/);
-            const marker = markerMatch ? markerMatch[0] : process.env.MARKER;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
-            if (prev) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
-            } else {
-              await github.rest.issues.createComment({ owner, repo, issue_number, body });
-            }
+            const { postOrUpdatePrComment } = await import(
+              pathToFileURL(path.resolve('cake-qa/scripts/ci/post-pr-comment.mjs')).href
+            );
+            await postOrUpdatePrComment({ github, context, core, env: process.env });

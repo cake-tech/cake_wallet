@@ -276,18 +276,19 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check LLM router health
-        uses: ./.github/actions/qa-llm-health
-        with:
-          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-          soft_fail: ${{ needs.resolve.outputs.suite == 'tests/generated/no-funds.e2e.ts' }}
-
       - name: Setup QA environment
         id: setup_qa
         uses: ./.github/actions/qa-setup-env
         with:
           qa_ref: ${{ inputs.qa_ref || 'main' }}
           deploy_key: ${{ secrets.QA_DEPLOY_KEY }}
+
+      - name: Check LLM router health
+        id: llm_health
+        uses: ./.github/actions/qa-llm-health
+        with:
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          soft_fail: ${{ needs.resolve.outputs.suite == 'tests/generated/no-funds.e2e.ts' }}
 
       - name: Download the app (fresh build)
         if: needs.resolve.outputs.has_app != 'true'
@@ -306,79 +307,21 @@ jobs:
           path: ${{ runner.temp }}/app-dl
 
       - name: Unpack the app
-        run: |
-          set -euo pipefail
-          TGZ=$(find "$RUNNER_TEMP/app-dl" -maxdepth 2 \( -name '*.tgz' -o -name '*.tar.gz' \) | head -n 1 || true)
-          [ -n "$TGZ" ] && [ -f "$TGZ" ] || { echo "::error::simulator tarball missing from downloaded artifact"; exit 1; }
-          mkdir -p app
-          tar -C app -xzf "$TGZ"
-          test -d app/Runner.app
-          SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' app/Runner.app/Info.plist 2>/dev/null || true)
-          BLD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' app/Runner.app/Info.plist 2>/dev/null || true)
-          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' app/Runner.app/Info.plist 2>/dev/null || true)
-          BUILD_VERSION=""
-          if [ -n "$SHORT" ]; then BUILD_VERSION="v${SHORT}${BLD:+ (build ${BLD})}"; fi
-          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
-          echo "CW_PACKAGE=$BUNDLE_ID" >> "$GITHUB_ENV"
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh extract-app-meta "$RUNNER_TEMP/app-dl" app
 
       - name: Simulator runtime
         # The VM template carries Xcode but no simulator runtime.
-        run: |
-          set -euo pipefail
-          available() {
-            xcrun simctl list runtimes -j | python3 -c "
-          import json,sys
-          sys.exit(0 if any(r.get('platform')=='iOS' and r.get('isAvailable') for r in json.load(sys.stdin)['runtimes']) else 1)"
-          }
-          available || xcodebuild -downloadPlatform iOS
-          available
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh ensure-runtime
 
       - name: Boot simulators and install
         env:
           SHARDS_JSON: ${{ needs.resolve.outputs.shards || '["1/3","2/3","3/3"]' }}
-        run: |
-          set -euo pipefail
-          read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
-          import json,re,sys
-          rts=[r for r in json.load(sys.stdin)['runtimes'] if r.get('platform')=='iOS' and r.get('isAvailable',True)]
-          rts.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
-          rt=rts[-1]
-          ds=[d for d in rt['supportedDeviceTypes'] if d.get('productFamily')=='iPhone']
-          pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
-          print(rt['identifier'], pick['identifier'])")
-          echo "runtime=$RUNTIME device=$DEVICE_TYPE"
-          echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
-          SHARDS=()
-          while IFS= read -r s; do
-            if [ -n "$s" ]; then SHARDS+=("$s"); fi
-          done < <(python3 -c 'import json,os; print("\n".join(json.loads(os.environ["SHARDS_JSON"])))')
-          [ "${#SHARDS[@]}" -gt 0 ] || { echo "::error::no shards configured"; exit 1; }
-          : > "$RUNNER_TEMP/sim-udids.txt"
-          : > "$RUNNER_TEMP/sim-shards.txt"
-          UDIDS=()
-          for idx in "${!SHARDS[@]}"; do
-            i=$((idx + 1))
-            u=$(xcrun simctl create "qa-e2e-$i" "$DEVICE_TYPE" "$RUNTIME")
-            echo "$u" >> "$RUNNER_TEMP/sim-udids.txt"
-            echo "${SHARDS[$idx]}" >> "$RUNNER_TEMP/sim-shards.txt"
-            UDIDS+=("$u")
-          done
-          BOOT_PIDS=()
-          for u in "${UDIDS[@]}"; do
-            xcrun simctl boot "$u" >/dev/null 2>&1 || true
-            xcrun simctl bootstatus "$u" -b &
-            BOOT_PIDS+=($!)
-          done
-          for pid in "${BOOT_PIDS[@]}"; do wait "$pid"; done
-          for u in "${UDIDS[@]}"; do
-            xcrun simctl install "$u" app/Runner.app
-          done
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh boot-shards app/Runner.app
 
       - name: Run e2e no-funds slice
-        working-directory: cake-qa
         env:
-          GLM_BASE_URL: https://llm.cakewallet.com/v1
-          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          LLM_BASE_URL: https://llm.cakewallet.com/v1
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
           E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
           E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
@@ -387,121 +330,15 @@ jobs:
           CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
           SUITE: ${{ needs.resolve.outputs.suite || 'tests/generated/no-funds.e2e.ts' }}
           GREP: ${{ inputs.grep }}
-        run: |
-          set -euo pipefail
-          nohup node tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
-          sleep 2
-          UDIDS=()
-          while IFS= read -r u; do [ -n "$u" ] && UDIDS+=("$u"); done < "$RUNNER_TEMP/sim-udids.txt"
-          SHARDS=()
-          while IFS= read -r s; do [ -n "$s" ] && SHARDS+=("$s"); done < "$RUNNER_TEMP/sim-shards.txt"
-          PIDS=()
-          for idx in "${!SHARDS[@]}"; do
-            i=$((idx + 1))
-            [ "$i" -gt 1 ] && sleep 5
-            S="${SHARDS[$idx]}"
-            U="${UDIDS[$idx]}"
-            ARGS=(--target sim --reporter "list,junit,markdown" --output ".e2e-shard-$i" --shard "$S")
-            if [ -n "$GREP" ]; then ARGS+=(--grep "$GREP"); fi
-            (
-              CW_IOS_DEVICE="$U" \
-              UDID="$U" \
-              CW_IOS_SESSION="qa-e2e-$i" \
-              SHADOW_OUT_ROOT=".e2e-shard-$i" \
-              node node_modules/.bin/e2e run "$SUITE" "${ARGS[@]}" > "$RUNNER_TEMP/shard-$i.log" 2>&1
-            ) &
-            PIDS+=($!)
-          done
-          RC=0
-          for idx in "${!PIDS[@]}"; do
-            i=$((idx + 1))
-            set +e
-            wait "${PIDS[$idx]}"
-            st=$?
-            set -e
-            echo "::group::Shard $i (${SHARDS[$idx]}) exit=$st"
-            cat "$RUNNER_TEMP/shard-$i.log" 2>/dev/null || true
-            echo "::endgroup::"
-            if [ "$st" -ne 0 ]; then RC=1; fi
-          done
-          exit "$RC"
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh run-shards
 
       - name: Clean up simulators
-        if: always()
-        run: |
-          [ -f "$RUNNER_TEMP/sim-udids.txt" ] || exit 0
-          while IFS= read -r u; do
-            [ -n "$u" ] || continue
-            xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
-            xcrun simctl delete "$u" >/dev/null 2>&1 || true
-          done < "$RUNNER_TEMP/sim-udids.txt"
+        if: always() && steps.setup_qa.outcome == 'success'
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh cleanup
 
       - name: Merge shard results
-        if: always()
-        run: |
-          [ -d cake-qa ] || exit 0
-          node - <<'NODE'
-          const fs = require('fs');
-          const path = require('path');
-          const root = 'cake-qa';
-          const outDir = path.join(root, '.e2e');
-          const shardsRaw = fs.existsSync(path.join(process.env.RUNNER_TEMP || '', 'sim-shards.txt'))
-            ? fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'sim-shards.txt'), 'utf8').trim().split('\n').filter(Boolean)
-            : [];
-          const existing = fs.readdirSync(root)
-            .filter((d) => /^\.e2e-shard-\d+$/.test(d))
-            .sort((a, b) => Number(a.split('-').pop()) - Number(b.split('-').pop()));
-          const count = Math.max(shardsRaw.length, existing.length);
-          if (!count) process.exit(0);
-          fs.mkdirSync(outDir, { recursive: true });
-          let totalPassed = 0;
-          let totalFailed = 0;
-          let missing = 0;
-          const sections = [];
-          const suites = [];
-          for (let idx = 1; idx <= count; idx += 1) {
-            const label = shardsRaw[idx - 1] || String(idx);
-            const src = path.join(root, `.e2e-shard-${idx}`);
-            const mdPath = path.join(src, 'summary.md');
-            if (fs.existsSync(mdPath)) {
-              const md = fs.readFileSync(mdPath, 'utf8');
-              const first = md.split('\n')[0] || '';
-              const p = first.match(/(\d+)\s+passed/);
-              const f = first.match(/(\d+)\s+failed/);
-              if (p) totalPassed += Number(p[1]);
-              if (f) totalFailed += Number(f[1]);
-              const lines = md.split('<details>')[0].trim().split('\n').slice(0, 6).join('\n').replace(/^#+\s*/, '').trim();
-              sections.push(`**Shard ${label}**: ${lines}`);
-            } else {
-              missing += 1;
-              sections.push(`**Shard ${label}**: _summary.md missing_`);
-            }
-            const junitPath = path.join(src, 'junit.xml');
-            if (fs.existsSync(junitPath)) {
-              const xml = fs.readFileSync(junitPath, 'utf8').replace(/<\?xml[^>]*\?>/g, '').trim();
-              const inner = xml.replace(/^<testsuites\b[^>]*>/, '').replace(/<\/testsuites>\s*$/, '').trim();
-              if (inner) suites.push(inner);
-            }
-            const dstShard = path.join(outDir, 'shards', `shard-${idx}`);
-            for (const entry of ['report.json', 'junit.xml', 'results', 'artifacts']) {
-              const p = path.join(src, entry);
-              if (fs.existsSync(p)) {
-                fs.mkdirSync(dstShard, { recursive: true });
-                fs.cpSync(p, path.join(dstShard, entry), { recursive: true });
-              }
-            }
-          }
-          const icon = totalFailed > 0 || missing > 0 ? '🔴' : '🟢';
-          const counts = [];
-          if (totalFailed > 0) counts.push(`${totalFailed} failed`);
-          if (totalPassed > 0) counts.push(`${totalPassed} passed`);
-          if (missing > 0) counts.push(`${missing} shard(s) missing`);
-          const headline = counts.length ? `### ${icon} e2e: ${counts.join(', ')}` : `### ${icon} e2e: no results`;
-          fs.writeFileSync(path.join(outDir, 'summary.md'), `${headline}\n\n${sections.join('\n\n')}\n`);
-          if (suites.length) {
-            fs.writeFileSync(path.join(outDir, 'junit.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n${suites.join('\n')}\n</testsuites>\n`);
-          }
-          NODE
+        if: always() && steps.setup_qa.outcome == 'success'
+        run: node cake-qa/scripts/ci/merge-ios-shards.mjs cake-qa
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -512,7 +349,7 @@ jobs:
           fi
 
       - name: Extract PR summaries
-        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success' && steps.llm_health.outcome == 'success'
         env:
           PLATFORM: ios
           LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
@@ -716,30 +553,9 @@ jobs:
           MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-ios -->' }}
         with:
           script: |
-            const fs = require('fs');
+            const { pathToFileURL } = require('url');
             const path = require('path');
-            const body = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'comment.md'), 'utf8').trim();
-            let shouldCreateNew = true;
-            try {
-              const metaPath = path.join(process.env.RUNNER_TEMP, 'comment-meta.json');
-              if (fs.existsSync(metaPath)) {
-                const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-                if (meta && meta.shouldCreateNewComment === false) shouldCreateNew = false;
-              }
-            } catch (err) {
-              core.warning(`Failed to parse comment-meta.json (${err?.message || err}); falling back to posting PR comment.`);
-            }
-            const { owner, repo } = context.repo;
-            const issue_number = Number(process.env.PR_NUMBER);
-            if (!Number.isInteger(issue_number) || issue_number <= 0) return;
-            const markerMatch = body.match(/^<!--\s*[A-Za-z0-9._-]+\s*-->/);
-            const marker = markerMatch ? markerMatch[0] : process.env.MARKER;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
-            if (prev) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
-            } else if (shouldCreateNew) {
-              await github.rest.issues.createComment({ owner, repo, issue_number, body });
-            } else {
-              core.info(`All QA tests passed and no prior ${marker} comment exists on PR #${issue_number}; skipping PR comment creation (see Job Summary).`);
-            }
+            const { postOrUpdatePrComment } = await import(
+              pathToFileURL(path.resolve('cake-qa/scripts/ci/post-pr-comment.mjs')).href
+            );
+            await postOrUpdatePrComment({ github, context, core, env: process.env });
