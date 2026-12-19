@@ -1,3 +1,4 @@
+import "package:bloc_test/bloc_test.dart";
 import "package:cake_wallet/core/amount_parsing_proxy.dart";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/balance_display_mode.dart";
@@ -6,10 +7,13 @@ import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/model/charts/util/chart_range.dart";
+import "package:cake_wallet/new-ui/viewmodels/receive/receive_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/range_selector.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/cards_view.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/top_bar_widget/lightning_switcher.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_type_selector.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_amount_modal.dart";
 import "package:cake_wallet/src/screens/pin_code/pin_code_widget.dart";
@@ -28,13 +32,13 @@ import "package:cake_wallet/themes/theme_classes/black_theme.dart";
 import "package:cake_wallet/themes/theme_classes/dark_theme.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
-import "package:cake_wallet/view_model/dashboard/receive_option_view_model.dart";
 import "package:cake_wallet/view_model/settings/choices_list_item.dart";
 import "package:cake_wallet/view_model/settings/display_settings_view_model.dart";
-import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
+import "package:cw_core/address_entry.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/card_design.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/payment_uris.dart";
 import "package:cw_core/receive_page_option.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
@@ -42,21 +46,30 @@ import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter/semantics.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mobx/mobx.dart" show ObservableList, ObservableMap;
 import "package:mocktail/mocktail.dart";
 
 import "../../utils/semantics_helpers.dart";
 
-class _MockWalletAddressListViewModel extends Mock implements WalletAddressListViewModel {}
+class _MockReceiveBloc extends MockBloc<ReceiveEvent, ReceiveState> implements ReceiveBloc {}
+
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+      : super(
+          const MoneySettingsState(
+            bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+            displayMode: BalanceDisplayMode.fullBalance,
+          ),
+        );
+}
 
 class _MockDashboardViewModel extends Mock implements DashboardViewModel {}
 
 class _MockBalanceViewModel extends Mock implements BalanceViewModel {}
 
 class _MockAppStore extends Mock implements AppStore {}
-
-class _MockReceiveOptionViewModel extends Mock implements ReceiveOptionViewModel {}
 
 class _MockDisplaySettingsViewModel extends Mock implements DisplaySettingsViewModel {}
 
@@ -94,16 +107,38 @@ void main() {
   }
 
   Future<void> pumpReceiveAmountModal(WidgetTester tester) async {
-    final viewModel = _MockWalletAddressListViewModel();
-    when(() => viewModel.selectedCurrency).thenReturn(CryptoCurrency.btc);
-    when(() => viewModel.displayAmount).thenReturn("");
-    when(() => viewModel.hasTokensList).thenReturn(false);
-    when(() => viewModel.selectedCurrencyDecimals).thenReturn(8);
-    when(() => viewModel.useSatoshi).thenReturn(false);
-    when(() => viewModel.selectedCurrencySymbol).thenReturn("BTC");
-    when(() => viewModel.isLightning).thenReturn(false);
+    final bloc = _MockReceiveBloc();
+    final settings = _FakeMoneySettingsCubit();
+    addTearDown(settings.close);
+    when(() => bloc.hasTokens).thenReturn(false);
+    whenListen(
+      bloc,
+      const Stream<ReceiveState>.empty(),
+      initialState: ReceiveLoaded(
+        addressType: ReceivePageOption.mainnet,
+        addressEntry: const AddressEntry(address: "bc1qtest"),
+        hasAddressList: false,
+        hasAddressRotation: false,
+        cryptoCurrency: CryptoCurrency.btc,
+        fiatCurrency: null,
+        requestedAmount: null,
+        requestedFiat: null,
+        fiatEquivalent: null,
+        lightningMemo: "",
+        isInfoboxDismissed: true,
+        isFetchingInvoice: false,
+        isSwitchingCurrency: false,
+        isRotatingAddress: false,
+        paymentUri: BitcoinURI(address: "bc1qtest", amount: ""),
+      ),
+    );
     await tester.pumpWidget(
-      wrap(ReceiveAmountModal(walletAddressListViewModel: viewModel, onSubmitted: (_) {})),
+      BlocProvider<MoneySettingsCubit>.value(
+        value: settings,
+        child: BaseUnitScope(
+          child: wrap(ReceiveAmountModal(bloc: bloc, amountAtOpen: null, memoAtOpen: "")),
+        ),
+      ),
     );
   }
 
@@ -338,10 +373,6 @@ void main() {
 
     testWidgets("address type rows carry an index-based id", (tester) async {
       final handle = tester.ensureSemantics();
-      final viewModel = _MockReceiveOptionViewModel();
-      when(() => viewModel.options)
-          .thenReturn([ReceivePageOption.mainnet, ReceivePageOption.testnet]);
-      when(() => viewModel.walletTypeString).thenReturn("Monero");
       await tester.pumpWidget(
         wrap(
           ReceiveAddressTypeRow(
@@ -351,7 +382,7 @@ void main() {
             roundedBottom: true,
             selected: true,
             onItemTap: () {},
-            receiveOptionViewModel: viewModel,
+            walletType: WalletType.monero,
           ),
         ),
       );

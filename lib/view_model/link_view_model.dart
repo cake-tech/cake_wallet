@@ -162,8 +162,9 @@ class LinkViewModel {
         }
       }
 
-      // Quick actions must reset navigation to Dashboard → TargetPage
-      if (isQuickActionLink) {
+      // Quick actions and payment links reset navigation to Dashboard -> TargetPage, AnyPay can
+      // switch wallets from Send and pages left under it would keep the old one
+      if (!isWalletConnectLink && !isNanoGptLink) {
         currentLink = null;
         navigatorKey.currentState?.pushNamedAndRemoveUntil(
           route,

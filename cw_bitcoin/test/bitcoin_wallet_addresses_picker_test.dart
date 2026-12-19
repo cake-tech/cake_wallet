@@ -1,6 +1,7 @@
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
+import "package:cw_bitcoin/bitcoin_receive_page_option.dart";
 import "package:cw_bitcoin/bitcoin_wallet_addresses.dart";
 import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_wallet_addresses.dart";
@@ -159,26 +160,52 @@ void main() {
     expect(addresses.addressForBuy, _receive[1]);
   });
 
-  test("on the Silent Payments page, the SegWit address is active", () async {
+  for (final saved in [SilentPaymentsAddresType.p2sp, SegwitAddresType.p2tr]) {
+    test("a wallet saved on the $saved page opens on SegWit, which is active", () async {
+      final addresses = await _bitcoin(addressPageType: saved);
+      addresses.hiddenAddresses.add(_receive[0]);
+
+      await addresses.updateAddressesInBox();
+
+      expect(addresses.address, _receive[1]);
+      expect(addresses.addressForExchange, _receive[1]);
+      expect(addresses.addressesMap[_receive[1]], startsWith("Active"));
+      expect(addresses.addressesMap[addresses.silentAddress.toString()], "Silent Payments");
+      expect(addresses.addressesMap.containsKey(_receive[0]), isFalse);
+    });
+  }
+
+  test("notes stay keyed on Silent Payments when an older version saved that page", () async {
     final addresses = await _bitcoin(addressPageType: SilentPaymentsAddresType.p2sp);
-    addresses.hiddenAddresses.add(_receive[0]);
 
-    await addresses.updateAddressesInBox();
-
-    expect(addresses.address, addresses.silentAddress.toString());
-    expect(addresses.addressesMap[_receive[1]], "Active");
-    expect(addresses.addressesMap[addresses.silentAddress.toString()], "Silent Payments");
-    expect(addresses.addressesMap.containsKey(_receive[0]), isFalse);
+    expect(addresses.primaryAddress, addresses.silentAddress.toString());
+    expect((await _bitcoin()).primaryAddress, _receive[0]);
   });
 
-  test("on the MWEB page, the MWEB address is active but buy uses a regular address", () async {
+  test("a payment URI carries the payjoin session only for the address it was opened for", () async {
+    final addresses = await _bitcoin();
+    const segwit = BitcoinReceivePageOption.p2wpkh;
+    addresses
+      ..payjoinEndpoint = "https://payjo.in/session"
+      ..payjoinAddress = addresses.addressFor(segwit);
+
+    expect(addresses.paymentUriFor(segwit, "").toString(), contains("pj="));
+
+    addresses.hiddenAddresses.add(_receive[0]);
+
+    expect(addresses.paymentUriFor(segwit, "").address, _receive[1]);
+    expect(addresses.paymentUriFor(segwit, "").toString(), isNot(contains("pj=")));
+  });
+
+  test("a wallet saved on the MWEB page opens on SegWit, which is active", () async {
     final addresses = await _litecoin(addressPageType: SegwitAddresType.mweb);
     addresses.hiddenAddresses.add(_ltcReceive[0]);
 
     await addresses.updateAddressesInBox();
 
-    expect(addresses.address, _mweb);
-    expect(addresses.addressesMap[_mweb], "Active - MWEB");
+    expect(addresses.address, _ltcReceive[1]);
+    expect(addresses.addressesMap[_ltcReceive[1]], "Active");
+    expect(addresses.addressesMap[_mweb], "MWEB");
     expect(
         addresses.addressesMap.values.where((label) => label.startsWith("Active")), hasLength(1));
     expect(addresses.addressForBuy, _ltcReceive[1]);

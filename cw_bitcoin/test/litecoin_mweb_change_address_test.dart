@@ -156,8 +156,7 @@ void main() {
     });
   }
 
-  test("MWEB receive page with no regular change left creates a regular change address",
-      () async {
+  test("a wallet saved on the MWEB page still gets a regular change address", () async {
     final accounts = _accounts();
     final addresses = _addresses(
       accounts,
@@ -167,7 +166,7 @@ void main() {
 
     final change = await addresses.getChangeAddress(coinTypeToSpendFrom: UnspentCoinType.nonMweb);
 
-    expect(addresses.addressPageType, SegwitAddresType.mweb);
+    expect(addresses.addressPageType, SegwitAddresType.p2wpkh);
     expect(change.type, SegwitAddresType.p2wpkh);
     expect(change.address, _regularChange(accounts, 0).address);
   });

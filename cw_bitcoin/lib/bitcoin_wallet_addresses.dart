@@ -7,6 +7,7 @@ import 'package:cw_bitcoin/lightning/utils.dart';
 import 'package:cw_bitcoin/payjoin/manager.dart';
 import 'package:cw_bitcoin/payjoin/payjoin_session_errors.dart';
 import 'package:cw_bitcoin/utils.dart';
+import "package:cw_core/crypto_currency.dart";
 import 'package:cw_core/parse_fixed.dart';
 import 'package:cw_core/payment_uris.dart';
 import 'package:cw_core/receive_page_option.dart';
@@ -80,9 +81,12 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
   Future<void> ensurePayjoinReceiver() => newPayjoinReceiver();
 
   @action
-  Future<void> newPayjoinReceiver({bool shouldSaveRecipientAddress = false}) async {
-    if (addressPageType == SilentPaymentsAddresType.p2sp ||
-        addressPageType == LightningAddressType.p2l) {
+  Future<void> newPayjoinReceiver({
+    ReceivePageOption? type,
+    bool shouldSaveRecipientAddress = false,
+  }) async {
+    final addressType = type == null ? addressPageType : typeFor(type);
+    if (addressType == SilentPaymentsAddresType.p2sp || addressType == LightningAddressType.p2l) {
       payjoinEndpoint = null;
       payjoinAddress = null;
       return;
@@ -94,7 +98,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
       payjoinAddress = null;
       return;
     }
-    final address = this.address;
+    final address = type == null ? this.address : addressFor(type);
     final waitingEndpoint = payjoinManager.waitingReceiverEndpoint(address);
     if (waitingEndpoint != null) {
       payjoinEndpoint = waitingEndpoint;
@@ -140,8 +144,17 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
   }
 
   @override
-  PaymentURI getPaymentUri(String amount) {
-    if (addressPageType is LightningAddressType && lightningWallet != null) {
+  ReceivePageOption get defaultAddressType => BitcoinReceivePageOption.p2wpkh;
+
+  @override
+  PaymentURI getPaymentUri(String amount) => _paymentUri(addressPageType, address, amount);
+
+  @override
+  PaymentURI paymentUriFor(ReceivePageOption type, String amount, {CryptoCurrency? token}) =>
+      _paymentUri(typeFor(type), addressFor(type), amount);
+
+  PaymentURI _paymentUri(BitcoinAddressType type, String address, String amount) {
+    if (type is LightningAddressType && lightningWallet != null) {
       final lnUrl = getLnurlOfLightningAddress(address);
       return LightningPaymentRequest(address: address, lnURL: lnUrl, amount: amount);
     }
@@ -150,8 +163,13 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
   }
 
   @override
-  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) async {
-    if (addressPageType is LightningAddressType && lightningWallet != null) {
+  Future<PaymentURI> paymentRequestUriFor(
+    ReceivePageOption type,
+    String amount, {
+    String description = "",
+  }) async {
+    if (typeFor(type) is LightningAddressType && lightningWallet != null) {
+      final address = addressFor(type);
       final amountSats = amount.isNotEmpty ? tryParseFixed(amount, 8) : null;
       final lnUrl = getLnurlOfLightningAddress(address);
       if (amountSats == null) {
@@ -161,7 +179,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
       return LightningPaymentRequest(
           address: address, lnURL: lnUrl, amount: amount, bolt11Invoice: invoice);
     }
-    return getPaymentUri(amount);
+    return paymentUriFor(type, amount);
   }
 
   @override

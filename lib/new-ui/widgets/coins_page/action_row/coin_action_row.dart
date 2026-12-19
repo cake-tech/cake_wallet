@@ -14,7 +14,6 @@ import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/payment_request.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
-import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/lnurl.dart';
 import 'package:cw_core/node.dart';
@@ -87,7 +86,9 @@ class CoinActionRow extends StatelessWidget {
               ),
               label: S.of(context).receive,
               action: () async {
-                  final page = getIt.get<NewReceivePage>(param1: lightningMode);
+                  final page = getIt.get<ReceivePage>(
+                    param2: lightningMode ? bitcoin!.getBitcoinLightningReceivePageOption() : null,
+                  );
                   CupertinoScaffold.showCupertinoModalBottomSheet(
                     context: context,
                     barrierColor: Colors.black.withAlpha(60),

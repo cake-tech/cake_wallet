@@ -7,14 +7,19 @@ import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
 import 'package:cw_bitcoin/bitcoin_address_record.dart';
+import "package:cw_bitcoin/bitcoin_receive_page_option.dart";
 import 'package:cw_bitcoin/bitcoin_unspent.dart';
 import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_wallet_exceptions.dart";
 import 'package:cw_bitcoin/lightning/lightning_addres_type.dart';
 import 'package:cw_bitcoin/lightning/lightning_wallet.dart';
+import "package:cw_core/address_entry.dart";
+import "package:cw_core/amount/money.dart";
+import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_bitcoin/electrum_derivations.dart';
+import "package:cw_core/receive_page_option.dart";
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_addresses.dart';
@@ -107,9 +112,12 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
         mwebAddresses =
             ObservableList<BitcoinAddressRecord>.of((initialMwebAddresses ?? []).toSet()),
         lockedReceiveAddressByType = ObservableMap<BitcoinAddressType, String>(),
+        previousAddressRecordByType = ObservableMap<BitcoinAddressType, BitcoinAddressRecord>(),
         lightningAddress = lightningWallet?.cachedAddress,
         super(walletInfo) {
-    _addressPageType = _resolveInitialAddressPageType(initialAddressPageType);
+    _addressPageType = initialAddressPageType ?? SegwitAddresType.p2wpkh;
+    _savedAddressPageType = initialAddressPageType == null ? _readSavedAddressPageType() : null;
+
     if (masterHd != null) {
       final silentPaymentsHd = masterHd.derivePath(SILENT_PAYMENTS_ACCOUNT_PATH);
 
@@ -188,6 +196,8 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
   @computed
   BitcoinAddressType get addressPageType => _addressPageType;
 
+  late final BitcoinAddressType? _savedAddressPageType;
+
   @observable
   String? activeSilentAddress;
 
@@ -211,9 +221,79 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
   @override
   @computed
-  String get address {
+  String get address => _addressOfType(addressPageType);
+
+  @override
+  ReceivePageOption get defaultAddressType {
+    final option = BitcoinReceivePageOption.fromType(addressPageType);
+    return receivePageOptions.contains(option) ? option : super.defaultAddressType;
+  }
+
+  @override
+  String addressFor(ReceivePageOption type) => _addressOfType(typeFor(type));
+
+  BitcoinAddressType typeFor(ReceivePageOption option) =>
+      option is BitcoinReceivePageOption ? option.toType() : addressPageType;
+
+  @override
+  bool autoGeneratesAddresses(ReceivePageOption type) =>
+      typeFor(type) != SilentPaymentsAddresType.p2sp;
+
+  @override
+  List<AddressGroup> addressListFor(ReceivePageOption option) {
+    final type = typeFor(option);
+    if (type is LightningAddressType) {
+      return const [];
+    }
+
+    if (type == SilentPaymentsAddresType.p2sp) {
+      return [
+        AddressGroup(
+          entries: silentAddresses
+              .where((addr) => addr.type != SegwitAddresType.p2tr)
+              .map(_addressEntryFor)
+              .toList(),
+        ),
+        AddressGroup(
+          header: const SilentPaymentsReceivedHeader(),
+          entries: silentAddresses
+              .where((addr) => addr.type == SegwitAddresType.p2tr)
+              .map(_addressEntryFor)
+              .toList(),
+        ),
+      ];
+    }
+
+    List<AddressEntry> entries = _addresses
+        .where((addr) => _isCurrentAccountAddress(addr) && _isAddressByType(addr, type))
+        .map(_addressEntryFor)
+        .toList();
+
+    if (walletInfo.type == WalletType.litecoin && entries.length >= _mwebTruncationThreshold) {
+      final lastUsed = entries.lastIndexWhere((e) => (e.txCount ?? 0) > 0);
+      entries = entries.take(max(lastUsed, 0) + _mwebTruncationTrailingBuffer).toList();
+    }
+
+    return [AddressGroup(entries: entries)];
+  }
+
+  static const _mwebTruncationThreshold = 1000;
+  static const _mwebTruncationTrailingBuffer = 20;
+
+  AddressEntry _addressEntryFor(BaseBitcoinAddressRecord addr) => AddressEntry(
+        id: addr.index,
+        address: addr.address,
+        label: addr.name,
+        txCount: addr.txCount,
+        balance: Money.fromInt(addr.balance, walletTypeToCryptoCurrency(walletInfo.type)),
+        derivationPath: addr.derivationPath,
+        isHidden: hiddenAddresses.contains(addr.address) ||
+            (walletInfo.type == WalletType.bitcoin && addr.isLegacyDerivation),
+      );
+
+  String _addressOfType(BitcoinAddressType type) {
     final _ = addressRefreshToggle;
-    if (addressPageType == SilentPaymentsAddresType.p2sp) {
+    if (type == SilentPaymentsAddresType.p2sp) {
       if (activeSilentAddress != null) {
         return activeSilentAddress!;
       }
@@ -221,19 +301,19 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
       return silentAddress.toString();
     }
 
-    if (addressPageType == LightningAddressType.p2l) {
+    if (type == LightningAddressType.p2l) {
       return lightningAddress ??
           "Error: Unable to fetch your Lightning address, please check your network connection.";
     }
 
-    if (!_isAddressTypeSupportedForAccount(addressPageType, currentAccountIndex)) {
-      printV("addressPageType $addressPageType is not supported for account $currentAccountIndex");
+    if (!_isAddressTypeSupportedForAccount(type, currentAccountIndex)) {
+      printV("address type $type is not supported for account $currentAccountIndex");
       return "";
     }
 
     final typeMatchingAddressesAll = _addresses
         .where((addr) =>
-            _isCurrentAccountAddress(addr) && !addr.isHidden && _isAddressPageTypeMatch(addr))
+            _isCurrentAccountAddress(addr) && !addr.isHidden && _isAddressByType(addr, type))
         .toList();
 
     // Prefer standard derivation addresses for the current/active address,
@@ -251,49 +331,68 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
       ...typeMatchingReceiveAddressesAll.where((a) => a.isLegacyDerivation),
     ];
 
+    final previousRecord = previousAddressRecordByType[type];
+    final prev =
+        previousRecord != null && _isCurrentAccountAddress(previousRecord) ? previousRecord : null;
     if (!isEnabledAutoGenerateSubaddress) {
-      if (previousAddressRecord != null && previousAddressRecord!.type == addressPageType) {
-        return previousAddressRecord!.address;
+      if (prev != null) {
+        return prev.address;
       }
 
       if (typeMatchingAddresses.isNotEmpty) {
         return typeMatchingAddresses.first.address;
       }
 
-      return generateNewAddress().address;
+      return generateNewAddress(type: type).address;
     }
 
     if (typeMatchingAddresses.isEmpty || typeMatchingReceiveAddresses.isEmpty) {
-      return generateNewAddress().address;
+      return generateNewAddress(type: type).address;
     }
 
-    final locked = lockedReceiveAddressByType[addressPageType];
+    final locked = lockedReceiveAddressByType[type];
     if (locked != null && !hiddenAddresses.contains(locked)) return locked;
 
-    final prev = previousAddressRecord;
     if (prev != null &&
-        _isCurrentAccountAddress(prev) &&
-        prev.type == addressPageType &&
         !prev.isUsed &&
         !prev.isLegacyDerivation &&
         !hiddenAddresses.contains(prev.address)) {
       return prev.address;
     }
 
-    return typeMatchingReceiveAddresses.first.address;
+    return _addressAfterLastUsed(type) ?? typeMatchingReceiveAddresses.first.address;
+  }
+
+  String? _addressAfterLastUsed(BitcoinAddressType type) {
+    if (type == SegwitAddresType.mweb) {
+      return null;
+    }
+
+    final chain = _standardReceiveChain(type);
+    final reach = _lastRestorableUsedIndex(chain) + gap;
+    final inReach = _unusedAddressesAfterLastUsed(type).where((addr) => addr.index <= reach);
+    final stored = inReach.lastWhereOrNull((addr) => addr.isHandedOut) ??
+        inReach.firstWhereOrNull((addr) => !addr.isHandedOut);
+    if (stored != null) {
+      return stored.address;
+    }
+
+    // A payment to the last stored address leaves none after it until the next sync
+    return _firstFreeIndexOnChain(chain) <= reach ? generateNewAddress(type: type).address : null;
   }
 
   @observable
   bool isEnabledAutoGenerateSubaddress = true;
 
   @override
-  set address(String addr) {
+  set address(String addr) => runInAction(() => _selectAddress(addr));
+
+  void _selectAddress(String addr) {
     if (addr == "Silent Payments" && SilentPaymentsAddresType.p2sp != addressPageType) {
       return;
     }
-    if (addressPageType == SilentPaymentsAddresType.p2sp) {
-      final selected = silentAddresses.firstWhere((addressRecord) => addressRecord.address == addr);
-
+    final selected = silentAddresses.where((record) => record.address == addr).firstOrNull;
+    if (selected != null) {
       if (selected.silentPaymentTweak != null && silentAddress != null) {
         activeSilentAddress =
             silentAddress!.toLabeledSilentPaymentAddress(selected.index).toString();
@@ -308,16 +407,19 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
         orElse: () => _addresses.firstWhere((r) => r.address == addr),
       );
 
-      lockedReceiveAddressByType.remove(addressPageType);
+      final shown = _addressOfType(addressRecord.type);
+      if (shown != addr) {
+        _addresses.firstWhereOrNull((record) => record.address == shown)?.isHandedOut = true;
+      }
 
-      previousAddressRecord = addressRecord;
+      lockedReceiveAddressByType.remove(addressRecord.type);
+
+      previousAddressRecordByType[addressRecord.type] = addressRecord;
       receiveAddresses.remove(addressRecord);
       receiveAddresses.insert(0, addressRecord);
 
-      if (isEnabledAutoGenerateSubaddress &&
-          addressRecord.isUsed &&
-          addressRecord.type == addressPageType) {
-        lockedReceiveAddressByType[addressPageType] = addr;
+      if (isEnabledAutoGenerateSubaddress && addressRecord.isUsed) {
+        lockedReceiveAddressByType[addressRecord.type] = addr;
       }
     } catch (e) {
       printV("ElectrumWalletAddressBase: set address ($addr): $e");
@@ -334,11 +436,18 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
   @override
   String get primaryAddress {
-    if (addressPageType == SilentPaymentsAddresType.p2sp) {
+    final saved = _savedAddressPageType;
+    final type = saved != null &&
+            (saved is LightningAddressType ||
+                saved == SilentPaymentsAddresType.p2sp ||
+                _isAddressTypeSupportedForAccount(saved, currentAccountIndex))
+        ? saved
+        : addressPageType;
+    if (type == SilentPaymentsAddresType.p2sp) {
       return silentAddress?.toString() ?? '';
     }
 
-    return _firstReceiveAddressForType(addressPageType);
+    return _firstReceiveAddressForType(type);
   }
 
   String get payjoinCompatibleAddress {
@@ -376,7 +485,7 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
   int currentSilentAddressIndex;
 
   @observable
-  BitcoinAddressRecord? previousAddressRecord;
+  ObservableMap<BitcoinAddressType, BitcoinAddressRecord> previousAddressRecordByType;
 
   @computed
   int get totalCountOfReceiveAddresses => addressesByReceiveType.fold(0, (acc, addressRecord) {
@@ -441,7 +550,7 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     if (changeAddresses.isEmpty) {
       final changeType =
           addressPageType == SegwitAddresType.mweb ? SegwitAddresType.p2wpkh : addressPageType;
-      final takenIndexes = _takenStandardIndexes(
+      final chain = _standardChain(
         isHidden: true,
         type: changeType,
         accountIndex: currentAccountIndex,
@@ -449,7 +558,7 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
       final newAddresses = await _createNewAddresses(
         gap,
-        startIndex: firstFreeIndex(takenIndexes),
+        startIndex: _firstFreeIndexOnChain(chain),
         isHidden: true,
         type: changeType,
         accountIndex: currentAccountIndex,
@@ -511,13 +620,100 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     }
   }
 
+  /// Hands out the unused addresses sync already stored before deriving another one, which would
+  /// land past all of them, where a restore no longer looks.
   @action
-  BaseBitcoinAddressRecord generateNewAddress({String label = ''}) {
-    if (addressPageType is LightningAddressType) {
+  BaseBitcoinAddressRecord nextReceiveAddress(BitcoinAddressType type, {String label = ""}) {
+    final stored = _nextStoredAddress(type);
+    if (stored != null && label.isNotEmpty) {
+      updateAddress(stored.address, label);
+    }
+
+    final record = stored ?? generateNewAddress(label: label, type: type);
+    if (record is BitcoinAddressRecord) {
+      record.isHandedOut = true;
+      if (!_addresses.contains(record)) {
+        _addresses.add(record);
+      }
+    }
+    return record;
+  }
+
+  bool isNextAddressPastGap(BitcoinAddressType type) {
+    if (type == SegwitAddresType.mweb) {
+      return false;
+    }
+
+    final chain = _standardReceiveChain(type);
+    final nextIndex = _nextStoredAddress(type)?.index ?? _firstFreeIndexOnChain(chain);
+    return nextIndex > _lastRestorableUsedIndex(chain) + gap;
+  }
+
+  int _firstFreeIndexOnChain(List<BitcoinAddressRecord> chain) =>
+      firstFreeIndex(chain.map((addr) => addr.index).toSet());
+
+  BitcoinAddressRecord? _nextStoredAddress(BitcoinAddressType type) {
+    if (type == SegwitAddresType.mweb) {
+      return null;
+    }
+
+    final shown = _addressOfType(type);
+    final shownIndex = _addresses.firstWhereOrNull((addr) => addr.address == shown)?.index ?? -1;
+
+    return _unusedAddressesAfterLastUsed(type).firstWhereOrNull((addr) =>
+        !addr.isHandedOut &&
+        addr.name.isEmpty &&
+        addr.index > shownIndex &&
+        _isOnStandardPath(addr));
+  }
+
+  /// Some wallet files from before 6.1.0 hold SegWit addresses of another path. They load as
+  /// standard ones, so the wallet would sign for them with the wrong key.
+  bool _isOnStandardPath(BitcoinAddressRecord addr) {
+    final hd = accounts.receiveHd(addr.accountIndex, addr.type);
+    return hd != null &&
+        getAddress(index: addr.index, hd: hd, addressType: addr.type) == addr.address;
+  }
+
+  List<BitcoinAddressRecord> _unusedAddressesAfterLastUsed(BitcoinAddressType type) {
+    final chain = _standardReceiveChain(type);
+    final lastUsedIndex = _lastRestorableUsedIndex(chain);
+    return chain
+        .where((addr) =>
+            !addr.isLegacyDerivation &&
+            !addr.isUsed &&
+            !hiddenAddresses.contains(addr.address) &&
+            addr.index > lastUsedIndex)
+        .sortedBy<num>((addr) => addr.index);
+  }
+
+  /// The last used index a restore still reaches, -1 when there is none. A restore looks at the
+  /// first [defaultReceiveAddressesCount] addresses, then up to [gap] past each used one. Going on
+  /// from a payment further out would put the next ones out of reach too.
+  int _lastRestorableUsedIndex(List<BitcoinAddressRecord> chain) {
+    final usedIndexes =
+        chain.where((addr) => addr.isUsed).map((addr) => addr.index).sorted((a, b) => a - b);
+
+    int last = -1;
+    for (final index in usedIndexes) {
+      if (index >= defaultReceiveAddressesCount && index > last + gap) {
+        break;
+      }
+      last = index;
+    }
+    return last;
+  }
+
+  @action
+  BaseBitcoinAddressRecord generateNewAddress({
+    required BitcoinAddressType type,
+    String label = "",
+  }) {
+    if (type is LightningAddressType) {
       throw ArgumentError("Lightning addresses cannot be rotated");
     }
 
-    if (addressPageType == SilentPaymentsAddresType.p2sp && silentAddress != null) {
+    if (type == SilentPaymentsAddresType.p2sp && silentAddress != null) {
       final currentSilentAddressIndex = silentAddresses
               .where((addressRecord) => addressRecord.type != SegwitAddresType.p2tr)
               .length -
@@ -542,33 +738,29 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
       return address;
     }
 
-    final newAddressIndex = firstFreeIndex(
-      _takenStandardIndexes(
-        isHidden: false,
-        type: addressPageType,
-        accountIndex: currentAccountIndex,
-      ),
-    );
+    final newAddressIndex = _firstFreeIndexOnChain(_standardReceiveChain(type));
 
     final hd = _hdForAddressGeneration(
       isHidden: false,
-      type: addressPageType,
+      type: type,
       isLegacyDerivation: false,
       accountIndex: currentAccountIndex,
     );
     final address = BitcoinAddressRecord(
-      getAddress(index: newAddressIndex, hd: hd, addressType: addressPageType),
+      getAddress(index: newAddressIndex, hd: hd, addressType: type),
       index: newAddressIndex,
       accountIndex: currentAccountIndex,
       isHidden: false,
       isHiddenChecked: true,
       isLegacyDerivation: false,
       name: label,
-      type: addressPageType,
+      type: type,
       network: network,
     );
     Future.delayed(Duration.zero, () {
-      _addresses.add(address);
+      if (!_addresses.contains(address)) {
+        _addresses.add(address);
+      }
       updateAddressesByMatch();
     });
     return address;
@@ -1063,8 +1255,18 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
 
     _addressPageType = resolvedType;
     updateAddressesByMatch();
-    walletInfo.addressPageType = addressPageType.toString();
-    await walletInfo.save();
+  }
+
+  /// Notes are keyed on [primaryAddress], so it keeps the type an older version saved
+  BitcoinAddressType? _readSavedAddressPageType() {
+    final saved = walletInfo.addressPageType;
+    if (saved == null) {
+      return null;
+    }
+
+    return saved == LightningAddressType.p2l.value
+        ? LightningAddressType.p2l
+        : BitcoinAddressType.fromValue(saved);
   }
 
   bool _isAddressPageTypeMatch(BitcoinAddressRecord addressRecord) {
@@ -1106,24 +1308,6 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
   bool _isAddressTypeSupportedForAccount(BitcoinAddressType type, int accountIndex) =>
       accounts[accountIndex]?.supportedTypes.contains(type) ?? false;
 
-  BitcoinAddressType _resolveInitialAddressPageType(BitcoinAddressType? initialAddressPageType) {
-
-    final resolved = initialAddressPageType ??
-        (walletInfo.addressPageType != null
-            ? walletInfo.addressPageType == LightningAddressType.p2l.value
-                ? LightningAddressType.p2l
-                : BitcoinAddressType.fromValue(walletInfo.addressPageType!)
-            : SegwitAddresType.p2wpkh);
-
-    if (resolved is LightningAddressType || resolved == SilentPaymentsAddresType.p2sp) {
-      return resolved;
-    }
-
-    return _isAddressTypeSupportedForAccount(resolved, currentAccountIndex)
-        ? resolved
-        : EXTRA_ACCOUNT_ADDRESS_TYPES.first;
-  }
-
   Bip32Slip10Secp256k1 _hdForAddressGeneration({
     required bool isHidden,
     required BitcoinAddressType type,
@@ -1143,10 +1327,12 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     return hd;
   }
 
-  /// The indexes taken on the standard [type] chain of [accountIndex]: its own records, and the
-  /// legacy ones too when the legacy derivation has the same keys, since then they are the same
-  /// addresses.
-  Set<int> _takenStandardIndexes({
+  List<BitcoinAddressRecord> _standardReceiveChain(BitcoinAddressType type) =>
+      _standardChain(isHidden: false, type: type, accountIndex: currentAccountIndex);
+
+  /// The records on the standard [type] chain of [accountIndex]: its own records, and the legacy
+  /// ones too when the legacy derivation has the same keys, since then they are the same addresses.
+  List<BitcoinAddressRecord> _standardChain({
     required bool isHidden,
     required BitcoinAddressType type,
     required int accountIndex,
@@ -1169,14 +1355,14 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
           standard.chainCode.toHex() == legacy.chainCode.toHex();
     } on UnsupportedAddressTypeForAccountException catch (_) {}
 
-    return {
+    return [
       for (final record in _addresses)
         if (record.isHidden == isHidden &&
             record.type == type &&
             (walletInfo.type != WalletType.bitcoin || record.accountIndex == accountIndex) &&
             (!record.isLegacyDerivation || legacyIsSameChain))
-          record.index,
-    };
+          record,
+    ];
   }
 
   @action

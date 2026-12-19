@@ -106,7 +106,6 @@ class _Addresses extends BitcoinWalletAddresses {
 
 Future<_Addresses> _addresses(
   List<BitcoinAddressRecord> records, {
-  BitcoinAddressType addressPageType = SegwitAddresType.p2wpkh,
   bool legacyIsSameChain = false,
 }) async {
   final WalletInfo walletInfo = WalletInfo.external(
@@ -119,7 +118,7 @@ Future<_Addresses> _addresses(
     dirPath: "",
     path: "",
     address: "",
-  )..addressPageType = addressPageType.toString();
+  );
 
   final _Addresses addresses = _Addresses(
     walletInfo,
@@ -191,10 +190,10 @@ void main() {
           ..._range(0, 22, type: P2pkhAddressType.p2pkh),
           ..._range(0, 22, type: P2pkhAddressType.p2pkh, isLegacyDerivation: true),
         ],
-        addressPageType: P2pkhAddressType.p2pkh,
       );
 
-      final BaseBitcoinAddressRecord address = addresses.generateNewAddress();
+      final BaseBitcoinAddressRecord address =
+          addresses.generateNewAddress(type: P2pkhAddressType.p2pkh);
 
       expect(address.index, 22);
       expect(
@@ -212,15 +211,15 @@ void main() {
         legacyIsSameChain: true,
       );
 
-      expect(addresses.generateNewAddress().index, 5);
+      expect(addresses.generateNewAddress(type: SegwitAddresType.p2wpkh).index, 5);
     });
 
     test("fills a hole left on the branch", () async {
       final _Addresses addresses = await _addresses([..._range(0, 22), _record(44)]);
 
-      expect(addresses.generateNewAddress().index, 22);
+      expect(addresses.generateNewAddress(type: SegwitAddresType.p2wpkh).index, 22);
       await Future<void>.delayed(Duration.zero);
-      expect(addresses.generateNewAddress().index, 23);
+      expect(addresses.generateNewAddress(type: SegwitAddresType.p2wpkh).index, 23);
     });
 
     test("ignores change records and other address types", () async {
@@ -230,7 +229,7 @@ void main() {
         ..._range(0, 10, type: P2pkhAddressType.p2pkh),
       ]);
 
-      expect(addresses.generateNewAddress().index, 2);
+      expect(addresses.generateNewAddress(type: SegwitAddresType.p2wpkh).index, 2);
     });
 
     test("ignores records of other accounts", () async {
@@ -239,13 +238,13 @@ void main() {
         ..._range(0, 10, accountIndex: 1),
       ]);
 
-      expect(addresses.generateNewAddress().index, 2);
+      expect(addresses.generateNewAddress(type: SegwitAddresType.p2wpkh).index, 2);
     });
 
     test("starts at 0 on an empty branch", () async {
       final _Addresses addresses = await _addresses(<BitcoinAddressRecord>[]);
 
-      expect(addresses.generateNewAddress().index, 0);
+      expect(addresses.generateNewAddress(type: SegwitAddresType.p2wpkh).index, 0);
     });
   });
 

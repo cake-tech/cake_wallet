@@ -129,20 +129,6 @@ class CWBitcoin extends Bitcoin {
   }
 
   @override
-  Future<void> generateNewAddress(Object wallet, String label) async {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    await bitcoinWallet.walletAddresses.generateNewAddress(label: label);
-    await wallet.save();
-  }
-
-  @override
-  Future<void> updateAddress(Object wallet, String address, String label) async {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    bitcoinWallet.walletAddresses.updateAddress(address, label);
-    await wallet.save();
-  }
-
-  @override
   Object createBitcoinTransactionCredentials(
     List<Output> outputs, {
     required TransactionPriority priority,
@@ -172,23 +158,6 @@ class CWBitcoin extends Bitcoin {
         coinTypeToSpendFrom: coinTypeToSpendFrom,
         payjoinUri: payjoinUri,
         shouldSaveRecipientAddress: shouldSaveRecipientAddress);
-  }
-
-  @override
-  @computed
-  List<ElectrumSubAddress> getSubAddresses(Object wallet) {
-    final electrumWallet = wallet as ElectrumWallet;
-    return electrumWallet.walletAddresses.addressesByReceiveType
-        .map<ElectrumSubAddress>((addr) => ElectrumSubAddress(
-            id: addr.index,
-            name: addr.name,
-            address: addr.address,
-            txCount: addr.txCount,
-            balance: addr.balance,
-            isChange: addr.isHidden,
-            isLegacyDerivation: addr.isLegacyDerivation,
-            derivationPath: addr.derivationPath))
-        .toList();
   }
 
   @override
@@ -303,49 +272,6 @@ class CWBitcoin extends Bitcoin {
 
   @override
   TransactionPriority getLitecoinTransactionPrioritySlow() => LitecoinTransactionPriority.slow;
-
-  @override
-  Future<void> setAddressType(Object wallet, dynamic option) async {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    await bitcoinWallet.walletAddresses.setAddressType(option as BitcoinAddressType);
-  }
-
-  @override
-  ReceivePageOption getSelectedAddressType(Object wallet) {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    return BitcoinReceivePageOption.fromType(bitcoinWallet.walletAddresses.addressPageType);
-  }
-
-  @override
-  bool hasSelectedSilentPayments(Object wallet) {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    return bitcoinWallet.walletAddresses.addressPageType == SilentPaymentsAddresType.p2sp;
-  }
-
-  @override
-  bool hasSelectedLightning(Object wallet) {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    return bitcoinWallet.walletAddresses.addressPageType is LightningAddressType;
-  }
-
-  @override
-  BitcoinAddressType getBitcoinAddressType(ReceivePageOption option) {
-    switch (option) {
-      case BitcoinReceivePageOption.p2pkh:
-        return P2pkhAddressType.p2pkh;
-      case BitcoinReceivePageOption.p2sh:
-        return P2shAddressType.p2wpkhInP2sh;
-      case BitcoinReceivePageOption.p2tr:
-        return SegwitAddresType.p2tr;
-      case BitcoinReceivePageOption.p2wsh:
-        return SegwitAddresType.p2wsh;
-      case BitcoinReceivePageOption.mweb:
-        return SegwitAddresType.mweb;
-      case BitcoinReceivePageOption.p2wpkh:
-      default:
-        return SegwitAddresType.p2wpkh;
-    }
-  }
 
   @override
   BitcoinReceivePageOption getBitcoinLightningReceivePageOption() =>
@@ -569,50 +495,8 @@ class CWBitcoin extends Bitcoin {
   }
 
   @override
-  List<ElectrumSubAddress> getSilentPaymentAddresses(Object wallet) {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    return bitcoinWallet.walletAddresses.silentAddresses
-        .where((addr) => addr.type != SegwitAddresType.p2tr)
-        .map((addr) => ElectrumSubAddress(
-            id: addr.index,
-            name: addr.name,
-            address: addr.address,
-            txCount: addr.txCount,
-            balance: addr.balance,
-            isChange: addr.isHidden,
-            derivationPath: addr.derivationPath))
-        .toList();
-  }
-
-  @override
-  List<ElectrumSubAddress> getSilentPaymentReceivedAddresses(Object wallet) {
-    final bitcoinWallet = wallet as ElectrumWallet;
-    return bitcoinWallet.walletAddresses.silentAddresses
-        .where((addr) => addr.type == SegwitAddresType.p2tr)
-        .map((addr) => ElectrumSubAddress(
-            id: addr.index,
-            name: addr.name,
-            address: addr.address,
-            txCount: addr.txCount,
-            balance: addr.balance,
-            isChange: addr.isHidden,
-            derivationPath: addr.derivationPath))
-        .toList();
-  }
-
-  @override
-  bool isBitcoinReceivePageOption(ReceivePageOption option) {
-    return option is BitcoinReceivePageOption;
-  }
-
-  @override
   bool isPayjoinAvailable(Object wallet) =>
       (wallet is BitcoinWallet) && wallet.isPayjoinAvailable;
-
-  @override
-  BitcoinAddressType getOptionToType(ReceivePageOption option) {
-    return (option as BitcoinReceivePageOption).toType();
-  }
 
   @override
   @computed
@@ -791,13 +675,7 @@ class CWBitcoin extends Bitcoin {
   @override
   String getPayjoinEndpoint(Object wallet) {
     final _wallet = wallet as ElectrumWallet;
-    if (!isPayjoinAvailable(wallet)) {
-      return "";
-    }
-    final addresses = _wallet.walletAddresses as BitcoinWalletAddresses;
-    return addresses.payjoinAddress == _wallet.walletAddresses.address
-        ? (addresses.payjoinEndpoint ?? "")
-        : "";
+    return (_wallet.walletAddresses as BitcoinWalletAddresses).payjoinEndpoint ?? "";
   }
 
   @override
@@ -896,12 +774,19 @@ class CWBitcoin extends Bitcoin {
   }
 
   @override
-  Future<void> ensurePayjoinSession(Object wallet, {bool shouldSaveRecipientAddress = false}) async {
+  Future<void> ensurePayjoinSession(
+    Object wallet, {
+    required ReceivePageOption addressType,
+    bool shouldSaveRecipientAddress = false,
+  }) async {
     final _wallet = wallet as ElectrumWallet;
     final addresses = _wallet.walletAddresses as BitcoinWalletAddresses;
     addresses.payjoinEndpoint = null;
     addresses.payjoinAddress = null;
-    await addresses.newPayjoinReceiver(shouldSaveRecipientAddress: shouldSaveRecipientAddress);
+    await addresses.newPayjoinReceiver(
+      type: addressType,
+      shouldSaveRecipientAddress: shouldSaveRecipientAddress,
+    );
   }
 
   @override

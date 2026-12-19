@@ -124,11 +124,11 @@ void main() {
         ReceiveBottomButtons(
           largeQrMode: false,
           onCopyButtonPressed: () {},
-          onAccountsButtonPressed: () {},
+          onAddressesButtonPressed: () {},
           onAmountButtonPressed: () {},
           onLabelButtonPressed: () {},
           showLabelButton: true,
-          showAccountsButton: true,
+          showAddressesButton: true,
           copyData: const ClipboardData(text: "address"),
         ),
       ),

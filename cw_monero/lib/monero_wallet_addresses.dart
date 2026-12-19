@@ -1,5 +1,9 @@
 import 'package:cw_core/account.dart';
+import "package:cw_core/address_entry.dart";
+import "package:cw_core/amount/money.dart";
+import "package:cw_core/crypto_currency.dart";
 import 'package:cw_core/payment_uris.dart';
+import "package:cw_core/receive_page_option.dart";
 import 'package:cw_core/subaddress.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_addresses.dart';
@@ -43,6 +47,14 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
     }
     return address;
   }
+
+  @override
+  String addressFor(ReceivePageOption type) =>
+      hiddenAddresses.contains(address) ? latestAddress : address;
+
+  @override
+  PaymentURI paymentUriFor(ReceivePageOption type, String amount, {CryptoCurrency? token}) =>
+      MoneroURI(address: addressFor(type), amount: amount);
 
   @override
   String get addressForExchange {
@@ -157,7 +169,13 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
     if (num.tryParse(subaddress!.balance ?? '0') != 0) {
       getAddress(accountIndex: accountIndex, addressIndex: (subaddress?.id ?? 0) + 1);
     }
-    address = subaddress!.address;
+
+    final isShownStillUnused = !usedAddresses.contains(address) &&
+        !hiddenAddresses.contains(address) &&
+        subaddressList.subaddresses.any((subaddress) => subaddress.address == address);
+    if (!isShownStillUnused) {
+      address = subaddress!.address;
+    }
   }
 
   @override
@@ -166,4 +184,22 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
 
   @override
   PaymentURI getPaymentUri(String amount) => MoneroURI(address: address, amount: amount);
+
+  @override
+  List<AddressGroup> addressListFor(ReceivePageOption type) => [
+        AddressGroup(
+          entries: subaddressList.subaddresses
+              .map(
+                (subaddress) => AddressEntry(
+                  id: subaddress.id,
+                  address: subaddress.address,
+                  label: subaddress.label,
+                  txCount: subaddress.txCount,
+                  balance: Money.tryParse(subaddress.balance ?? "", CryptoCurrency.xmr),
+                  isHidden: hiddenAddresses.contains(subaddress.address),
+                ),
+              )
+              .toList(),
+        ),
+      ];
 }

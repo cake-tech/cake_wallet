@@ -1,4 +1,7 @@
+import "dart:math";
+
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/amount/money_double.dart";
 import "package:cw_core/currency.dart";
 
 class ExchangeRate implements Comparable<ExchangeRate> {
@@ -28,6 +31,26 @@ class ExchangeRate implements Comparable<ExchangeRate> {
   /// The price of one whole unit of [base], in the quote currency
   /// (e.g. 45000 USD in a BTC/USD pair).
   final Money quote;
+
+  /// Builds the pair from a positive [rate], flipped when too small for [quoteCurrency]'s decimals.
+  static ExchangeRate? tryFromDouble({
+    required Currency base,
+    required Currency quoteCurrency,
+    required double rate,
+  }) {
+    if (rate <= 0.0 || !rate.isFinite) {
+      return null;
+    }
+
+    final crossover = sqrt(pow(10.0, base.decimals - quoteCurrency.decimals));
+    if (rate < crossover) {
+      final quote = (1 / rate).tryToMoney(base);
+      return quote == null ? null : ExchangeRate(base: quoteCurrency, quote: quote);
+    }
+
+    final quote = rate.tryToMoney(quoteCurrency);
+    return quote == null ? null : ExchangeRate(base: base, quote: quote);
+  }
 
   /// Converts [amount] between the base and quote currencies.
   ///
