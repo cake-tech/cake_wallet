@@ -83,7 +83,6 @@ SwapsXyzTrade _swap({bool needToRegister = true}) => SwapsXyzTrade(
   vmId: SwapsXyzVmId.altVm,
   needToRegister: needToRegister,
   sourceTokenAddress: "",
-  sourceTokenDecimals: 8,
   sourceTokenAmountRaw: "1000000",
   requiresTokenApproval: false,
 );
