@@ -229,15 +229,6 @@ class _NewSwapPageState extends State<NewSwapPage> {
               }return const SizedBox.shrink();
 
                             }),
-                            if (widget.fromSend == null && widget.bloc.state is SwapStateWithInputs &&
-                                (widget.bloc.state as SwapStateWithInputs).isFixedRate)
-                              Text(
-                                S.of(context).exchange_rate_is_fixed,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  fontSize: 12,
-                                ),
-                              ),
                             if(widget.fromSend != null)
                               AnyPaySwapFooter(bloc: widget.bloc),
                             if(widget.fromSend == null)
