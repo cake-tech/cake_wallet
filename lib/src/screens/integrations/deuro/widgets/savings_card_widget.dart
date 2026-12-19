@@ -1,17 +1,15 @@
-import 'dart:math';
-
-import 'package:auto_size_text/auto_size_text.dart';
-import 'package:cake_wallet/entities/fiat_currency.dart';
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
-import 'package:cake_wallet/themes/core/theme_extension.dart';
-import 'package:cw_core/crypto_currency.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
+import "package:cake_wallet/src/screens/wallet_connect/utils/string_parsing.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cake_wallet/themes/core/theme_extension.dart";
+import "package:cw_core/amount/money.dart";
+import "package:cw_core/crypto_currency.dart";
+import "package:flutter/cupertino.dart";
+import "package:flutter/material.dart";
 
 class SavingsCard extends StatelessWidget {
   const SavingsCard({
-    super.key,
     required this.interestRate,
     required this.savingsBalance,
     required this.currency,
@@ -19,23 +17,22 @@ class SavingsCard extends StatelessWidget {
     required this.onRemoveSavingsPressed,
     required this.onApproveSavingsPressed,
     required this.onTooltipPressed,
-    this.isEnabled = true,
-    this.isLoading = false,
+    super.key,
     this.fiatSavingsBalance,
-    this.fiatCurrency,
     this.savingsBalanceV1,
     this.fiatSavingsBalanceV1,
     this.onWithdrawV1Pressed,
+    this.isEnabled = true,
+    this.isLoading = false,
   });
 
   final bool isEnabled;
   final bool isLoading;
   final String interestRate;
-  final String savingsBalance;
-  final String? fiatSavingsBalance;
-  final String? savingsBalanceV1;
-  final String? fiatSavingsBalanceV1;
-  final FiatCurrency? fiatCurrency;
+  final Money savingsBalance;
+  final Money? fiatSavingsBalance;
+  final Money? savingsBalanceV1;
+  final Money? fiatSavingsBalanceV1;
   final CryptoCurrency currency;
   final VoidCallback? onWithdrawV1Pressed;
   final VoidCallback onAddSavingsPressed;
@@ -45,137 +42,137 @@ class SavingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        ),
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 10, left: 20, right: 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Current APR', // ToDo: Localize
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                    softWrap: true,
-                  ),
-                ),
-                Text(
-                  interestRate,
+    margin: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(15),
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+    ),
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 10, left: 20, right: 20),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  "Current APR", // ToDo(konsti): Localize
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
                   softWrap: true,
                 ),
+              ),
+              Text(
+                interestRate,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w800,
+                ),
+                softWrap: true,
+              ),
+            ],
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            gradient: LinearGradient(
+              colors: [
+                context.customColors.cardGradientColorPrimary,
+                context.customColors.cardGradientColorSecondary,
               ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
             ),
           ),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(15),
-              gradient: LinearGradient(
-                colors: [
-                  context.customColors.cardGradientColorPrimary,
-                  context.customColors.cardGradientColorSecondary,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: getAssetBalanceRow(
+                  context,
+                  title: S.of(context).deuro_savings_balance,
+                  amount: savingsBalance,
+                  fiatAmount: fiatSavingsBalance,
+                  currency: currency,
+                  hideSymbol: false,
+                  onTooltipPressed: onTooltipPressed,
+                ),
               ),
-            ),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
+              if (savingsBalanceV1 != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 20),
                   child: getAssetBalanceRow(
                     context,
-                    title: S.of(context).deuro_savings_balance,
-                    amount: savingsBalance,
-                    fiatAmount: fiatSavingsBalance,
+                    title: "${S.of(context).deuro_savings_balance} V1",
+                    amount: savingsBalanceV1!,
+                    fiatAmount: fiatSavingsBalanceV1,
                     currency: currency,
-                    fiatCurrency: fiatCurrency,
-                    hideSymbol: false,
-                    onTooltipPressed: onTooltipPressed,
+                    hideSymbol: true,
                   ),
                 ),
-                if (savingsBalanceV1 != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: getAssetBalanceRow(
-                      context,
-                      title: "${S.of(context).deuro_savings_balance} V1",
-                      amount: savingsBalanceV1!,
-                      fiatAmount: fiatSavingsBalanceV1,
-                      currency: currency,
-                      fiatCurrency: fiatCurrency,
-                      hideSymbol: true,
+              isLoading
+                  ? CupertinoActivityIndicator(color: Theme.of(context).colorScheme.onSurface)
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: savingsBalanceV1 != null
+                          ? [
+                              Expanded(
+                                child: getButton(
+                                  context,
+                                  label: "${S.of(context).deuro_savings_remove} V1",
+                                  onPressed: onWithdrawV1Pressed ?? () {},
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                  color: Theme.of(context).colorScheme.onPrimary,
+                                  icon: Icons.arrow_downward,
+                                ),
+                              ),
+                            ]
+                          : isEnabled
+                          ? [
+                              Expanded(
+                                child: getButton(
+                                  context,
+                                  label: S.of(context).deuro_savings_add,
+                                  imagePath: "assets/images/received.png",
+                                  onPressed: onAddSavingsPressed,
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                  color: Theme.of(context).colorScheme.onPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: getButton(
+                                  context,
+                                  label: S.of(context).deuro_savings_remove,
+                                  imagePath: "assets/images/upload.png",
+                                  onPressed: onRemoveSavingsPressed,
+                                  backgroundColor: Theme.of(context).colorScheme.surface,
+                                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ]
+                          : [
+                              Expanded(
+                                child: getButton(
+                                  context,
+                                  label: S.of(context).deuro_savings_approve_app,
+                                  onPressed: onApproveSavingsPressed,
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                  color: Theme.of(context).colorScheme.onPrimary,
+                                  icon: Icons.check,
+                                ),
+                              ),
+                            ],
                     ),
-                  ),
-                isLoading
-                    ? CupertinoActivityIndicator(color: Theme.of(context).colorScheme.onSurface)
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: savingsBalanceV1 != null
-                            ? [
-                                Expanded(
-                                  child: getButton(
-                                    context,
-                                    label: "${S.of(context).deuro_savings_remove} V1",
-                                    onPressed: onWithdrawV1Pressed ?? () {},
-                                    backgroundColor: Theme.of(context).colorScheme.primary,
-                                    color: Theme.of(context).colorScheme.onPrimary,
-                                    icon: Icons.arrow_downward,
-                                  ),
-                                )
-                              ]
-                            : isEnabled
-                                ? [
-                                    Expanded(
-                                      child: getButton(
-                                        context,
-                                        label: S.of(context).deuro_savings_add,
-                                        imagePath: 'assets/images/received.png',
-                                        onPressed: onAddSavingsPressed,
-                                        backgroundColor: Theme.of(context).colorScheme.primary,
-                                        color: Theme.of(context).colorScheme.onPrimary,
-                                      ),
-                                    ),
-                                    SizedBox(width: 12),
-                                    Expanded(
-                                      child: getButton(
-                                        context,
-                                        label: S.of(context).deuro_savings_remove,
-                                        imagePath: 'assets/images/upload.png',
-                                        onPressed: onRemoveSavingsPressed,
-                                        backgroundColor: Theme.of(context).colorScheme.surface,
-                                        color: Theme.of(context).colorScheme.onSecondaryContainer,
-                                      ),
-                                    ),
-                                  ]
-                                : [
-                                    Expanded(
-                                      child: getButton(
-                                        context,
-                                        label: S.of(context).deuro_savings_approve_app,
-                                        onPressed: onApproveSavingsPressed,
-                                        backgroundColor: Theme.of(context).colorScheme.primary,
-                                        color: Theme.of(context).colorScheme.onPrimary,
-                                        icon: Icons.check,
-                                      ),
-                                    )
-                                  ],
-                      ),
-              ],
-            ),
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 
   static Widget getButton(
     BuildContext context, {
@@ -218,10 +215,9 @@ class SavingsCard extends StatelessWidget {
               ],
               Text(
                 label,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -233,110 +229,111 @@ class SavingsCard extends StatelessWidget {
   static Widget getAssetBalanceRow(
     BuildContext context, {
     required String title,
-    required String amount,
+    required Money amount,
     required CryptoCurrency currency,
     bool hideSymbol = true,
     VoidCallback? onTooltipPressed,
-    FiatCurrency? fiatCurrency,
-    String? fiatAmount,
-  }) =>
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
+    Money? fiatAmount,
+  }) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              Row(
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          height: 1,
-                        ),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1,
+                ),
+              ),
+              if (onTooltipPressed != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: InkWell(
+                    onTap: onTooltipPressed,
+                    child: Icon(
+                      CupertinoIcons.question_circle,
+                      size: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                  if (onTooltipPressed != null)
-                    Padding(
-                      padding: EdgeInsets.only(left: 4),
-                      child: InkWell(
-                        onTap: onTooltipPressed,
-                        child: Icon(
-                          CupertinoIcons.question_circle,
-                          size: 13,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              SizedBox(height: 6),
-              AutoSizeText(
-                amount,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 24,
-                      height: 1,
-                    ),
-                maxLines: 1,
-                textAlign: TextAlign.start,
-              ),
-              if (fiatCurrency != null)
-                AutoSizeText(
-                  "${fiatCurrency.title} $fiatAmount",
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 16,
-                        height: 1.5,
-                      ),
-                  maxLines: 1,
-                  textAlign: TextAlign.start,
                 ),
             ],
           ),
-          if (!hideSymbol)
-            SizedBox(
-              child: Center(
-                child: Column(
-                  children: [
-                    CakeImageWidget(
-                      imageUrl: currency.iconPath,
-                      height: 40,
-                      width: 40,
-                      errorWidget: Container(
-                        height: 30.0,
-                        width: 30.0,
-                        child: Center(
-                          child: Text(
-                            currency.title.substring(0, min(currency.title.length, 2)),
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  fontSize: 11,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Theme.of(context).colorScheme.surfaceContainer,
+          const SizedBox(height: 6),
+          MoneyText(
+            amount,
+            fractionalDigits: 6,
+            showSymbol: false,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w900,
+              fontSize: 24,
+              height: 1,
+            ),
+            maxLines: 1,
+            textAlign: TextAlign.start,
+          ),
+          if (fiatAmount != null)
+            MoneyText(
+              fiatAmount,
+              trimZeros: false,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+                fontSize: 16,
+                height: 1.5,
+              ),
+              maxLines: 1,
+              textAlign: TextAlign.start,
+            ),
+        ],
+      ),
+      if (!hideSymbol)
+        SizedBox(
+          child: Center(
+            child: Column(
+              children: [
+                CakeImageWidget(
+                  imageUrl: currency.iconPath,
+                  height: 40,
+                  width: 40,
+                  errorWidget: Container(
+                    height: 30,
+                    width: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Theme.of(context).colorScheme.surfaceContainer,
+                    ),
+                    child: Center(
+                      child: Text(
+                        currency.title.safeSubString(0, 2),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      currency.title,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Theme.of(context).colorScheme.onSurface,
-                            height: 1,
-                          ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 3),
+                Text(
+                  currency.title,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface,
+                    height: 1,
+                  ),
+                ),
+              ],
             ),
-        ],
-      );
+          ),
+        ),
+    ],
+  );
 }

@@ -244,12 +244,12 @@ class _L2ActionWalletSelectorState extends State<L2ActionWalletSelector> {
                                     from: widget.sendViewModel.currency,
                                     to: isLitecoin ? CryptoCurrency.ltcmweb : CryptoCurrency.btcln,
                                     address: output.address,
-                                    amount: output.cryptoAmount,
+                                    amount: output.cryptoAmount?.toString() ?? "",
                                     uri: isLitecoin
                                         ? LitecoinURI(
-                                            address: output.address, amount: output.cryptoAmount)
+                                            address: output.address, amount: output.cryptoAmount?.toString() ?? "")
                                         : BitcoinURI(
-                                            address: output.address, amount: output.cryptoAmount),
+                                            address: output.address, amount: output.cryptoAmount?.toString() ?? ""),
                                   ),
                                 );
                               },

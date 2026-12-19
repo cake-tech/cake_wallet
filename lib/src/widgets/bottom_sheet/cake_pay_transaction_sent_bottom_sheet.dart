@@ -105,7 +105,7 @@ class CakePayTransactionSentBottomSheet extends StatelessWidget {
             _StandardTile(
               itemTitle: output.parsedAddress.profileName,
               titleStyle: _titleStyle(context),
-              itemValue: output.fiatAmount,
+              itemValue: output.fiatAmount?.toStringWithPrecision(trimZeros: false) ?? "",
               itemValueStyle: _valueStyle(context),
               itemSubTitle: quantity,
               itemSubTitleStyle: _subStyle(context),

@@ -2,6 +2,7 @@ import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
+import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/entities/sort_balance_types.dart';
@@ -500,18 +501,8 @@ abstract class BalanceViewModelBase with Store {
     return _fiatExchangeRate(account.balance.currency, price).convert(account.balance);
   }
 
-  ExchangeRate _fiatExchangeRate(Currency base, double price) {
-    final fiatCurrency = settingsStore.fiatCurrency;
-    final safePrice = price.isFinite && price > 0 ? price : 0.0;
-    final priceString = safePrice.toString().contains("e")
-        ? safePrice.toStringAsFixed(20)
-        : safePrice.toString();
-
-    return ExchangeRate.fromAmounts(
-      Money.parse("1", base),
-      Money.parse(priceString, fiatCurrency, strictParsing: false),
-    );
-  }
+  ExchangeRate _fiatExchangeRate(Currency base, double price) =>
+      fiatExchangeRate(base, price, settingsStore.fiatCurrency);
 
   String _formatterAsset(CryptoCurrency asset) {
     final assetString = asset.toString();
