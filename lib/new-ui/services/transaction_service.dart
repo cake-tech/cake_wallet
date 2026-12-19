@@ -185,16 +185,16 @@ class TransactionService {
       // it is required because evm, solana and tron don't actually save the transaction info when you send something.
       // instead, they rely on the tx to eventually get fetched at sync time, which can take a while
       if (isEVMCompatibleChain(_appStore.wallet!.type)) {
-        final selectedToken = evm!.getERC20Currencies(_appStore.wallet!).firstWhereOrNull(
-              (token) => token.title.toUpperCase() == (transaction.amount.currency as CryptoCurrency).title.toUpperCase(),
-        );
+        final currency = transaction.amount.currency as CryptoCurrency;
+        final selectedToken =
+            evm!.getERC20Currencies(_appStore.wallet!).firstWhereOrNull(currency.isSameAsset);
 
         _appStore.wallet!.transactionHistory.addOne(evm!.getTransactionInfo(
           id: transaction.evmTxHashFromRawHex!,
           height: 0,
           amount: transaction.amount,
           fee: transaction.fee,
-          tokenSymbol: (transaction.amount.currency as CryptoCurrency).title,
+          tokenSymbol: currency.title,
           direction: TransactionDirection.outgoing,
           isPending: true,
           date: DateTime.now(),
