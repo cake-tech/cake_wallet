@@ -4,11 +4,13 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/coin_control/coin_control_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/coin_control_page/coin_control_list_item.dart";
 import "package:cake_wallet/new-ui/widgets/modal_header.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/unspent_coin_type.dart";
 import "package:flutter/cupertino.dart";
@@ -247,8 +249,7 @@ class CoinControlListSection extends StatelessWidget {
           child: CoinControlListItem(
             note: row.note,
             amount: getIt.get<AppStore>().amountParsingProxy.asDisplayStringWithSymbol(row.amount),
-            fiatAmount: fiatConversionStore
-                  .convertSync(row.amount, getIt.get<SettingsStore>().fiatCurrency)?.toStringWithSymbol(trimZeros: false) ?? "",
+            fiatAmount: _fiatAmount(context, row.amount),
               address: row.address,
             isSending: row.isSelected,
             isFrozen: row.isFrozen,
@@ -264,4 +265,17 @@ class CoinControlListSection extends StatelessWidget {
         );
       },
     );
+
+  String _fiatAmount(BuildContext context, Money amount) {
+    final fiat = getIt.get<SettingsStore>().fiatCurrency;
+    final value = fiatConversionStore.convertSync(amount, fiat);
+    if (value == null) {
+      return "";
+    }
+
+    return fiat.formatFor(
+      value.toStringWithPrecision(trimZeros: false),
+      isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode,
+    );
+  }
 }
