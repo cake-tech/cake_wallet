@@ -3,9 +3,9 @@ description: Thin shim delegating LLM router health probing to cake-qa/scripts/c
 
 inputs:
   llm_base_url:
-    description: "LLM router base URL"
+    description: "LLM router base URL (default: https://llm.cakewallet.com/v1)"
     required: false
-    default: https://llm.cakewallet.com/v1
+    default: ""
   llm_api_key:
     description: "LLM router API key"
     required: false

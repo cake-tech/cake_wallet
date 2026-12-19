@@ -23,7 +23,7 @@ on:
         type: string
         default: ""
       qa_ref:
-        description: "cake-qa git ref to test (empty = that repo's default branch). Used by the broken-label acceptance run."
+        description: "cake-qa git ref to test (empty = default branch; requires scripts/ci/, i.e. cake-qa#75 or newer)."
         type: string
         default: ""
       test_file:
@@ -383,7 +383,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt and upload trace
-        if: always() && steps.redact.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         uses: ./.github/actions/qa-encrypt-trace
         with:
           pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}

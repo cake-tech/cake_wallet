@@ -26,7 +26,7 @@ on:
         type: string
         default: ""
       qa_ref:
-        description: "cake-qa git ref to test (empty = that repo's default branch)"
+        description: "cake-qa git ref to test (empty = default branch; requires scripts/ci/, i.e. cake-qa#75 or newer)"
         type: string
         default: ""
 
@@ -248,6 +248,16 @@ jobs:
           ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
           persist-credentials: false
 
+      - name: Verify cake-qa/scripts/ci compatibility
+        id: verify_qa
+        env:
+          QA_REF_LABEL: ${{ inputs.qa_ref || 'main' }}
+        run: |
+          if [ ! -d cake-qa/scripts/ci ]; then
+            echo "::error::Checked-out cake-qa ref (${QA_REF_LABEL}) is missing scripts/ci/ (requires cake-tech/cake-qa#75 or newer)."
+            exit 1
+          fi
+
       - name: Node
         id: node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -301,7 +311,7 @@ jobs:
         run: bash cake-qa/scripts/ci/ios-sim-run.sh run-single
 
       - name: Clean up simulator
-        if: always() && steps.checkout_qa.outcome == 'success'
+        if: always() && steps.verify_qa.outcome == 'success'
         run: bash cake-qa/scripts/ci/ios-sim-run.sh cleanup
 
       - name: Redact seed-like word runs from the results
@@ -345,7 +355,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt the agent trace and screenshots
-        if: always() && steps.redact.outcome == 'success' && steps.checkout_qa.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.verify_qa.outcome == 'success'
         env:
           QA_ARTIFACT_PGP_KEYS: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
           TRACE_ENTRIES: report.json junit.xml results artifacts

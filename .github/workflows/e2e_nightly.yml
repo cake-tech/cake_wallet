@@ -34,7 +34,7 @@ on:
         type: boolean
         default: true
       qa_ref:
-        description: "cake-qa git ref to test (empty = that repo's default branch)"
+        description: "cake-qa git ref to test (empty = default branch; requires scripts/ci/, i.e. cake-qa#75 or newer)"
         type: string
         default: ""
 
@@ -217,6 +217,7 @@ jobs:
           apk_path: apk/app-release.apk
           suite: ${{ matrix.suite.file }}
           shard: "1/1"
+          session: qa-nightly-${{ matrix.suite.id }}
           shadow_build: run-${{ github.run_id }}
           llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
 
@@ -268,7 +269,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt and upload trace
-        if: always() && steps.redact.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         uses: ./.github/actions/qa-encrypt-trace
         with:
           pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
@@ -559,7 +560,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt and upload trace
-        if: always() && steps.redact.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         uses: ./.github/actions/qa-encrypt-trace
         with:
           pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}

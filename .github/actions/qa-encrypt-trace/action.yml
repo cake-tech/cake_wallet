@@ -33,9 +33,11 @@ runs:
         OUT_FILE: ${{ inputs.output_filename }}
         INSTALL_GPG_MACOS: ${{ inputs.install_gpg_macos }}
       run: |
-        if [ -f cake-qa/scripts/ci/encrypt-trace.sh ]; then
-          bash cake-qa/scripts/ci/encrypt-trace.sh
+        if [ ! -f cake-qa/scripts/ci/encrypt-trace.sh ]; then
+          echo "::error::cake-qa/scripts/ci/encrypt-trace.sh not found (ensure cake-qa checkout succeeded and qa_ref includes scripts/ci/)"
+          exit 1
         fi
+        bash cake-qa/scripts/ci/encrypt-trace.sh
 
     - name: Upload the encrypted trace
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
