@@ -16,13 +16,13 @@ import 'package:cw_core/wallet_type.dart';
 import 'package:cw_monero/api/account_list.dart';
 import 'package:cw_monero/api/wallet.dart';
 import 'package:cw_monero/api/wallet_manager.dart' as monero_wallet_manager;
-import 'package:cw_monero/api/wallet_manager.dart';
 import 'package:cw_monero/bip39_seed.dart';
 import 'package:cw_monero/ledger.dart';
 import 'package:cw_monero/monero_wallet.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:hive/hive.dart';
 import 'package:polyseed/polyseed.dart';
+import 'package:monero/src/wallet2.dart';
 
 enum MoneroSeedType { polyseed, legacy, bip39 }
 
@@ -140,12 +140,12 @@ class MoneroWalletService extends WalletService<
             overrideHeight: heightOverride, passphrase: credentials.passphrase);
       }
 
-      monero_wallet_manager.createWallet(
+      final walletPtr = monero_wallet_manager.createWallet(
           path: path,
           password: credentials.password!,
           language: credentials.language,
           passphrase: credentials.passphrase ?? "");
-      final wallet = MoneroWallet(
+      final wallet = MoneroWallet(walletPtr,
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
           unspentCoinsInfo: unspentCoinsInfoSource,
@@ -180,12 +180,12 @@ class MoneroWalletService extends WalletService<
 
       if (walletFilesExist(path)) await repairOldAndroidWallet(name);
 
-      await monero_wallet_manager.openWallet(path: path, password: password);
+      final walletPtr = await monero_wallet_manager.openWallet(path: path, password: password);
       final walletInfo = await WalletInfo.get(name, getType());
       if (walletInfo == null) {
         throw WalletNotFoundException(name: name, type: getType());
       }
-      final wallet = MoneroWallet(
+      final wallet = MoneroWallet(walletPtr,
           walletInfo: walletInfo,
           derivationInfo: await walletInfo.getDerivationInfo(),
           unspentCoinsInfo: unspentCoinsInfoSource,
@@ -218,16 +218,8 @@ class MoneroWalletService extends WalletService<
   @override
   Future<void> remove(String wallet) async {
     final path = await pathForWalletDir(name: wallet, type: getType());
-    if (openedWalletsByPath["$path/$wallet"] != null) {
-      printV("closing wallet");
-      final w = openedWalletsByPath["$path/$wallet"]!;
-      final wmaddr = wmPtr.ffiAddress();
-      final waddr = w.ffiAddress();
-      openedWalletsByPath.remove("$path/$wallet");
-      // must finish before deleting the files, a pending close stores the cache mid-deletion
-      await closeWalletSync(wmaddr, waddr);
-      printV("wallet closed");
-    }
+    // must finish before deleting the files, a pending close stores the cache mid-deletion
+    await closeWalletSync("$path/$wallet");
 
     final file = Directory(path);
     final isExist = file.existsSync();
@@ -249,14 +241,8 @@ class MoneroWalletService extends WalletService<
     if (currentWalletInfo == null) {
       throw WalletNotFoundException(name: currentName, type: getType());
     }
-    final currentWallet = MoneroWallet(
-      walletInfo: currentWalletInfo,
-      derivationInfo: await currentWalletInfo.getDerivationInfo(),
-      unspentCoinsInfo: unspentCoinsInfoSource,
-      password: password,
-    );
 
-    await currentWallet.renameWalletFiles(newName);
+    await renameMoneroWalletFiles(currentName, newName);
 
     final newWalletInfo = currentWalletInfo;
     newWalletInfo.id = WalletBase.idFor(newName, getType());
@@ -270,7 +256,7 @@ class MoneroWalletService extends WalletService<
       {bool? isTestnet}) async {
     try {
       final path = await pathForWallet(name: credentials.name, type: getType());
-      monero_wallet_manager.restoreWalletFromKeys(
+      final walletPtr = monero_wallet_manager.restoreWalletFromKeys(
           path: path,
           password: credentials.password!,
           language: credentials.language,
@@ -278,7 +264,7 @@ class MoneroWalletService extends WalletService<
           address: credentials.address,
           viewKey: credentials.viewKey,
           spendKey: credentials.spendKey);
-      final wallet = MoneroWallet(
+      final wallet = MoneroWallet(walletPtr,
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
           unspentCoinsInfo: unspentCoinsInfoSource,
@@ -299,11 +285,12 @@ class MoneroWalletService extends WalletService<
     try {
       final path = await pathForWallet(name: credentials.name, type: getType());
       final password = credentials.password;
+      late final Wallet2Wallet walletPtr;
 
       if (credentials.hardwareWalletService case MoneroLedgerService service) {
         enableLedgerExchange(service.connection);
 
-        await monero_wallet_manager.restoreWalletFromHardwareWallet(
+        walletPtr = await monero_wallet_manager.restoreWalletFromHardwareWallet(
           path: path,
           password: password!,
           restoreHeight: credentials.height!,
@@ -314,7 +301,7 @@ class MoneroWalletService extends WalletService<
 
         final watchCredentials = await trezor.getWatchCredentials();
 
-        monero_wallet_manager.restoreWalletFromKeys(
+        walletPtr = monero_wallet_manager.restoreWalletFromKeys(
           path: path,
           password: credentials.password!,
           language: "English",
@@ -325,11 +312,11 @@ class MoneroWalletService extends WalletService<
         );
 
         if (credentials.passphrase != null) {
-          monero_wallet_manager.storePassphrase(path: path, passphrase: credentials.passphrase!);
+          monero_wallet_manager.storePassphrase(walletPtr, path: path, passphrase: credentials.passphrase!);
         }
       }
 
-      final wallet = MoneroWallet(
+      final wallet = MoneroWallet(walletPtr,
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
           unspentCoinsInfo: unspentCoinsInfoSource,
@@ -378,13 +365,13 @@ class MoneroWalletService extends WalletService<
     try {
       final path = await pathForWallet(name: credentials.name, type: getType());
 
-      monero_wallet_manager.restoreWalletFromSeedSync(
+      final walletPtr = monero_wallet_manager.restoreWalletFromSeedSync(
           path: path,
           password: credentials.password!,
           passphrase: credentials.passphrase,
           seed: credentials.mnemonic,
           restoreHeight: credentials.height!);
-      final wallet = MoneroWallet(
+      final wallet = MoneroWallet(walletPtr,
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
           unspentCoinsInfo: unspentCoinsInfoSource,
@@ -418,7 +405,7 @@ class MoneroWalletService extends WalletService<
     walletInfo.isRecovery = true;
     walletInfo.restoreHeight = height;
 
-    monero_wallet_manager.restoreWalletFromSeedSync(
+    final walletPtr = monero_wallet_manager.restoreWalletFromSeedSync(
       path: path,
       password: password,
       passphrase: '',
@@ -426,12 +413,12 @@ class MoneroWalletService extends WalletService<
       restoreHeight: height,
     );
 
-    currentWallet!.setCacheAttribute(key: "cakewallet.seed.bip39", value: mnemonic);
-    currentWallet!.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase ?? '');
+    walletPtr.setCacheAttribute(key: "cakewallet.seed.bip39", value: mnemonic);
+    walletPtr.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase ?? '');
 
-    currentWallet!.store();
+    walletPtr.store();
 
-    final wallet = MoneroWallet(
+    final wallet = MoneroWallet(walletPtr,
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
       unspentCoinsInfo: unspentCoinsInfoSource,
@@ -468,14 +455,14 @@ class MoneroWalletService extends WalletService<
     if (polyseed.isEncrypted == false && (passphrase ?? '') != "") {
       // Fallback to the different passphrase offset method, when a passphrase
       // was provided but the polyseed is not encrypted.
-      monero_wallet_manager.restoreWalletFromPolyseedWithOffset(
+      final walletPtr = monero_wallet_manager.restoreWalletFromPolyseedWithOffset(
           path: path,
           password: password,
           seed: polyseed.encode(lang, coin),
           seedOffset: passphrase ?? '',
           language: "English");
 
-      final wallet = MoneroWallet(
+      final wallet = MoneroWallet(walletPtr,
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
         unspentCoinsInfo: unspentCoinsInfoSource,
@@ -496,7 +483,7 @@ class MoneroWalletService extends WalletService<
     walletInfo.isRecovery = true;
     walletInfo.restoreHeight = height;
 
-    monero_wallet_manager.restoreWalletFromSpendKeySync(
+    final walletPtr = monero_wallet_manager.restoreWalletFromSpendKeySync(
         path: path,
         password: password,
         seed: seed,
@@ -504,10 +491,10 @@ class MoneroWalletService extends WalletService<
         restoreHeight: height,
         spendKey: spendKey);
 
-    currentWallet!.setCacheAttribute(key: "cakewallet.seed", value: seed);
-    currentWallet!.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase ?? '');
+    walletPtr.setCacheAttribute(key: "cakewallet.seed", value: seed);
+    walletPtr.setCacheAttribute(key: "cakewallet.passphrase", value: passphrase ?? '');
 
-    final wallet = MoneroWallet(
+    final wallet = MoneroWallet(walletPtr,
       walletInfo: walletInfo,
       derivationInfo: await walletInfo.getDerivationInfo(),
       unspentCoinsInfo: unspentCoinsInfoSource,
@@ -552,12 +539,12 @@ class MoneroWalletService extends WalletService<
 
       if (walletFilesExist(path)) await repairOldAndroidWallet(name);
 
-      await monero_wallet_manager.openWallet(path: path, password: password);
+      final walletPtr = await monero_wallet_manager.openWallet(path: path, password: password);
       final walletInfo = await WalletInfo.get(name, getType());
       if (walletInfo == null) {
         throw WalletNotFoundException(name: name, type: getType());
       }
-      final wallet = MoneroWallet(
+      final wallet = MoneroWallet(walletPtr,
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
         unspentCoinsInfo: unspentCoinsInfoSource,

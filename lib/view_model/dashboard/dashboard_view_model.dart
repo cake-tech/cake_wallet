@@ -770,7 +770,7 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get isMoneroViewOnly {
     if (wallet.type != WalletType.monero) return false;
-    return monero!.isViewOnly();
+    return monero!.isViewOnly(wallet);
   }
 
   @computed

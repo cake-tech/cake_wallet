@@ -8,6 +8,7 @@ import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/view_model/wallet_list/wallet_list_item.dart';
 import 'package:cake_wallet/view_model/wallet_list/wallet_list_view_model.dart';
 import 'package:cake_wallet/wallet_types.g.dart';
+import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:mobx/mobx.dart';
@@ -69,12 +70,23 @@ abstract class WalletGroupsDisplayViewModelBase with Store {
 
     try {
       isFetchingMnemonic = true;
+      final current = _appStore.wallet;
+      if (current != null && current.type == walletToUse.type && current.name == walletToUse.name) {
+        return current.seed;
+      }
+
       final wallet = await _walletLoadingService.load(
         walletToUse.type,
         walletToUse.name,
       );
 
-      return wallet.seed;
+      final seed = wallet.seed;
+      try {
+        await wallet.close();
+      } catch (e) {
+        printV("getSelectedWalletMnemonic: failed to close ${wallet.name}: $e");
+      }
+      return seed;
     } catch (e) {
       return null;
     } finally {

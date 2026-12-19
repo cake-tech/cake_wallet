@@ -1,8 +1,10 @@
 import 'package:cw_monero/api/account_list.dart';
+import "package:cw_monero/api/wallet_manager.dart";
 import 'package:cw_monero/monero_unspent.dart';
+import 'package:monero/src/wallet2.dart';
 
-Map<String, Map<String, dynamic>> getAllUnspent() {
-  final coins = currentWallet!.coins();
+Map<String, Map<String, dynamic>> getAllUnspent(Wallet2Wallet w) {
+  final coins = ensureOpen(w).coins();
   coins.refresh();
   final coinCount = coins.count();
 

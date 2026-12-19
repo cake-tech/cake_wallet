@@ -41,7 +41,7 @@ class PendingMoneroTransaction with PendingTransaction {
   String get amountFormatted => amount.toString();
 
   @override
-  bool shouldCommitUR() => isViewOnly && wallet.hardwareWalletType != HardwareWalletType.trezor;
+  bool shouldCommitUR() => isViewOnly(wallet.walletPtr) && wallet.hardwareWalletType != HardwareWalletType.trezor;
 
   @override
   Future<void> commit() async {
@@ -51,7 +51,7 @@ class PendingMoneroTransaction with PendingTransaction {
 
       final json = await wallet.signTrezorTransaction(ret);
 
-      final wptr = Pointer<Void>.fromAddress(currentWallet!.ffiAddress());
+      final wptr = Pointer<Void>.fromAddress(wallet.walletPtr.ffiAddress());
 
       final suc = await monero.Wallet_submitTransactionHex(wptr, json);
 
@@ -63,6 +63,7 @@ class PendingMoneroTransaction with PendingTransaction {
     } else {
       try {
         await monero_transaction_history.commitTransactionFromPointerAddress(
+          wallet.walletPtr,
             address: pendingTransactionDescription.pointerAddress, useUR: false);
       } catch (e) {
         final message = e.toString();
@@ -74,7 +75,7 @@ class PendingMoneroTransaction with PendingTransaction {
         rethrow;
       }
     }
-    storeSync(force: true);
+    storeSync(wallet.walletPtr, force: true);
     unawaited(() async {
       await Future.delayed(const Duration(milliseconds: 250));
       await wallet.fetchTransactions();
@@ -85,8 +86,9 @@ class PendingMoneroTransaction with PendingTransaction {
   Future<Map<String, String>> commitUR() async {
     try {
       final ret = await monero_transaction_history.commitTransactionFromPointerAddress(
+        wallet.walletPtr,
           address: pendingTransactionDescription.pointerAddress, useUR: true);
-      storeSync(force: true);
+      storeSync(wallet.walletPtr,force: true);
       unawaited(() async {
         await Future.delayed(const Duration(milliseconds: 250));
         await wallet.fetchTransactions();
