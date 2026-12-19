@@ -78,7 +78,7 @@ runs:
         fi
         MAX_ATTEMPTS=$(( 1 + MAX_INFRA_RETRIES ))
 
-        nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+        nohup node cake-qa/tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
         PROXY_PID=$!
         trap 'kill "$PROXY_PID" 2>/dev/null || true' EXIT
         sleep 2
