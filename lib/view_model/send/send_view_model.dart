@@ -438,12 +438,14 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   bool get isFiatDisabled => balanceViewModel.isFiatDisabled;
 
   @computed
-  String get pendingTransactionFiatAmountFormatted =>
-      isFiatDisabled ? '' : '$pendingTransactionFiatAmount ${fiat.title}';
+  String get pendingTransactionFiatAmountFormatted => isFiatDisabled
+      ? ''
+      : fiat.formatFor(pendingTransactionFiatAmount, isoCode: _settingsStore.showFiatIsoCode);
 
   @computed
-  String get pendingTransactionFeeFiatAmountFormatted =>
-      isFiatDisabled ? '' : '$pendingTransactionFeeFiatAmount ${fiat.title}';
+  String get pendingTransactionFeeFiatAmountFormatted => isFiatDisabled
+      ? ''
+      : fiat.formatFor(pendingTransactionFeeFiatAmount, isoCode: _settingsStore.showFiatIsoCode);
 
   @computed
   bool get canSendWithoutSync => [...electrumWalletTypes, ...evmWalletTypes, WalletType.solana, WalletType.tron].contains(wallet.type);
@@ -1335,10 +1337,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         }
 
         // Handle successfully parsed errors with specific values
+        final isoCode = _settingsStore.showFiatIsoCode;
         return '''${S.current.insufficient_funds_for_tx} \n\n'''
-            '''${S.current.balance}: ${parsedErrorMessageResult.balanceEth} ${feeCurrency} (${parsedErrorMessageResult.balanceUsd} ${fiatFromSettings.name})\n\n'''
-            '''${S.current.transaction_cost}: ${parsedErrorMessageResult.txCostEth} ${feeCurrency} (${parsedErrorMessageResult.txCostUsd} ${fiatFromSettings.name})\n\n'''
-            '''${S.current.overshot}: ${parsedErrorMessageResult.overshotEth} ${feeCurrency} (${parsedErrorMessageResult.overshotUsd} ${fiatFromSettings.name})''';
+            '''${S.current.balance}: ${parsedErrorMessageResult.balanceEth} ${feeCurrency} (${fiatFromSettings.formatFor(parsedErrorMessageResult.balanceUsd ?? "0", isoCode: isoCode)})\n\n'''
+            '''${S.current.transaction_cost}: ${parsedErrorMessageResult.txCostEth} ${feeCurrency} (${fiatFromSettings.formatFor(parsedErrorMessageResult.txCostUsd ?? "0", isoCode: isoCode)})\n\n'''
+            '''${S.current.overshot}: ${parsedErrorMessageResult.overshotEth} ${feeCurrency} (${fiatFromSettings.formatFor(parsedErrorMessageResult.overshotUsd ?? "0", isoCode: isoCode)})''';
       }
 
       if (errorMessage.contains('max fee per gas less than block base fee')) {
