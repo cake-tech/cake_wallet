@@ -5,13 +5,15 @@ ANDROID="android"
 MACOS="macos"
 LINUX="linux"
 
-PLATFORMS=($IOS $ANDROID $MACOS $LINUX)
-PLATFORM=$1
+PLATFORM=${1:-}
 
-if ! [[ " ${PLATFORMS[*]} " =~ " ${PLATFORM} " ]]; then
-    echo "specify platform: ./configure_cake_wallet.sh ios|android|macos|linux"
-    exit 1
-fi
+case "$PLATFORM" in
+    "$IOS"|"$ANDROID"|"$MACOS"|"$LINUX") ;;
+    *)
+        echo "specify platform: ./configure_cake_wallet.sh ios|android|macos|linux" >&2
+        exit 1
+        ;;
+esac
 
 if [ "$PLATFORM" == "$IOS" ]; then
     echo "Configuring for iOS"
