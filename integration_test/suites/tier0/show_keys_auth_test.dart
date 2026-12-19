@@ -1,4 +1,5 @@
 import "package:another_flushbar/flushbar.dart";
+import "package:cake_wallet/new-ui/pages/recovery.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/src/screens/wallet_keys/wallet_keys_page.dart";
 import "package:cw_core/wallet_type.dart";
@@ -11,6 +12,7 @@ import "../../flows/onboarding_flows.dart";
 import "../../robots/home_page_robot.dart";
 import "../../robots/new_dashboard_robot.dart";
 import "../../robots/new_settings_page_robot.dart";
+import "../../robots/recovery_page_robot.dart";
 import "../../robots/show_keys_disclaimer_page_robot.dart";
 import "../../robots/wallet_keys_robot.dart";
 
@@ -27,6 +29,7 @@ void main() {
     final settingsRobot = NewSettingsPageRobot(tester);
     final walletKeysRobot = WalletKeysAndSeedPageRobot(tester);
     final disclaimerRobot = ShowKeysDisclaimerPageRobot(tester);
+    final recoveryRobot = RecoveryPageRobot(tester);
 
     final wrongPin = [9, 9, 9, 9];
 
@@ -40,19 +43,23 @@ void main() {
     await homePageRobot.openSettingsSheet();
     await settingsRobot.isDisplayed();
 
-    await settingsRobot.openRow(Routes.showKeysDisclaimer);
-    await disclaimerRobot.isDisplayed();
-    await disclaimerRobot.tapShowKeys();
+    await settingsRobot.openRow(Routes.recovery);
 
     await authFlows.authenticateWithPin(pin: wrongPin);
 
     // A wrong pin must keep the keys page locked away.
     await settingsRobot.settle(max: const Duration(seconds: 3));
+    expect(find.byType(RecoveryPage), findsNothing);
     expect(find.byType(WalletKeysPage), findsNothing);
     expect(authFlows.isPinWidgetShown(), true);
     await settingsRobot.pumpUntilGone(find.byWidgetPredicate((widget) => widget is Flushbar));
 
     await authFlows.authenticateWithPin();
+
+    await recoveryRobot.isDisplayed();
+    await recoveryRobot.openManualBackup();
+    await disclaimerRobot.isDisplayed();
+    await disclaimerRobot.tapShowKeys();
 
     await walletKeysRobot.isDisplayed();
 
