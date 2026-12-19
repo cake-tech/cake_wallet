@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'package:cake_wallet/buy/buy_provider.dart';
 import 'package:cake_wallet/buy/buy_quote.dart';
 import "package:cake_wallet/buy/buy_sell_exceptions.dart";
+import "package:cake_wallet/buy/dfx/dfx_payment_methods.dart";
 import 'package:cake_wallet/buy/pairs_utils.dart';
 import 'package:cake_wallet/buy/payment_method.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
@@ -230,19 +231,10 @@ class DFXBuyProvider extends BuyProvider {
         });
       }
     } else {
+      final fiatCredentials = await fetchFiatCredentials(fiatCurrency);
       final assetCredentials = await fetchAssetCredential(cryptoCurrency.title);
-      if (assetCredentials.isNotEmpty) {
-        if (assetCredentials['sellable'] == true) {
-          final availablePaymentTypes = [
-            PaymentType.bankTransfer,
-            PaymentType.creditCard,
-            PaymentType.sepa
-          ];
-          availablePaymentTypes.forEach((element) {
-            final paymentMethod = PaymentMethod.fromDFX(normalizePaymentMethod(element)!, element);
-            paymentMethods.add(paymentMethod);
-          });
-        }
+      for (final method in dfxSellPaymentMethods(fiatCredentials, assetCredentials)) {
+        paymentMethods.add(PaymentMethod.fromDFX(method, _getPaymentTypeByString(method)));
       }
     }
 
@@ -265,12 +257,11 @@ class DFXBuyProvider extends BuyProvider {
       return null;
     }
 
-    String? paymentMethod;
-    if (paymentType != null && paymentType != PaymentType.all) {
-      paymentMethod = normalizePaymentMethod(paymentType);
-      if (paymentMethod == null) paymentMethod = paymentType.name;
-    } else {
-      paymentMethod = 'Bank';
+    final paymentMethod = paymentType == null || paymentType == PaymentType.all
+        ? "Bank"
+        : normalizePaymentMethod(paymentType);
+    if (paymentMethod == null) {
+      return null;
     }
 
     final action = isBuyAction ? 'buy' : 'sell';
@@ -280,6 +271,11 @@ class DFXBuyProvider extends BuyProvider {
 
     final assetCredentials = await fetchAssetCredential(cryptoCurrency.title.toString());
     if (assetCredentials['id'] == null) return null;
+
+    if (!isBuyAction &&
+        !dfxSellPaymentMethods(fiatCredentials, assetCredentials).contains(paymentMethod)) {
+      return null;
+    }
 
     log('DFX: Fetching $action quote: ${isBuyAction ? cryptoCurrency : fiatCurrency} -> ${isBuyAction ? fiatCurrency : cryptoCurrency}, amount: $amount, paymentMethod: $paymentMethod');
 
@@ -305,6 +301,9 @@ class DFXBuyProvider extends BuyProvider {
 
       if (response.statusCode == 200) {
         if (responseData is Map<String, dynamic>) {
+          if ((_toDouble(responseData['exchangeRate']) ?? 0) <= 0) {
+            return null;
+          }
           final paymentType = _getPaymentTypeByString(responseData['paymentMethod'] as String?);
           final quote = Quote.fromDFXJson(responseData, isBuyAction, paymentType);
           quote.setFiatCurrency = fiatCurrency;
@@ -402,6 +401,8 @@ class DFXBuyProvider extends BuyProvider {
       return value.toDouble();
     } else if (value is double) {
       return value;
+    } else if (value is String) {
+      return double.tryParse(value);
     }
     return null;
   }
