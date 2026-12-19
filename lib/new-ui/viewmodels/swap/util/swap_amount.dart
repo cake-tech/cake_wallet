@@ -67,14 +67,9 @@ class SwapAmountFactory {
     } else if (_appStore.wallet!.type == WalletType.monero) {
       return monero!.getSendingBalance(_appStore.wallet!);
     } else if (isEVMCompatibleChain(_appStore.wallet!.type)) {
-      final balanceCurrency = _appStore.wallet!.balance.keys.firstWhereOrNull(
-            (currency) =>
-        currency.title == curr.title &&
-            (currency.tag == curr.tag || currency.tag == curr.title),
-      );
-
-      final balanceForCurrency = balanceCurrency != null ? _appStore.wallet!.balance[balanceCurrency] : null;
-
+      final balances = _appStore.wallet!.balance;
+      final balanceCurrency = balances.keys.firstWhereOrNull(curr.isSameAsset);
+      final balanceForCurrency = balances[balanceCurrency];
 
       final isNative = curr == _appStore.wallet!.currency;
 

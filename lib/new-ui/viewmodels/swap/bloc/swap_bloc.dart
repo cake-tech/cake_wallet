@@ -138,11 +138,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     if (state case final SwapStateWithInputs s) {
       final currency = s.depositAmount.currency;
       final balances = _appStore.wallet!.balance;
-      final key =
-          balances.keys.firstWhereOrNull(
-            (item) => item.symbol == currency.symbol && item.tag == currency.tag,
-          ) ??
-          balances.keys.firstWhereOrNull((item) => item.symbol == currency.symbol);
+      final key = balances.keys.firstWhereOrNull(currency.isSameAsset);
       return balances[key]?.available ?? Money.zero(currency);
     }
     return _appStore.wallet!.balance[_appStore.wallet!.currency]?.available ??
@@ -474,7 +470,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       if (s.isSwapAll) {
         final canSendNewCurrency =
             _isSameChain(event.newCurrency, _appStore.wallet!.currency) &&
-                _appStore.wallet!.balance.keys.any((item) => item.symbol == event.newCurrency.symbol);
+            _appStore.wallet!.balance.keys.any(event.newCurrency.isSameAsset);
 
         newDepositAmount = canSendNewCurrency
             ? await _amountFactory.getSwapAllAmount(event.newCurrency)
