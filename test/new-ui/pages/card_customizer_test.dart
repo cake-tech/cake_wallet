@@ -3,6 +3,7 @@ import "dart:async";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/pages/card_customizer.dart";
@@ -39,7 +40,6 @@ CardCustomizerState _accountState(String accountName) => CardCustomizerInitial(
       const <Gradient>[CardDesign.gradientBlue],
       accountName,
       0,
-      false,
       0,
     );
 
@@ -48,7 +48,7 @@ Future<_RouteTracker> _openCustomizer(
   CardCustomizerBloc bloc, {
   required DashboardViewModel dashboardViewModel,
   required AccountListItem? account,
-  String fiatBalance = "",
+  Money? fiatBalance,
 }) async {
   final tracker = _RouteTracker();
   await tester.pumpWidget(
@@ -70,8 +70,7 @@ Future<_RouteTracker> _openCustomizer(
                     value: bloc,
                     child: Material(
                       child: CardCustomizer(
-                        cryptoTitle: "Monero",
-                        cryptoName: "xmr",
+                        crypto: CryptoCurrency.xmr,
                         account: account,
                         fiatBalance: fiatBalance,
                       ),
@@ -135,14 +134,14 @@ void main() {
       bloc,
       dashboardViewModel: dashboardViewModel,
       account: account,
-      fiatBalance: "2.50 USD",
+      fiatBalance: Money.fromInt(250, FiatCurrency.usd),
     );
 
     expect(find.text("Edit Account"), findsOneWidget);
     expect(find.text("#1"), findsOneWidget);
     expect(find.text("Unnamed Account"), findsOneWidget);
     expect(find.text("1.25"), findsWidgets);
-    expect(find.text("2.50 USD"), findsOneWidget);
+    expect(find.text("USD 2.50"), findsOneWidget);
     expect(find.text("Account name"), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text("Archive Account"), findsOneWidget);

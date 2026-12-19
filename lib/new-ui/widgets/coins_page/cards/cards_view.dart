@@ -1,37 +1,31 @@
-import 'dart:math';
-import 'package:cake_wallet/core/utilities.dart';
-import 'package:cw_core/balance_card_layout.dart';
+import "dart:math";
 
-import 'package:cake_wallet/entities/balance_display_mode.dart';
-import 'package:cake_wallet/entities/bitcoin_amount_display_mode.dart';
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/new-ui/modal_navigator.dart';
-import 'package:cake_wallet/new-ui/pages/send_page.dart';
-import 'package:cake_wallet/new-ui/widgets/buy_sell/buy_sell_selector_modal.dart';
-import 'package:cake_wallet/routes.dart';
-import 'package:cake_wallet/utils/payment_request.dart';
-import 'package:cake_wallet/utils/responsive_layout_util.dart';
-import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
-import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
-import 'package:cw_core/card_design.dart';
-import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/wallet_type.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_mobx/flutter_mobx.dart';
-import 'package:mobx/mobx.dart';
-
-import 'balance_card.dart';
+import "package:cake_wallet/core/utilities.dart";
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
+import "package:cake_wallet/utils/responsive_layout_util.dart";
+import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
+import "package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart";
+import "package:cw_core/amount/money.dart";
+import "package:cw_core/balance_card_layout.dart";
+import "package:cw_core/card_design.dart";
+import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/wallet_type.dart";
+import "package:flutter/material.dart";
+import "package:flutter/services.dart";
+import "package:flutter_mobx/flutter_mobx.dart";
+import "package:mobx/mobx.dart";
 
 class CardsView extends StatefulWidget {
-  const CardsView(
-      {super.key,
-        required this.dashboardViewModel,
-        required this.accountListViewModel,
-        required this.lightningMode,
-        required this.onCompactModeBackgroundCardsTapped,
-        required this.onCustomizeTapped});
+  const CardsView({
+    required this.dashboardViewModel,
+    required this.accountListViewModel,
+    required this.lightningMode,
+    required this.onCompactModeBackgroundCardsTapped,
+    required this.onCustomizeTapped,
+    super.key,
+  });
 
   final DashboardViewModel dashboardViewModel;
   final WalletAccountListViewModel? accountListViewModel;
@@ -102,7 +96,6 @@ class _CardsViewState extends State<CardsView> {
     final cardLabel = !_hideAccountInfo && account != null ? account.label : S.of(context).balance;
 
     Future<void> onCardTap() async {
-      // printV(visualIndex);
       if (compactMode && visualIndex != 0) {
         widget.onCompactModeBackgroundCardsTapped();
       } else if (!compactMode) {
@@ -156,27 +149,21 @@ class _CardsViewState extends State<CardsView> {
                   .firstWhereOrNull((account) => account.id == realIndex);
 
               // The second balance should always be the lightning balance
-              // printV(widget.dashboardViewModel.balanceViewModel.formattedBalances.first.availableBalance);
               final walletBalanceRecord = widget.dashboardViewModel.balanceViewModel
                   .getMainBalanceRecord(widget.lightningMode);
 
-              late final String walletBalance;
-              late final String walletFiatBalance;
+              Money? walletBalance;
+              Money? walletFiatBalance;
               if (widget.dashboardViewModel.mwebEnabled && widget.dashboardViewModel.hasMweb) {
-                if (widget.dashboardViewModel.balanceViewModel.displayMode ==
-                    BalanceDisplayMode.hiddenBalance) {
-                  walletBalance = '●●●●●●';
-                  walletFiatBalance = '●●●●●●';
-                } else {
-                  walletBalance = walletBalanceRecord?.combinedAvailableBalance ?? "0";
-                  walletFiatBalance = walletBalanceRecord?.combinedFiatAvailableBalance ?? "0.00";
-                }
+                walletBalance = walletBalanceRecord?.combinedAvailableBalance ??
+                    Money.zero(widget.dashboardViewModel.wallet.currency);
+                walletFiatBalance = walletBalanceRecord?.combinedFiatAvailableBalance;
               } else if (widget.dashboardViewModel.balanceViewModel.showCombinedBalance) {
-                walletBalance = "";
                 walletFiatBalance = widget.dashboardViewModel.balanceViewModel.combinedFiatBalance;
               } else {
-                walletBalance = walletBalanceRecord?.availableBalance ?? "0";
-                walletFiatBalance = walletBalanceRecord?.fiatAvailableBalance ?? "0.00";
+                walletBalance = walletBalanceRecord?.raw.available ??
+                    Money.zero(widget.dashboardViewModel.wallet.currency);
+                walletFiatBalance = walletBalanceRecord?.fiatAvailableBalanceRaw;
               }
 
               // the card designs is empty if widget gets built before it loads.
@@ -193,9 +180,10 @@ class _CardsViewState extends State<CardsView> {
               final accountName = showAccount ? account.label : "";
               final accountBalance = showAccount ? account.balance : null;
 
-              final assetName = widget.dashboardViewModel.balanceViewModel.showCombinedBalance
-                  ? ""
-                  : walletBalanceRecord?.formattedAssetTitle ?? assetTitleFallback;
+              final asset = walletBalanceRecord?.asset ??
+                  (widget.lightningMode
+                      ? CryptoCurrency.btcln
+                      : widget.dashboardViewModel.wallet.currency);
 
 
               return BalanceCard(
@@ -203,14 +191,13 @@ class _CardsViewState extends State<CardsView> {
                 width: effectiveCardWidth,
                 accountName: accountName,
                 accountBalance: accountBalance,
-                designSwitchDuration: Duration(milliseconds: 150),
-                assetName: assetName,
-                capitalizeAssetName: _shouldCapitalizeAssetName(),
+                designSwitchDuration: const Duration(milliseconds: 150),
+                asset: asset,
                 balance: walletBalance,
-                fiatCurrencyTitle: walletBalanceRecord?.fiatCurrency?.title ??
-                    widget.dashboardViewModel.settingsStore.fiatCurrency.title,
+                fiatCurrency: walletBalanceRecord?.fiatCurrency ??
+                    widget.dashboardViewModel.settingsStore.fiatCurrency,
                 fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
-                fiatBalance: _hideFiatBalance ? "" : walletFiatBalance,
+                fiatBalance: _hideFiatBalance ? null : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,
                 onCustomizeTapped: _selectedIndex == visualIndex ? widget.onCustomizeTapped : null,
                 design: cardDesign,
@@ -220,27 +207,6 @@ class _CardsViewState extends State<CardsView> {
         ),
       ),
     );
-  }
-
-  String get assetTitleFallback =>
-      widget.dashboardViewModel.appStore.amountParsingProxy.getCryptoSymbol(
-          widget.lightningMode ? CryptoCurrency.btcln : widget.dashboardViewModel.wallet.currency);
-
-  bool _shouldCapitalizeAssetName() {
-    if (widget.dashboardViewModel.wallet.type != WalletType.bitcoin) {
-      return true;
-    }
-
-    switch (widget.dashboardViewModel.settingsStore.displayAmountsInSatoshi) {
-      case BitcoinAmountDisplayMode.satoshi:
-        return false;
-      case BitcoinAmountDisplayMode.satoshiForLightning:
-        return !widget.lightningMode;
-      case BitcoinAmountDisplayMode.bitcoin:
-        return true;
-      default:
-        return true;
-    }
   }
 
   double get effectiveCardWidth => min(MediaQuery.sizeOf(context).width * 0.878,
@@ -287,16 +253,16 @@ class _CardsViewState extends State<CardsView> {
       final bool compactMode = numCards >= compactModeTreshold;
       final double overlapAmount = compactMode ? 5.0 : 46.0;
       for (int i = min(numCards - 1, maxCards); i >= 0; i--) {
-        int visualIndex = (_selectedIndex - i + numCards) % numCards;
+        final visualIndex = (_selectedIndex - i + numCards) % numCards;
 
-        int realIndex = order[visualIndex]!;
+        final realIndex = order[visualIndex]!;
 
         children.add(_buildCard(
             visualIndex, realIndex, numCards, parentWidth, order, compactMode, overlapAmount));
       }
 
       return AnimatedContainer(
-        duration: Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
         width: double.infinity,
         height: _getBoxHeight(numCards, overlapAmount),
