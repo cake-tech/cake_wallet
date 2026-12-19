@@ -1085,6 +1085,11 @@ dependency_overrides:
     git:
       url: https://github.com/llucax/pausable_timer
       ref: 41e21b6444749a5d8cdb720128c9be66168b83cf
+  payjoin:
+    git:
+      url: https://github.com/cake-tech/rust-payjoin.git
+      ref: cake-payjoin-dart-0.26.0
+      path: ./payjoin-ffi/dart
   pedantic:
     git:
       url: https://github.com/google/pedantic
