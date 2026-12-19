@@ -44,18 +44,11 @@ String assetNameForCurrency(CryptoCurrency c) => c == CryptoCurrency.btcln
     ? (CryptoCurrency.btc.fullName ?? CryptoCurrency.btc.title)
     : (c.fullName ?? c.title);
 
-final Set<String> _stablecoinSymbols = {
-  for (final c in CryptoCurrency.all)
-    if (c.groups.contains(CurrencyGroups.stablecoin)) c.title.toUpperCase(),
-};
-
 bool isTrustedStablecoin(CryptoCurrency c) =>
-    (c.groups.contains(CurrencyGroups.stablecoin) ||
-        _stablecoinSymbols.contains(c.title.toUpperCase())) &&
+    (c.groups.contains(CurrencyGroups.stablecoin) || CryptoCurrency.isStablecoinSymbol(c.title)) &&
     !c.isPotentialScam;
 
-bool hasBuiltInStablecoinSymbol(CryptoCurrency c) =>
-    _stablecoinSymbols.contains(c.title.toUpperCase());
+bool hasBuiltInStablecoinSymbol(CryptoCurrency c) => CryptoCurrency.isStablecoinSymbol(c.title);
 
 const _popularStablecoinSymbols = ["USDC", "USDT", "DAI", "USDS", "USDE"];
 const _euroStablecoinSymbols = ["DEURO", "EURC"];
