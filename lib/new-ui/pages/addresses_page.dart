@@ -7,6 +7,7 @@ import 'package:cake_wallet/new-ui/widgets/addresses_page/address_info.dart';
 import 'package:cake_wallet/new-ui/widgets/addresses_page/address_label_input.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart';
 import 'package:cake_wallet/new-ui/widgets/long_press_menu/long_press_menu.dart';
+import 'package:cake_wallet/new-ui/widgets/money/money_text.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
@@ -491,11 +492,26 @@ class AddressRow extends StatelessWidget {
                                       fontSize: 12,
                                       color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
-                                Text(
-                                    "${hasReceived ? S.of(context).received : S.of(context).balance}: ${item.balance}",
-                                    style: TextStyle(
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      "${hasReceived ? S.of(context).received : S.of(context).balance}: ",
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    MoneyText.optional(
+                                      item.balance,
+                                      fractionalDigits: item.balance?.decimals ?? 8,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             )
                           ],
