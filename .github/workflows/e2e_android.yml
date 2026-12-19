@@ -503,7 +503,9 @@ jobs:
             --jobs-json "$RUNNER_TEMP/jobs.json" \
             --changed-files "$RUNNER_TEMP/changed-files.json" \
             --marker "$MARKER" \
-            --out "$RUNNER_TEMP/comment.md"
+            --out "$RUNNER_TEMP/comment.md" \
+            --meta-out "$RUNNER_TEMP/comment-meta.json"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post or update PR comment
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
@@ -515,6 +517,16 @@ jobs:
             const fs = require('fs');
             const path = require('path');
             const body = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'comment.md'), 'utf8').trim();
+            let shouldCreateNew = true;
+            try {
+              const metaPath = path.join(process.env.RUNNER_TEMP, 'comment-meta.json');
+              if (fs.existsSync(metaPath)) {
+                const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+                if (meta && meta.shouldCreateNewComment === false) shouldCreateNew = false;
+              }
+            } catch (err) {
+              core.warning(`Failed to parse comment-meta.json (${err?.message || err}); falling back to posting PR comment.`);
+            }
             const { owner, repo } = context.repo;
             const issue_number = Number(process.env.PR_NUMBER);
             if (!Number.isInteger(issue_number) || issue_number <= 0) return;
@@ -524,6 +536,8 @@ jobs:
             const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
             if (prev) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
-            } else {
+            } else if (shouldCreateNew) {
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            } else {
+              core.info(`All QA tests passed and no prior ${marker} comment exists on PR #${issue_number}; skipping PR comment creation (see Job Summary).`);
             }
