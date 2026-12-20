@@ -55,19 +55,11 @@ class _NFTListingPageState extends State<NFTListingPage> {
           builder: (context) => Column(
             children: [
               const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.only(left: 18, right: 18, bottom: 16),
-                child: PrimaryButton(
-                  text: S.current.import,
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  textColor: Theme.of(context).colorScheme.onSecondaryContainer,
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    Routes.importNFTPage,
-                    arguments: widget.nftViewModel,
-                  ),
+              if (widget.nftViewModel.isLoading || widget.nftViewModel.nfts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 18, right: 18, bottom: 16),
+                  child: _buildImportButton(context),
                 ),
-              ),
               if (widget.nftViewModel.unresolvedNFTCount > 0)
                 Padding(
                   padding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
@@ -92,6 +84,17 @@ class _NFTListingPageState extends State<NFTListingPage> {
                 _buildNFTSections(context)
             ],
           ),
+        ),
+      );
+
+  Widget _buildImportButton(BuildContext context) => PrimaryButton(
+        text: S.current.import,
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+        onPressed: () => Navigator.pushNamed(
+          context,
+          Routes.importNFTPage,
+          arguments: widget.nftViewModel,
         ),
       );
 
@@ -123,11 +126,12 @@ class _NFTListingPageState extends State<NFTListingPage> {
         spacing: 25,
         children: [
           if (visible.isNotEmpty) _buildGrid(visible, isHidden: false),
-          if (hidden.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              _buildImportButton(context),
+              if (hidden.isNotEmpty) ...[
                 NewPrimaryButton(
                   onPressed: () => setState(() => _showHiddenNFTs = !_showHiddenNFTs),
                   text: _showHiddenNFTs
@@ -165,7 +169,8 @@ class _NFTListingPageState extends State<NFTListingPage> {
                   ),
                 ],
               ],
-            ),
+            ],
+          ),
           if (hidden.isNotEmpty && _showHiddenNFTs) _buildGrid(hidden, isHidden: true),
         ],
       ),
