@@ -1,5 +1,6 @@
 import "dart:math";
 
+import "package:cake_wallet/new-ui/widgets/border_reflection.dart";
 import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/test_id.dart";
@@ -15,6 +16,7 @@ class ActionButton extends StatelessWidget {
     this.backgroundColor,
     this.backgroundGradient,
     this.testId,
+    this.maxSize = 60,
   });
 
   final String svgPath;
@@ -24,13 +26,15 @@ class ActionButton extends StatelessWidget {
   final Color? backgroundColor;
   final Gradient? backgroundGradient;
   final String? testId;
+  final double maxSize;
 
   static const sizeFactor = 0.16;
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context).width * sizeFactor;
-    final double effectiveSize = min(size, 60);
+    final double effectiveSize = min(size, maxSize);
+    final hasBorder = backgroundColor == null && backgroundGradient == null;
     final icon = CakeImageWidget(
       imageUrl: svgPath,
       width: 32,
@@ -57,13 +61,15 @@ class ActionButton extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: backgroundColor ?? Theme.of(context).colorScheme.surfaceContainer,
                 gradient: backgroundGradient,
-                border: backgroundColor == null && backgroundGradient == null
+                border: hasBorder
                     ? Border.all(
                         color: Theme.of(context).colorScheme.surfaceContainerHighest,
                         width: 0.5,
                       )
                     : null,
               ),
+              foregroundDecoration:
+                  hasBorder ? const BorderReflection(shape: CircleBorder()) : null,
               child: IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),

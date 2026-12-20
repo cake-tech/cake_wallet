@@ -7,6 +7,8 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_amount_page.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
+import "package:cake_wallet/new-ui/widgets/border_reflection.dart";
+import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/screens/contact/contact_list_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
@@ -223,6 +225,13 @@ class ExtraActionButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             color: Theme.of(context).colorScheme.surfaceContainer,
+            border: Border.all(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              width: 0.5,
+            ),
+          ),
+          foregroundDecoration: const BorderReflection(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -230,11 +239,13 @@ class ExtraActionButton extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 12,
               children: [
-                CakeImageWidget(
-                  imageUrl: action.iconPath,
-                  height: 36,
-                  colorFilter:
-                      ColorFilter.mode(Theme.of(context).colorScheme.primary, BlendMode.srcIn),
+                IconGradient(
+                  child: CakeImageWidget(
+                    imageUrl: action.iconPath,
+                    height: 36,
+                    colorFilter:
+                        ColorFilter.mode(Theme.of(context).colorScheme.primary, BlendMode.srcIn),
+                  ),
                 ),
                 Text(
                   action.name(dashboardViewModel),

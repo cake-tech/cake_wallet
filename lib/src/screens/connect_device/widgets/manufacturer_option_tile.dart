@@ -1,4 +1,4 @@
-import 'package:cake_wallet/themes/core/theme_extension.dart';
+import "package:cake_wallet/new-ui/widgets/border_reflection.dart";
 import 'package:flutter/material.dart';
 
 class ManufacturerOptionTile extends StatelessWidget {
@@ -24,14 +24,14 @@ class ManufacturerOptionTile extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              gradient: LinearGradient(
-                colors: [
-                  context.customColors.cardGradientColorPrimary,
-                  context.customColors.cardGradientColorSecondary,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                width: 0.5,
               ),
+            ),
+            foregroundDecoration: const BorderReflection(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
             ),
             padding: EdgeInsets.all(24),
             child: Row(
