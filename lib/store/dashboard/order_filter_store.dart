@@ -1,3 +1,4 @@
+import "package:cake_wallet/order/order.dart";
 import 'package:cake_wallet/order/order_provider_description.dart';
 import 'package:cake_wallet/order/order_source_description.dart';
 import 'package:cake_wallet/view_model/dashboard/order_list_item.dart';
@@ -30,16 +31,21 @@ abstract class OrderFilterStoreBase with Store {
     required List<OrderListItem> orders,
     required WalletBase wallet,
   }) {
-    final walletOrders = orders.where((item) => item.order.walletId == wallet.id).toList();
-
-    final cakePayOrders = walletOrders.where((item) {
-      final order = item.order;
-      final isOrderSource = order.source == OrderSourceDescription.order;
-      final isCakePay = order.orderProvider == OrderProviderDescription.cakePay;
-      return isOrderSource && isCakePay;
-    }).toList();
-
     if (!displayCakePay) return <OrderListItem>[];
-    return cakePayOrders;
+
+    return orders.where((item) {
+      final order = item.order;
+      return order.walletId == wallet.id &&
+          order.source == OrderSourceDescription.order &&
+          order.orderProvider == OrderProviderDescription.cakePay &&
+          _isOrderInAccount(order, wallet);
+    }).toList();
   }
+
+  bool _isOrderInAccount(Order order, WalletBase wallet) =>
+      order.accountIndex == -1 ||
+          switch (wallet.type) {
+                .monero || .bitcoin => order.accountIndex == wallet.currentAccountIndex,
+            _ => true,
+          };
 }
