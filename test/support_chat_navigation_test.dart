@@ -80,4 +80,45 @@ void main() {
 
     expect(decision, SupportChatNavigation.cancel);
   });
+
+  test('does not let a main-frame data URI replace the chat', () {
+    final decision = decideSupportChatNavigation(
+      request: Uri.parse('data:text/html,<h1>hi</h1>'),
+      isMainFrame: true,
+      allowedHost: chatHost,
+    );
+
+    expect(decision, SupportChatNavigation.cancel);
+  });
+
+  test('hands mailto and tel links to the system', () {
+    expect(
+      decideSupportChatNavigation(
+        request: Uri.parse('mailto:support@cakewallet.com'),
+        isMainFrame: true,
+        allowedHost: chatHost,
+      ),
+      SupportChatNavigation.openOutside,
+    );
+    expect(
+      decideSupportChatNavigation(
+        request: Uri.parse('tel:+15551234567'),
+        isMainFrame: true,
+        allowedHost: chatHost,
+      ),
+      SupportChatNavigation.openOutside,
+    );
+  });
+
+  test('waits for the target of a popup that arrives without a URL', () {
+    expect(supportChatPopupNeedsTarget(null), isTrue);
+    expect(supportChatPopupNeedsTarget(Uri.parse('')), isTrue);
+    expect(supportChatPopupNeedsTarget(Uri.parse('about:blank')), isTrue);
+    expect(
+      supportChatPopupNeedsTarget(
+        Uri.parse('https://app.chatwoot.com/rails/active_storage/blobs/redirect/abc/file.png'),
+      ),
+      isFalse,
+    );
+  });
 }

@@ -15,8 +15,15 @@ SupportChatNavigation decideSupportChatNavigation({
   }
 
   final scheme = request.scheme.toLowerCase();
-  if (scheme == 'about' || scheme == 'blob' || scheme == 'data') {
+  // `data:` stays out: a main-frame data URI would replace the chat with
+  // arbitrary HTML inside the wallet.
+  if (scheme == 'about' || scheme == 'blob') {
     return SupportChatNavigation.allow;
+  }
+  // Chatwoot turns email addresses and phone numbers into links. Hand them to
+  // the mail or phone app rather than dropping the tap.
+  if (scheme == 'mailto' || scheme == 'tel') {
+    return SupportChatNavigation.openOutside;
   }
   if (scheme != 'http' && scheme != 'https') {
     return SupportChatNavigation.cancel;
@@ -47,4 +54,15 @@ SupportChatNavigation decideSupportChatPopup({
     return SupportChatNavigation.openOutside;
   }
   return decision;
+}
+
+/// On Android, `onCreateWindow` often reports no URL for `window.open`: the
+/// target only arrives once the new window starts loading. Such popups have
+/// to be caught in a short-lived window before they can be decided.
+bool supportChatPopupNeedsTarget(Uri? request) {
+  if (request == null) {
+    return true;
+  }
+  final value = request.toString();
+  return value.isEmpty || value == 'about:blank';
 }
