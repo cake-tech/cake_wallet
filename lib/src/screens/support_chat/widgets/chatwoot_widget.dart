@@ -76,9 +76,12 @@ class ChatwootWidgetState extends State<ChatwootWidget> {
       initialSettings: InAppWebViewSettings(useShouldOverrideUrlLoading: true),
       shouldOverrideUrlLoading: (controller, navigationAction) async {
         final target = navigationAction.request.url;
-        if (!supportChatPopupNeedsTarget(target)) {
-          await finish(target);
+        // Let the blank first load through: cancelling it can stop the
+        // popup from ever navigating to its real target.
+        if (supportChatPopupNeedsTarget(target)) {
+          return NavigationActionPolicy.ALLOW;
         }
+        await finish(target);
         return NavigationActionPolicy.CANCEL;
       },
       onLoadStart: (controller, target) async {
