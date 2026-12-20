@@ -1901,6 +1901,8 @@ abstract class ElectrumWalletBase
         }
       }
 
+      final isSelfSend = _isSelfSend(updatedOutputs, currentAccountIndex);
+
       if (walletInfo.isHardwareWallet) {
         final transaction = await buildHardwareWalletTransaction(
           utxos: estimatedTx.utxos,
@@ -1931,6 +1933,7 @@ abstract class ElectrumWalletBase
           // ToDo: (Konsti) Support Taproot,
           isViewOnly: false,
         )..addListener((transaction) async {
+          if (isSelfSend) _markSelfSend(transaction);
             transactionHistory.addOne(transaction);
             await updateAllUnspents();
             await updateBalance();
@@ -2025,6 +2028,7 @@ abstract class ElectrumWalletBase
         publicKeys: estimatedTx.publicKeys,
         isViewOnly: keys.privateKey.isEmpty,
       )..addListener((transaction) async {
+        if (isSelfSend) _markSelfSend(transaction);
           transactionHistory.addOne(transaction);
           if (estimatedTx.spendsSilentPayment) {
             transactionHistory.transactions.values.toList().forEach((tx) {
@@ -2794,14 +2798,17 @@ abstract class ElectrumWalletBase
         }
       });
 
+      final accountIndex = transactionHistory
+          .entriesFor(hash)
+          .firstWhereOrNull((tx) => tx.direction == TransactionDirection.outgoing)
+          ?.accountIndex ??
+          currentAccountIndex;
+      final isSelfSend = _isSelfSend(outputs, accountIndex);
+
       return PendingBitcoinTransaction(
         transaction,
         type,
-          accountIndex: transactionHistory
-              .entriesFor(hash)
-              .firstWhereOrNull((tx) => tx.direction == TransactionDirection.outgoing)
-              ?.accountIndex ??
-              currentAccountIndex,
+        accountIndex: accountIndex,
         electrumClient: electrumClient,
         amount: Money.fromInt(sendingAmount, currency),
         fee: Money.fromInt(newFee, currency),
@@ -2810,6 +2817,7 @@ abstract class ElectrumWalletBase
         feeRate: newFee.toString(),
         isViewOnly: keys.privateKey.isEmpty,
       )..addListener((transaction) async {
+        if (isSelfSend) _markSelfSend(transaction);
         transactionHistory.transactions.values.toList().forEach((tx) {
             if (tx.id == hash) {
               tx.isReplaced = true;
@@ -4335,6 +4343,17 @@ abstract class ElectrumWalletBase
         tx.additionalInfo["fromPegOut"] = true;
       }
     }
+  }
+
+  void _markSelfSend(ElectrumTransactionInfo tx) {
+    tx.direction = TransactionDirection.outgoing;
+    if (tx.fee case final fee?) tx.amount = fee;
+    tx.additionalInfo['isSelfSend'] = true;
+  }
+
+  bool _isSelfSend(List<BitcoinOutput> outputs, int accountIndex) {
+    final accountAddresses = addressesSetByAccount[accountIndex] ?? const <String>{};
+    return outputs.every((output) => accountAddresses.contains(output.address.toAddress(network)));
   }
 
   Future<void> checkIfBatchSupported() async {

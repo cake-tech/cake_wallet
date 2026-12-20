@@ -462,6 +462,9 @@ abstract class TransactionDetailsViewModelBase with Store {
     if (transactionInfo.additionalInfo['isAutoShield'] == true) {
       return S.current.shielding;
     }
+    if (transactionInfo.additionalInfo["isSelfSend"] == true) {
+      return S.current.self_transfer;
+    }
     if (_transactionDirection == TransactionDirection.incoming) {
       return S.current.received;
     }

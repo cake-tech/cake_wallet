@@ -109,6 +109,9 @@ class TransactionListItem extends ActionListItem with Keyable {
       }
       return S.current.shielding;
     }
+    if (transaction.additionalInfo["isSelfSend"] == true) {
+      return transaction.isPending ? "${S.current.self_transfer}..." : S.current.self_transfer;
+    }
     if (transaction.isPending) {
       final status = formattedStatus;
       final baseString = displayDirection == TransactionDirection.incoming

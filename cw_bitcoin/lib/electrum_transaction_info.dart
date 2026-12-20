@@ -200,10 +200,14 @@ class ElectrumTransactionInfo extends TransactionInfo {
       }
     }
 
-    if (receivedAmounts.length == bundle.originalTransaction.outputs.length) {
-      // Self-send
-      direction = TransactionDirection.incoming;
-      amount = receivedAmounts.reduce((a, b) => a + b);
+    final allOutputsOwn = receivedAmounts.length == bundle.originalTransaction.outputs.length;
+    final isSelfSend = !hasMissingInputTx &&
+        allOutputsOwn &&
+        walletInputCount == bundle.originalTransaction.inputs.length;
+
+    if (isSelfSend) {
+      direction = TransactionDirection.outgoing;
+      amount = inputAmount - totalOutAmount;
     }
 
     final receivedSum = receivedAmounts.isEmpty ? 0 : receivedAmounts.reduce((a, b) => a + b);
@@ -255,6 +259,7 @@ class ElectrumTransactionInfo extends TransactionInfo {
           if (isPayjoin) 'pjWalletInput': walletInputAmount,
           if (isPayjoin) 'pjReceived': receivedSum,
           if (isPayjoin) 'pjNetFlow': netFlow,
+          if (isSelfSend) "isSelfSend": true,
         },
         confirmations: bundle.confirmations);
   }
