@@ -12,7 +12,6 @@ import 'package:mobx/mobx.dart';
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/themes/core/theme_store.dart';
 import 'package:flutter/material.dart';
-import "package:intl/intl.dart";
 
 part 'display_settings_view_model.g.dart';
 
@@ -32,6 +31,9 @@ abstract class DisplaySettingsViewModelBase with Store {
   FiatCurrency get fiatCurrency => _settingsStore.fiatCurrency;
 
   @computed
+  bool get showFiatIsoCode => _settingsStore.showFiatIsoCode;
+
+  @computed
   String get languageCode => _settingsStore.languageCode;
 
   @computed
@@ -39,13 +41,6 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @computed
   bool get shouldDisplayBalance => balanceDisplayMode == BalanceDisplayMode.displayableBalance;
-
-  @computed
-  String get fiatCurrencyLabel {
-    final code = fiatCurrency.title;
-    final symbol = NumberFormat.simpleCurrency(locale: "en", name: code).currencySymbol;
-    return symbol == code ? code : "$code ($symbol)";
-  }
 
   @computed
   bool get shouldShowMarketPlaceInDashboard => _settingsStore.shouldShowMarketPlaceInDashboard;
@@ -255,6 +250,9 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @action
   void setFiatCurrency(FiatCurrency value) => _settingsStore.fiatCurrency = value;
+
+  @action
+  void setShowFiatIsoCode(bool value) => _settingsStore.showFiatIsoCode = value;
 
   @action
   void setShouldShowMarketPlaceInDashbaord(bool value) {
