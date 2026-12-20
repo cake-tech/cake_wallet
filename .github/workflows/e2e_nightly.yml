@@ -34,7 +34,7 @@ on:
         type: boolean
         default: true
       qa_ref:
-        description: "cake-qa git ref to test (empty = that repo's default branch)"
+        description: "cake-qa git ref to test (empty = default branch; requires scripts/ci/, i.e. cake-qa#75 or newer)"
         type: string
         default: ""
 
@@ -173,11 +173,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check LLM router health
-        uses: ./.github/actions/qa-llm-health
-        with:
-          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-
       - name: Setup QA environment
         id: setup_qa
         uses: ./.github/actions/qa-setup-env
@@ -185,6 +180,12 @@ jobs:
           qa_ref: ${{ inputs.qa_ref || 'main' }}
           deploy_key: ${{ secrets.QA_DEPLOY_KEY }}
           use_npm_cache: "true"
+
+      - name: Check LLM router health
+        id: llm_health
+        uses: ./.github/actions/qa-llm-health
+        with:
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
 
       - name: Download Android APK (fresh build)
         if: needs.resolve-android.outputs.has_apk != 'true'
@@ -216,8 +217,10 @@ jobs:
           apk_path: apk/app-release.apk
           suite: ${{ matrix.suite.file }}
           shard: "1/1"
+          session: qa-nightly-${{ matrix.suite.id }}
+          base_port: ${{ matrix.suite.base_port }}
           shadow_build: run-${{ github.run_id }}
-          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -228,7 +231,7 @@ jobs:
           fi
 
       - name: Extract summary
-        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success' && steps.llm_health.outcome == 'success'
         env:
           PLATFORM: android
           LANE: shadow
@@ -267,7 +270,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt and upload trace
-        if: always() && steps.redact.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         uses: ./.github/actions/qa-encrypt-trace
         with:
           pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
@@ -449,17 +452,18 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check LLM router health
-        uses: ./.github/actions/qa-llm-health
-        with:
-          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-
       - name: Setup QA environment
         id: setup_qa
         uses: ./.github/actions/qa-setup-env
         with:
           qa_ref: ${{ inputs.qa_ref || 'main' }}
           deploy_key: ${{ secrets.QA_DEPLOY_KEY }}
+
+      - name: Check LLM router health
+        id: llm_health
+        uses: ./.github/actions/qa-llm-health
+        with:
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
 
       - name: Download the app (fresh build)
         if: needs.resolve-ios.outputs.has_app != 'true'
@@ -478,37 +482,15 @@ jobs:
           path: ${{ runner.temp }}/app-dl
 
       - name: Unpack the app
-        run: |
-          set -euo pipefail
-          TGZ=$(find "$RUNNER_TEMP/app-dl" -maxdepth 2 \( -name '*.tgz' -o -name '*.tar.gz' \) | head -n 1 || true)
-          [ -n "$TGZ" ] && [ -f "$TGZ" ] || { echo "::error::simulator tarball missing from downloaded artifact"; exit 1; }
-          mkdir -p app
-          tar -C app -xzf "$TGZ"
-          test -d app/Runner.app
-          SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' app/Runner.app/Info.plist 2>/dev/null || true)
-          BLD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' app/Runner.app/Info.plist 2>/dev/null || true)
-          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' app/Runner.app/Info.plist 2>/dev/null || true)
-          BUILD_VERSION=""
-          if [ -n "$SHORT" ]; then BUILD_VERSION="v${SHORT}${BLD:+ (build ${BLD})}"; fi
-          echo "BUILD_VERSION=$BUILD_VERSION" >> "$GITHUB_ENV"
-          echo "CW_PACKAGE=$BUNDLE_ID" >> "$GITHUB_ENV"
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh extract-app-meta "$RUNNER_TEMP/app-dl" app
 
       - name: Simulator runtime
-        run: |
-          set -euo pipefail
-          available() {
-            xcrun simctl list runtimes -j | python3 -c "
-          import json,sys
-          sys.exit(0 if any(r.get('platform')=='iOS' and r.get('isAvailable') for r in json.load(sys.stdin)['runtimes']) else 1)"
-          }
-          available || xcodebuild -downloadPlatform iOS
-          available
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh ensure-runtime
 
       - name: Run e2e ${{ matrix.bucket.name }} suites
-        working-directory: cake-qa
         env:
-          GLM_BASE_URL: https://llm.cakewallet.com/v1
-          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          LLM_BASE_URL: https://llm.cakewallet.com/v1
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
           E2E_SECRET_SEED_BTC: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_BTC || '' }}
           E2E_SECRET_SEED_SOL: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_SOL || '' }}
           E2E_SECRET_SEED_XMR: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_XMR || '' }}
@@ -517,116 +499,17 @@ jobs:
           CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
           SHADOW_BUILD: run-${{ github.run_id }}
           TASKS_JSON: ${{ toJSON(matrix.bucket.tasks) }}
-        run: |
-          set -euo pipefail
-          read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list runtimes -j | python3 -c "
-          import json,re,sys
-          rts=[r for r in json.load(sys.stdin)['runtimes'] if r.get('platform')=='iOS' and r.get('isAvailable',True)]
-          rts.sort(key=lambda r: [int(x) for x in r['version'].split('.')])
-          rt=rts[-1]
-          ds=[d for d in rt['supportedDeviceTypes'] if d.get('productFamily')=='iPhone']
-          pick=([d for d in ds if re.fullmatch(r'iPhone \\d+ Pro', d['name'])] or [d for d in ds if re.fullmatch(r'iPhone \\d+', d['name'])] or ds)[-1]
-          print(rt['identifier'], pick['identifier'])")
-          echo "DEVICE_DESC=${DEVICE_TYPE##*.} (${RUNTIME##*.})" >> "$GITHUB_ENV"
-          nohup node tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
-          sleep 2
-          IDS=()
-          SHARDS=()
-          FILES=()
-          while IFS=$'\t' read -r tid tshard tfile; do
-            [ -n "$tid" ] || continue
-            IDS+=("$tid")
-            SHARDS+=("$tshard")
-            FILES+=("$tfile")
-          done < <(python3 -c 'import json,os; [print(x["id"] + "\t" + x["shard"] + "\t" + x["file"]) for x in json.loads(os.environ["TASKS_JSON"])]')
-          : > "$RUNNER_TEMP/sim-udids.txt"
-          RC=0
-          TOTAL="${#IDS[@]}"
-          for ((start=0; start<TOTAL; start+=3)); do
-            WAVE_UDIDS=()
-            WAVE_PIDS=()
-            WAVE_IDS=()
-            for ((offset=0; offset<3 && start+offset<TOTAL; offset++)); do
-              idx=$((start + offset))
-              tid="${IDS[$idx]}"
-              u=$(xcrun simctl create "qa-ios-nightly-$tid" "$DEVICE_TYPE" "$RUNTIME")
-              echo "$u" >> "$RUNNER_TEMP/sim-udids.txt"
-              WAVE_UDIDS+=("$u")
-              WAVE_IDS+=("$tid")
-            done
-            BOOT_PIDS=()
-            for u in "${WAVE_UDIDS[@]}"; do
-              xcrun simctl boot "$u" >/dev/null 2>&1 || true
-              xcrun simctl bootstatus "$u" -b &
-              BOOT_PIDS+=($!)
-            done
-            for pid in "${BOOT_PIDS[@]}"; do wait "$pid"; done
-            for u in "${WAVE_UDIDS[@]}"; do
-              xcrun simctl install "$u" "$CW_IOS_APP"
-            done
-            for ((offset=0; offset<${#WAVE_UDIDS[@]}; offset++)); do
-              idx=$((start + offset))
-              tid="${IDS[$idx]}"
-              tshard="${SHARDS[$idx]}"
-              tfile="${FILES[$idx]}"
-              u="${WAVE_UDIDS[$offset]}"
-              [ "$offset" -gt 0 ] && sleep 5
-              (
-                CW_IOS_DEVICE="$u" \
-                UDID="$u" \
-                CW_IOS_SESSION="qa-ios-nightly-$tid" \
-                SHADOW_OUT_ROOT=".e2e-task-$tid" \
-                node node_modules/.bin/e2e run "$tfile" --target sim --reporter "list,junit,markdown" --output ".e2e-task-$tid" --shard "$tshard" > "$RUNNER_TEMP/task-$tid.log" 2>&1
-              ) &
-              WAVE_PIDS+=($!)
-            done
-            for ((offset=0; offset<${#WAVE_PIDS[@]}; offset++)); do
-              tid="${WAVE_IDS[$offset]}"
-              set +e
-              wait "${WAVE_PIDS[$offset]}"
-              st=$?
-              set -e
-              echo "::group::iOS Task $tid exit=$st"
-              cat "$RUNNER_TEMP/task-$tid.log" 2>/dev/null || true
-              echo "::endgroup::"
-              if [ "$st" -ne 0 ]; then RC=1; fi
-            done
-            for u in "${WAVE_UDIDS[@]}"; do
-              xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
-              xcrun simctl delete "$u" >/dev/null 2>&1 || true
-            done
-          done
-          exit "$RC"
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh run-tasks
 
       - name: Clean up remaining simulators
-        if: always()
-        run: |
-          [ -f "$RUNNER_TEMP/sim-udids.txt" ] || exit 0
-          while IFS= read -r u; do
-            [ -n "$u" ] || continue
-            xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
-            xcrun simctl delete "$u" >/dev/null 2>&1 || true
-          done < "$RUNNER_TEMP/sim-udids.txt"
+        if: always() && steps.setup_qa.outcome == 'success'
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh cleanup
 
       - name: Collect task outputs
-        if: always()
+        if: always() && steps.setup_qa.outcome == 'success'
         env:
           TASKS_JSON: ${{ toJSON(matrix.bucket.tasks) }}
-        run: |
-          [ -d cake-qa ] || exit 0
-          [ -n "${TASKS_JSON:-}" ] || exit 0
-          mkdir -p cake-qa/.e2e/tasks
-          while IFS= read -r tid; do
-            [ -n "$tid" ] || continue
-            SRC="cake-qa/.e2e-task-$tid"
-            DST="cake-qa/.e2e/tasks/$tid"
-            for entry in report.json junit.xml results artifacts; do
-              if [ -e "$SRC/$entry" ]; then
-                mkdir -p "$DST"
-                cp -R "$SRC/$entry" "$DST/$entry"
-              fi
-            done
-          done < <(python3 -c 'import json,os; [print(x["id"]) for x in json.loads(os.environ["TASKS_JSON"])]')
+        run: bash cake-qa/scripts/ci/ios-sim-run.sh collect-tasks
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -637,7 +520,7 @@ jobs:
           fi
 
       - name: Extract summaries
-        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success' && steps.llm_health.outcome == 'success'
         env:
           PLATFORM: ios
           RUNNER_LABEL: cake-ios-qa
@@ -678,7 +561,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt and upload trace
-        if: always() && steps.redact.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         uses: ./.github/actions/qa-encrypt-trace
         with:
           pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}

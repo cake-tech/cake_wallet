@@ -94,7 +94,7 @@ runs:
                 if sid in seen:
                     continue
                 seen.add(sid)
-                entries.append({"id": sid, "file": s})
+                entries.append({"id": sid, "file": s, "base_port": str(5555 + len(entries))})
             if not allow_none and not entries:
                 print(f"::error::no {label} entries selected", file=sys.stderr)
                 sys.exit(1)
