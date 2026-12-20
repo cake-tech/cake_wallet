@@ -119,6 +119,10 @@ class PreferencesKey {
   static const useBlinkProtection = 'use_blink_protection';
   static const usePayjoin = 'use_payjoin';
   static const showPayjoinCard = 'show_payjoin_card';
+  static const payjoinRelays = 'payjoin_relays';
+  static const payjoinDirectories = 'payjoin_directories';
+  static const payjoinRemovedDefaultRelays = 'payjoin_removed_default_relays';
+  static const payjoinRemovedDefaultDirectories = 'payjoin_removed_default_directories';
   static const showCameraConsent = 'show_camera_consent';
   static const showDecredInfoCard = 'show_decred_info_card';
   static const forceDecentralizedExchanges = 'force_decentralized_exchanges';
@@ -141,6 +145,7 @@ class PreferencesKey {
   static const shouldShowNftsTab = "should_show_nfts_tab";
   static const showTransactionNotesInHistory = "show_transaction_notes_in_history";
   static const shouldShowCallScamWarning = "should_show_call_scam_warning";
+  static const showFiatIsoCode = "show_fiat_iso_code";
   static const showAddressBookPopupEnabled = 'show_address_book_popup_enabled';
   static const isNewInstall = 'is_new_install';
   static const serviceStatusShaKey = 'service_status_sha_key';

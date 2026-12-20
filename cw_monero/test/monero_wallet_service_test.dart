@@ -21,9 +21,10 @@ Future<void> main() async {
     File? moneroCBinary;
 
     setUpAll(() async {
+      PathProviderPlatform.instance = MockPathProviderPlatform();
+      databaseFactory = databaseFactoryFfi;
       await initDb(pathOverride: './test/data/db');
       Hive.init('./test/data/db');
-      PathProviderPlatform.instance = MockPathProviderPlatform();
 
       final Box<UnspentCoinsInfo> unspentCoinsInfoSource =
           await Hive.openBox('testUnspentCoinsInfo');
