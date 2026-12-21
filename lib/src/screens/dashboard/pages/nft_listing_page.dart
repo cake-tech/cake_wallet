@@ -53,21 +53,13 @@ class _NFTListingPageState extends State<NFTListingPage> {
   Widget build(BuildContext context) => Observer(
         builder: (context) => SliverMainAxisGroup(
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                child: PrimaryButton(
-                  text: S.current.import,
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  textColor: Theme.of(context).colorScheme.onSecondaryContainer,
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    Routes.importNFTPage,
-                    arguments: widget.nftViewModel,
-                  ),
+            if (widget.nftViewModel.isLoading || widget.nftViewModel.nfts.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                  child: _buildImportButton(context),
                 ),
               ),
-            ),
             if (widget.nftViewModel.isLoading)
               SliverToBoxAdapter(
                 child: Center(
@@ -82,6 +74,17 @@ class _NFTListingPageState extends State<NFTListingPage> {
             else
               _buildNFTSections(context)
           ],
+        ),
+      );
+
+  Widget _buildImportButton(BuildContext context) => PrimaryButton(
+        text: S.current.import,
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+        onPressed: () => Navigator.pushNamed(
+          context,
+          Routes.importNFTPage,
+          arguments: widget.nftViewModel,
         ),
       );
 
@@ -112,17 +115,17 @@ class _NFTListingPageState extends State<NFTListingPage> {
     const gap = SliverToBoxAdapter(child: SizedBox(height: 25));
 
     return SliverPadding(
-      padding: const EdgeInsets.only(left: 18, right: 18, bottom: 64),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 64),
       sliver: SliverMainAxisGroup(
         slivers: [
-          if (visible.isNotEmpty) _buildGrid(visible, isHidden: false),
-          if (visible.isNotEmpty && hidden.isNotEmpty) gap,
-          if (hidden.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                children: [
+          if (visible.isNotEmpty) ...[_buildGrid(visible, isHidden: false), gap],
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                _buildImportButton(context),
+                if (hidden.isNotEmpty) ...[
                   NewPrimaryButton(
                     onPressed: () => setState(() => _showHiddenNFTs = !_showHiddenNFTs),
                     text: _showHiddenNFTs
@@ -160,8 +163,9 @@ class _NFTListingPageState extends State<NFTListingPage> {
                     ),
                   ],
                 ],
-              ),
+              ],
             ),
+          ),
           if (hidden.isNotEmpty && _showHiddenNFTs) ...[
             gap,
             _buildGrid(hidden, isHidden: true),
