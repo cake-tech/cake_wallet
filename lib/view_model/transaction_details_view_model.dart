@@ -94,7 +94,8 @@ class TxDetailRowDefinition {
       title: S.current.transaction_details_fee,
       valueGetter: (vm) => vm.feeAmount,
       applicable: (vm) =>
-          vm.wallet.type != WalletType.nano &&
+      vm.wallet.type != WalletType.nano &&
+          vm.transactionInfo.additionalInfo["isSelfSend"] != true &&
           (vm.transactionInfo.fee?.toStringWithSymbol() ?? "").isNotEmpty,
     ),
     TxDetailRowDefinition(

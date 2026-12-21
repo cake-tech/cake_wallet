@@ -28,8 +28,11 @@ abstract class ElectrumTransactionHistoryBase
   String _password;
   int _height;
 
+  final Map<String, Set<String>> _keysById = {};
+
   Future<void> init() async {
     clear();
+    _keysById.clear();
     await _load();
   }
 
@@ -40,8 +43,10 @@ abstract class ElectrumTransactionHistoryBase
   void addMany(Map<String, ElectrumTransactionInfo> transactions) =>
       transactions.forEach((_, tx) => _update(tx));
 
-  Iterable<ElectrumTransactionInfo> entriesFor(String txId) =>
-      transactions.values.where((tx) => tx.id == txId);
+  Iterable<ElectrumTransactionInfo> entriesFor(String txId) => [
+        for (final key in _keysById[txId] ?? const <String>{})
+          if (transactions[key] case final tx? when tx.id == txId) tx,
+      ];
 
   @override
   Future<void> save() async {
@@ -97,14 +102,19 @@ abstract class ElectrumTransactionHistoryBase
   }
 
   void _update(ElectrumTransactionInfo transaction) {
+    final key = keyFor(transaction);
+    if (key == transaction.id && entriesFor(transaction.id).any((tx) => tx.accountIndex != null)) {
+      return;
+    }
     if (transaction.accountIndex != null) transactions.remove(transaction.id);
-    transactions[keyFor(transaction)] = transaction;
+    transactions[key] = transaction;
+    (_keysById[transaction.id] ??= {}).add(key);
   }
 
   String keyFor(ElectrumTransactionInfo transaction) => switch (transaction) {
-    _ when transaction.isReceivedSilentPayment => "${transaction.id}:sp",
-    _ when transaction.additionalInfo["isLightning"] == true => "${transaction.id}:ln",
-    ElectrumTransactionInfo(accountIndex: final account?) => "${transaction.id}:$account",
-    _ => transaction.id,
-  };
+        _ when transaction.isReceivedSilentPayment => "${transaction.id}:sp",
+        _ when transaction.additionalInfo["isLightning"] == true => "${transaction.id}:ln",
+        ElectrumTransactionInfo(accountIndex: final account?) => "${transaction.id}:$account",
+        _ => transaction.id,
+      };
 }

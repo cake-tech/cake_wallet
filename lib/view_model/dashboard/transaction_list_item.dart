@@ -125,8 +125,9 @@ class TransactionListItem extends ActionListItem with Keyable {
     }
 
     if (isPayjoin) {
-      final baseString =
-          displayDirection == TransactionDirection.incoming ? S.current.received : S.current.sent;
+      final baseString = displayDirection == TransactionDirection.incoming
+          ? S.current.received
+          : S.current.sent;
       return "$baseString Payjoin";
     }
 

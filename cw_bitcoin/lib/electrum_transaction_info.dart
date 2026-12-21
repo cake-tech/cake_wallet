@@ -168,6 +168,8 @@ class ElectrumTransactionInfo extends TransactionInfo {
         walletInputCount < bundle.originalTransaction.inputs.length;
 
     final receivedAmounts = <int>[];
+    int spendableOutputCount = 0;
+
     for (final out in bundle.originalTransaction.outputs) {
       totalOutAmount += out.amount.toInt();
       final addressExists = addresses.contains(addressFromOutputScript(out.scriptPubKey, network));
@@ -188,6 +190,8 @@ class ElectrumTransactionInfo extends TransactionInfo {
             outputAddresses.add('OP_RETURN:');
           }
         }
+      } else {
+        spendableOutputCount++;
       }
 
       if (addressExists) {
@@ -200,7 +204,9 @@ class ElectrumTransactionInfo extends TransactionInfo {
       }
     }
 
-    final allOutputsOwn = receivedAmounts.length == bundle.originalTransaction.outputs.length;
+    final allOutputsOwn =
+        receivedAmounts.isNotEmpty && receivedAmounts.length == spendableOutputCount;
+
     final isSelfSend = !hasMissingInputTx &&
         allOutputsOwn &&
         walletInputCount == bundle.originalTransaction.inputs.length;

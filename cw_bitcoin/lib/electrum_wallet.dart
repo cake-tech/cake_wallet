@@ -402,7 +402,8 @@ abstract class ElectrumWalletBase
     await walletAddresses.prepareAccountAddresses(index, types: account.supportedTypes);
     await walletAddresses.updateAddressesInBox();
     if (electrumClient.isConnected) {
-      unawaited(subscribeForUpdates().catchError((Object e) => printV("subscribe new account failed: $e")));
+      unawaited(subscribeForUpdates()
+          .catchError((Object e) => printV("subscribe new account failed: $e")));
     }
     unawaited(_fetchNewAccountHistory(account));
   }
@@ -472,16 +473,16 @@ abstract class ElectrumWalletBase
     return addresses;
   }
 
-  Iterable<String> _outputAddresses(ElectrumTransactionBundle bundle) => bundle
-      .originalTransaction.outputs
-      .map((output) => addressFromOutputScript(output.scriptPubKey, network));
+  Iterable<String> _outputAddresses(ElectrumTransactionBundle bundle) =>
+      bundle.originalTransaction.outputs
+          .map((output) => addressFromOutputScript(output.scriptPubKey, network));
 
   List<ElectrumTransactionInfo> _transactionInfosFor(
-      ElectrumTransactionBundle bundle, {
-        required String txId,
-        required Map<int, Set<String>> addressesByAccount,
-        int? height,
-      }) {
+    ElectrumTransactionBundle bundle, {
+    required String txId,
+    required Map<int, Set<String>> addressesByAccount,
+    int? height,
+  }) {
     ElectrumTransactionInfo infoFor(Set<String> addresses, int? accountIndex) =>
         ElectrumTransactionInfo.fromElectrumBundle(
           bundle,
@@ -494,7 +495,7 @@ abstract class ElectrumWalletBase
           ..accountIndex = accountIndex;
 
     final owners =
-    hasAccountsSupport ? _accountsForTransaction(bundle, addressesByAccount) : <int>{};
+        hasAccountsSupport ? _accountsForTransaction(bundle, addressesByAccount) : <int>{};
     if (owners.isEmpty) return [infoFor(addressesSet, null)];
 
     return [for (final account in owners) infoFor(addressesByAccount[account]!, account)];
@@ -759,8 +760,8 @@ abstract class ElectrumWalletBase
         priority == BitcoinTransactionPriority.custom && customFeeRate != null
             ? customFeeRate
             : feeRate(priority),
-        candidates: (await spendableCoins(selection: selection, coinType: coinType))
-            .cast<BitcoinUnspent>(),
+        candidates:
+            (await spendableCoins(selection: selection, coinType: coinType)).cast<BitcoinUnspent>(),
       );
       return estimatedTx.amount;
     } catch (_) {
@@ -782,6 +783,7 @@ abstract class ElectrumWalletBase
 
   Future<void>? _resolveMissingHistoryFuture;
   final Map<String, int> _unresolvedAccountRetryCount = {};
+  final Map<String, int> _missingAccountRetryCount = {};
   static const int _maxUnresolvedAccountRetries = 3;
 
   void Function(FlutterErrorDetails)? _onError;
@@ -836,7 +838,8 @@ abstract class ElectrumWalletBase
         height: height,
         chainTip: chainTip,
         electrumClient: electrum.ElectrumClient(),
-        transactionHistoryIds: transactionHistory.transactions.values.map((tx) => tx.id).toSet().toList(),
+        transactionHistoryIds:
+            transactionHistory.transactions.values.map((tx) => tx.id).toSet().toList(),
         node: (await getNodeSupportsSilentPayments()) == true
             ? ScanNode(node!.uri, node!.useSSL)
             : null,
@@ -1945,7 +1948,7 @@ abstract class ElectrumWalletBase
         return PendingBitcoinTransaction(
           transaction,
           type,
-          accountIndex: currentAccountIndex,
+          accountIndex: hasAccountsSupport ? currentAccountIndex : null,
           electrumClient: electrumClient,
           amount: estimatedTx.amount,
           fee: estimatedTx.fee,
@@ -1957,8 +1960,9 @@ abstract class ElectrumWalletBase
           // ToDo: (Konsti) Support Taproot,
           isViewOnly: false,
         )..addListener((transaction) async {
-          if (isSelfSend) _markSelfSend(transaction);
+            if (isSelfSend) _markSelfSend(transaction);
             transactionHistory.addOne(transaction);
+            _resolveAccountEntries(transaction.id);
             await updateAllUnspents();
             await updateBalance();
           });
@@ -2038,7 +2042,7 @@ abstract class ElectrumWalletBase
       return PendingBitcoinTransaction(
         transaction,
         type,
-        accountIndex: currentAccountIndex,
+        accountIndex: hasAccountsSupport ? currentAccountIndex : null,
         electrumClient: electrumClient,
         amount: estimatedTx.amount,
         fee: estimatedTx.fee,
@@ -2052,8 +2056,9 @@ abstract class ElectrumWalletBase
         publicKeys: estimatedTx.publicKeys,
         isViewOnly: keys.privateKey.isEmpty,
       )..addListener((transaction) async {
-        if (isSelfSend) _markSelfSend(transaction);
+          if (isSelfSend) _markSelfSend(transaction);
           transactionHistory.addOne(transaction);
+          _resolveAccountEntries(transaction.id);
           if (estimatedTx.spendsSilentPayment) {
             transactionHistory.transactions.values.toList().forEach((tx) {
               tx.unspents?.removeWhere(
@@ -2215,6 +2220,7 @@ abstract class ElectrumWalletBase
   Future<void> close({bool shouldCleanup = false}) async {
     _missingHistoryQueue.clear();
     _unresolvedAccountRetryCount.clear();
+    _missingAccountRetryCount.clear();
     // A pending or later reconnect (e.g. from a sync still running) would reopen the client of a
     // closed wallet.
     _isClosed = true;
@@ -2726,12 +2732,15 @@ abstract class ElectrumWalletBase
         }
       });
 
-      final accountIndex = transactionHistory
-          .entriesFor(hash)
-          .firstWhereOrNull((tx) => tx.direction == TransactionDirection.outgoing)
-          ?.accountIndex ??
-          currentAccountIndex;
-      final isSelfSend = _isSelfSend(outputs, accountIndex);
+      final accountIndex = hasAccountsSupport
+          ? transactionHistory
+                  .entriesFor(hash)
+                  .firstWhereOrNull((tx) => tx.direction == TransactionDirection.outgoing)
+                  ?.accountIndex ??
+              currentAccountIndex
+          : null;
+
+      final isSelfSend = _isSelfSend(outputs, accountIndex ?? 0);
 
       return PendingBitcoinTransaction(
         transaction,
@@ -2745,8 +2754,8 @@ abstract class ElectrumWalletBase
         feeRate: newFee.toString(),
         isViewOnly: keys.privateKey.isEmpty,
       )..addListener((transaction) async {
-        if (isSelfSend) _markSelfSend(transaction);
-        transactionHistory.transactions.values.toList().forEach((tx) {
+          if (isSelfSend) _markSelfSend(transaction);
+          transactionHistory.transactions.values.toList().forEach((tx) {
             if (tx.id == hash) {
               tx.isReplaced = true;
               tx.isPending = false;
@@ -2754,6 +2763,7 @@ abstract class ElectrumWalletBase
             }
           });
           transactionHistory.addOne(transaction);
+          _resolveAccountEntries(transaction.id);
           await updateAllUnspents();
           await updateBalance();
         });
@@ -2862,8 +2872,11 @@ abstract class ElectrumWalletBase
   }) async =>
       false;
 
-  Future<List<ElectrumTransactionInfo>> fetchTransactionInfos(
-      {required String hash, int? height, bool? retryOnFailure,}) async {
+  Future<List<ElectrumTransactionInfo>> fetchTransactionInfos({
+    required String hash,
+    int? height,
+    bool? retryOnFailure,
+  }) async {
     try {
       final bundle = await getTransactionExpanded(hash: hash, height: height);
       final infos = _transactionInfosFor(
@@ -2887,8 +2900,11 @@ abstract class ElectrumWalletBase
     }
   }
 
-  Future<ElectrumTransactionInfo?> fetchTransactionInfo(
-      {required String hash, int? height, bool? retryOnFailure,}) async =>
+  Future<ElectrumTransactionInfo?> fetchTransactionInfo({
+    required String hash,
+    int? height,
+    bool? retryOnFailure,
+  }) async =>
       (await fetchTransactionInfos(hash: hash, height: height, retryOnFailure: retryOnFailure))
           .firstOrNull;
 
@@ -3139,9 +3155,10 @@ abstract class ElectrumWalletBase
         //removes transactions no longer returned by the api, presumed replaced/invalid.
         if (this is BitcoinWallet) {
           final beforeLen = transactionHistory.transactions.length;
-          transactionHistory.transactions.removeWhere((_, tx) => tx.outputAddresses != null &&
-                tx.outputAddresses!.contains(addressRecord.address) &&
-                !history.any((h) => h["tx_hash"] == tx.id));
+          transactionHistory.transactions.removeWhere((_, tx) =>
+              tx.outputAddresses != null &&
+              tx.outputAddresses!.contains(addressRecord.address) &&
+              !history.any((h) => h["tx_hash"] == tx.id));
           if (transactionHistory.transactions.length != beforeLen) {
             didUpdateHistory = true;
           }
@@ -3156,15 +3173,17 @@ abstract class ElectrumWalletBase
 
           final storedTxs = transactionHistory.entriesFor(txid).toList();
           final chainTxs = storedTxs.where(
-                  (tx) => !tx.isReceivedSilentPayment && tx.additionalInfo["isLightning"] != true);
+              (tx) => !tx.isReceivedSilentPayment && tx.additionalInfo["isLightning"] != true);
           final hasExhaustedAccountRetries =
               (_unresolvedAccountRetryCount[txid] ?? 0) >= _maxUnresolvedAccountRetries;
           final needsAccount = hasAccountsSupport &&
               chainTxs.any((tx) => tx.accountIndex == null) &&
               !hasExhaustedAccountRetries;
+          final missingAccountKey = "$txid:${addressRecord.accountIndex}";
           final missesAccountEntry = hasAccountsSupport &&
               chainTxs.every((tx) => tx.accountIndex != null) &&
-              !chainTxs.any((tx) => tx.accountIndex == addressRecord.accountIndex);
+              !chainTxs.any((tx) => tx.accountIndex == addressRecord.accountIndex) &&
+              (_missingAccountRetryCount[missingAccountKey] ?? 0) < _maxUnresolvedAccountRetries;
 
           if (storedTxs.isNotEmpty && !needsAccount && !missesAccountEntry) {
             for (final storedTx in storedTxs) {
@@ -3197,6 +3216,10 @@ abstract class ElectrumWalletBase
 
             transactions[txid] = storedTxs.first;
           } else {
+            if (missesAccountEntry) {
+              _missingAccountRetryCount.update(missingAccountKey, (count) => count + 1,
+                  ifAbsent: () => 1);
+            }
             missingHistoryItems.add({
               'tx_hash': txid,
               'height': height,
@@ -4155,12 +4178,15 @@ abstract class ElectrumWalletBase
 
     final accountAddresses = addressesSetByAccount[currentAccountIndex] ?? const <String>{};
 
-    return all.where((tx) => switch (tx) {
-      _ when tx.additionalInfo["isLightning"] == true => true,
-      _ when tx.isReceivedSilentPayment => currentAccountIndex == 0,
-      ElectrumTransactionInfo(accountIndex: final account?) => account == currentAccountIndex,
-      _ => [...?tx.inputAddresses, ...?tx.outputAddresses].any(accountAddresses.contains),
-    }).toList();
+    return all
+        .where((tx) => switch (tx) {
+              _ when tx.additionalInfo["isLightning"] == true => true,
+              _ when tx.isReceivedSilentPayment => currentAccountIndex == 0,
+              ElectrumTransactionInfo(accountIndex: final account?) =>
+                account == currentAccountIndex,
+              _ => [...?tx.inputAddresses, ...?tx.outputAddresses].any(accountAddresses.contains),
+            })
+        .toList();
   }
 
   Future<void> updateBalance() async {
@@ -4277,6 +4303,14 @@ abstract class ElectrumWalletBase
     tx.direction = TransactionDirection.outgoing;
     if (tx.fee case final fee?) tx.amount = fee;
     tx.additionalInfo['isSelfSend'] = true;
+  }
+
+  void _resolveAccountEntries(String txId) {
+    if (!hasAccountsSupport) return;
+    _enqueueMissingHistory([
+      {"tx_hash": txId, "height": 0}
+    ]);
+    unawaited(resolveQueuedTransactionDetails());
   }
 
   bool _isSelfSend(List<BitcoinOutput> outputs, int accountIndex) {
