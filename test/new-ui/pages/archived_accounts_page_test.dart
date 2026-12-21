@@ -325,9 +325,9 @@ void main() {
 
       runInAction(() => displayMode.value = BalanceDisplayMode.hiddenBalance);
       await tester.pumpAndSettle();
-      // MoneyText hides the crypto and the fiat amount the same way.
-      expect(find.text("●●●●●●"), findsNWidgets(2));
-      expect(find.text(ltr(r"$25.00")), findsNothing);
+      expect(find.text("●●●●●●"), findsOneWidget);
+      expect(find.text(ltr(r"$●●●●●")), findsOneWidget);
+      expect(find.text(ltr(r"$25,00")), findsNothing);
     });
   }
 

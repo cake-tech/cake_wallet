@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:cake_wallet/core/utilities.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cw_core/balance_card_layout.dart';
 
 import 'package:cake_wallet/entities/balance_display_mode.dart';
