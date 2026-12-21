@@ -40,7 +40,7 @@ class NFTService {
     final uri = Uri.https("deep-index.moralis.io", "/api/v2.2/$walletAddress/nft", {
       "chain": chainName,
       "format": "decimal",
-      "media_items": "false",
+      "media_items": "true",
       "normalizeMetadata": "true",
       "cursor": ?cursor,
     });
@@ -53,7 +53,7 @@ class NFTService {
     final uri = Uri.https("deep-index.moralis.io", "/api/v2.2/nft/$address/$tokenId", {
       "chain": chainName,
       "format": "decimal",
-      "media_items": "false",
+      "media_items": "true",
       "normalizeMetadata": "true",
     });
     final json = await _getFromMoralis(uri) as Map<String, dynamic>;
@@ -61,16 +61,22 @@ class NFTService {
     return NFTAssetModel.fromJson(json);
   }
 
-  Future<Map<String, bool>> fetchSolanaMints(String walletAddress, String chainName) async {
-    final uri = Uri.https("solana-gateway.moralis.io", "/account/$chainName/$walletAddress/nft");
+  Future<List<SolanaNFTAssetModel>> fetchSolanaAssets(
+    String walletAddress,
+    String chainName,
+  ) async {
+    final uri = Uri.https("solana-gateway.moralis.io", "/account/$chainName/$walletAddress/nft", {
+      "nftMetadata": "true",
+      "mediaItems": "true",
+    });
     final json = await _getFromMoralis(uri) as List<dynamic>;
 
-    final entries = json.cast<Map<String, dynamic>>().map(SolanaWalletNFT.fromJson);
-
-    return {
-      for (final entry in entries)
-        if (entry.mint.isNotEmpty) entry.mint: entry.possibleSpam,
-    };
+    return json
+        .cast<Map<String, dynamic>>()
+        // the list also returns fungible tokens
+        .where((item) => item["decimals"] == 0)
+        .map(SolanaNFTAssetModel.fromJson)
+        .toList();
   }
 
   Future<SolanaNFTAssetModel> fetchSolanaAsset(String address, String chainName) async {
@@ -81,7 +87,7 @@ class NFTService {
   }
 
   bool shouldFlag(NFTAssetModel nft, String chainName) {
-    // OpenSea, the source of verified_collection, dropped BSC in 2023.
+    // OpenSea (source of verified_collection) dropped BSC in 2023
     if (chainName == "bsc") {
       return nft.possibleSpam;
     }

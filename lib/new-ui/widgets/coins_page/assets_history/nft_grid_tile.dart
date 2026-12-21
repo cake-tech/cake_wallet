@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:cake_wallet/entities/nft_asset.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/nft_details_modal.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/nft_image.dart";
@@ -25,13 +27,17 @@ class NFTGridTile extends StatelessWidget {
           button: true,
           label: nft.displayName,
           child: GestureDetector(
-            onTap: () => CupertinoScaffold.showCupertinoModalBottomSheet<void>(
-              context: context,
-              barrierColor: Colors.black.withAlpha(60),
-              builder: (context) => Material(
-                child: NFTDetailsModal(nft: nft, nftViewModel: nftViewModel),
-              ),
-            ),
+            onTap: () {
+              unawaited(nftViewModel.loadDescription(nft));
+
+              CupertinoScaffold.showCupertinoModalBottomSheet<void>(
+                context: context,
+                barrierColor: Colors.black.withAlpha(60),
+                builder: (context) => Material(
+                  child: NFTDetailsModal(nft: nft, nftViewModel: nftViewModel),
+                ),
+              );
+            },
             child: NFTImage(
               imageUrl: nft.imageUrl,
               isHidden: isHidden,
