@@ -1,4 +1,5 @@
 import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_tile.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_section.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
@@ -25,12 +26,17 @@ class _MockWallet extends Mock
 class _MockBalance extends Mock implements Balance {}
 
 void main() {
-  testWidgets("redraws the fiat value when the currency format changes", (tester) async {
-    final showFiatIsoCode = Observable(false);
+  Future<void> pumpSingleAsset(
+    WidgetTester tester, {
+    required CryptoCurrency walletCurrency,
+    required bool hasManageAssets,
+    Observable<bool>? showFiatIsoCode,
+  }) async {
     const asset = CryptoCurrency(title: "TST", name: "tst", decimals: 8);
     final wallet = _MockWallet();
-    when(() => wallet.currency).thenReturn(CryptoCurrency.btc);
+    when(() => wallet.currency).thenReturn(walletCurrency);
     final balances = _MockBalanceViewModel();
+    when(() => balances.isHomeScreenSettingsEnabled).thenReturn(hasManageAssets);
     when(() => balances.formattedBalances).thenAnswer(
       (_) => [
         BalanceRecord(
@@ -48,7 +54,7 @@ void main() {
           asset: asset,
           secondAsset: asset,
           fiatCurrency: FiatCurrency.usd,
-          showFiatIsoCode: showFiatIsoCode.value,
+          showFiatIsoCode: showFiatIsoCode?.value ?? false,
           formattedAssetTitle: "TST",
         ),
       ],
@@ -63,12 +69,23 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const [S.delegate],
+        supportedLocales: S.delegate.supportedLocales,
         home: Scaffold(
           body: CustomScrollView(slivers: [AssetsSection(dashboardViewModel: dashboard)]),
         ),
       ),
     );
+  }
 
+  testWidgets("redraws the fiat value when the currency format changes", (tester) async {
+    final showFiatIsoCode = Observable(false);
+    await pumpSingleAsset(
+      tester,
+      walletCurrency: CryptoCurrency.btc,
+      hasManageAssets: false,
+      showFiatIsoCode: showFiatIsoCode,
+    );
     expect(find.text(ltr(r"$12.34")), findsOneWidget);
 
     runInAction(() => showFiatIsoCode.value = true);
@@ -77,10 +94,20 @@ void main() {
     expect(find.text(ltr("USD 12.34")), findsOneWidget);
   });
 
+  testWidgets("shows Manage Assets below the last asset when enabled", (tester) async {
+    await pumpSingleAsset(tester, walletCurrency: CryptoCurrency.eth, hasManageAssets: true);
+
+    final asset = find.byType(AssetTile);
+    final manageAssets = find.text(S.current.manage_assets);
+    expect(tester.widget<AssetTile>(asset).isLast, isFalse);
+    expect(tester.getTopLeft(manageAssets).dy, greaterThan(tester.getBottomLeft(asset).dy));
+  });
+
   testWidgets("shows each Litecoin tile's own fiat value when MWEB is on", (tester) async {
     final wallet = _MockWallet();
     when(() => wallet.currency).thenReturn(CryptoCurrency.ltc);
     final balances = _MockBalanceViewModel();
+    when(() => balances.isHomeScreenSettingsEnabled).thenReturn(false);
     when(() => balances.formattedBalances).thenReturn([
       BalanceRecord(
         raw: _MockBalance(),
