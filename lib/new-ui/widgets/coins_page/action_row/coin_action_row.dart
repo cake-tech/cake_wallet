@@ -47,7 +47,6 @@ class CoinActionRow extends StatelessWidget {
               key: ValueKey("home_page_send_button_key"),
               svgPath: "assets/new-ui/send.svg",
               label: S.of(context).send,
-              maxSize: 80,
               onPressed: () {
                   HapticFeedback.mediumImpact();
                   final sendPage = getIt.get<NewSendPage>(
@@ -76,7 +75,6 @@ class CoinActionRow extends StatelessWidget {
               key: ValueKey("home_page_receive_button_key"),
               svgPath: "assets/new-ui/receive.svg",
               label: S.of(context).receive,
-              maxSize: 80,
               onPressed: () {
                   HapticFeedback.mediumImpact();
                   final page = getIt.get<NewReceivePage>(param1: lightningMode);
@@ -94,7 +92,6 @@ class CoinActionRow extends StatelessWidget {
                 key: ValueKey("home_page_swap_button_key"),
                 svgPath: "assets/new-ui/exchange.svg",
                 label: S.of(context).swap,
-                maxSize: 80,
                 onPressed: () {
                   HapticFeedback.mediumImpact();
                   final page =
@@ -114,7 +111,6 @@ class CoinActionRow extends StatelessWidget {
               key: ValueKey("home_page_scan_button_key"),
               svgPath: "assets/new-ui/scan.svg",
               label: S.of(context).scan,
-              maxSize: 80,
               onPressed: () {
                 HapticFeedback.mediumImpact();
                 _onPressedScan(context);

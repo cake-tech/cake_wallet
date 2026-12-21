@@ -1,4 +1,4 @@
-import "package:cake_wallet/new-ui/widgets/border_reflection.dart";
+import "package:cake_wallet/new-ui/widgets/action_surface.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 
@@ -26,20 +26,10 @@ class OptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     const shape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(15)));
 
-    return TestId.merge(testId ?? TestId.fromKey(key), child: Container(
-      width: double.infinity,
-      alignment: Alignment.center,
-      decoration: ShapeDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        shape: shape,
-      ),
-      foregroundDecoration: const BorderReflection(shape: shape),
+    return TestId.merge(testId ?? TestId.fromKey(key), child: ActionSurface(
+      shape: shape,
       child: TextButton(
         style: TextButton.styleFrom(
-          side: BorderSide(
-            width: 0.5,
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          ),
           backgroundColor: Colors.transparent,
           shape: shape,
           padding: EdgeInsets.all(24),

@@ -69,7 +69,6 @@ class ChartModal extends StatelessWidget {
                                 ActionButton(
                                   svgPath: "assets/new-ui/plus.svg",
                                   label: S.of(context).buy,
-                                  maxSize: 80,
                                   onPressed: () {
                                     HapticFeedback.mediumImpact();
                                     openBuySellPage(context, BuySellPageMode.buy);
@@ -78,7 +77,6 @@ class ChartModal extends StatelessWidget {
                                 ActionButton(
                                   svgPath: "assets/new-ui/sell.svg",
                                   label: S.of(context).sell,
-                                  maxSize: 80,
                                   onPressed: () {
                                     HapticFeedback.mediumImpact();
                                     openBuySellPage(context, BuySellPageMode.sell);
@@ -89,7 +87,6 @@ class ChartModal extends StatelessWidget {
                                 ActionButton(
                                   svgPath: "assets/new-ui/exchange.svg",
                                   label: S.of(context).swap,
-                                  maxSize: 80,
                                   onPressed: () {
                                     HapticFeedback.mediumImpact();
                                     final page = getIt.get<NewSwapPage>(param2: swapCurrency);
@@ -118,7 +115,6 @@ class ChartModal extends StatelessWidget {
                                       )
                                     : null,
                                 label: S.of(context).favorite,
-                                maxSize: 80,
                                 onPressed: () {
                                   HapticFeedback.mediumImpact();
                                   Navigator.of(context).pop(true);
