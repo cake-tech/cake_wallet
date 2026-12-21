@@ -401,6 +401,9 @@ abstract class ElectrumWalletBase
     final account = accounts.getOrCreate(index, label: label);
     await walletAddresses.prepareAccountAddresses(index, types: account.supportedTypes);
     await walletAddresses.updateAddressesInBox();
+    if (electrumClient.isConnected) {
+      unawaited(subscribeForUpdates().catchError((Object e) => printV("subscribe new account failed: $e")));
+    }
     unawaited(_fetchNewAccountHistory(account));
   }
 
