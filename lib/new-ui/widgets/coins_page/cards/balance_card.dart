@@ -51,10 +51,6 @@ class BalanceCard extends StatelessWidget {
     final Duration textFadeDuration = Duration(milliseconds: 80);
     final double iconWidth = width * 0.15;
 
-    // Fiat amounts carry their own sign (or ISO code), so only crypto gets a
-    // separate currency label next to the main balance.
-    final showFiatMain = fiatFirst && fiatCurrency != null;
-
     final leadText = fiatFirst ? S.of(context).wallet_balance : accountName;
 
     final bool showText =
@@ -177,7 +173,7 @@ class BalanceCard extends StatelessWidget {
                               );
                             },
                             child: Row(
-                              key: ValueKey(showFiatMain
+                              key: ValueKey(fiatFirst
                                   ? "$fiatBalance ${fiatCurrency!.title}"
                                   : "$balance ${asset.symbol.toUpperCase()}"),
                               spacing: 8.0,
@@ -198,10 +194,10 @@ class BalanceCard extends StatelessWidget {
                                       : MoneyText.optional(
                                           fiatFirst ? fiatBalance : balance,
                                           trimZeros: !fiatFirst,
-                                          showSymbol: showFiatMain,
+                                          showSymbol: fiatFirst,
                                         ),
                                 ),
-                                if (!showFiatMain)
+                                if (!fiatFirst)
                                   AnimatedDefaultTextStyle(
                                     duration: designSwitchDuration,
                                     style: DefaultTextStyle.of(context).style.copyWith(
