@@ -41,11 +41,8 @@ class NFTDetailsModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         bottom: false,
-        child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
-          ),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
           child: Observer(
             builder: (context) {
               final colorScheme = Theme.of(context).colorScheme;

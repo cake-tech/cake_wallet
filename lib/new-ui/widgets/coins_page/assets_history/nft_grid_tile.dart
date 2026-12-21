@@ -25,11 +25,10 @@ class NFTGridTile extends StatelessWidget {
           button: true,
           label: nft.displayName,
           child: GestureDetector(
-            onTap: () => showMaterialModalBottomSheet<void>(
-              backgroundColor: Colors.transparent,
+            onTap: () => CupertinoScaffold.showCupertinoModalBottomSheet<void>(
               context: context,
-              builder: (context) => FractionallySizedBox(
-                heightFactor: 0.9,
+              barrierColor: Colors.black.withAlpha(60),
+              builder: (context) => Material(
                 child: NFTDetailsModal(nft: nft, nftViewModel: nftViewModel),
               ),
             ),

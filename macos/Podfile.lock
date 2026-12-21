@@ -1,4 +1,6 @@
 PODS:
+  - app_links (6.4.1):
+    - FlutterMacOS
   - bitbox_flutter (0.0.1):
     - FlutterMacOS
   - breez_sdk_spark_flutter (0.23.0):
@@ -77,6 +79,7 @@ PODS:
     - FlutterMacOS
 
 DEPENDENCIES:
+  - app_links (from `Flutter/ephemeral/.symlinks/plugins/app_links/macos`)
   - bitbox_flutter (from `Flutter/ephemeral/.symlinks/plugins/bitbox_flutter/macos`)
   - breez_sdk_spark_flutter (from `Flutter/ephemeral/.symlinks/plugins/breez_sdk_spark_flutter/macos`)
   - connectivity_plus (from `Flutter/ephemeral/.symlinks/plugins/connectivity_plus/macos`)
@@ -109,6 +112,8 @@ SPEC REPOS:
     - sqlite3
 
 EXTERNAL SOURCES:
+  app_links:
+    :path: Flutter/ephemeral/.symlinks/plugins/app_links/macos
   bitbox_flutter:
     :path: Flutter/ephemeral/.symlinks/plugins/bitbox_flutter/macos
   breez_sdk_spark_flutter:
@@ -161,6 +166,7 @@ EXTERNAL SOURCES:
     :path: Flutter/ephemeral/.symlinks/plugins/wakelock_plus/macos
 
 SPEC CHECKSUMS:
+  app_links: 05a6ec2341985eb05e9f97dc63f5837c39895c3f
   bitbox_flutter: b3c6d3c4970b134a78a17fddef0ef429cfec2593
   breez_sdk_spark_flutter: 0041ddadcea42244824bdc3b436d44ecd2fa27ae
   connectivity_plus: 4adf20a405e25b42b9c9f87feff8f4b6fde18a4e
@@ -189,6 +195,6 @@ SPEC CHECKSUMS:
   url_launcher_macos: f87a979182d112f911de6820aefddaf56ee9fbfd
   wakelock_plus: 917609be14d812ddd9e9528876538b2263aaa03b
 
-PODFILE CHECKSUM: 65ec1541137fb5b35d00490dec1bb48d4d9586bb
+PODFILE CHECKSUM: e622ed247fb283674d689b7bf02c900d796c679a
 
 COCOAPODS: 1.16.2
