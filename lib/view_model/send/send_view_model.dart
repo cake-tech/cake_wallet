@@ -362,7 +362,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   Future<void> applyCoinSelection(CoinSelection selection) async {
     coinSelection = selection;
     if(outputs.first.sendAll) {
-      outputs.first.setSendAll(await sendingBalance);
+      outputs.first.setSendAll(await updateSendAllAmount());
     }
   }
 
@@ -405,9 +405,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
               coinType: coinTypeToSpendFrom,
               customFeeRate: feesViewModel.customBitcoinFeeRate,
             );
-
-  Future<String> get sendingBalance async =>
-      _appStore.amountParsingProxy.asDisplayString(await updateSendAllAmount());
 
   @computed
   bool get isFiatDisabled => balanceViewModel.isFiatDisabled;

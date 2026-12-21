@@ -593,7 +593,8 @@ class _NewSendPageState extends State<NewSendPage> {
                                             allAmount: widget.sendViewModel.sendAllAmount,
                                             onAllButtonPressed: () async {
                                               output.setSendAll(
-                                                  await widget.sendViewModel.sendingBalance);
+                                                await widget.sendViewModel.updateSendAllAmount(),
+                                              );
                                               await output.calculateEstimatedFee();
                                             },
                                           ),
