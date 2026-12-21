@@ -424,6 +424,7 @@ void main() {
     // instead of assuming the two decimals USD uses.
     const threeDecimalFiat = FiatCurrency(
       symbol: "X3D",
+      symbolSign: "x",
       countryCode: "xxx",
       fullName: "Three Decimal Fiat",
       emoji: "x",

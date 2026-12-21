@@ -14,6 +14,7 @@ import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_amount_box.dart";
 import "package:cake_wallet/themes/theme_classes/light_theme.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:flutter/material.dart";
@@ -65,6 +66,7 @@ SwapInputState _inputState(SwapAmount depositAmount) => SwapInputState(
   availableProviders: const [],
   enabledProviders: const [],
   forceDecentralizedProviders: false,
+  coinSelection: const AllCoinSelection(),
 );
 
 Future<double> _allLabelScaleAfterMax(
