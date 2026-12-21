@@ -1,4 +1,6 @@
 import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cw_core/currency.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
@@ -46,10 +48,13 @@ class _FloatingAmountInputState extends State<FloatingAmountInput> {
   @override
   Widget build(BuildContext context) => Center(
         child: Row(
+          textDirection: TextDirection.ltr,
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
+          spacing: _moneySettings.symbolTouchesAmount(widget.currency) ? 0 : 8,
           children: [
+            if (!_symbolAfterAmount) _symbol(context),
             IntrinsicWidth(
               child: TextFormField(
                 controller: widget.controller,
@@ -88,18 +93,23 @@ class _FloatingAmountInputState extends State<FloatingAmountInput> {
                     ),
               ),
             ),
-            const SizedBox(width: 8),
-            CurrencySymbolText(
-              widget.currency,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                    fontWeight: FontWeight.w400,
-                    fontSize: 45,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
+            if (_symbolAfterAmount) _symbol(context),
           ],
         ),
+      );
+
+  MoneySettingsState get _moneySettings => BaseUnit.settingsFor(context, widget.currency);
+
+  bool get _symbolAfterAmount => _moneySettings.symbolAfterAmount(widget.currency);
+
+  Widget _symbol(BuildContext context) => CurrencySymbolText(
+        widget.currency,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.displayMedium?.copyWith(
+              fontWeight: FontWeight.w400,
+              fontSize: 45,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
       );
 }
