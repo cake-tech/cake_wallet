@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:cake_wallet/di.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cake_wallet/core/address_resolver/parsed_address.dart";
 import "package:cake_wallet/core/address_validator.dart";
 import "package:cake_wallet/core/anypay/anypay_models.dart";
@@ -29,6 +31,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_
 import "package:cake_wallet/new-ui/widgets/hardware_wallet/connect_hardware_wallet.dart";
 import "package:cake_wallet/new-ui/widgets/keyboard_hide_overlay.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_future_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/picker.dart";
@@ -48,6 +51,8 @@ import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_item_regular_row_widget.dart";
 import "package:cake_wallet/src/widgets/standard_checkbox.dart";
+import "package:cake_wallet/src/widgets/standard_switch.dart";
+import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/utils/payment_request.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
@@ -63,6 +68,7 @@ import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/lnurl.dart";
+import "package:cw_core/payjoin_session.dart";
 import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/unspent_coin_type.dart";
 import "package:cw_core/utils/print_verbose.dart";
@@ -230,6 +236,8 @@ class _NewSendPageState extends State<NewSendPage> {
       walletSwitcherViewModel: widget.walletSwitcherViewModel,
     );
     _addInputControllers();
+
+    _disposers.add(widget.sendViewModel.trackSendAllAmount());
 
     _disposers.add(
       reaction((_) => widget.sendViewModel.outputs[_selectedOutput].sendAll, (all) {
@@ -579,12 +587,14 @@ class _NewSendPageState extends State<NewSendPage> {
                                           FiatAmountBar(
                                             fiatInputMode: output.isFiatEntry,
                                             onSwitchButtonPressed: _onFiatSwitchPressed,
-                                            fiatAmount: output.fiatAmountMoney,
+                                            fiatAmount: output.fiatAmount ??
+                                              Money.zero(widget.settingsStore.fiatCurrency),
                                             cryptoAmount: output.cryptoAmountMoney,
-                                            allAmount: widget.sendViewModel.availableBalance,
+                                            allAmount: widget.sendViewModel.sendAllAmount,
                                             onAllButtonPressed: () async {
                                               output.setSendAll(
-                                                  await widget.sendViewModel.sendingBalance);
+                                                await widget.sendViewModel.updateSendAllAmount(),
+                                              );
                                               await output.calculateEstimatedFee();
                                             },
                                           ),
@@ -613,6 +623,55 @@ class _NewSendPageState extends State<NewSendPage> {
                                         ),
                                       if (invoiceMemo.isNotEmpty)
                                         NewSendInvoiceMemo(memo: invoiceMemo),
+                                      if (widget.sendViewModel.hasPayjoinOption)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                                          child: Row(
+                                            spacing: 12,
+                                            children: [
+                                              CakeImageWidget(
+                                                imageUrl: "assets/new-ui/payjoin.svg",
+                                                width: 24,
+                                                height: 24,
+                                                color:
+                                                    Theme.of(context).colorScheme.onSurfaceVariant,
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  S.of(context).payjoin_use_for_tx,
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ),
+                                              StandardSwitch(
+                                                value: widget.sendViewModel.hasActivePayjoin,
+                                                backgroundColorActive:
+                                                    const Color.fromARGB(255, 247, 83, 148),
+                                                onTapped: () =>
+                                                    widget.sendViewModel.setPayjoinEnabled(
+                                                  !widget.sendViewModel.hasActivePayjoin,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      if (widget.sendViewModel.reusedPayjoinEndpoint != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Text(
+                                            _reusedPayjoinEndpointMessage(
+                                              widget.sendViewModel.reusedPayjoinEndpoint!,
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: Theme.of(context).colorScheme.error,
+                                            ),
+                                          ),
+                                        ),
                                       if (widget.sendViewModel.hasCoinControl ||
                                           widget.sendViewModel.hasFees)
                                         AnimatedDropdown(
@@ -641,19 +700,30 @@ class _NewSendPageState extends State<NewSendPage> {
                                                   keyValue: "",
                                                   testId: "send_page_coin_control_row_key",
                                                   label: S.of(context).coin_control,
-                                                  onTap: () {
-                                                    showCupertinoModalBottomSheet(
+                                                  onTap: () async {
+                                                    final page = getIt.get<NewCoinControlPage>(
+                                                      param1: CoinControlPageArgs(
+                                                        canEdit: true,
+                                                        coinTypeToSpendFrom: widget
+                                                            .sendViewModel.coinTypeToSpendFrom,
+                                                        initialSelection: widget
+                                                            .sendViewModel.coinSelection,
+                                                      ),
+                                                    );
+                                                    final selection =
+                                                        await showCupertinoModalBottomSheet<
+                                                            CoinSelection?>(
                                                       enableDrag: false,
                                                       useRootNavigator: true,
                                                       isDismissible: false,
                                                       context: context,
-                                                      builder: (context) => NewCoinControlPage(
-                                                        unspentCoinsListViewModel: widget
-                                                            .sendViewModel
-                                                            .unspentCoinsListViewModel,
-                                                        canEdit: true,
-                                                      ),
+                                                      builder: (_) =>page
                                                     );
+
+                                                    if (selection != null) {
+                                                      await widget.sendViewModel
+                                                          .applyCoinSelection(selection);
+                                                    }
                                                   },
                                                 ),
                                             ],
@@ -778,15 +848,15 @@ class _NewSendPageState extends State<NewSendPage> {
             locale: viewModel.languageCode,
           );
 
-    return "~$feeText ($fiatText)";
+    return "~$feeText (${_formatFiat(fiatText)})";
   }
 
   void _onFiatSwitchPressed() {
     final output = widget.sendViewModel.outputs[_selectedOutput];
     widget.sendViewModel.outputs[_selectedOutput].isFiatEntry = !output.isFiatEntry;
 
-    final amount = output.isFiatEntry ? output.fiatAmount : output.displayCryptoAmount;
-    _amountControllers[_selectedOutput].text = amount.startsWith("<") ? "0" : amount;
+    final amount = output.isFiatEntry ? output.displayFiatAmount : output.displayCryptoAmount;
+    _amountControllers[_selectedOutput].text = amount;
   }
 
   void _setOutput(int index) {
@@ -815,7 +885,7 @@ class _NewSendPageState extends State<NewSendPage> {
       final output = widget.sendViewModel.outputs[_selectedOutput];
 
       if (output.isFiatEntry) {
-        if (amount != output.fiatAmount) {
+        if (amount != output.displayFiatAmount) {
           output.sendAll = false;
           output.setFiatAmount(amount);
         }
@@ -829,15 +899,7 @@ class _NewSendPageState extends State<NewSendPage> {
           return;
         }
 
-        final cAmount = widget.sendViewModel.amountParsingProxy.getDisplayCryptoAmount(
-          output.cryptoAmount,
-          widget.sendViewModel.selectedCryptoCurrency,
-        );
-        if (amount != cAmount) {
-          final newAmount = widget.sendViewModel.amountParsingProxy
-              .getCanonicalCryptoAmount(amount, widget.sendViewModel.selectedCryptoCurrency);
-          output.setCryptoAmount(newAmount);
-        }
+        output.setCryptoAmount(amount);
       }
     });
 
@@ -882,11 +944,7 @@ class _NewSendPageState extends State<NewSendPage> {
         if (widget.sendViewModel.outputs[i].isFiatEntry) {
           widget.sendViewModel.outputs[i].setFiatAmount(_amountControllers[i].text);
         } else {
-          final amount = widget.sendViewModel.amountParsingProxy.getCanonicalCryptoAmount(
-            _amountControllers[i].text.sanitized(),
-            widget.sendViewModel.selectedCryptoCurrency,
-          );
-          widget.sendViewModel.outputs[i].setCryptoAmount(amount);
+          widget.sendViewModel.outputs[i].setCryptoAmount(_amountControllers[i].text.sanitized());
         }
       }
     }
@@ -906,7 +964,7 @@ class _NewSendPageState extends State<NewSendPage> {
     }
 
     final notValidItems = widget.sendViewModel.outputs
-        .where((item) => item.address.isEmpty || (!item.sendAll && item.cryptoAmount.isEmpty))
+        .where((item) => item.address.isEmpty || (!item.sendAll && item.cryptoAmount == null))
         .toList();
 
     if (notValidItems.isNotEmpty) {
@@ -1025,6 +1083,12 @@ class _NewSendPageState extends State<NewSendPage> {
         },
       ),
     );
+  }
+
+  String _formatFiat(String amount) {
+    final fiat = widget.sendViewModel.fiatCurrency;
+
+    return fiat.formatFor(amount, isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode);
   }
 
   void _handleLightningInvoicePaste() {
@@ -1226,9 +1290,20 @@ class _NewSendPageState extends State<NewSendPage> {
     _applyPaymentRequest(request.paymentRequest, amountOverride: amountOverride);
   }
 
+  String _reusedPayjoinEndpointMessage(PayjoinEndpointUse use) {
+    switch (use) {
+      case PayjoinEndpointUse.pending:
+        return S.of(context).payjoin_endpoint_pending;
+      case PayjoinEndpointUse.paid:
+        return S.of(context).payjoin_endpoint_paid;
+      case PayjoinEndpointUse.cancelled:
+        return S.of(context).payjoin_endpoint_cancelled;
+    }
+  }
+
   void _applyPaymentRequest(PaymentRequest paymentRequest, {String? amountOverride}) {
     if (widget.sendViewModel.usePayjoin) {
-      widget.sendViewModel.payjoinUri = paymentRequest.pjUri;
+      widget.sendViewModel.setPayjoinUri(paymentRequest.pjUri);
     }
     _addressControllers[_selectedOutput].text = paymentRequest.address;
     final amountToApply = amountOverride ?? paymentRequest.amount;

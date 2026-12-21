@@ -3,6 +3,7 @@ import "dart:async";
 import "package:cake_wallet/core/execution_state.dart";
 import "package:cake_wallet/core/utilities.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
@@ -94,13 +95,13 @@ abstract class DEuroViewModelBase with Store {
   Money savingsBalance = ZERO;
 
   @computed
-  Money get fiatSavingsBalance => _getDEuroFiatAmount(savingsBalance);
+  Money? get fiatSavingsBalance => _getDEuroFiatAmount(savingsBalance);
 
   @observable
   Money? savingsBalanceV1;
 
   @computed
-  Money get fiatSavingsBalanceV1 => _getDEuroFiatAmount(savingsBalanceV1);
+  Money? get fiatSavingsBalanceV1 => _getDEuroFiatAmount(savingsBalanceV1);
 
   @observable
   ExecutionState state = InitialExecutionState();
@@ -112,7 +113,7 @@ abstract class DEuroViewModelBase with Store {
   Money accruedInterest = ZERO;
 
   @computed
-  Money get fiatAccruedInterest => _getDEuroFiatAmount(accruedInterest);
+  Money? get fiatAccruedInterest => _getDEuroFiatAmount(accruedInterest);
 
   @observable
   BigInt approvedTokens = BigInt.zero;
@@ -284,9 +285,9 @@ abstract class DEuroViewModelBase with Store {
     state = InitialExecutionState();
   }
 
-  Money _getDEuroFiatAmount(Money? amount) {
+  Money? _getDEuroFiatAmount(Money? amount) {
     if (amount == null) {
-      return Money.zero(fiat);
+      return null;
     }
 
     try {
@@ -298,11 +299,9 @@ abstract class DEuroViewModelBase with Store {
         }
       }
       final price = _fiatConversationStore.prices[dEuro]!;
-      final rate = ExchangeRate(base: CryptoCurrency.deuro, quote: price.toMoney(fiat));
-
-      return rate.convert(amount);
+      return fiatExchangeRate(CryptoCurrency.deuro, price, fiat).convert(amount);
     } catch (_) {
-      return Money.zero(fiat);
+      return null;
     }
   }
 }

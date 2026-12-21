@@ -12,13 +12,13 @@ class StablecoinsPage extends StatefulWidget {
   const StablecoinsPage({
     required this.stablecoins,
     required this.selected,
-    required this.pickNetwork,
+    required this.onStablecoinTap,
     super.key,
   });
 
   final List<CryptoCurrency> stablecoins;
   final CryptoCurrency? selected;
-  final Future<CryptoCurrency?> Function(CryptoCurrency) pickNetwork;
+  final void Function(CryptoCurrency) onStablecoinTap;
 
   @override
   State<StablecoinsPage> createState() => _StablecoinsPageState();
@@ -37,13 +37,6 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _onTap(CryptoCurrency stablecoin) async {
-    final picked = await widget.pickNetwork(stablecoin);
-    if (picked != null && mounted) {
-      Navigator.of(context).pop(picked);
-    }
   }
 
   @override
@@ -106,7 +99,7 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
                                     assetName: stablecoinNameForCurrency(coin),
                                     isSelected: coin.title.toUpperCase() == selectedTitle,
                                     trailing: SymbolTrailing(currency: coin),
-                                    onTap: () => _onTap(coin),
+                                    onTap: () => widget.onStablecoinTap(coin),
                                   ),
                               ],
                             ),

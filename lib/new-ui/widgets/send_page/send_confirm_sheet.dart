@@ -216,7 +216,11 @@ class SendTransactionDetails extends StatelessWidget {
       // Summed as Money: parsing the display strings broke on "< 0.01" and on a typed "12,5".
       final fiatCurrency = sendViewModel.fiatCurrency;
       final fiatAmount = (transaction == null)
-          ? sumByMoney(sendViewModel.outputs, (o) => o.fiatAmountMoney, fiatCurrency)
+          ? sumByMoney(
+              sendViewModel.outputs,
+              (o) => o.fiatAmount ?? Money.zero(fiatCurrency),
+              fiatCurrency,
+            )
           : sendViewModel.pendingTransactionFiatAmount;
 
       final fiatFee = (transaction == null)
@@ -274,6 +278,8 @@ class SendTransactionDetails extends StatelessWidget {
                         Flexible(
                           child: MoneyText(
                             amount,
+                            isHiddenAmount: false,
+                            showSymbol: false,
                             style: TextStyle(
                               fontSize: 36,
                               fontWeight: FontWeight.w400,
@@ -294,6 +300,7 @@ class SendTransactionDetails extends StatelessWidget {
                     MoneyText.optional(
                       sendViewModel.isFiatDisabled ? null : fiatAmount,
                       trimZeros: false,
+                      isHiddenAmount: false,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w500,
@@ -346,7 +353,7 @@ class SendTransactionDetails extends StatelessWidget {
                                       ? item.extractedAddress
                                       : item.address,
                                   amount: item.cryptoAmountMoney,
-                                  fiatAmount: item.fiatAmountMoney,
+                                  fiatAmount: item.fiatAmount,
                                 ),
                                 if (item != outputs.last)
                                   Container(
@@ -428,6 +435,7 @@ class SendTransactionDetails extends StatelessWidget {
                               children: [
                                 MoneyText(
                                   fee,
+                                  isHiddenAmount: false,
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w400,
@@ -436,6 +444,7 @@ class SendTransactionDetails extends StatelessWidget {
                                 ),
                                 MoneyText.optional(
                                   sendViewModel.isFiatDisabled ? null : fiatFee,
+                                  isHiddenAmount: false,
                                   trimZeros: false,
                                   style: TextStyle(
                                     fontSize: 14,
@@ -749,10 +758,11 @@ class _MultiSendAddressPreviewState extends State<MultiSendAddressPreview> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              MoneyText(widget.amount),
+              MoneyText(widget.amount, isHiddenAmount: false),
               MoneyText.optional(
                 widget.fiatAmount,
                 trimZeros: false,
+                isHiddenAmount: false,
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
               )
             ],

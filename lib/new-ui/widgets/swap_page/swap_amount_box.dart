@@ -6,6 +6,9 @@ import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_source.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/fiat_amount_bar.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/refund_address_modal.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/swap_address_selection_modal.dart";
@@ -55,6 +58,16 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
     });
   }
 
+  Widget _fiatSign(BuildContext context, MoneySettingsState moneySettings) => Center(
+        child: CurrencySymbolText(
+          widget.bloc.fiat,
+          style: TextStyle(
+            fontSize: moneySettings.getSymbol(widget.bloc.fiat).runes.length == 1 ? 28 : 16,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => BlocConsumer<SwapBloc, SwapState>(
     listener: (context, state) {
@@ -79,7 +92,17 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
 
       final amount = widget.isReceiverCard ? state.payoutAmount : state.depositAmount;
       final hasSwapAll = state is SwapInputState && state.hasSwapAll && !widget.bloc.spendingBalance.isZero;
+      final isDepositSwapAll = !widget.isReceiverCard && state.isSwapAll;
+      final swapAllLabel = Text(
+        S.of(context).all,
+        softWrap: false,
+        style: const TextStyle(fontSize: 28),
+      );
       final Currency inputCurrency = _fiatInputMode ? widget.bloc.fiat : amount.currency;
+      final showsAll = isDepositSwapAll && !amountFocusNode.hasFocus;
+      final showsFiatSign = _fiatInputMode && !showsAll;
+      final moneySettings = BaseUnit.settingsFor(context, widget.bloc.fiat);
+      final fiatSignFirst = !moneySettings.symbolAfterAmount(widget.bloc.fiat);
       return Column(
         spacing: 12,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,9 +134,18 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                       children: [
                         Expanded(
                           child: Row(
-                            spacing: 4,
+                            textDirection: TextDirection.ltr,
+                            mainAxisAlignment: Directionality.of(context) == TextDirection.rtl
+                                ? MainAxisAlignment.end
+                                : MainAxisAlignment.start,
+                            spacing: _fiatInputMode &&
+                                    moneySettings.symbolTouchesAmount(widget.bloc.fiat)
+                                ? 0
+                                : 4,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
+                              if (showsFiatSign && fiatSignFirst)
+                                _fiatSign(context, moneySettings),
                               Flexible(
                                 child: IntrinsicWidth(
                                   child: Stack(
@@ -164,24 +196,26 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                           enabledBorder: InputBorder.none,
                                         ),
                                       )),
+                                      if (isDepositSwapAll)
+                                        Visibility(
+                                          visible: false,
+                                          maintainSize: true,
+                                          maintainAnimation: true,
+                                          maintainState: true,
+                                          child: swapAllLabel,
+                                        ),
                                       Positioned.fill(
                                         child: IgnorePointer(
                                           child: AnimatedOpacity(
                                             duration: const Duration(milliseconds: 150),
-                                            opacity: widget.isReceiverCard || !state.isSwapAll || amountFocusNode.hasFocus
-                                                ? 0
-                                                : 1,
+                                            opacity: showsAll ? 1 : 0,
                                             child: ExcludeSemantics(
                                               child: ColoredBox(
                                                 color: Theme.of(context).colorScheme.surfaceContainer,
-                                                child: Align(
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
                                                   alignment: Alignment.centerLeft,
-                                                  child: Text(
-                                                    S.of(context).all,
-                                                    style: const TextStyle(
-                                                      fontSize: 28,
-                                                    ),
-                                                  ),
+                                                  child: swapAllLabel,
                                                 ),
                                               ),
                                             ),
@@ -192,16 +226,8 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                   ),
                                 ),
                               ),
-                              if (_fiatInputMode)
-                                Center(
-                                  child: Text(
-                                    widget.bloc.fiat.title,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
+                              if (showsFiatSign && !fiatSignFirst)
+                                _fiatSign(context, moneySettings),
                             ],
                           ),
                         ),

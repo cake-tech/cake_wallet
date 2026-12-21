@@ -288,8 +288,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "59fdf29d72068e0522a96a8953ed7272833a9f57"
-      resolved-ref: "59fdf29d72068e0522a96a8953ed7272833a9f57"
+      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
+      resolved-ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
       url: "https://github.com/cake-tech/blockchain_utils"
     source: git
     version: "3.3.0"
@@ -1134,8 +1134,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: c24ee99f2f3070ea02d8108bbdd7727d73f7e5f1
-      resolved-ref: c24ee99f2f3070ea02d8108bbdd7727d73f7e5f1
+      ref: c5c88188214f0c2773f238e612c9d8c661ec9880
+      resolved-ref: c5c88188214f0c2773f238e612c9d8c661ec9880
       url: "https://github.com/MrCyjaneK/flutter_daemon"
     source: git
     version: "0.0.1"
@@ -1919,8 +1919,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/ledger-bitcoin"
-      ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
-      resolved-ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
+      resolved-ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       url: "https://github.com/cake-tech/ledger-flutter-plus-plugins"
     source: git
     version: "0.0.3"
@@ -1928,8 +1928,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/ledger-ethereum"
-      ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
-      resolved-ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
+      resolved-ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       url: "https://github.com/cake-tech/ledger-flutter-plus-plugins"
     source: git
     version: "0.0.5"
@@ -1946,8 +1946,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/ledger-litecoin"
-      ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
-      resolved-ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
+      resolved-ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       url: "https://github.com/cake-tech/ledger-flutter-plus-plugins"
     source: git
     version: "0.0.2"
@@ -2193,6 +2193,15 @@ packages:
       url: "https://github.com/dart-lang/native"
     source: git
     version: "0.19.2"
+  native_toolchain_rust:
+    dependency: "direct overridden"
+    description:
+      path: native_toolchain_rust
+      ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      resolved-ref: bc5c3d4ba6aa11423d227267f332eacdf91456a3
+      url: "https://github.com/GregoryConrad/native_toolchain_rust"
+    source: git
+    version: "1.0.7"
   nested:
     dependency: "direct overridden"
     description:
@@ -2364,15 +2373,15 @@ packages:
       url: "https://github.com/llucax/pausable_timer"
     source: git
     version: "3.1.0+3"
-  payjoin_flutter:
+  payjoin:
     dependency: "direct overridden"
     description:
-      path: "."
-      ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
-      resolved-ref: b28c825b1d63381e8c2b25ef2ccabacbf833ce53
-      url: "https://github.com/konstantinullrich/payjoin-flutter"
+      path: "payjoin-ffi/dart"
+      ref: "cake-payjoin-dart-0.26.0"
+      resolved-ref: "49abe81f80f4d0678ad7cb848145f6a7a26d1911"
+      url: "https://github.com/cake-tech/rust-payjoin.git"
     source: git
-    version: "0.23.0"
+    version: "0.26.0"
   pedantic:
     dependency: "direct dev"
     description:
@@ -2711,8 +2720,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: rust_builder
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
-      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
+      resolved-ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
     version: "0.0.1"
@@ -3161,6 +3170,15 @@ packages:
       url: "https://github.com/payam-zahedi/toastification"
     source: git
     version: "3.2.0"
+  toml:
+    dependency: "direct overridden"
+    description:
+      path: "."
+      ref: "743536b80032143280ec8e0908339b3171d2f115"
+      resolved-ref: "743536b80032143280ec8e0908339b3171d2f115"
+      url: "https://github.com/just95/toml.dart"
+    source: git
+    version: "0.16.0"
   torch_dart:
     dependency: "direct main"
     description:
@@ -3190,8 +3208,8 @@ packages:
     dependency: "direct main"
     description:
       path: trezor-flutter
-      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
-      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
+      resolved-ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.1.0"
@@ -3199,8 +3217,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: trezor_usb_transport
-      ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
-      resolved-ref: "b482ffe84bb89d33380520fc5ea0990ffc3c6b64"
+      ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
+      resolved-ref: da0f1db999f8c3336a6c8c2d25c77ce2ae6376a9
       url: "https://github.com/cake-tech/trezor-flutter.git"
     source: git
     version: "0.0.1"
@@ -3577,11 +3595,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
-      resolved-ref: cdfd7098a925e58f491fa93af1be90f3982ffec1
+      ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
+      resolved-ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
-    version: "6.35.0"
+    version: "6.39.1-rc"
 sdks:
   dart: ">=3.11.0 <4.0.0"
   flutter: ">=3.38.1"

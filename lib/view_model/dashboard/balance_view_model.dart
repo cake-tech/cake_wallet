@@ -47,6 +47,9 @@ class BalanceRecord {
 
   final Balance raw;
   final ExchangeRate? exchangeRate;
+
+  final String availableBalance;
+  final String secondAvailableBalance;
   final CryptoCurrency asset;
   final CryptoCurrency secondAsset;
   final FiatCurrency? fiatCurrency;
@@ -75,13 +78,11 @@ class BalanceRecord {
 class BalanceViewModel = BalanceViewModelBase with _$BalanceViewModel;
 
 abstract class BalanceViewModelBase with Store {
-  BalanceViewModelBase({
-    required this.appStore,
-    required this.settingsStore,
-    required this.fiatConversionStore,
-  }) : isReversing = false,
-       isShowCard = appStore.wallet?.walletInfo.isShowIntroCakePayCard ?? false,
-       wallet = appStore.wallet! {
+  BalanceViewModelBase(
+      {required this.appStore, required this.settingsStore, required this.fiatConversionStore})
+      : isReversing = false,
+        isShowCard = appStore.wallet?.walletInfo.isShowIntroCakePayCard ?? false,
+        wallet = appStore.wallet! {
     reaction((_) => appStore.wallet, (wallet) {
       _onWalletChange(wallet);
       _checkMweb();
@@ -235,14 +236,19 @@ abstract class BalanceViewModelBase with Store {
   }
 
   @computed
-  Map<CryptoCurrency, BalanceRecord> get balances => wallet.balance.map((key, value) {
-    final secondAsset = key == CryptoCurrency.ltc ? CryptoCurrency.ltcmweb : key;
+  Map<CryptoCurrency, BalanceRecord> get balances {
+    return wallet.balance.map((key, value) {
+      var secondAsset = key == CryptoCurrency.ltc ? CryptoCurrency.ltcmweb : key;
 
-    final price = key.isPotentialScam
-        ? 0.0
-        : fiatConversionStore.prices[key == CryptoCurrency.btcln ? CryptoCurrency.btc : key] ?? 0;
+      final price = key.isPotentialScam
+          ? 0.0
+          : fiatConversionStore.prices[key == CryptoCurrency.btcln ? CryptoCurrency.btc : key] ?? 0;
 
-    final exchangeRate = isFiatDisabled ? null : _fiatExchangeRate(key, price);
+      // if (price == null) {
+      //   throw Exception('Price is null for: $key');
+      // }
+
+      final exchangeRate = isFiatDisabled ? null : _fiatExchangeRate(key, price);
 
     return MapEntry(
       key,
@@ -358,11 +364,9 @@ abstract class BalanceViewModelBase with Store {
     }
 
     if (wallet.walletInfo.favoriteTokenAddress != null) {
-      return formattedBalances.firstWhereOrNull(
-            (item) =>
-                (getTokenAddressBasedOnWallet(item.asset) ==
-                wallet.walletInfo.favoriteTokenAddress),
-          ) ??
+      return formattedBalances.firstWhereOrNull((item) =>
+              (getTokenAddressBasedOnWallet(item.asset) ==
+                  wallet.walletInfo.favoriteTokenAddress)) ??
           formattedBalances.elementAtOrNull(0);
     }
 
@@ -399,29 +403,22 @@ abstract class BalanceViewModelBase with Store {
 
   @computed
   Money get combinedFiatBalance {
-    double ret = 0;
+    double ret = 0.0;
     for (final curr in wallet.balance.keys) {
       final record = wallet.balance[curr]!;
       final available = record.available - (record.secondAvailable ?? Money.zero(curr));
       final price = fiatConversionStore.prices[curr] ?? 0;
-      ret +=
-          double.tryParse(
-            calculateFiatAmount(
-              price: price,
-              cryptoAmount: available.toString(),
-            ).replaceAll(",", ""),
-          ) ??
+      ret += double.tryParse(calculateFiatAmount(price: price, cryptoAmount: available.toString())
+              .replaceAll(",", "")) ??
           0;
     }
-
     return Money.parse(ret.toStringAsFixed(2), settingsStore.fiatCurrency);
   }
 
   Balance _currencyBalance(CryptoCurrency cryptoCurrency) {
     final balance = wallet.balance[cryptoCurrency];
 
-    if (balance == null)
-      throw BadCurrencyException('No balance for ${wallet.currency}', wallet.currency);
+    if (balance == null) throw BadCurrencyException('No balance for ${wallet.currency}', wallet.currency);
 
     return balance;
   }
@@ -433,8 +430,7 @@ abstract class BalanceViewModelBase with Store {
 
   @action
   void _onWalletChange(
-    WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>? wallet,
-  ) {
+      WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>? wallet) {
     if (wallet == null) return;
 
     this.wallet = wallet;

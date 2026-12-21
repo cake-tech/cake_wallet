@@ -37,6 +37,7 @@ import "package:cake_wallet/utils/list_extension.dart";
 import "package:cake_wallet/view_model/send/output.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/sync_status.dart";
@@ -89,6 +90,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     on<ForcedProviderSelected>(_onForcedProviderSelected, transformer: restartable());
     on<ProviderToggled>(_onProviderToggled, transformer: sequential());
     on<FixedRateToggled>(_onFixedRateToggled, transformer: sequential());
+    on<CoinSelectionChanged>(_onCoinSelectionChanged, transformer: sequential());
     on<FiatCurrencyChanged>(_onFiatCurrencyChanged);
     on<ForceDecentralizedExchangesToggled>(
       _onForceDecentralizedExchangesToggled,
@@ -126,15 +128,19 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     super.emitPresentation(event);
   }
 
+  @override
+  void add(SwapEvent event) {
+    if(isClosed) {
+      return;
+    }
+    super.add(event);
+  }
+
   Money get spendingBalance {
     if (state case final SwapStateWithInputs s) {
       final currency = s.depositAmount.currency;
       final balances = _appStore.wallet!.balance;
-      final key =
-          balances.keys.firstWhereOrNull(
-            (item) => item.symbol == currency.symbol && item.tag == currency.tag,
-          ) ??
-          balances.keys.firstWhereOrNull((item) => item.symbol == currency.symbol);
+      final key = balances.keys.firstWhereOrNull(currency.isSameAsset);
       return balances[key]?.available ?? Money.zero(currency);
     }
     return _appStore.wallet!.balance[_appStore.wallet!.currency]?.available ??
@@ -143,7 +149,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Future<void> _reloadRates() async {
     if (state case final SwapStateWithInputs s when s is! SwapStateWithTrade) {
-      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend);
+      await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend, isSwapAll: s.isSwapAll);
     }
   }
 
@@ -202,6 +208,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         availableProviders: _registry.allProviders,
         enabledProviders: _registry.enabledProviders,
         forceDecentralizedProviders: _appStore.settingsStore.forceDecentralizedExchanges,
+        coinSelection: const AllCoinSelection(),
       ),
     );
 
@@ -252,11 +259,18 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
               hasSwapAll: _amountFactory.hasSwapAll,
               depositAmount: depositAmount,
               payoutAmount: payoutAmount,
+              coinSelection: isWalletSwitched ? const AllCoinSelection() : null,
             ),
           );
         }
       } else {
-        emit(s.copyWith(source: event.newSource, hasSwapAll: _amountFactory.hasSwapAll));
+        emit(
+          s.copyWith(
+            source: event.newSource,
+            hasSwapAll: _amountFactory.hasSwapAll,
+            coinSelection: isWalletSwitched ? const AllCoinSelection() : null,
+          ),
+        );
       }
       add(RatesLoadStarted());
       if (event.initiateSwap) {
@@ -406,7 +420,10 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         return;
       }
 
-      final newDepositAmount = await _amountFactory.getSwapAllAmount(s.depositAmount.currency);
+      final newDepositAmount = await _amountFactory.getSwapAllAmount(
+        s.depositAmount.currency,
+        coinSelection: s.coinSelection,
+      );
       final newPayoutCryptoAmount =
           _bestRate(s)?.convert(newDepositAmount.cryptoAmount) ??
           Money.zero(s.payoutAmount.currency);
@@ -466,10 +483,13 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       if (s.isSwapAll) {
         final canSendNewCurrency =
             _isSameChain(event.newCurrency, _appStore.wallet!.currency) &&
-                _appStore.wallet!.balance.keys.any((item) => item.symbol == event.newCurrency.symbol);
+            _appStore.wallet!.balance.keys.any(event.newCurrency.isSameAsset);
 
         newDepositAmount = canSendNewCurrency
-            ? await _amountFactory.getSwapAllAmount(event.newCurrency)
+            ? await _amountFactory.getSwapAllAmount(
+                event.newCurrency,
+                coinSelection: s.coinSelection,
+              )
             : await _amountFactory.getSwapAmount(Money.zero(event.newCurrency), event.newCurrency);
         newPayoutAmount = await _amountFactory.getSwapAmount(
           Money.zero(s.payoutAmount.currency),
@@ -646,6 +666,15 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     }
   }
 
+  void _onCoinSelectionChanged(CoinSelectionChanged event, Emitter<SwapState> emit) {
+    if (state case final SwapInputState s) {
+      emit(s.copyWith(coinSelection: event.newSelection));
+      if (s.isSwapAll) {
+        add(const SwapAllEnabled());
+      }
+    }
+  }
+
   Future<void> _onFiatCurrencyChanged(FiatCurrencyChanged event, Emitter<SwapState> emit) async {
     _appStore.settingsStore.fiatCurrency = event.newCurrency;
     if (state case final SwapInputState s) {
@@ -770,6 +799,9 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         return;
       }
 
+      // the refund address has been handed to the provider; retire it so the next swap gets a fresh one
+      await _hideSwapAddress(trade, s.source, refundAddress);
+
       if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider ||
           (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
               .saveBeforeRegister ||
@@ -815,7 +847,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         emit(generatingState);
 
         try {
-          final tx = await _createSwapTransaction(trade, s.isSwapAll);
+          final tx = await _createSwapTransaction(trade, s.isSwapAll, s.coinSelection);
           final feeFiatAmount =
               (await _amountFactory.getSwapAmount(tx.fee, tx.fee.currency as CryptoCurrency)).fiatAmount;
           emit(
@@ -837,7 +869,11 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     }
   }
 
-  Future<PendingTransaction> _createSwapTransaction(Trade trade, bool isSendAll) async {
+  Future<PendingTransaction> _createSwapTransaction(
+    Trade trade,
+    bool isSendAll,
+    CoinSelection coinSelection,
+  ) async {
     if (_registry.getProvider(trade.provider) case final TransactionCreationExchangeProvider p) {
       if (await p.createTransaction(_appStore.wallet!, trade) case final transaction?) {
         return transaction;
@@ -853,13 +889,20 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
           () => curr,
     );
     if(!isSendAll) {
-      output.setCryptoAmount(trade.depositAmount.toString());
+      output.cryptoAmount = trade.depositAmount;
     } else {
       output.setSendAll(
-          (await _amountFactory.getSwapAllAmount(trade.depositCurrency)).cryptoAmount);
+          (await _amountFactory.getSwapAllAmount(
+            trade.depositCurrency,
+            coinSelection: coinSelection,
+          )).cryptoAmount);
     }
     output.address = trade.fundingAddress;
-    return _transactionService.createTransaction([output], coinTypeToSpendFrom: .nonMweb);
+    return _transactionService.createTransaction(
+      [output],
+      coinTypeToSpendFrom: .nonMweb,
+      coinSelection: coinSelection,
+    );
   }
 
   Future<void> _onSendConfirmed(SendConfirmed event, Emitter<SwapState> emit) async {
@@ -917,7 +960,6 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
           isFixedRate: s.isFixedRate,
         ),
       );
-      await _hideSwapAddress(trade, s.source);
     }
   }
 
@@ -947,17 +989,18 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     return trade;
   }
 
-  Future<void> _hideSwapAddress(Trade trade, SwapSource source) async {
+  Future<void> _hideSwapAddress(Trade trade, SwapSource source, String refundAddress) async {
     if (trade.depositCurrency == CryptoCurrency.btcln ||
-        (source is InternalSwapSource && source.refundAddress != null) ||
+        source is! InternalSwapSource ||
+        (source.refundAddress != null &&
+            !_appStore.wallet!.walletAddresses.containsAddress(refundAddress)) ||
         (!isElectrumWallet(_appStore.wallet!.type) &&
-            !<WalletType>[.monero, .zcash].contains(_appStore.wallet!.type))) {
+            !<WalletType>[.monero, .wownero, .zcash].contains(_appStore.wallet!.type))) {
       return;
     }
 
     try {
-      _appStore.wallet!.walletAddresses.hiddenAddresses
-          .add(_appStore.wallet!.walletAddresses.addressForExchange);
+      _appStore.wallet!.walletAddresses.hiddenAddresses.add(refundAddress);
       await _appStore.wallet!.walletAddresses.saveAddressesInBox();
     } catch (e) {
       printV("failed to hide swap address: $e");

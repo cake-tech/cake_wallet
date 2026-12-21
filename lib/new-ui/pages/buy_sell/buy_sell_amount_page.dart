@@ -11,6 +11,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_
 import "package:cake_wallet/new-ui/widgets/floating_amount_input.dart";
 import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/token_chain_display.dart";
@@ -97,7 +98,7 @@ class _NewBuySellAmountPageState extends State<NewBuySellAmountPage> {
                     title: _pageTitle,
                     bottomText: !_customAmountMode || widget.buySellViewModel.maxFiatAmount == null
                         ? null
-                        : "${S.of(context).up_to} ~${widget.buySellViewModel.maxFiatAmount} ${widget.buySellViewModel.fiatCurrency.title}",
+                        : "${S.of(context).up_to} ${_maxFiatText()}",
                     leadingIcon: const Icon(Icons.close),
                     leadingSemanticLabel: S.of(context).close,
                     onLeadingPressed: Navigator.of(context, rootNavigator: true).pop,
@@ -181,6 +182,15 @@ class _NewBuySellAmountPageState extends State<NewBuySellAmountPage> {
         selected: widget.buySellViewModel.fiatCurrency,
         onSelected: (item) => widget.buySellViewModel.changeFiatCurrency(currency: item),
       );
+
+  String _maxFiatText() {
+    final fiat = widget.buySellViewModel.fiatCurrency;
+
+    return fiat.formatFor(
+      "~${widget.buySellViewModel.maxFiatAmount!}",
+      isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode,
+    );
+  }
 
   String get _pageTitle => widget.buySellViewModel.mode == BuySellPageMode.buy
       ? S.current.buy
@@ -402,6 +412,40 @@ class BuySellAmountPill extends StatelessWidget {
   final VoidCallback onTap;
   final bool isLoading;
 
+  Widget _amountWithSymbol(BuildContext context) {
+    final amount = this.amount;
+    final symbolStyle = TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.w600,
+      color: amount == null
+          ? Theme.of(context).colorScheme.primary
+          : Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+
+    if (amount == null) {
+      return Text(S.of(context).custom, style: symbolStyle);
+    }
+
+    final moneySettings = BaseUnit.settingsFor(context, amount.currency);
+    final symbolFirst = !moneySettings.symbolAfterAmount(amount.currency);
+    final symbol = CurrencySymbolText(amount.currency, style: symbolStyle);
+
+    return Row(
+      textDirection: TextDirection.ltr,
+      spacing: moneySettings.symbolTouchesAmount(amount.currency) ? 0 : 4,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (symbolFirst) symbol,
+        MoneyText(
+          amount,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          showSymbol: false,
+        ),
+        if (!symbolFirst) symbol,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
@@ -430,28 +474,7 @@ class BuySellAmountPill extends StatelessWidget {
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Row(
-                        spacing: 4,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (amount != null)
-                            MoneyText(
-                              amount!,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                              showSymbol: false,
-                            ),
-                          Text(
-                            amount?.currency.symbol ?? S.of(context).custom,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: amount == null
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                      _amountWithSymbol(context),
                       if (amount == null)
                         Text(
                           S.of(context).enter_amount,

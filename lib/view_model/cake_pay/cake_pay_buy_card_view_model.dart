@@ -243,7 +243,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
       sendViewModel.clearOutputs();
       final output = sendViewModel.outputs.first;
       output.address = paymentData.address;
-      output.setCryptoAmount(paymentData.price);
+      output.setCanonicalCryptoAmount(paymentData.price);
 
       await sendViewModel.createTransaction();
     } catch (e) {

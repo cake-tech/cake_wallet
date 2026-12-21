@@ -1,8 +1,9 @@
 import "dart:math";
 
 import "package:cake_wallet/di.dart";
-import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
+import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/card_customizer/card_customizer_bloc.dart";
 import "package:cake_wallet/new-ui/widgets/account_confirmation_content.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
@@ -20,7 +21,6 @@ import "package:cw_core/crypto_currency.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
-import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class CardCustomizer extends StatefulWidget {
   const CardCustomizer({
@@ -55,14 +55,14 @@ class CardCustomizer extends StatefulWidget {
       await bloc.close();
       return false;
     }
+    final balanceViewModel = dashboardViewModel.balanceViewModel;
     final customizer = BlocProvider.value(
       value: bloc,
       child: Material(
         child: CardCustomizer(
           crypto: lightningMode ? CryptoCurrency.btcln : dashboardViewModel.wallet.currency,
           account: account,
-          fiatBalance: account == null ? null : dashboardViewModel.balanceViewModel
-              .accountFiatBalance(account),
+          fiatBalance: account == null ? null : balanceViewModel.accountFiatBalance(account),
         ),
       ),
     );

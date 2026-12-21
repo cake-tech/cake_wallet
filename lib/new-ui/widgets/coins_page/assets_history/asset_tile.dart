@@ -13,6 +13,7 @@ class AssetTile extends StatelessWidget {
   const AssetTile(
       {super.key,
       required this.balance,
+      required this.fiatBalance,
       required this.chainIconPath,
       this.showSecondary = false,
       this.showBridgeButton = false,
@@ -25,6 +26,7 @@ class AssetTile extends StatelessWidget {
       required this.isLast});
 
   final BalanceRecord balance;
+  final String fiatBalance;
   final bool showSecondary;
   final bool showSwap;
   final bool showBridgeButton;
@@ -50,23 +52,24 @@ class AssetTile extends StatelessWidget {
             showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
-                builder: (context) =>
-                    AssetDetailsModal(
-                      showSwap: showSwap,
-                      showBridgeButton: showBridgeButton,
-                      asset: balance.asset,
-                      title: title ?? balance.asset.fullName ?? balance.asset.name,
-                      chainTitle: "",
-                      subtitle: trailingText ?? _getChainTitle(),
-                      amount: showSecondary ? balance.secondAvailableBalance : balance.raw.available,
-                      fiatAmount: showSecondary
-                          ? balance.fiatSecondAvailableBalanceRaw
-                          : balance.fiatAvailableBalanceRaw,
-                      iconPath: balance.asset.iconPath ?? "",
-                      chainIconPath: chainIconPath,
-                      mode: modalMode,
-                      wallet: wallet,
-                    ));
+                builder: (context) {
+                  return AssetDetailsModal(
+                    showSwap: showSwap,
+                    showBridgeButton: showBridgeButton,
+                    asset: balance.asset,
+                    title: title ?? balance.asset.fullName ?? balance.asset.name,
+                    chainTitle: "",
+                    subtitle: trailingText ?? _getChainTitle(),
+                    amount: showSecondary ? balance.secondAvailableBalance : balance.raw.available,
+                    fiatAmount: showSecondary
+                        ? balance.fiatSecondAvailableBalanceRaw
+                        : balance.fiatAvailableBalanceRaw,
+                    iconPath: balance.asset.iconPath ?? "",
+                    chainIconPath: chainIconPath,
+                    mode: modalMode,
+                    wallet: wallet,
+                  );
+                });
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18.0),

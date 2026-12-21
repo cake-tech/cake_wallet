@@ -7,7 +7,6 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/model/charts/util/chart_range.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/range_selector.dart";
-import "package:cake_wallet/new-ui/widgets/coin_control_page/coin_control_list_item.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/cards_view.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/top_bar_widget/lightning_switcher.dart";
@@ -15,11 +14,12 @@ import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_type_selector.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_amount_modal.dart";
 import "package:cake_wallet/src/screens/pin_code/pin_code_widget.dart";
+import "package:cake_wallet/src/screens/wallet_list/edit_wallet_button_widget.dart";
 import "package:cake_wallet/src/screens/settings/widgets/settings_choices_cell.dart";
 import "package:cake_wallet/src/screens/settings/widgets/settings_theme_choice.dart";
-import "package:cake_wallet/src/screens/wallet_list/edit_wallet_button_widget.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
+import "package:cake_wallet/new-ui/widgets/coin_control_page/coin_control_list_item.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_item_checkbox_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_simple_checkbox.dart";
 import "package:cake_wallet/store/app_store.dart";
@@ -33,6 +33,7 @@ import "package:cake_wallet/view_model/dashboard/receive_option_view_model.dart"
 import "package:cake_wallet/view_model/settings/choices_list_item.dart";
 import "package:cake_wallet/view_model/settings/display_settings_view_model.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
+import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/card_design.dart";
@@ -72,6 +73,12 @@ class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements Money
           displayMode: BalanceDisplayMode.displayableBalance,
         ));
 }
+
+class _ZeroXmrBalance extends Balance {
+  _ZeroXmrBalance() : super(Money.zero(CryptoCurrency.xmr), Money.zero(CryptoCurrency.xmr));
+}
+
+String ltr(String amount) => "\u2066$amount\u2069";
 
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
@@ -207,10 +214,26 @@ void main() {
     when(() => wallet.currency).thenReturn(CryptoCurrency.xmr);
     when(() => dashboard.balanceViewModel).thenReturn(balance);
     when(() => balance.displayMode).thenReturn(BalanceDisplayMode.displayableBalance);
-    when(() => balance.getMainBalanceRecord(any())).thenReturn(null);
+    when(() => balance.getMainBalanceRecord(any())).thenReturn(
+      BalanceRecord(
+        raw: _ZeroXmrBalance(),
+        exchangeRate: ExchangeRate.fromAmounts(
+          Money.parse("1", CryptoCurrency.xmr),
+          Money.parse("100", FiatCurrency.usd),
+        ),
+        availableBalance: "0",
+        secondAvailableBalance: "",
+        asset: CryptoCurrency.xmr,
+        secondAsset: CryptoCurrency.xmr,
+        fiatCurrency: FiatCurrency.usd,
+        showFiatIsoCode: false,
+        formattedAssetTitle: "XMR",
+      ),
+    );
     when(() => balance.showCombinedBalance).thenReturn(false);
     when(() => dashboard.mwebEnabled).thenReturn(false);
     when(() => dashboard.hasMweb).thenReturn(false);
+    when(() => dashboard.hasBalance).thenReturn(true);
     when(() => dashboard.isEnabledTradeAction).thenReturn(false);
     when(() => dashboard.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.fiatCurrency).thenReturn(FiatCurrency.usd);
@@ -254,7 +277,7 @@ void main() {
       await pumpCardsView(tester);
 
       expect(one(tester, "balance_card_crypto_balance_key"), isSemantics(label: "0\nXMR"));
-      expect(one(tester, "balance_card_fiat_balance_key"), isSemantics(label: "USD 0.00"));
+      expect(one(tester, "balance_card_fiat_balance_key"), isSemantics(label: ltr(r"$0.00")));
       handle.dispose();
     });
 
@@ -302,7 +325,7 @@ void main() {
       expect(platformNodesWithId(tester, "balance_card_crypto_balance_key"), isEmpty);
       expect(platformNodesWithId(tester, "balance_card_fiat_balance_key"), isEmpty);
       expect(find.bySemanticsLabel(RegExp("1.5")), findsNothing);
-      expect(find.bySemanticsLabel("USD 90,000.00"), findsOneWidget);
+      expect(find.bySemanticsLabel(ltr(r"$90,000.00")), findsOneWidget);
       handle.dispose();
     });
   });

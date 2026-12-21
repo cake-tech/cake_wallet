@@ -125,7 +125,6 @@ dependencies:
   trezor_flutter:
     git:
       url: https://github.com/cake-tech/trezor-flutter.git
-      ref: b482ffe84bb89d33380520fc5ea0990ffc3c6b64
       path: trezor-flutter
   bitbox_flutter:
     git:
@@ -141,11 +140,11 @@ dependencies:
   blockchain_utils:
     git:
       url: https://github.com/cake-tech/blockchain_utils
-      ref: 59fdf29d72068e0522a96a8953ed7272833a9f57
+      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
   flutter_daemon:
     git:
       url: https://github.com/MrCyjaneK/flutter_daemon
-      ref: c24ee99f2f3070ea02d8108bbdd7727d73f7e5f1
+      ref: c5c88188214f0c2773f238e612c9d8c661ec9880
   flutter_local_notifications: ^19.0.0
   ur:
     git:
@@ -189,6 +188,10 @@ dev_dependencies:
 # These are required for the app to build.
 # Note that this comment is parsed by scripts/create_overrides.sh, so plz don't break/remove it.
 # dependency_overrides:
+#   toml:
+#     git:
+#       url: https://github.com/just95/toml.dart
+#       ref: 743536b80032143280ec8e0908339b3171d2f115
 #   bech32:
 #     git:
 #       url: https://github.com/cake-tech/bech32.git
@@ -241,11 +244,16 @@ dev_dependencies:
 #   blockchain_utils:
 #     git:
 #       url: https://github.com/cake-tech/blockchain_utils
-#       ref: 59fdf29d72068e0522a96a8953ed7272833a9f57
+#       ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
 #   cake_backup:
 #     git:
 #       url: https://github.com/cake-tech/cake_backup.git
 #       ref: b5d86a2a21e1c186cd0baa4df1f3a4f3f9413056
+#   payjoin:
+#     git:
+#       url: https://github.com/cake-tech/rust-payjoin.git
+#       ref: cake-payjoin-dart-0.26.0
+#       path: ./payjoin-ffi/dart
 
 flutter_icons:
   image_path: "assets/images/app_logo.png"

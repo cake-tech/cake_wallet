@@ -10,10 +10,8 @@ class AmountValidator extends TextValidator {
     required CryptoCurrency currency,
     required AmountParsingProxy amountParsingProxy,
     bool isAutovalidate = false,
-    String? minValue,
-    String? maxValue,
-    this.amount,
-    this.maxAmount,
+    Money? minValue,
+    Money? maxValue,
   }) {
     symbolsAmountValidator = SymbolsAmountValidator(isAutovalidate: isAutovalidate);
     decimalAmountValidator =
@@ -33,10 +31,6 @@ class AmountValidator extends TextValidator {
       cryptoCurrency: currency,
     );
   }
-
-  /// The parsed amount, checked against [maxAmount] when both are given.
-  final Money Function()? amount;
-  final Money Function()? maxAmount;
 
   late final AmountMinValidator amountMinValidator;
 
@@ -58,15 +52,7 @@ class AmountValidator extends TextValidator {
     //* Validate for Comparison(Value greater than min and less than )
     final comparisonValidation = amountMinValidator(value) ?? amountMaxValidator(value);
 
-    return textValidation ?? comparisonValidation ?? _balanceValidation();
-  }
-
-  String? _balanceValidation() {
-    final value = amount?.call();
-    final max = maxAmount?.call();
-    if (value == null || max == null || value.currency != max.currency) return null;
-
-    return value > max ? S.current.error_text_input_above_maximum_limit : null;
+    return textValidation ?? comparisonValidation;
   }
 }
 
@@ -108,7 +94,7 @@ class AllAmountValidator extends TextValidator {
 }
 
 class AmountMinValidator extends Validator<String> {
-  final String? minValue;
+  final Money? minValue;
   final bool isAutovalidate;
   final AmountParsingProxy amountParsingProxy;
   final CryptoCurrency cryptoCurrency;
@@ -126,29 +112,22 @@ class AmountMinValidator extends Validator<String> {
       return isAutovalidate ? true : false;
     }
 
-    if (minValue == null || minValue == "null") {
+    if (minValue == null) {
       return true;
     }
 
-    value = amountParsingProxy.getCanonicalCryptoAmount(value, cryptoCurrency);
-    final valueInDouble = parseToDouble(value);
-    final minInDouble = parseToDouble(minValue ?? '');
+    final valueInMoney = amountParsingProxy.tryParseCryptoString(value, cryptoCurrency);
 
-    if (valueInDouble == null || minInDouble == null) {
+    if (valueInMoney == null) {
       return false;
     }
 
-    return valueInDouble >= minInDouble;
-  }
-
-  double? parseToDouble(String value) {
-    final data = double.tryParse(value.replaceAll(',', '.'));
-    return data;
+    return valueInMoney >= minValue!;
   }
 }
 
 class AmountMaxValidator extends Validator<String> {
-  final String? maxValue;
+  final Money? maxValue;
   final bool isAutovalidate;
   final AmountParsingProxy amountParsingProxy;
   final CryptoCurrency cryptoCurrency;
@@ -166,21 +145,15 @@ class AmountMaxValidator extends Validator<String> {
       return isAutovalidate ? true : false;
     }
 
-    if (maxValue == null || maxValue == "null") {
+    if (maxValue == null) {
       return true;
     }
 
-    value = amountParsingProxy.getCanonicalCryptoAmount(value, cryptoCurrency);
-    final valueInDouble = parseToDouble(value);
-    final maxInDouble = parseToDouble(maxValue ?? '');
+    final valueInMoney = amountParsingProxy.tryParseCryptoString(value, cryptoCurrency);
 
-    if (valueInDouble == null || maxInDouble == null) {
+    if (valueInMoney == null) {
       return false;
     }
-    return valueInDouble <= maxInDouble;
-  }
-
-  double? parseToDouble(String value) {
-    return double.tryParse(value.replaceAll(',', '.'));
+    return valueInMoney <= maxValue!;
   }
 }
