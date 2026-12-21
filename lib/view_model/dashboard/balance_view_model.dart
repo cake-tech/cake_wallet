@@ -92,7 +92,7 @@ class BalanceRecord {
     final doubleAmount = double.tryParse(amount.toString()) ?? 0;
     final number = doubleAmount > 0 && doubleAmount < 0.01
         ? "< ${"0.01".withLocalSeperator(languageCode)}"
-        : amount.toLocalStringWithPrecision(locale: languageCode);
+        : amount.toLocalStringWithPrecision(trimZeros: false, locale: languageCode);
     return currency.formatFor(number, isoCode: showFiatIsoCode);
   }
 }
