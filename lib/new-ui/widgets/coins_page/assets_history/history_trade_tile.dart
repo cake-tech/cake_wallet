@@ -1,6 +1,7 @@
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/exchange/trade_state.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile_base.dart';
+import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -145,23 +146,9 @@ class HistoryTradeTile extends StatelessWidget {
 
   String? _getChainIcon(CryptoCurrency? currency) {
     if (currency == null) return null;
-    try {
-      if (currency.title.isNotEmpty) {
-        final parsedCurrency =
-            CryptoCurrency.safeParseCurrencyFromString(currency.title, tag: currency.tag);
-        if (parsedCurrency?.chainIconPath != null) return parsedCurrency!.chainIconPath!;
-      }
 
-      if (currency.chainIconPath != null) return currency.chainIconPath!;
-
-      if ((currency.tag ?? "").isNotEmpty) {
-        final currencyFromTag = CryptoCurrency.fromString(currency.tag!);
-        if (currencyFromTag.chainIconPath != null) {
-          return currencyFromTag.chainIconPath!;
-        }
-      }
-    } catch (_) {}
-
-    return "";
+    final catalogCurrency =
+        CryptoCurrency.safeParseCurrencyFromString(currency.title, tag: currency.tag);
+    return catalogCurrency?.chainIconPath ?? chainBadgePathForCurrency(currency);
   }
 }

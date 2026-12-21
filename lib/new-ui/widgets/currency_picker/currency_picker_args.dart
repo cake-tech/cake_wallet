@@ -39,8 +39,19 @@ String chainNameForCurrency(CryptoCurrency c) {
       : (_externalChains[c.network]?.name ?? c.tag ?? c.fullName ?? c.title);
 }
 
-String? chainBadgePathForCurrency(CryptoCurrency c) =>
-    c.chainIconPath ?? CryptoCurrency.safeParseCurrencyFromString(c.tag)?.chainIconPath;
+String? chainBadgePathForCurrency(CryptoCurrency currency) {
+  if (currency.chainIconPath != null || currency.tag == null) {
+    return currency.chainIconPath;
+  }
+
+  final icon = _externalChains[currency.tag]?.icon;
+  if (icon == null) {
+    return CryptoCurrency.safeParseCurrencyFromString(currency.tag)?.chainIconPath;
+  }
+
+  final usesNetworkIcon = currency.iconPath == externalChainIconPath(currency);
+  return usesNetworkIcon ? null : "assets/new-ui/chain_badges/$icon.svg";
+}
 
 String? externalChainIconPath(CryptoCurrency c) {
   final icon = _externalChains[c.network]?.icon;
