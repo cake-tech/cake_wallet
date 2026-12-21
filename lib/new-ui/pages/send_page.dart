@@ -1,5 +1,7 @@
 import "dart:async";
 
+import "package:cake_wallet/di.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cake_wallet/core/address_resolver/parsed_address.dart";
 import "package:cake_wallet/core/address_validator.dart";
 import "package:cake_wallet/core/anypay/anypay_models.dart";
@@ -29,6 +31,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_
 import "package:cake_wallet/new-ui/widgets/hardware_wallet/connect_hardware_wallet.dart";
 import "package:cake_wallet/new-ui/widgets/keyboard_hide_overlay.dart";
 import "package:cake_wallet/new-ui/widgets/modern_button.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_future_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/picker.dart";
@@ -233,6 +236,8 @@ class _NewSendPageState extends State<NewSendPage> {
       walletSwitcherViewModel: widget.walletSwitcherViewModel,
     );
     _addInputControllers();
+
+    _disposers.add(widget.sendViewModel.trackSendAllAmount());
 
     _disposers.add(
       reaction((_) => widget.sendViewModel.outputs[_selectedOutput].sendAll, (all) {
@@ -584,7 +589,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                             onSwitchButtonPressed: _onFiatSwitchPressed,
                                             fiatAmount: output.fiatAmountMoney,
                                             cryptoAmount: output.cryptoAmountMoney,
-                                            allAmount: widget.sendViewModel.availableBalance,
+                                            allAmount: widget.sendViewModel.sendAllAmount,
                                             onAllButtonPressed: () async {
                                               output.setSendAll(
                                                 await widget.sendViewModel.sendingBalance,
@@ -678,7 +683,7 @@ class _NewSendPageState extends State<NewSendPage> {
                                                   testId: "send_page_fee_row_key",
                                                   label: S.of(context).fees,
                                                   subtitle:
-                                                      "~${output.estimatedFee} ${widget.sendViewModel.currencySymbol} (${output.estimatedFeeFiatAmount} ${widget.sendViewModel.fiatCurrency})",
+                                                      "~${output.estimatedFee} ${widget.sendViewModel.currencySymbol} (${_formatFiat(output.estimatedFeeFiatAmount)})",
                                                   // Without fee priorities the row does nothing,
                                                   // so it must not be announced as interactive or
                                                   // show a tappable arrow.
@@ -695,19 +700,30 @@ class _NewSendPageState extends State<NewSendPage> {
                                                   keyValue: "",
                                                   testId: "send_page_coin_control_row_key",
                                                   label: S.of(context).coin_control,
-                                                  onTap: () {
-                                                    showCupertinoModalBottomSheet(
+                                                  onTap: () async {
+                                                    final page = getIt.get<NewCoinControlPage>(
+                                                      param1: CoinControlPageArgs(
+                                                        canEdit: true,
+                                                        coinTypeToSpendFrom: widget
+                                                            .sendViewModel.coinTypeToSpendFrom,
+                                                        initialSelection: widget
+                                                            .sendViewModel.coinSelection,
+                                                      ),
+                                                    );
+                                                    final selection =
+                                                        await showCupertinoModalBottomSheet<
+                                                            CoinSelection?>(
                                                       enableDrag: false,
                                                       useRootNavigator: true,
                                                       isDismissible: false,
                                                       context: context,
-                                                      builder: (context) => NewCoinControlPage(
-                                                        unspentCoinsListViewModel: widget
-                                                            .sendViewModel
-                                                            .unspentCoinsListViewModel,
-                                                        canEdit: true,
-                                                      ),
+                                                      builder: (_) =>page
                                                     );
+
+                                                    if (selection != null) {
+                                                      await widget.sendViewModel
+                                                          .applyCoinSelection(selection);
+                                                    }
                                                   },
                                                 ),
                                             ],
@@ -1034,7 +1050,9 @@ class _NewSendPageState extends State<NewSendPage> {
       for (final r in widget.sendViewModel.balanceViewModel.formattedBalances)
         r.asset: CurrencyPickerBalance(
           amount: "${r.availableBalance} ${r.formattedAssetTitle}",
-          fiat: isFiatDisabled ? null : "${r.fiatAvailableBalanceRaw} ${r.fiatCurrency?.symbol}",
+          fiat: isFiatDisabled
+              ? null
+              : r.fiatCurrency?.formatFor(r.fiatAvailableBalanceRaw, isoCode: r.showFiatIsoCode),
           fiatValue: isFiatDisabled ? null : double.tryParse(r.fiatAvailableBalanceRaw),
         ),
     };
@@ -1054,6 +1072,12 @@ class _NewSendPageState extends State<NewSendPage> {
         },
       ),
     );
+  }
+
+  String _formatFiat(String amount) {
+    final fiat = widget.sendViewModel.fiatCurrency;
+
+    return fiat.formatFor(amount, isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode);
   }
 
   void _handleLightningInvoicePaste() {

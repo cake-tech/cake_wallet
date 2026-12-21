@@ -146,12 +146,15 @@ class Erc20TokenResolver {
       if (price == null || price <= 0) {
         return null;
       }
-      final fiatSymbol = appStore!.settingsStore.fiatCurrency.title;
       final value = calculateFiatAmount(price: price, cryptoAmount: cryptoAmount);
       if (value.isEmpty || value == "0.00") {
         return null;
       }
-      return "~ $value $fiatSymbol";
+      final settingsStore = appStore!.settingsStore;
+      return settingsStore.fiatCurrency.formatFor(
+        "~ $value",
+        isoCode: settingsStore.showFiatIsoCode,
+      );
     } catch (e) {
       printV("Erc20TokenResolver: fiat conversion failed for ${currency.title}: $e");
       return null;

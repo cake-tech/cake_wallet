@@ -9,6 +9,7 @@ import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/node.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
+import "package:cw_evm/contract/multicall3.dart";
 import 'package:cw_evm/evm_chain_transaction_model.dart';
 import 'package:cw_evm/evm_chain_transaction_priority.dart';
 import 'package:cw_evm/evm_erc20_balance.dart';
@@ -17,6 +18,7 @@ import 'package:cw_evm/.secrets.g.dart' as secrets;
 import 'package:cw_evm/utils/evm_chain_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hex/hex.dart' as hex;
+import "package:web3dart/json_rpc.dart" show RPCError;
 import 'package:web3dart/web3dart.dart';
 
 import '../contract/erc20.dart';
@@ -25,6 +27,7 @@ class EVMChainClient {
   late final client = ProxyWrapper().getHttpIOClient();
   Web3Client? _client;
   final int _chainId;
+  bool? _isMulticallDeployed;
 
   EVMChainClient({required int chainId}) : _chainId = chainId;
 
@@ -563,6 +566,94 @@ class EVMChainClient {
       I/flutter ( 4474): Block Number: 17120242
       I/flutter ( 4474): Gas Used: 53000
     */
+  }
+
+  Future<Map<CryptoCurrency, EVMChainERC20Balance>> fetchBalances(
+    EthereumAddress address, {
+    required CryptoCurrency nativeCurrency,
+    required List<Erc20Token> tokens,
+  }) async {
+    final multicall = Multicall3(client: _client!);
+
+    try {
+      if (_isMulticallDeployed ??= await multicall.isDeployed()) {
+        return await _fetchBalancesInOneCall(
+          multicall,
+          address,
+          nativeCurrency: nativeCurrency,
+          tokens: tokens,
+        );
+      }
+    } on RPCError catch (e) {
+      // either of thing means the node is rate limiting us
+      if (e.errorCode == 429 || e.errorCode == -32005) {
+        rethrow;
+      }
+
+      printV("Could not read the balances in one call: $e");
+    }
+
+    return _fetchBalancesOneByOne(address, nativeCurrency: nativeCurrency, tokens: tokens);
+  }
+
+  Future<Map<CryptoCurrency, EVMChainERC20Balance>> _fetchBalancesInOneCall(
+    Multicall3 multicall,
+    EthereumAddress address, {
+    required CryptoCurrency nativeCurrency,
+    required List<Erc20Token> tokens,
+  }) async {
+    final balanceOfCall = ethereumContractAbi.functions
+        .firstWhere((function) => function.name == "balanceOf")
+        .encodeCall([address]);
+
+    final calls = {nativeCurrency: multicall.nativeBalanceCall(address)};
+
+    for (final token in tokens) {
+      try {
+        calls[token] = (EthereumAddress.fromHex(token.contractAddress), balanceOfCall);
+      } catch (e) {
+        printV("Skipping ${token.title}, invalid contract address: $e");
+      }
+    }
+
+    final amounts = await multicall.readAmounts(calls.values.toList());
+
+    final balances = <CryptoCurrency, EVMChainERC20Balance>{};
+    for (final (index, currency) in calls.keys.indexed) {
+      final amount = amounts[index];
+
+      if (amount != null) {
+        balances[currency] = EVMChainERC20Balance(Money(amount, currency));
+      }
+    }
+
+    return balances;
+  }
+
+  Future<Map<CryptoCurrency, EVMChainERC20Balance>> _fetchBalancesOneByOne(
+    EthereumAddress address, {
+    required CryptoCurrency nativeCurrency,
+    required List<Erc20Token> tokens,
+  }) async {
+    final balances = <CryptoCurrency, EVMChainERC20Balance>{};
+
+    try {
+      final nativeBalance = await getBalance(address);
+      balances[nativeCurrency] =
+          EVMChainERC20Balance(Money(nativeBalance.getInWei, nativeCurrency));
+    } catch (e) {
+      printV("Error fetching ${nativeCurrency.title} balance: ${e.runtimeType}");
+    }
+
+    for (final token in tokens) {
+      try {
+        balances[token] = await fetchERC20Balances(address, token);
+      } catch (e) {
+        printV("Error fetching ${token.title} balance: ${e.runtimeType}");
+      }
+    }
+
+    return balances;
   }
 
   Future<EVMChainERC20Balance> fetchERC20Balances(

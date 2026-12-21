@@ -74,7 +74,7 @@ class PayjoinReceiverWorker {
 
   // Read when the proposal is built, since a session can wait for hours.
   final Future<List<UtxoWithPrivateKey>> Function() getCandidateUtxos;
-  final List<UtxoWithPrivateKey> Function() getSigningUtxos;
+  final Future<List<UtxoWithPrivateKey>> Function() getSigningUtxos;
   final bool Function(Uint8List) isMineChecker;
 
   // Consults the wallet's full tracked UTXO set (frozen, unconfirmed,
@@ -378,10 +378,11 @@ class PayjoinReceiverWorker {
       // ProvisionalProposal → PayjoinProposal
       if (current is pj.ProvisionalProposal) {
         printV("PSBT to sign received (len=${current.psbtToSign().length})");
+        final signingUtxos = await getSigningUtxos();
         final finalizeTransition = _wrapSync(
           () => current.finalizeProposal(
             processPsbt: _ProcessPsbt(
-              (psbt) => signPsbtSync(psbt, getSigningUtxos()),
+              (psbt) => signPsbtSync(psbt, signingUtxos),
             ),
           ),
           "finalizeProposal",

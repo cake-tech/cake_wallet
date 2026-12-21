@@ -119,6 +119,7 @@ void main() {
     when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => dashboardViewModel.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.displayAmountsInSatoshi).thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
     stateController = StreamController<CardCustomizerState>.broadcast();
     when(() => bloc.stream).thenAnswer((_) => stateController.stream);
     when(() => bloc.canHide).thenReturn(true);

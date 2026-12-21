@@ -66,6 +66,7 @@ class ChartsBloc extends Bloc<ChartsEvent, ChartsState> {
         currencies: assets.map((item) => item.asset).toList(),
         range: ChartRange.thirtyDays,
         sortCriterium: PriceDataSortCriterium.all.first,
+        fiatCurrency: appStore.settingsStore.fiatCurrency,
       ),
     );
     add(PageLoadStarted());
@@ -103,6 +104,7 @@ class ChartsBloc extends Bloc<ChartsEvent, ChartsState> {
           latestPrices: latestPrices,
           range: s.range,
           sortCriterium: s.sortCriterium,
+          fiatCurrency: fiat,
         ),
       );
     } else {

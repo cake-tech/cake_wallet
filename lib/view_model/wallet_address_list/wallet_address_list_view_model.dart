@@ -209,9 +209,12 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   WalletAddressListItem get address =>
       WalletAddressListItem(address: wallet.walletAddresses.address, isPrimary: false);
 
+  final _hasSpendableCoins = Observable(false);
+
   @computed
-  String get payjoinEndpoint =>
-      wallet.type == WalletType.bitcoin ? bitcoin!.getPayjoinEndpoint(wallet) : "";
+  String get payjoinEndpoint => wallet.type == WalletType.bitcoin && _hasSpendableCoins.value
+      ? bitcoin!.getPayjoinEndpoint(wallet)
+      : "";
 
   @computed
   bool get isPayjoinUnavailable => payjoinEndpoint.isEmpty;
@@ -682,6 +685,16 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
   void _init() {
     _baseItems = [];
+
+    runInAction(() => _hasSpendableCoins.value = false);
+    if (wallet.type == WalletType.bitcoin) {
+      final current = wallet;
+      bitcoin!.isPayjoinAvailable(current).then((value) {
+        if (wallet == current) {
+          runInAction(() => _hasSpendableCoins.value = value);
+        }
+      }).ignore();
+    }
 
     if (wallet.walletAddresses.hiddenAddresses.isNotEmpty) {
       _baseItems.add(WalletAddressHiddenListHeader());

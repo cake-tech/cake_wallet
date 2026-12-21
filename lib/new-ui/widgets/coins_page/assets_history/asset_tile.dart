@@ -12,6 +12,7 @@ class AssetTile extends StatelessWidget {
   const AssetTile(
       {super.key,
       required this.balance,
+      required this.fiatBalance,
       required this.chainIconPath,
       this.showSecondary = false,
       this.showBridgeButton = false,
@@ -24,6 +25,7 @@ class AssetTile extends StatelessWidget {
       required this.isLast});
 
   final BalanceRecord balance;
+  final String fiatBalance;
   final bool showSecondary;
   final bool showSwap;
   final bool showBridgeButton;
@@ -60,9 +62,7 @@ class AssetTile extends StatelessWidget {
                     amount:
                         showSecondary ? balance.secondAvailableBalance : balance.availableBalance,
                     currencyTitle: balance.asset.title,
-                    fiatAmount: showSecondary
-                        ? balance.fiatSecondAvailableBalance
-                        : balance.fiatAvailableBalance,
+                    fiatAmount: fiatBalance,
                     iconPath: balance.asset.iconPath ?? "",
                     chainIconPath: chainIconPath,
                     mode: modalMode,
@@ -161,9 +161,7 @@ class AssetTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      showSecondary
-                          ? balance.fiatSecondAvailableBalance
-                          : balance.fiatAvailableBalance,
+                      fiatBalance,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),

@@ -286,12 +286,14 @@ class HistorySection extends StatelessWidget {
   }
 
   String _computeFiatAmount(BigInt amount) {
+    final settingsStore = dashboardViewModel.appStore.settingsStore;
     final price = dashboardViewModel.balanceViewModel.price;
     final cryptoAmount = double.parse(Money(amount, CryptoCurrency.btc).toString());
-    final raw = calculateFiatAmountRaw(cryptoAmount: cryptoAmount, price: price)
-        .withLocalSeperator(dashboardViewModel.appStore.settingsStore.languageCode);
-    final fiatCurrency = dashboardViewModel.appStore.settingsStore.fiatCurrency;
-    return "${fiatCurrency.title} $raw";
+    final raw = calculateFiatAmountRaw(
+      cryptoAmount: cryptoAmount,
+      price: price,
+    ).withLocalSeperator(settingsStore.languageCode);
+    return settingsStore.fiatCurrency.formatFor(raw, isoCode: settingsStore.showFiatIsoCode);
   }
 
   String _getChainIconPath() {
