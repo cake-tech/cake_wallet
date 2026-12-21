@@ -21,14 +21,19 @@ class BaseUnit extends InheritedModel<Currency> {
   static String getSymbolOf(BuildContext context, Currency currency) =>
       InheritedModel.inheritFrom<BaseUnit>(context, aspect: currency)!.state.getSymbol(currency);
 
+  static MoneySettingsState settingsFor(BuildContext context, Currency currency) =>
+      InheritedModel.inheritFrom<BaseUnit>(context, aspect: currency)!.state;
+
   @override
   bool updateShouldNotify(BaseUnit old) =>
-      state.bitcoinAmountDisplayMode != old.state.bitcoinAmountDisplayMode;
+      state.bitcoinAmountDisplayMode != old.state.bitcoinAmountDisplayMode ||
+      state.showFiatIsoCode != old.state.showFiatIsoCode;
 
   @override
   bool updateShouldNotifyDependent(BaseUnit old, Set<Currency> aspects) => aspects.any((c) =>
       state.useBaseUnit(c) != old.state.useBaseUnit(c) ||
-      state.getSymbol(c) != old.state.getSymbol(c));
+      state.getSymbol(c) != old.state.getSymbol(c) ||
+      state.symbolAfterAmount(c) != old.state.symbolAfterAmount(c));
 }
 
 class BaseUnitScope extends StatefulWidget {

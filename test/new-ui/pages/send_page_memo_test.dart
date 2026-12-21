@@ -330,6 +330,8 @@ class _SendPage {
     when(() => settings.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settings.displayAmountsInSatoshi)
         .thenReturn(BitcoinAmountDisplayMode.satoshiForLightning);
+    when(() => settings.shouldSaveRecipientAddress).thenReturn(false);
+    when(() => settings.showFiatIsoCode).thenReturn(false);
 
     when(() => wallet.type).thenReturn(type);
     when(() => wallet.currency).thenReturn(currency);

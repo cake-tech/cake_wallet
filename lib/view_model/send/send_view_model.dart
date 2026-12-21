@@ -41,7 +41,6 @@ import 'package:cake_wallet/view_model/hardware_wallet/hardware_wallet_view_mode
 import 'package:cake_wallet/view_model/send/fees_view_model.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
-import 'package:cake_wallet/view_model/unspent_coins/unspent_coins_list_view_model.dart';
 import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
@@ -52,10 +51,14 @@ import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/exceptions.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/lnurl.dart';
+import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_info.dart';
+import 'package:cw_core/transaction_priority.dart';
+import 'package:cw_core/coin_control/coin_control_wallet.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -82,14 +85,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       output.updateWallet(wallet);
     }
 
-    // Update unspent coins list view model with the new wallet reference
-    unspentCoinsListViewModel.updateWallet(wallet);
-
-    // Update sending balance to reflect the new wallet's balance
-    updateSendingBalance();
+    coinSelection = const AllCoinSelection();
   }
 
-  UnspentCoinsListViewModel unspentCoinsListViewModel;
+  @observable
+  CoinSelection coinSelection = const AllCoinSelection();
 
   SendViewModelBase(
     this._appStore,
@@ -99,7 +99,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     this.contactListViewModel,
     this.transactionDescriptionBox,
     this.hardwareWalletViewModel,
-    this.unspentCoinsListViewModel,
     this.feesViewModel, {
     this.coinTypeToSpendFrom = UnspentCoinType.nonMweb,
   })  : state = InitialExecutionState(),
@@ -116,8 +115,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         super(appStore: _appStore) {
     outputs.add(Output(wallet, _appStore, _fiatConversationStore, _outputCryptoCurrencyHandler));
 
-    unspentCoinsListViewModel.initialSetup();
-    // .then((_) => unspentCoinsListViewModel.resetUnspentCoinsInfoSelections());
 
     reaction((_) {
       if (isEVMCompatibleChain(wallet.type)) {
@@ -133,7 +130,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       if (selectedCryptoCurrency == selectionAtChainChange) {
         selectedCryptoCurrency = wallet.currency;
       }
-      updateSendingBalance();
     });
   }
 
@@ -199,6 +195,8 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   void clearOutputs() {
     outputs.clear();
     addOutput();
+    payjoinUri = null;
+    reusedPayjoinEndpoint = null;
   }
 
   @action
@@ -361,49 +359,55 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   }
 
   @action
-  Future<void> updateSendingBalance() async {
-    // force the sendingBalance to recompute since unspent coins aren't observable
-    // or at least mobx can't detect the changes
-
-    final currentType = coinTypeToSpendFrom;
-
-    if (currentType == UnspentCoinType.any) {
-      coinTypeToSpendFrom = UnspentCoinType.nonMweb;
-    } else if (currentType == UnspentCoinType.nonMweb) {
-      coinTypeToSpendFrom = UnspentCoinType.any;
-    } else if (currentType == UnspentCoinType.mweb) {
-      coinTypeToSpendFrom = UnspentCoinType.nonMweb;
-    }
-
-    // set it back to the original value:
-    coinTypeToSpendFrom = currentType;
-  }
-
-  Future<Money> get sendingBalance async {
-    // only for electrum, monero, wownero, decred wallets atm:
-    switch (wallet.type) {
-      case WalletType.bitcoin:
-        if (selectedCryptoCurrency == CryptoCurrency.btcln) {
-          return balance;
-        }
-        return Money.fromInt(
-          await unspentCoinsListViewModel.getSendingBalance(coinTypeToSpendFrom),
-          walletTypeToCryptoCurrency(walletType),
-        );
-      case WalletType.litecoin:
-      case WalletType.bitcoinCash:
-      case WalletType.dogecoin:
-      case WalletType.monero:
-      case WalletType.wownero:
-      case WalletType.decred:
-        return Money.fromInt(
-          await unspentCoinsListViewModel.getSendingBalance(coinTypeToSpendFrom),
-          walletTypeToCryptoCurrency(walletType),
-        );
-      default:
-        return balance;
+  Future<void> applyCoinSelection(CoinSelection selection) async {
+    coinSelection = selection;
+    if(outputs.first.sendAll) {
+      outputs.first.setSendAll(await sendingBalance);
     }
   }
+
+  @observable
+  Money? sendAllAmount;
+
+  int _sendAllAmountRequest = 0;
+
+  ReactionDisposer trackSendAllAmount() => reaction(
+        (_) => (
+          wallet,
+          wallet.balance[selectedCryptoCurrency],
+          selectedCryptoCurrency,
+          coinTypeToSpendFrom,
+          coinSelection,
+          _settingsStore.getPriority(wallet.type, chainId: wallet.chainId),
+          feesViewModel.customBitcoinFeeRate,
+        ),
+        (_) => updateSendAllAmount(),
+        fireImmediately: true,
+        delay: 250,
+      );
+
+  @action
+  Future<Money> updateSendAllAmount() async {
+    final request = ++_sendAllAmountRequest;
+    final amount = await _estimateSendAllAmount();
+    if (request == _sendAllAmountRequest) {
+      sendAllAmount = amount;
+    }
+    return amount;
+  }
+
+  Future<Money> _estimateSendAllAmount() async =>
+      wallet is! CoinControlWallet || selectedCryptoCurrency == CryptoCurrency.btcln
+          ? availableBalance
+          : (wallet as CoinControlWallet).estimateSendAllAmount(
+              priority: feesViewModel.transactionPriority,
+              selection: coinSelection,
+              coinType: coinTypeToSpendFrom,
+              customFeeRate: feesViewModel.customBitcoinFeeRate,
+            );
+
+  Future<String> get sendingBalance async =>
+      _appStore.amountParsingProxy.asDisplayString(await updateSendAllAmount());
 
   @computed
   bool get isFiatDisabled => balanceViewModel.isFiatDisabled;
@@ -415,12 +419,14 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       );
 
   @computed
-  String get pendingTransactionFiatAmountFormatted =>
-      isFiatDisabled || pendingTransactionFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFiatAmount!)} ${fiat.title}";
+  String get pendingTransactionFiatAmountFormatted => isFiatDisabled
+      ? ''
+      : fiat.formatFor(_formatFiat(pendingTransactionFiatAmount!), isoCode: _settingsStore.showFiatIsoCode);
 
   @computed
-  String get pendingTransactionFeeFiatAmountFormatted =>
-      isFiatDisabled || pendingTransactionFeeFiatAmount == null ? "" : "${_formatFiat(pendingTransactionFeeFiatAmount!)} ${fiat.title}";
+  String get pendingTransactionFeeFiatAmountFormatted => isFiatDisabled
+      ? ''
+      : fiat.formatFor(_formatFiat(pendingTransactionFeeFiatAmount!), isoCode: _settingsStore.showFiatIsoCode);
 
   @computed
   bool get canSendWithoutSync => [...electrumWalletTypes, ...evmWalletTypes, WalletType.solana, WalletType.tron].contains(wallet.type);
@@ -504,7 +510,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @computed
   bool get hasCoinControl =>
-      wallet.hasCoinControl && coinTypeToSpendFrom != UnspentCoinType.lightning;
+      wallet is CoinControlWallet && coinTypeToSpendFrom != UnspentCoinType.lightning;
 
   @computed
   bool get hasFees => feesViewModel.hasFees && coinTypeToSpendFrom != UnspentCoinType.lightning;
@@ -942,9 +948,8 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       // it is required because evm, solana and tron don't actually save the transaction info when you send something.
       // instead, they rely on the tx to eventually get fetched at sync time, which can take a while
       if (isEVMWallet) {
-        final selectedToken = evm!.getERC20Currencies(wallet).firstWhereOrNull(
-              (token) => token.title.toUpperCase() == selectedCryptoCurrency.title.toUpperCase(),
-            );
+        final selectedToken =
+            evm!.getERC20Currencies(wallet).firstWhereOrNull(selectedCryptoCurrency.isSameAsset);
         wallet.transactionHistory.addOne(evm!.getTransactionInfo(
           id: pendingTransaction!.evmTxHashFromRawHex!,
           height: 0,
@@ -1065,7 +1070,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
           priority: priority!,
           feeRate: feesViewModel.customBitcoinFeeRate,
           coinTypeToSpendFrom: coinTypeToSpendFrom,
-          payjoinUri: _settingsStore.usePayjoin ? payjoinUri : null,
+          coinSelection: coinSelection,
+          payjoinUri: hasActivePayjoin ? payjoinUri : null,
+          shouldSaveRecipientAddress: _settingsStore.shouldSaveRecipientAddress,
         );
       case WalletType.litecoin:
         return bitcoin!.createBitcoinTransactionCredentials(
@@ -1074,11 +1081,12 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
           feeRate: feesViewModel.customBitcoinFeeRate,
           // if it's an exchange flow then disable sending from mweb coins
           coinTypeToSpendFrom: coinTypeToSpendFrom,
+          coinSelection: coinSelection,
         );
 
       case WalletType.monero:
-        return monero!
-            .createMoneroTransactionCreationCredentials(outputs: outputs, priority: priority!);
+        return monero!.createMoneroTransactionCreationCredentials(
+            outputs: outputs, priority: priority!, coinSelection: coinSelection);
 
       case WalletType.wownero:
         return wownero!
@@ -1110,7 +1118,8 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
             outputs: outputs, priority: priority!, currency: selectedCryptoCurrency);
       case WalletType.decred:
         this.coinTypeToSpendFrom = UnspentCoinType.any;
-        return decred!.createDecredTransactionCredentials(outputs, priority!);
+        return decred!
+            .createDecredTransactionCredentials(outputs, priority!, coinSelection: coinSelection);
       case WalletType.zcash:
         return zcash!.createZcashTransactionCredentials(
           outputs,
@@ -1302,10 +1311,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         }
 
         // Handle successfully parsed errors with specific values
+        final isoCode = _settingsStore.showFiatIsoCode;
         return '''${S.current.insufficient_funds_for_tx} \n\n'''
-            '''${S.current.balance}: ${parsedErrorMessageResult.balanceEth} ${feeCurrency} (${parsedErrorMessageResult.balanceUsd} ${fiatFromSettings.name})\n\n'''
-            '''${S.current.transaction_cost}: ${parsedErrorMessageResult.txCostEth} ${feeCurrency} (${parsedErrorMessageResult.txCostUsd} ${fiatFromSettings.name})\n\n'''
-            '''${S.current.overshot}: ${parsedErrorMessageResult.overshotEth} ${feeCurrency} (${parsedErrorMessageResult.overshotUsd} ${fiatFromSettings.name})''';
+            '''${S.current.balance}: ${parsedErrorMessageResult.balanceEth} ${feeCurrency} (${fiatFromSettings.formatFor(parsedErrorMessageResult.balanceUsd ?? "0", isoCode: isoCode)})\n\n'''
+            '''${S.current.transaction_cost}: ${parsedErrorMessageResult.txCostEth} ${feeCurrency} (${fiatFromSettings.formatFor(parsedErrorMessageResult.txCostUsd ?? "0", isoCode: isoCode)})\n\n'''
+            '''${S.current.overshot}: ${parsedErrorMessageResult.overshotEth} ${feeCurrency} (${fiatFromSettings.formatFor(parsedErrorMessageResult.overshotUsd ?? "0", isoCode: isoCode)})''';
       }
 
       if (errorMessage.contains('max fee per gas less than block base fee')) {
@@ -1404,8 +1414,111 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   @computed
   bool get usePayjoin => _settingsStore.usePayjoin;
 
+  /// True when the current form has a non-empty `pj=` endpoint that will be
+  /// used at commit time. Drives the "Use Payjoin for this transaction"
+  /// switch value on the send form. False for non-Bitcoin wallets or when
+  /// the user toggled the switch off.
+  @computed
+  bool get hasActivePayjoin => hasPayjoinOption && isPayjoinEnabled;
+
+  /// True when the send form should show the payjoin row at all: a Bitcoin
+  /// wallet that can sign payjoins (not a hardware or watch-only one), with
+  /// payjoin enabled in settings and a `pj=` endpoint on the current form.
+  /// Keeps the row visible after the user turns the switch off so it can be
+  /// turned back on.
+  @computed
+  bool get hasPayjoinOption =>
+      wallet.type == WalletType.bitcoin &&
+      usePayjoin &&
+      wallet.hasPayjoinSupport &&
+      _formMatchesPayjoinUri;
+
+  /// Whether the form still pays the request [payjoinUri] came from: one
+  /// output, to the request's address, for its `amount=` when it set one.
+  /// The sender session is built against that request (BIP78 requires the
+  /// payee output to match it exactly), so payjoin is dropped once the user
+  /// edits the recipient or the requested amount, or adds a recipient.
+  bool get _formMatchesPayjoinUri {
+    final uri = payjoinUri;
+    if (uri == null || uri.isEmpty || outputs.length != 1) return false;
+    final Uri parsed;
+    try {
+      parsed = Uri.parse(uri);
+    } catch (_) {
+      return false;
+    }
+    final params = {
+      for (final entry in parsed.queryParameters.entries) entry.key.toLowerCase(): entry.value,
+    };
+
+    final output = outputs.first;
+    final requestAddress = params['address'] ?? parsed.path;
+    final formAddress = output.isParsedAddress ? output.extractedAddress : output.address;
+    // Bech32 addresses are case-insensitive and QR codes often uppercase them.
+    if (formAddress.trim().toLowerCase() != requestAddress.trim().toLowerCase()) return false;
+
+    final requestAmount = params['amount'];
+    if (requestAmount == null || requestAmount.isEmpty) return true;
+    if (output.sendAll) return false;
+    try {
+      final currency = output.cryptoCurrencyHandler();
+      return output.cryptoAmountMoney.amount == currency.parseAmount(requestAmount).amount;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Toggle handler for the send form's "Use Payjoin" switch. [payjoinUri]
+  /// itself is never mutated by the toggle — the flag only gates whether it
+  /// is used at commit time.
+  @action
+  void setPayjoinEnabled(bool enabled) => isPayjoinEnabled = enabled;
+
   @observable
   String? payjoinUri;
+
+  /// Whether the send form's payjoin switch is on. Pure UI state: a fresh
+  /// BIP21 URI resets it to true via [setPayjoinUri].
+  @observable
+  bool isPayjoinEnabled = true;
+
+  /// Set when the last scanned/pasted payment request's `pj=` endpoint was
+  /// already used by an earlier send. The request is then paid as a regular
+  /// transaction and the send form explains why.
+  @observable
+  PayjoinEndpointUse? reusedPayjoinEndpoint;
+
+  /// Sets [payjoinUri] from a scanned/pasted BIP21 URI, stripping the `pj=`
+  /// parameter when:
+  /// - it resolves to a receiver endpoint owned by the current wallet. A
+  ///   self-addressed payjoin would be rejected by BIP78's
+  ///   `checkInputsNotOwned` anyway, so we silently downgrade to a regular
+  ///   self-send.
+  /// - an earlier send already used the endpoint (see
+  ///   [reusedPayjoinEndpoint]). It is a single-use mailbox, and another
+  ///   payjoin to it would replay the earlier session.
+  /// The send form's label and the eventual commit path then both treat it
+  /// as a normal tx.
+  @action
+  Future<void> setPayjoinUri(String? uri) async {
+    isPayjoinEnabled = true;
+    reusedPayjoinEndpoint = null;
+    if (uri != null && uri.isNotEmpty && wallet.type == WalletType.bitcoin) {
+      if (await bitcoin!.isSelfSendPayjoinUri(wallet, uri)) {
+        printV('Stripping self-addressed payjoin URI: $uri');
+        payjoinUri = null;
+        return;
+      }
+      final endpointUse = await bitcoin!.getPayjoinEndpointUse(wallet, uri);
+      if (endpointUse != null) {
+        printV('Stripping already used payjoin URI (${endpointUse.name}): $uri');
+        payjoinUri = null;
+        reusedPayjoinEndpoint = endpointUse;
+        return;
+      }
+    }
+    payjoinUri = uri;
+  }
 
   @action
   Future<void> fetchTokenForContractAddress(String contractAddress,

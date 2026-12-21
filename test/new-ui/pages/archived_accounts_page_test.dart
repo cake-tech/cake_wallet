@@ -45,6 +45,8 @@ import "package:mobx/mobx.dart" show Observable, runInAction;
 import "package:mocktail/mocktail.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
+String ltr(String amount) => "\u2066$amount\u2069";
+
 class _MockAccountEditOrCreateViewModel extends Mock implements WalletAccountEditOrCreateViewModel {}
 
 class _MockDashboardViewModel extends Mock implements DashboardViewModel {}
@@ -172,6 +174,7 @@ void main() {
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settingsStore.displayAmountsInSatoshi).thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
     when(() => dashboardViewModel.settingsStore).thenReturn(settingsStore);
     when(() => accountListViewModel.select(any())).thenAnswer((_) async {});
 
@@ -263,6 +266,7 @@ void main() {
       final amountDisplayMode = Observable(BitcoinAmountDisplayMode.bitcoin);
       when(() => settingsStore.balanceDisplayMode).thenAnswer((_) => displayMode.value);
       when(() => settingsStore.displayAmountsInSatoshi).thenAnswer((_) => amountDisplayMode.value);
+      when(() => settingsStore.showFiatIsoCode).thenReturn(false);
       final fundedAccount = AccountListItem(
         id: 0,
         label: "Savings",
@@ -308,22 +312,22 @@ void main() {
       await _waitForArchivePage(tester);
 
       expect(find.text("1.25 ${currency.title}"), findsOneWidget);
-      expect(find.text("25.00 USD"), findsOneWidget);
+      expect(find.text(ltr(r"$25.00")), findsOneWidget);
       expect(find.text("3. Travel"), findsOneWidget);
-      expect(find.text("0.00 USD"), findsNothing);
+      expect(find.text(ltr(r"$0.00")), findsNothing);
 
       if (currency == CryptoCurrency.btc) {
         runInAction(() => amountDisplayMode.value = BitcoinAmountDisplayMode.satoshi);
         await tester.pumpAndSettle();
         expect(find.text("125,000,000 sats"), findsOneWidget);
-        expect(find.text("25.00 USD"), findsOneWidget);
+        expect(find.text(ltr(r"$25.00")), findsOneWidget);
       }
 
       runInAction(() => displayMode.value = BalanceDisplayMode.hiddenBalance);
       await tester.pumpAndSettle();
       // MoneyText hides the crypto and the fiat amount the same way.
       expect(find.text("●●●●●●"), findsNWidgets(2));
-      expect(find.text("25.00 USD"), findsNothing);
+      expect(find.text(ltr(r"$25.00")), findsNothing);
     });
   }
 
@@ -333,6 +337,7 @@ void main() {
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settingsStore.displayAmountsInSatoshi).thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
 
     when(() => dashboardViewModel.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.isEducationDismissed("accounts"))
@@ -483,6 +488,7 @@ void main() {
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.displayableBalance);
     when(() => settingsStore.displayAmountsInSatoshi).thenReturn(BitcoinAmountDisplayMode.bitcoin);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
     final states = StreamController<CardCustomizerState>.broadcast();
     final events = <Type>[];
     final selections = <int>[];

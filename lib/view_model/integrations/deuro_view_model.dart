@@ -115,6 +115,11 @@ abstract class DEuroViewModelBase with Store {
   @computed
   Money? get fiatAccruedInterest => _getDEuroFiatAmount(accruedInterest);
 
+  @computed
+  String get accruedInterestFiatAmountFormatted => isFiatDisabled
+      ? ""
+      : fiat.formatFor(fiatAccruedInterestFormated, isoCode: _settingsStore.showFiatIsoCode);
+
   @observable
   BigInt approvedTokens = BigInt.zero;
 
