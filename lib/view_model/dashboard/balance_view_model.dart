@@ -396,7 +396,7 @@ abstract class BalanceViewModelBase with Store {
 
   BalanceRecord? getMainBalanceRecord(bool lightningMode) {
     if (lightningMode) {
-      return formattedBalances.elementAtOrNull(1);
+      return formattedBalances.where((item) => item.asset == CryptoCurrency.btcln).firstOrNull;
     }
 
     if (wallet.walletInfo.favoriteTokenAddress != null) {

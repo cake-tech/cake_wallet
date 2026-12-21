@@ -1,4 +1,3 @@
-import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
@@ -22,7 +21,6 @@ class BalanceCard extends StatelessWidget {
       this.accountBalance,
       this.balance,
       this.fiatBalance,
-      this.fiatCurrency,
       this.designSwitchDuration = const Duration(),
       this.onCustomizeTapped,
       this.accountIndex,
@@ -38,7 +36,6 @@ class BalanceCard extends StatelessWidget {
   final Money? balance;
   final Money? fiatBalance;
   final CryptoCurrency asset;
-  final FiatCurrency? fiatCurrency;
   final bool fiatFirst;
   final int? accountIndex;
   final bool selected;
@@ -174,7 +171,7 @@ class BalanceCard extends StatelessWidget {
                             },
                             child: Row(
                               key: ValueKey(fiatFirst
-                                  ? "$fiatBalance ${fiatCurrency!.title}"
+                                  ? "${fiatBalance?.toStringWithSymbol()}"
                                   : "$balance ${asset.symbol.toUpperCase()}"),
                               spacing: 8.0,
                               children: [
@@ -289,7 +286,7 @@ class BalanceCard extends StatelessWidget {
                     excludeFromSemantics: true,
                     behavior: HitTestBehavior.opaque,
                     onTap: onCustomizeTapped,
-                    child: Container(
+                    child: SizedBox(
                       height: 40,
                       width: 40,
                       child: Center(
