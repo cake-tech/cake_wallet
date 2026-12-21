@@ -3048,7 +3048,8 @@ abstract class ElectrumWalletBase
     for (final item in missingHistoryItems) {
       final txid = item['tx_hash'] as String?;
       if (txid == null || txid.isEmpty) continue;
-      _missingHistoryQueue.putIfAbsent(txid, () => item);
+      final queued = _missingHistoryQueue.putIfAbsent(txid, () => {...item, 'accounts': <int>{}});
+      if (item['account'] case final int account) (queued['accounts'] as Set<int>).add(account);
     }
   }
 
@@ -3216,15 +3217,12 @@ abstract class ElectrumWalletBase
 
             transactions[txid] = storedTxs.first;
           } else {
-            if (missesAccountEntry) {
-              _missingAccountRetryCount.update(missingAccountKey, (count) => count + 1,
-                  ifAbsent: () => 1);
-            }
             missingHistoryItems.add({
               'tx_hash': txid,
               'height': height,
               'script_hash': sh,
               'address': addressRecord.address,
+              if (missesAccountEntry) "account": addressRecord.accountIndex,
             });
           }
         }
@@ -3259,13 +3257,28 @@ abstract class ElectrumWalletBase
   // Tracks how many times we've resolved a tx and still couldn't determine
   // its owning account. Used by `_markUsedAndSplitHistory` to stop
   // requeueing a tx forever when its account can never be determined.
-  void _trackAccountResolution(ElectrumTransactionInfo tx) {
+  void _trackAccountResolution(List<ElectrumTransactionInfo> infos, Set<int> expectedAccounts) {
     if (!hasAccountsSupport) return;
 
-    if (tx.accountIndex == null) {
-      _unresolvedAccountRetryCount.update(tx.id, (count) => count + 1, ifAbsent: () => 1);
+    final txid = infos.first.id;
+    final resolvedAccounts = {
+      for (final tx in infos)
+        if (tx.accountIndex case final account?) account,
+    };
+
+    if (resolvedAccounts.isEmpty) {
+      _unresolvedAccountRetryCount.update(txid, (count) => count + 1, ifAbsent: () => 1);
     } else {
-      _unresolvedAccountRetryCount.remove(tx.id);
+      _unresolvedAccountRetryCount.remove(txid);
+    }
+
+    for (final account in expectedAccounts) {
+      final key = "$txid:$account";
+      if (resolvedAccounts.contains(account)) {
+        _missingAccountRetryCount.remove(key);
+      } else {
+        _missingAccountRetryCount.update(key, (count) => count + 1, ifAbsent: () => 1);
+      }
     }
   }
 
@@ -3274,6 +3287,14 @@ abstract class ElectrumWalletBase
     final Map<String, ElectrumTransactionInfo> resolved = {};
 
     if (missingHistoryItems.isEmpty) return resolved;
+
+    final expectedAccounts = <String, Set<int>>{};
+    for (final item in missingHistoryItems) {
+      if (item['accounts'] case final Set<int> accounts) {
+        (expectedAccounts[(item['tx_hash'] as String).trim()] ??= {}).addAll(accounts);
+      }
+    }
+    final trackedTxIds = <String>{};
 
     if (!shouldUseBatchFetching) {
       await Future.wait(missingHistoryItems.map((item) async {
@@ -3290,7 +3311,9 @@ abstract class ElectrumWalletBase
           if (infos.isEmpty) return;
 
           resolved[txid] = infos.first;
-          _trackAccountResolution(infos.first);
+          if (trackedTxIds.add(txid)) {
+            _trackAccountResolution(infos, expectedAccounts[txid] ?? const {});
+          }
 
           for (final tx in infos) {
             _applyLitecoinPegOutTag(tx);
@@ -3340,7 +3363,9 @@ abstract class ElectrumWalletBase
           if (infos.isEmpty) continue;
 
           resolved[txid] = infos.first;
-          _trackAccountResolution(infos.first);
+          if (trackedTxIds.add(txid)) {
+            _trackAccountResolution(infos, expectedAccounts[txid] ?? const {});
+          }
 
           for (final tx in infos) {
             _applyLitecoinPegOutTag(tx);
