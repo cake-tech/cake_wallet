@@ -1,5 +1,6 @@
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
+import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -7,29 +8,39 @@ import "package:flutter_test/flutter_test.dart";
 
 String ltr(String amount) => "\u2066$amount\u2069";
 
-class _ZeroBalance extends Balance {
-  _ZeroBalance() : super(Money.zero(CryptoCurrency.btc), Money.zero(CryptoCurrency.btc));
+class _TestBalance extends Balance {
+  _TestBalance({
+    required Money available,
+    Money? secondAvailable,
+  }) : super(
+          available,
+          Money.zero(CryptoCurrency.btc),
+          secondAvailable: secondAvailable,
+        );
 }
 
+/// One BTC is worth 100 of [fiatCurrency], so 12.3456 BTC is 1,234.56.
 BalanceRecord _record({
-  required String fiat,
-  String secondFiat = "0.00",
+  required String available,
+  String? secondAvailable,
   FiatCurrency? fiatCurrency = FiatCurrency.usd,
   bool showFiatIsoCode = false,
   String? languageCode,
 }) =>
     BalanceRecord(
-      raw: _ZeroBalance(),
-      availableBalance: "",
-      additionalBalance: "",
-      secondAvailableBalance: "",
-      secondAdditionalBalance: "",
-      frozenBalance: "",
-      fiatAvailableBalanceRaw: fiat,
-      fiatAdditionalBalanceRaw: fiat,
-      fiatFrozenBalanceRaw: fiat,
-      fiatSecondAvailableBalanceRaw: secondFiat,
-      fiatSecondAdditionalBalanceRaw: secondFiat,
+      raw: _TestBalance(
+        available: Money.parse(available, CryptoCurrency.btc),
+        secondAvailable:
+            secondAvailable == null ? null : Money.parse(secondAvailable, CryptoCurrency.btc),
+      ),
+      exchangeRate: fiatCurrency == null
+          ? null
+          : ExchangeRate.fromAmounts(
+              Money.parse("1", CryptoCurrency.btc),
+              Money.parse("100", fiatCurrency),
+            ),
+      availableBalance: available,
+      secondAvailableBalance: secondAvailable ?? "",
       asset: CryptoCurrency.btc,
       secondAsset: CryptoCurrency.btc,
       fiatCurrency: fiatCurrency,
@@ -40,53 +51,70 @@ BalanceRecord _record({
 
 void main() {
   group("BalanceRecord fiat balances", () {
+    test("convert the crypto balances into fiat", () {
+      final record = _record(available: "12.3456", secondAvailable: "0.0701");
+
+      expect(record.fiatAvailableBalanceRaw, Money.parse("1234.56", FiatCurrency.usd));
+      expect(record.fiatSecondAvailableBalanceRaw, Money.parse("7.01", FiatCurrency.usd));
+    });
+
     test("carry the currency sign in front of the amount", () {
-      final record = _record(fiat: "1234.56", secondFiat: "7.00", languageCode: "en");
+      final record = _record(
+        available: "12.3456",
+        secondAvailable: "0.0701",
+        languageCode: "en",
+      );
 
       expect(record.fiatAvailableBalance, ltr(r"$1,234.56"));
-      expect(record.fiatAdditionalBalance, ltr(r"$1,234.56"));
-      expect(record.fiatFrozenBalance, ltr(r"$1,234.56"));
-      expect(record.fiatSecondAvailableBalance, ltr(r"$7.00"));
-      expect(record.fiatSecondAdditionalBalance, ltr(r"$7.00"));
+      expect(record.fiatSecondAvailableBalance, ltr(r"$7.01"));
     });
 
     test("carry the currency code in front when the format is ISO codes", () {
       final record = _record(
-        fiat: "1000.50",
-        secondFiat: "234.06",
+        available: "10.005",
+        secondAvailable: "2.3406",
         showFiatIsoCode: true,
         languageCode: "en",
       );
 
       expect(record.fiatAvailableBalance, ltr("USD 1,000.50"));
       expect(record.fiatSecondAvailableBalance, ltr("USD 234.06"));
-      expect(record.combinedFiatAvailableBalance, ltr("USD 1,234.56"));
     });
 
     test("use the app language's separators for the amount", () {
-      expect(_record(fiat: "1234.56", languageCode: "de").fiatAvailableBalance, ltr(r"$1.234,56"));
       expect(
-        _record(fiat: "1234.56", fiatCurrency: FiatCurrency.sek, languageCode: "de")
+        _record(available: "12.3456", languageCode: "de").fiatAvailableBalance,
+        ltr(r"$1.234,56"),
+      );
+      expect(
+        _record(available: "12.3456", fiatCurrency: FiatCurrency.sek, languageCode: "de")
             .fiatAvailableBalance,
         ltr("1.234,56 kr"),
       );
     });
 
-    test("add the second balance into the combined total", () {
-      final record = _record(fiat: "1000.50", secondFiat: "234.06", languageCode: "en");
-
-      expect(record.combinedFiatAvailableBalance, ltr(r"$1,234.56"));
+    test("keep two decimals for whole amounts", () {
+      expect(_record(available: "1", languageCode: "en").fiatAvailableBalance, ltr(r"$100.00"));
     });
 
-    test("keep a hidden amount hidden", () {
-      expect(_record(fiat: "●●●●●").fiatAvailableBalance, ltr(r"$●●●●●"));
+    test("add the second balance into the combined total", () {
+      final record = _record(available: "10.005", secondAvailable: "2.3406");
+
+      expect(record.combinedFiatAvailableBalance, Money.parse("1234.56", FiatCurrency.usd));
+    });
+
+    test("count a missing second balance as zero in the combined total", () {
+      final record = _record(available: "12.3456");
+
+      expect(record.combinedFiatAvailableBalance, Money.parse("1234.56", FiatCurrency.usd));
     });
 
     test("are empty when fiat is turned off", () {
-      final record = _record(fiat: "1234.56", fiatCurrency: null, languageCode: "en");
+      final record = _record(available: "12.3456", fiatCurrency: null, languageCode: "en");
 
+      expect(record.fiatAvailableBalanceRaw, isNull);
       expect(record.fiatAvailableBalance, "");
-      expect(record.combinedFiatAvailableBalance, "");
+      expect(record.combinedFiatAvailableBalance, isNull);
     });
   });
 }

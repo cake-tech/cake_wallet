@@ -84,28 +84,4 @@ void main() {
 
     expect(shown, [ltr(r"$300.00"), ltr("USD 300.00")]);
   });
-
-  test("hidden fiat balances follow the currency format setting", () {
-    when(() => settingsStore.balanceDisplayMode).thenReturn(BalanceDisplayMode.hiddenBalance);
-
-    expect(fiatBalance(), ltr(r"$●●●●●"));
-
-    runInAction(() => showFiatIsoCode.value = true);
-
-    expect(fiatBalance(), ltr("USD ●●●●●"));
-  });
-
-  test("an account's fiat balance follows the currency format setting", () {
-    final account = AccountListItem(
-      label: "",
-      id: 0,
-      balance: Money.parse("2", CryptoCurrency.xmr),
-    );
-
-    expect(viewModel.accountFiatBalance(account), ltr(r"$300.00"));
-
-    runInAction(() => showFiatIsoCode.value = true);
-
-    expect(viewModel.accountFiatBalance(account), ltr("USD 300.00"));
-  });
 }

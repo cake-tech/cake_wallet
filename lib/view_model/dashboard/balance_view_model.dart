@@ -13,8 +13,10 @@ import 'package:cake_wallet/tron/tron.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
 import "package:cw_core/account_wallet.dart";
+import "package:cw_core/amount/exchange_rate.dart";
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_amount_format.dart';
+import 'package:cw_core/currency.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/transaction_history.dart';
 import 'package:cw_core/wallet_base.dart';
@@ -37,36 +39,21 @@ class BalanceRecord {
   const BalanceRecord({
     required this.raw,
     required this.availableBalance,
-    required this.additionalBalance,
     required this.secondAvailableBalance,
-    required this.secondAdditionalBalance,
-    required this.frozenBalance,
-    required this.fiatAvailableBalanceRaw,
-    required this.fiatAdditionalBalanceRaw,
-    required this.fiatFrozenBalanceRaw,
-    required this.fiatSecondAvailableBalanceRaw,
-    required this.fiatSecondAdditionalBalanceRaw,
     required this.asset,
     required this.secondAsset,
     required this.fiatCurrency,
     required this.showFiatIsoCode,
     required this.formattedAssetTitle,
     this.languageCode,
+    this.exchangeRate,
   });
 
   final Balance raw;
+  final ExchangeRate? exchangeRate;
 
-  final String fiatAvailableBalanceRaw;
-  final String fiatAdditionalBalanceRaw;
-  final String fiatFrozenBalanceRaw;
-  final String fiatSecondAvailableBalanceRaw;
-  final String fiatSecondAdditionalBalanceRaw;
-
-  final String additionalBalance;
   final String availableBalance;
-  final String frozenBalance;
   final String secondAvailableBalance;
-  final String secondAdditionalBalance;
   final CryptoCurrency asset;
   final CryptoCurrency secondAsset;
   final FiatCurrency? fiatCurrency;
@@ -74,31 +61,40 @@ class BalanceRecord {
   final String formattedAssetTitle;
   final String? languageCode;
 
-  String get combinedAvailableBalance =>
-      (raw.available + (raw.secondAvailable ?? Money.zero(raw.available.currency)))
-          .toString()
-          .withMaxDecimals(8);
+  Money get combinedAvailableBalance =>
+      raw.available + (raw.secondAvailable ?? Money.zero(raw.available.currency));
 
-  String get combinedFiatAvailableBalance =>
-      _formatFiat(((double.tryParse(fiatAvailableBalanceRaw) ?? 0) +
-              (double.tryParse(fiatSecondAvailableBalanceRaw) ?? 0))
-          .toStringAsFixed(2));
+  String get fiatAvailableBalance => _asBalanceString(fiatAvailableBalanceRaw);
 
-  String get fiatAvailableBalance => _formatFiat(fiatAvailableBalanceRaw);
+  String get fiatSecondAvailableBalance => _asBalanceString(fiatSecondAvailableBalanceRaw);
 
-  String get fiatAdditionalBalance => _formatFiat(fiatAdditionalBalanceRaw);
+  Money? get fiatAvailableBalanceRaw => exchangeRate?.convert(raw.available);
 
-  String get fiatFrozenBalance => _formatFiat(fiatFrozenBalanceRaw);
+  Money? get fiatAdditionalBalanceRaw => exchangeRate?.convert(raw.unavailable);
 
-  String get fiatSecondAvailableBalance => _formatFiat(fiatSecondAvailableBalanceRaw);
+  Money? get fiatFrozenBalanceRaw => raw.frozen != null ? exchangeRate?.convert(raw.frozen!) : null;
 
-  String get fiatSecondAdditionalBalance => _formatFiat(fiatSecondAdditionalBalanceRaw);
+  Money? get fiatSecondAvailableBalanceRaw =>
+      raw.secondAvailable != null ? exchangeRate?.convert(raw.secondAvailable!) : null;
 
-  String _formatFiat(String rawAmount) =>
-      fiatCurrency?.formatFor(_withLocalSeperator(rawAmount), isoCode: showFiatIsoCode) ?? "";
+  Money? get fiatSecondAdditionalBalanceRaw =>
+      raw.secondUnavailable != null ? exchangeRate?.convert(raw.secondUnavailable!) : null;
 
-  String _withLocalSeperator(String rawAmount) =>
-      languageCode == null ? rawAmount : rawAmount.withLocalSeperator(languageCode);
+  Money? get combinedFiatAvailableBalance => fiatCurrency != null
+      ? (fiatAvailableBalanceRaw ?? Money.zero(fiatCurrency!)) +
+            (fiatSecondAvailableBalanceRaw ?? Money.zero(fiatCurrency!))
+      : null;
+
+  String _asBalanceString(Money? amount) {
+    final currency = fiatCurrency;
+    if (amount == null || currency == null) return "";
+
+    final doubleAmount = double.tryParse(amount.toString()) ?? 0;
+    final number = doubleAmount > 0 && doubleAmount < 0.01
+        ? "< ${"0.01".withLocalSeperator(languageCode)}"
+        : amount.toLocalStringWithPrecision(trimZeros: false, locale: languageCode);
+    return currency.formatFor(number, isoCode: showFiatIsoCode);
+  }
 }
 
 class BalanceViewModel = BalanceViewModelBase with _$BalanceViewModel;
@@ -266,30 +262,6 @@ abstract class BalanceViewModelBase with Store {
     return wallet.balance.map((key, value) {
       var secondAsset = key == CryptoCurrency.ltc ? CryptoCurrency.ltcmweb : key;
 
-      if (displayMode == BalanceDisplayMode.hiddenBalance) {
-        final fiatCurrency = settingsStore.fiatCurrency;
-        return MapEntry(
-          key,
-          BalanceRecord(
-            raw: value,
-            availableBalance: '●●●●●●',
-            additionalBalance: '',
-            frozenBalance: '',
-            secondAvailableBalance: '●●●●●●',
-            secondAdditionalBalance: '●●●●●●',
-            fiatAdditionalBalanceRaw: '●●●●●',
-            fiatAvailableBalanceRaw: '●●●●●',
-            fiatFrozenBalanceRaw: '',
-            fiatSecondAvailableBalanceRaw: '●●●●●',
-            fiatSecondAdditionalBalanceRaw: '●●●●●',
-            asset: key,
-            secondAsset: secondAsset,
-            fiatCurrency: isFiatDisabled ? null : fiatCurrency,
-            showFiatIsoCode: settingsStore.showFiatIsoCode,
-            formattedAssetTitle: _formatterAsset(key),
-          ),
-        );
-      }
       final price = key.isPotentialScam
           ? 0.0
           : fiatConversionStore.prices[key == CryptoCurrency.btcln ? CryptoCurrency.btc : key] ?? 0;
@@ -298,36 +270,15 @@ abstract class BalanceViewModelBase with Store {
       //   throw Exception('Price is null for: $key');
       // }
 
-      final availableFiatBalance =
-          isFiatDisabled ? '' : _getFiatBalance(price: price, cryptoAmount: value.available);
-
-      final additionalFiatBalance =
-          isFiatDisabled ? '' : _getFiatBalance(price: price, cryptoAmount: value.unavailable);
-
-      final frozenFiatBalance =
-          isFiatDisabled ? '' : _getFiatBalance(price: price, cryptoAmount: value.frozen);
-
-      final secondAvailableFiatBalance =
-          isFiatDisabled ? '' : _getFiatBalance(price: price, cryptoAmount: value.secondAvailable);
-
-      final secondAdditionalFiatBalance = isFiatDisabled
-          ? ''
-          : _getFiatBalance(price: price, cryptoAmount: value.secondUnavailable);
+      final exchangeRate = isFiatDisabled ? null : _fiatExchangeRate(key, price);
 
       return MapEntry(
         key,
         BalanceRecord(
           raw: value,
+          exchangeRate: exchangeRate,
           availableBalance: _getFormattedCryptoAmount(value.available),
-          fiatAvailableBalanceRaw: availableFiatBalance,
-          additionalBalance: _getFormattedCryptoAmount(value.unavailable),
-          fiatAdditionalBalanceRaw: additionalFiatBalance,
-          frozenBalance: _getFormattedCryptoAmount(value.frozen),
-          fiatFrozenBalanceRaw: frozenFiatBalance,
           secondAvailableBalance: _getFormattedCryptoAmount(value.secondAvailable),
-          fiatSecondAvailableBalanceRaw: secondAvailableFiatBalance,
-          secondAdditionalBalance: _getFormattedCryptoAmount(value.secondUnavailable),
-          fiatSecondAdditionalBalanceRaw: secondAdditionalFiatBalance,
           asset: key,
           secondAsset: secondAsset,
           fiatCurrency: isFiatDisabled ? null : settingsStore.fiatCurrency,
@@ -417,8 +368,8 @@ abstract class BalanceViewModelBase with Store {
         final aIsToken = a.asset is Erc20Token || a.asset is SPLToken;
         final bIsToken = b.asset is Erc20Token || b.asset is SPLToken;
 
-        final aHasBalance = (double.tryParse(a.availableBalance) ?? 0) > 0;
-        final bHasBalance = (double.tryParse(b.availableBalance) ?? 0) > 0;
+        final aHasBalance = !a.raw.available.isZero;
+        final bHasBalance = !b.raw.available.isZero;
 
         // Adding this so tokens with balance come before tokens without balance
         if (aIsToken && bIsToken) {
@@ -429,16 +380,12 @@ abstract class BalanceViewModelBase with Store {
 
       switch (sortBalanceBy) {
         case SortBalanceBy.FiatBalance:
-          final aFiatBalance = _getFiatBalance(
-              price: fiatConversionStore.prices[a.asset] ?? 0, cryptoAmount: a.raw.available);
-          final bFiatBalance = _getFiatBalance(
-              price: fiatConversionStore.prices[b.asset] ?? 0, cryptoAmount: b.raw.available);
+          final zero = Money.zero(settingsStore.fiatCurrency);
 
-          return (double.tryParse(bFiatBalance) ?? 0)
-              .compareTo((double.tryParse(aFiatBalance)) ?? 0);
+          return (b.fiatAvailableBalanceRaw ?? zero).compareTo(a.fiatAvailableBalanceRaw ?? zero);
         case SortBalanceBy.GrossBalance:
-          return (double.tryParse(b.availableBalance) ?? 0)
-              .compareTo(double.tryParse(a.availableBalance) ?? 0);
+          return double.parse(b.raw.available.toString())
+              .compareTo(double.parse(a.raw.available.toString()));
         case SortBalanceBy.Alphabetical:
           return a.asset.title.compareTo(b.asset.title);
       }
@@ -449,7 +396,7 @@ abstract class BalanceViewModelBase with Store {
 
   BalanceRecord? getMainBalanceRecord(bool lightningMode) {
     if (lightningMode) {
-      return formattedBalances.elementAtOrNull(1);
+      return formattedBalances.where((item) => item.asset == CryptoCurrency.btcln).firstOrNull;
     }
 
     if (wallet.walletInfo.favoriteTokenAddress != null) {
@@ -491,11 +438,7 @@ abstract class BalanceViewModelBase with Store {
   }
 
   @computed
-  String get combinedFiatBalance {
-    if (displayMode == BalanceDisplayMode.hiddenBalance) {
-      return "●●●●●";
-    }
-
+  Money get combinedFiatBalance {
     double ret = 0.0;
     for (final curr in wallet.balance.keys) {
       final record = wallet.balance[curr]!;
@@ -505,7 +448,7 @@ abstract class BalanceViewModelBase with Store {
               .replaceAll(",", "")) ??
           0;
     }
-    return ret.toStringAsFixed(2).withLocalSeperator(settingsStore.languageCode);
+    return Money.parse(ret.toStringAsFixed(2), settingsStore.fiatCurrency);
   }
 
   Balance _currencyBalance(CryptoCurrency cryptoCurrency) {
@@ -549,26 +492,25 @@ abstract class BalanceViewModelBase with Store {
     }
   }
 
-  String? accountFiatBalance(AccountListItem account) {
+  Money? accountFiatBalance(AccountListItem account) {
     if (isFiatDisabled) {
       return null;
     }
 
-    final value = savedDisplayMode == BalanceDisplayMode.hiddenBalance
-        ? "●●●●●"
-        : calculateFiatAmount(
-            price: price,
-            cryptoAmount: account.balance.toString(),
-          ).withLocalSeperator(settingsStore.languageCode);
-    return settingsStore.fiatCurrency.formatFor(value, isoCode: settingsStore.showFiatIsoCode);
+    return _fiatExchangeRate(account.balance.currency, price).convert(account.balance);
   }
 
-  String _getFiatBalance({required double price, Money? cryptoAmount}) {
-    if (cryptoAmount == null) {
-      return '0.00';
-    }
+  ExchangeRate _fiatExchangeRate(Currency base, double price) {
+    final fiatCurrency = settingsStore.fiatCurrency;
+    final safePrice = price.isFinite && price > 0 ? price : 0.0;
+    final priceString = safePrice.toString().contains("e")
+        ? safePrice.toStringAsFixed(20)
+        : safePrice.toString();
 
-    return calculateFiatAmount(price: price, cryptoAmount: cryptoAmount.toString(), raw: true);
+    return ExchangeRate.fromAmounts(
+      Money.parse("1", base),
+      Money.parse(priceString, fiatCurrency, strictParsing: false),
+    );
   }
 
   String _formatterAsset(CryptoCurrency asset) {
