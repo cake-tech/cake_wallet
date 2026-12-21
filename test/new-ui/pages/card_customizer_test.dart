@@ -142,7 +142,7 @@ void main() {
     expect(find.text("#1"), findsOneWidget);
     expect(find.text("Unnamed Account"), findsOneWidget);
     expect(find.text("1.25"), findsWidgets);
-    expect(find.text("USD 2.50"), findsOneWidget);
+    expect(find.text("\u2066\$2.50\u2069"), findsOneWidget);
     expect(find.text("Account name"), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text("Archive Account"), findsOneWidget);

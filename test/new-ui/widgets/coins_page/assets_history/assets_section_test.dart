@@ -3,7 +3,10 @@ import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_tile.
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_section.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
+import "package:cw_core/amount/exchange_rate.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
+import "package:cw_core/currency.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
@@ -22,7 +25,18 @@ class _MockBalanceViewModel extends Mock implements BalanceViewModel {}
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
 
-class _MockBalance extends Mock implements Balance {}
+class _TestBalance extends Balance {
+  _TestBalance(CryptoCurrency currency, String available, {String? secondAvailable})
+      : super(
+          Money.parse(available, currency),
+          Money.zero(currency),
+          secondAvailable: secondAvailable == null ? null : Money.parse(secondAvailable, currency),
+        );
+}
+
+/// One unit of [currency] is worth 100 USD.
+ExchangeRate _usdRate(Currency currency) =>
+    ExchangeRate.fromAmounts(Money.parse("1", currency), Money.parse("100", FiatCurrency.usd));
 
 void main() {
   testWidgets("redraws the fiat value when the currency format changes", (tester) async {
@@ -34,7 +48,8 @@ void main() {
     when(() => balances.formattedBalances).thenAnswer(
       (_) => [
         BalanceRecord(
-          raw: _MockBalance(),
+          raw: _TestBalance(asset, "0.1234"),
+          exchangeRate: _usdRate(asset),
           availableBalance: "1",
           secondAvailableBalance: "0",
           asset: asset,
@@ -75,7 +90,8 @@ void main() {
     final balances = _MockBalanceViewModel();
     when(() => balances.formattedBalances).thenReturn([
       BalanceRecord(
-        raw: _MockBalance(),
+        raw: _TestBalance(CryptoCurrency.ltc, "0.1234", secondAvailable: "0.5678"),
+        exchangeRate: _usdRate(CryptoCurrency.ltc),
         availableBalance: "1",
         secondAvailableBalance: "2",
         asset: CryptoCurrency.ltc,
