@@ -1196,7 +1196,7 @@ void main() {
       (shown) => shown.label == S.current.wc_max_network_fee,
     );
     expect(fee.value, "0.000042 ETH");
-    expect(fee.fiatValue, "~ 0.08 USD");
+    expect(fee.fiatValue, "\u2066~ \$0.08\u2069");
   });
 
   group("a rejection", () {

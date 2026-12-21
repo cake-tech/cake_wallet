@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:cake_wallet/core/utilities.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cw_core/balance_card_layout.dart';
 
 import 'package:cake_wallet/entities/balance_display_mode.dart';
@@ -173,7 +174,13 @@ class _CardsViewState extends State<CardsView> {
                 }
               } else if (widget.dashboardViewModel.balanceViewModel.showCombinedBalance) {
                 walletBalance = "";
-                walletFiatBalance = widget.dashboardViewModel.balanceViewModel.combinedFiatBalance;
+                final fiat =
+                    walletBalanceRecord?.fiatCurrency ??
+                    widget.dashboardViewModel.settingsStore.fiatCurrency;
+                walletFiatBalance = fiat.formatFor(
+                  widget.dashboardViewModel.balanceViewModel.combinedFiatBalance,
+                  isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode,
+                );
               } else {
                 walletBalance = walletBalanceRecord?.availableBalance ?? "0";
                 walletFiatBalance = walletBalanceRecord?.fiatAvailableBalance ?? "0.00";
@@ -207,8 +214,6 @@ class _CardsViewState extends State<CardsView> {
                 assetName: assetName,
                 capitalizeAssetName: _shouldCapitalizeAssetName(),
                 balance: walletBalance,
-                fiatCurrencyTitle: walletBalanceRecord?.fiatCurrency?.title ??
-                    widget.dashboardViewModel.settingsStore.fiatCurrency.title,
                 fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
                 fiatBalance: _hideFiatBalance ? "" : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,

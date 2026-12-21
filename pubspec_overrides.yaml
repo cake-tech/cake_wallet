@@ -856,12 +856,12 @@ dependency_overrides:
   ledger_bitcoin:
     git:
       url: https://github.com/cake-tech/ledger-flutter-plus-plugins
-      ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       path: ./packages/ledger-bitcoin
   ledger_ethereum:
     git:
       url: https://github.com/cake-tech/ledger-flutter-plus-plugins
-      ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       path: ./packages/ledger-ethereum
   ledger_flutter_plus:
     git:
@@ -870,7 +870,7 @@ dependency_overrides:
   ledger_litecoin:
     git:
       url: https://github.com/cake-tech/ledger-flutter-plus-plugins
-      ref: bd86993c6c41085f9b2aa0b723f734bc4f6bf508
+      ref: db810cdaec9db4845db43104d8588cffb2ad2c11
       path: ./packages/ledger-litecoin
   ledger_usb_plus:
     git:
@@ -1085,6 +1085,11 @@ dependency_overrides:
     git:
       url: https://github.com/llucax/pausable_timer
       ref: 41e21b6444749a5d8cdb720128c9be66168b83cf
+  payjoin:
+    git:
+      url: https://github.com/cake-tech/rust-payjoin.git
+      ref: cake-payjoin-dart-0.26.0
+      path: ./payjoin-ffi/dart
   pedantic:
     git:
       url: https://github.com/google/pedantic
