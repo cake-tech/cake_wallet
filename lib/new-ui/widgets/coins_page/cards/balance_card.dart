@@ -8,26 +8,26 @@ import "package:cw_core/card_design.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
 
+
 class BalanceCard extends StatelessWidget {
-  const BalanceCard({
-    required this.width,
-    required this.design,
-    required this.asset,
-    this.accountBalance,
-    this.balance,
-    this.fiatBalance,
-    this.fiatCurrency,
-    this.gradient,
-    this.accountIndex,
-    this.accountName = "",
-    this.borderRadius = 20,
-    this.selected = false,
-    this.designSwitchDuration = Duration.zero,
-    this.onCustomizeTapped,
-    this.fiatFirst = false,
-    this.excludeAccountName = false,
-    super.key,
-  });
+  const BalanceCard(
+      {super.key,
+      required this.width,
+      required this.design,
+      required this.asset,
+      this.gradient,
+      this.borderRadius = 20,
+      this.selected = false,
+      this.accountName = "",
+      this.accountBalance,
+      this.balance,
+      this.fiatBalance,
+      this.fiatCurrency,
+      this.designSwitchDuration = const Duration(),
+      this.onCustomizeTapped,
+      this.accountIndex,
+      this.fiatFirst = false,
+      this.excludeAccountName = false});
 
   final double width;
   final double borderRadius;
@@ -48,7 +48,7 @@ class BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Duration textFadeDuration = Duration(milliseconds: 80);
+    final Duration textFadeDuration = Duration(milliseconds: 80);
     final double iconWidth = width * 0.15;
 
     // Fiat amounts carry their own sign (or ISO code), so only crypto gets a
@@ -93,7 +93,9 @@ class BalanceCard extends StatelessWidget {
                       ),
                     ),
                   )
-                : const SizedBox.shrink(key: ValueKey("svgFullOff")),
+                : const SizedBox.shrink(
+                    key: ValueKey("svgFullOff"),
+                  ),
           ),
           Padding(
             padding: EdgeInsets.all(width * 0.05),
@@ -121,27 +123,18 @@ class BalanceCard extends StatelessWidget {
                                     child: AnimatedDefaultTextStyle(
                                       duration: designSwitchDuration,
                                       style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                                        fontWeight: FontWeight.w500,
-                                        color: design.colors.textColor,
-                                      ),
-                                      child: ExcludeSemantics(
-                                        excluding: excludeAccountName && leadText == accountName,
-                                        child: Text("$accountIndex."),
-                                      ),
+                                          fontWeight: FontWeight.w500,
+                                          color: design.colors.textColor),
+                                      child: ExcludeSemantics(excluding: excludeAccountName && leadText == accountName, child: Text("$accountIndex.")),
                                     ),
                                   ),
                                 AnimatedDefaultTextStyle(
                                   duration: designSwitchDuration,
                                   style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color: design.colors.textColor.withAlpha(
-                                      leadText == accountName ? 255 : 128,
-                                    ),
-                                  ),
-                                  child: ExcludeSemantics(
-                                    excluding: excludeAccountName && leadText == accountName,
-                                    child: Text(leadText),
-                                  ),
+                                      fontWeight: FontWeight.w500,
+                                      color: design.colors.textColor
+                                          .withAlpha(leadText == accountName ? 255 : 128)),
+                                  child: ExcludeSemantics(excluding: excludeAccountName && leadText == accountName, child: Text(leadText)),
                                 ),
                               ],
                             ),
@@ -170,95 +163,89 @@ class BalanceCard extends StatelessWidget {
                         child: ExcludeSemantics(
                           excluding: !selected,
                           child: Semantics(
-                            container: true,
-                            identifier: fiatFirst
-                                ? "balance_card_fiat_balance_key"
-                                : "balance_card_crypto_balance_key",
-                            child: AnimatedSwitcher(
-                              duration: designSwitchDuration,
-                              layoutBuilder: (currentChild, previousChildren) => Stack(
+                          container: true,
+                          identifier: fiatFirst ? "balance_card_fiat_balance_key" : "balance_card_crypto_balance_key",
+                          child: AnimatedSwitcher(
+                            duration: designSwitchDuration,
+                            layoutBuilder: (currentChild, previousChildren) {
+                              return Stack(
                                 alignment: Alignment.centerLeft,
-                                children: <Widget>[...previousChildren, ?currentChild],
-                              ),
-                              child: Row(
-                                key: ValueKey(
-                                  showFiatMain
-                                      ? "$fiatBalance ${fiatCurrency!.title}"
-                                      : "$balance ${asset.symbol.toUpperCase()}",
-                                ),
-                                spacing: 8,
-                                children: [
-                                  AnimatedDefaultTextStyle(
-                                    duration: designSwitchDuration,
-                                    style: DefaultTextStyle.of(context).style.copyWith(
+                                children: <Widget>[
+                                  ...previousChildren,
+                                  if (currentChild != null) currentChild,
+                                ],
+                              );
+                            },
+                            child: Row(
+                              key: ValueKey(showFiatMain
+                                  ? "$fiatBalance ${fiatCurrency!.title}"
+                                  : "$balance ${asset.symbol.toUpperCase()}"),
+                              spacing: 8.0,
+                              children: [
+                                AnimatedDefaultTextStyle(
+                                  duration: designSwitchDuration,
+                                  style: DefaultTextStyle.of(context).style.copyWith(
                                       color: design.colors.textColor,
                                       fontSize: 28,
                                       fontWeight: FontWeight.w500,
-                                      letterSpacing: -0.4,
-                                    ),
-                                    child: !fiatFirst && balance == null
-                                        ? MoneyText.optional(
-                                            accountBalance,
-                                            fractionalDigits: accountBalance?.decimals ?? 8,
-                                            showSymbol: false,
-                                          )
-                                        : MoneyText.optional(
-                                            fiatFirst ? fiatBalance : balance,
-                                            trimZeros: !fiatFirst,
-                                            showSymbol: showFiatMain,
-                                          ),
-                                  ),
-                                  if (!showFiatMain)
-                                    AnimatedDefaultTextStyle(
-                                      duration: designSwitchDuration,
-                                      style: DefaultTextStyle.of(context).style.copyWith(
+                                      letterSpacing: -0.4),
+                                  child: !fiatFirst && balance == null
+                                      ? MoneyText.optional(
+                                          accountBalance,
+                                          fractionalDigits: accountBalance?.decimals ?? 8,
+                                          showSymbol: false,
+                                        )
+                                      : MoneyText.optional(
+                                          fiatFirst ? fiatBalance : balance,
+                                          trimZeros: !fiatFirst,
+                                          showSymbol: showFiatMain,
+                                        ),
+                                ),
+                                if (!showFiatMain)
+                                  AnimatedDefaultTextStyle(
+                                    duration: designSwitchDuration,
+                                    style: DefaultTextStyle.of(context).style.copyWith(
                                         color: design.colors.textColorSecondary,
                                         fontSize: 28,
                                         fontWeight: FontWeight.w400,
-                                        letterSpacing: -0.4,
-                                      ),
-                                      child: CurrencySymbolText(asset),
-                                    ),
-                                ],
-                              ),
+                                        letterSpacing: -0.4),
+                                    child: CurrencySymbolText(asset),
+                                  ),
+                              ],
                             ),
+                          ),
                           ),
                         ),
                       ),
                       AnimatedDefaultTextStyle(
                         duration: designSwitchDuration,
                         style: DefaultTextStyle.of(context).style.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                          color: design.colors.textColorSecondary,
-                        ),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w400,
+                            color: design.colors.textColorSecondary),
                         child: Semantics(
-                          container: true,
-                          identifier: !selected
-                              ? null
-                              : fiatFirst
-                              ? "balance_card_crypto_balance_key"
-                              : "balance_card_fiat_balance_key",
-                          child: AnimatedSwitcher(
-                            duration: designSwitchDuration,
-                            layoutBuilder: (currentChild, previousChildren) {
-                              final currentKey = currentChild?.key;
-                              return Stack(
-                                alignment: Alignment.centerLeft,
-                                children: <Widget>[
-                                  for (final child in previousChildren)
-                                    if (child.key != currentKey) child,
-                                  ?currentChild,
-                                ],
-                              );
-                            },
-                            child: MoneyText.optional(
-                              fiatFirst ? balance : fiatBalance,
-                              withSymbolPrefix: true,
-                              trimZeros: fiatFirst,
-                              key: const ValueKey("balance_card_sub_balance"),
-                            ),
+                        container: true,
+                        identifier: !selected ? null : fiatFirst ? "balance_card_crypto_balance_key" : "balance_card_fiat_balance_key",
+                        child: AnimatedSwitcher(
+                          duration: designSwitchDuration,
+                          layoutBuilder: (currentChild, previousChildren) {
+                            final currentKey = currentChild?.key;
+                            return Stack(
+                              alignment: Alignment.centerLeft,
+                              children: <Widget>[
+                                for (final child in previousChildren)
+                                  if (child.key != currentKey) child,
+                                if (currentChild != null) currentChild,
+                              ],
+                            );
+                          },
+                          child: MoneyText.optional(
+                            fiatFirst ? balance : fiatBalance,
+                            withSymbolPrefix: true,
+                            trimZeros: fiatFirst,
+                            key: const ValueKey("balance_card_sub_balance"),
                           ),
+                        ),
                         ),
                       ),
                     ],
@@ -280,7 +267,9 @@ class BalanceCard extends StatelessWidget {
                           ? ExcludeSemantics(
                               child: _CornerSvgIcon(design: design, iconWidth: iconWidth),
                             )
-                          : const SizedBox.shrink(key: ValueKey("svgIconOff")),
+                          : const SizedBox.shrink(
+                              key: ValueKey("svgIconOff"),
+                            ),
                     ),
                   ],
                 ),
@@ -304,17 +293,15 @@ class BalanceCard extends StatelessWidget {
                     excludeFromSemantics: true,
                     behavior: HitTestBehavior.opaque,
                     onTap: onCustomizeTapped,
-                    child: SizedBox(
+                    child: Container(
                       height: 40,
                       width: 40,
                       child: Center(
                         child: CakeImageWidget(
                           imageUrl: "assets/new-ui/3dots_vertical.svg",
                           alignment: Alignment.topRight,
-                          colorFilter: ColorFilter.mode(
-                            design.colors.textColorSecondary,
-                            BlendMode.srcIn,
-                          ),
+                          colorFilter:
+                              ColorFilter.mode(design.colors.textColorSecondary, BlendMode.srcIn),
                         ),
                       ),
                     ),
@@ -322,11 +309,12 @@ class BalanceCard extends StatelessWidget {
                 ),
               ),
             ),
-          ),
+          )
         ],
       ),
     );
   }
+
 }
 
 class _CornerSvgIcon extends StatelessWidget {
@@ -336,16 +324,18 @@ class _CornerSvgIcon extends StatelessWidget {
   final double iconWidth;
 
   @override
-  Widget build(BuildContext context) => CakeImageWidget(
-    imageUrl: design.imagePath,
-    key: ValueKey(design.imagePath),
-    height: iconWidth,
-    width: iconWidth,
-    colorFilter: design.preColoredIcon
-        ? null
-        : ColorFilter.mode(
-            design.colors.backgroundImageColor.withValues(alpha: 0.33),
-            BlendMode.dstIn,
-          ),
-  );
+  Widget build(BuildContext context) {
+    return CakeImageWidget(
+      imageUrl: design.imagePath,
+      key: ValueKey(design.imagePath),
+      height: iconWidth,
+      width: iconWidth,
+      colorFilter: design.preColoredIcon
+          ? null
+          : ColorFilter.mode(
+              design.colors.backgroundImageColor.withValues(alpha: 0.33),
+              BlendMode.dstIn,
+            ),
+    );
+  }
 }
