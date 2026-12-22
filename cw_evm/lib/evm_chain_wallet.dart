@@ -1280,6 +1280,7 @@ abstract class EVMChainWalletBase
     final chainIdAtStart = selectedChainId;
 
     balance.putIfAbsent(currency, () => EVMChainERC20Balance(Money.zero(currency)));
+    final previousBalance = balance[currency]!.available;
 
     final tokens = await _removeStaleAndGetEnabledTokens();
 
@@ -1297,7 +1298,11 @@ abstract class EVMChainWalletBase
       printV("Error fetching balances: ${e.runtimeType}");
     }
 
-    await save();
+    // This runs on every poll and saving re-encrypts the wallet files, so only save if there is a
+    // change. The native balance is the only balance stored in the wallet file.
+    if (balance[currency]?.available != previousBalance) {
+      await save();
+    }
   }
 
   bool _isTokenMatchingChain(Erc20Token token) {
