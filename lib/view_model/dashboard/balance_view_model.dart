@@ -16,7 +16,6 @@ import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dar
 import "package:cw_core/account_wallet.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import 'package:cw_core/amount/money.dart';
-import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cw_core/currency.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/transaction_history.dart';
@@ -48,8 +47,6 @@ class BalanceRecord {
   final Balance raw;
   final ExchangeRate? exchangeRate;
 
-  final String availableBalance;
-  final String secondAvailableBalance;
   final CryptoCurrency asset;
   final CryptoCurrency secondAsset;
   final FiatCurrency? fiatCurrency;
@@ -250,17 +247,18 @@ abstract class BalanceViewModelBase with Store {
 
       final exchangeRate = isFiatDisabled ? null : _fiatExchangeRate(key, price);
 
-    return MapEntry(
-      key,
-      BalanceRecord(
-        raw: value,
-        exchangeRate: exchangeRate,
-        asset: key,
-        secondAsset: secondAsset,
-        fiatCurrency: isFiatDisabled ? null : settingsStore.fiatCurrency,
-      ),
-    );
-  });
+      return MapEntry(
+        key,
+        BalanceRecord(
+          raw: value,
+          exchangeRate: exchangeRate,
+          asset: key,
+          secondAsset: secondAsset,
+          fiatCurrency: isFiatDisabled ? null : settingsStore.fiatCurrency,
+        ),
+      );
+    });
+  }
 
   @observable
   bool mwebEnabled = false;

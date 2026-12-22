@@ -3,7 +3,6 @@ import 'dart:math' show min;
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
-import 'package:cake_wallet/src/screens/wallet_connect/utils/string_parsing.dart';
 import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -13,7 +12,6 @@ class AssetTile extends StatelessWidget {
   const AssetTile(
       {super.key,
       required this.balance,
-      required this.fiatBalance,
       required this.chainIconPath,
       this.showSecondary = false,
       this.showBridgeButton = false,
@@ -26,7 +24,6 @@ class AssetTile extends StatelessWidget {
       required this.isLast});
 
   final BalanceRecord balance;
-  final String fiatBalance;
   final bool showSecondary;
   final bool showSwap;
   final bool showBridgeButton;

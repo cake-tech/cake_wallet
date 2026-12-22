@@ -138,7 +138,6 @@ class _MultiNetworkCurrencyPickerState extends State<MultiNetworkCurrencyPicker>
         builder: (_) => StablecoinsPage(
           stablecoins: stablecoins,
           selected: widget.args.selected,
-          pickNetwork: _pickStablecoinNetwork,
           onStablecoinTap: _onStablecoinTapped,
         ),
       ),

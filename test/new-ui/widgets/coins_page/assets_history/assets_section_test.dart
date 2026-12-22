@@ -6,8 +6,8 @@ import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
-import "package:cw_core/currency.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/currency.dart";
 import "package:cw_core/transaction_history.dart";
 import "package:cw_core/transaction_info.dart";
 import "package:cw_core/wallet_base.dart";
@@ -50,13 +50,9 @@ void main() {
         BalanceRecord(
           raw: _TestBalance(asset, "0.1234"),
           exchangeRate: _usdRate(asset),
-          availableBalance: "1",
-          secondAvailableBalance: "0",
           asset: asset,
           secondAsset: asset,
           fiatCurrency: FiatCurrency.usd,
-          showFiatIsoCode: showFiatIsoCode.value,
-          formattedAssetTitle: "TST",
         ),
       ],
     );
@@ -92,13 +88,9 @@ void main() {
       BalanceRecord(
         raw: _TestBalance(CryptoCurrency.ltc, "0.1234", secondAvailable: "0.5678"),
         exchangeRate: _usdRate(CryptoCurrency.ltc),
-        availableBalance: "1",
-        secondAvailableBalance: "2",
         asset: CryptoCurrency.ltc,
         secondAsset: CryptoCurrency.ltc,
         fiatCurrency: FiatCurrency.usd,
-        showFiatIsoCode: false,
-        formattedAssetTitle: "LTC",
       ),
     ]);
     final dashboard = _MockDashboardViewModel();
