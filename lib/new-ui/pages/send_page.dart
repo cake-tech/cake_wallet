@@ -12,6 +12,7 @@ import "package:cake_wallet/core/execution_state.dart";
 import "package:cake_wallet/core/open_crypto_pay/open_cryptopay_service.dart";
 import "package:cake_wallet/entities/contact_record.dart";
 import "package:cake_wallet/entities/priority_for_wallet_type.dart";
+import "package:cake_wallet/entities/transaction_priority_localization.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/main.dart";
@@ -1408,7 +1409,7 @@ class _NewSendPageState extends State<NewSendPage> {
                       items: items
                           .map(
                             (item) => PickerItem<TransactionPriority>(
-                              title: item.title,
+                              title: localizedTransactionPriorityTitle(S.of(context), item),
                               subtitle: item.description,
                               hint: item.hint,
                               value: item,
