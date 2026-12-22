@@ -358,7 +358,7 @@ abstract class BalanceViewModelBase with Store {
 
   BalanceRecord? getMainBalanceRecord(bool lightningMode) {
     if (lightningMode) {
-      return formattedBalances.elementAtOrNull(1);
+      return formattedBalances.where((item) => item.asset == CryptoCurrency.btcln).firstOrNull;
     }
 
     if (wallet.walletInfo.favoriteTokenAddress != null) {
@@ -462,6 +462,16 @@ abstract class BalanceViewModelBase with Store {
     return _fiatExchangeRate(account.balance.currency, price).convert(account.balance);
   }
 
-  ExchangeRate _fiatExchangeRate(Currency base, double price) =>
-      fiatExchangeRate(base, price, settingsStore.fiatCurrency);
+  ExchangeRate _fiatExchangeRate(Currency base, double price) {
+    final fiatCurrency = settingsStore.fiatCurrency;
+    final safePrice = price.isFinite && price > 0 ? price : 0.0;
+    final priceString = safePrice.toString().contains("e")
+        ? safePrice.toStringAsFixed(20)
+        : safePrice.toString();
+
+    return ExchangeRate.fromAmounts(
+      Money.parse("1", base),
+      Money.parse(priceString, fiatCurrency, strictParsing: false),
+    );
+  }
 }

@@ -1,15 +1,9 @@
 import 'dart:math';
 import 'package:cake_wallet/core/utilities.dart';
-import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cw_core/balance_card_layout.dart';
 
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/new-ui/modal_navigator.dart';
-import 'package:cake_wallet/new-ui/pages/send_page.dart';
-import 'package:cake_wallet/new-ui/widgets/buy_sell/buy_sell_selector_modal.dart';
-import 'package:cake_wallet/routes.dart';
-import 'package:cake_wallet/utils/payment_request.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
@@ -194,7 +188,6 @@ class _CardsViewState extends State<CardsView> {
                       ? CryptoCurrency.btcln
                       : widget.dashboardViewModel.wallet.currency);
 
-
               return BalanceCard(
                 excludeAccountName: true,
                 width: effectiveCardWidth,
@@ -203,8 +196,6 @@ class _CardsViewState extends State<CardsView> {
                 designSwitchDuration: Duration(milliseconds: 150),
                 asset: asset,
                 balance: walletBalance,
-                fiatCurrency: walletBalanceRecord?.fiatCurrency ??
-                    widget.dashboardViewModel.settingsStore.fiatCurrency,
                 fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
                 fiatBalance: _hideFiatBalance ? null : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,
