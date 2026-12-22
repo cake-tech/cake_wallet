@@ -34,24 +34,30 @@ final _btcHalf = Money.fromInt(50000000, CryptoCurrency.btc); // 0.5 BTC
 final _btcFull = Money.fromInt(12345678, CryptoCurrency.btc); // 0.12345678 BTC
 final _xmrHalf = Money.fromInt(500000000000, CryptoCurrency.xmr); // 0.5 XMR
 
+FakeMoneySettingsCubit _cubit(MoneySettingsState state) {
+  final cubit = FakeMoneySettingsCubit(state);
+  addTearDown(cubit.close);
+  return cubit;
+}
+
 Future<FakeMoneySettingsCubit> _pump(
   WidgetTester tester,
   Widget child,
-  MoneySettingsState state,
-) async {
-  final cubit = FakeMoneySettingsCubit(state);
-  addTearDown(cubit.close);
+  MoneySettingsState state, {
+  FakeMoneySettingsCubit? cubit,
+}) async {
+  final settings = cubit ?? _cubit(state);
 
   await tester.pumpWidget(
     MaterialApp(
       home: BlocProvider<MoneySettingsCubit>.value(
-        value: cubit,
+        value: settings,
         child: Scaffold(body: Center(child: child)),
       ),
     ),
   );
 
-  return cubit;
+  return settings;
 }
 
 TextField _textField(WidgetTester tester) => tester.widget<TextField>(find.byType(TextField));
@@ -198,13 +204,15 @@ void main() {
     });
 
     testWidgets("satoshi mode rejects fractional input", (tester) async {
-      final controller = MoneyEditingController(currency: CryptoCurrency.btc);
+      final cubit = _cubit(_satoshiMode);
+      final controller = MoneyEditingController(currency: CryptoCurrency.btc, settings: cubit);
       addTearDown(controller.dispose);
 
       await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
         _satoshiMode,
+        cubit: cubit,
       );
 
       await tester.enterText(find.byType(TextField), "1.5");
@@ -218,13 +226,19 @@ void main() {
 
   group("settings changes", () {
     testWidgets("switching to sats re-renders the same amount in base units", (tester) async {
-      final controller = MoneyEditingController(currency: CryptoCurrency.btc, amount: _btcHalf);
+      final cubit = _cubit(_bitcoinMode);
+      final controller = MoneyEditingController(
+        currency: CryptoCurrency.btc,
+        settings: cubit,
+        amount: _btcHalf,
+      );
       addTearDown(controller.dispose);
 
-      final cubit = await _pump(
+      await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
         _bitcoinMode,
+        cubit: cubit,
       );
 
       expect(find.text("0.5"), findsOneWidget);
@@ -268,13 +282,19 @@ void main() {
 
   group("MoneyEditingController", () {
     testWidgets("an external controller drives the field", (tester) async {
-      final controller = MoneyEditingController(currency: CryptoCurrency.btc, amount: _btcHalf);
+      final cubit = _cubit(_bitcoinMode);
+      final controller = MoneyEditingController(
+        currency: CryptoCurrency.btc,
+        settings: cubit,
+        amount: _btcHalf,
+      );
       addTearDown(controller.dispose);
 
       await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
         _bitcoinMode,
+        cubit: cubit,
       );
 
       expect(find.text("0.5"), findsOneWidget);
@@ -286,13 +306,15 @@ void main() {
     });
 
     testWidgets("typing updates controller.amount", (tester) async {
-      final controller = MoneyEditingController(currency: CryptoCurrency.btc);
+      final cubit = _cubit(_bitcoinMode);
+      final controller = MoneyEditingController(currency: CryptoCurrency.btc, settings: cubit);
       addTearDown(controller.dispose);
 
       await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
         _bitcoinMode,
+        cubit: cubit,
       );
 
       await tester.enterText(find.byType(TextField), "1.25");
@@ -302,13 +324,15 @@ void main() {
     });
 
     testWidgets("controller.amount matches the base-unit input", (tester) async {
-      final controller = MoneyEditingController(currency: CryptoCurrency.btc);
+      final cubit = _cubit(_satoshiMode);
+      final controller = MoneyEditingController(currency: CryptoCurrency.btc, settings: cubit);
       addTearDown(controller.dispose);
 
       await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
         _satoshiMode,
+        cubit: cubit,
       );
 
       await tester.enterText(find.byType(TextField), "25000");
@@ -318,13 +342,19 @@ void main() {
     });
 
     testWidgets("an external controller is not disposed with the widget", (tester) async {
-      final controller = MoneyEditingController(currency: CryptoCurrency.btc, amount: _btcHalf);
+      final cubit = _cubit(_bitcoinMode);
+      final controller = MoneyEditingController(
+        currency: CryptoCurrency.btc,
+        settings: cubit,
+        amount: _btcHalf,
+      );
       addTearDown(controller.dispose);
 
       await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
         _bitcoinMode,
+        cubit: cubit,
       );
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -333,19 +363,114 @@ void main() {
       controller.text = "1";
       expect(controller.text, "1");
     });
+
+    testWidgets("text set before attach is parsed in the current unit", (tester) async {
+      final cubit = _cubit(_satoshiMode);
+      final controller = MoneyEditingController(currency: CryptoCurrency.btc, settings: cubit);
+      addTearDown(controller.dispose);
+
+      controller.text = "50000000";
+
+      expect(controller.amount, Money.fromInt(50000000, CryptoCurrency.btc));
+
+      await _pump(
+        tester,
+        MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
+        _satoshiMode,
+        cubit: cubit,
+      );
+
+      expect(find.text("50000000"), findsOneWidget);
+      expect(controller.amount, Money.fromInt(50000000, CryptoCurrency.btc));
+    });
+
+    testWidgets("unit changes while unmounted preserve the amount", (tester) async {
+      final cubit = _cubit(_bitcoinMode);
+      final controller = MoneyEditingController(
+        currency: CryptoCurrency.btc,
+        settings: cubit,
+        amount: _btcHalf,
+      );
+      addTearDown(controller.dispose);
+
+      await _pump(
+        tester,
+        MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
+        _bitcoinMode,
+        cubit: cubit,
+      );
+      expect(find.text("0.5"), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      cubit.setState(_satoshiMode);
+      await tester.pump();
+
+      expect(controller.text, "50000000");
+      expect(controller.amount, _btcHalf);
+
+      await _pump(
+        tester,
+        MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
+        _satoshiMode,
+        cubit: cubit,
+      );
+
+      expect(find.text("50000000"), findsOneWidget);
+      expect(controller.amount, _btcHalf);
+    });
+
+    testWidgets("text set while unmounted uses the current unit", (tester) async {
+      final cubit = _cubit(_bitcoinMode);
+      final controller = MoneyEditingController(currency: CryptoCurrency.btc, settings: cubit);
+      addTearDown(controller.dispose);
+
+      await _pump(
+        tester,
+        MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
+        _bitcoinMode,
+        cubit: cubit,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      cubit.setState(_satoshiMode);
+
+      controller.text = "25000000";
+
+      expect(controller.amount, Money.fromInt(25000000, CryptoCurrency.btc));
+
+      await _pump(
+        tester,
+        MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
+        _satoshiMode,
+        cubit: cubit,
+      );
+
+      expect(find.text("25000000"), findsOneWidget);
+      expect(controller.amount, Money.fromInt(25000000, CryptoCurrency.btc));
+    });
   });
 
   group("widget updates", () {
     testWidgets("swapping the external controller shows the new amount", (tester) async {
-      final first = MoneyEditingController(currency: CryptoCurrency.btc, amount: _btcHalf);
-      final second = MoneyEditingController(currency: CryptoCurrency.btc, amount: _btcFull);
+      final cubit = _cubit(_bitcoinMode);
+      final first = MoneyEditingController(
+        currency: CryptoCurrency.btc,
+        settings: cubit,
+        amount: _btcHalf,
+      );
+      final second = MoneyEditingController(
+        currency: CryptoCurrency.btc,
+        settings: cubit,
+        amount: _btcFull,
+      );
       addTearDown(first.dispose);
       addTearDown(second.dispose);
 
-      final cubit = await _pump(
+      await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: first),
         _bitcoinMode,
+        cubit: cubit,
       );
 
       await tester.pumpWidget(
@@ -397,13 +522,15 @@ void main() {
 
   group("unit switching edge cases", () {
     testWidgets("a lone decimal point is cleared when switching to sats", (tester) async {
-      final controller = MoneyEditingController(currency: CryptoCurrency.btc);
+      final cubit = _cubit(_bitcoinMode);
+      final controller = MoneyEditingController(currency: CryptoCurrency.btc, settings: cubit);
       addTearDown(controller.dispose);
 
-      final cubit = await _pump(
+      await _pump(
         tester,
         MoneyTextField(currency: CryptoCurrency.btc, controller: controller),
         _bitcoinMode,
+        cubit: cubit,
       );
 
       await tester.enterText(find.byType(TextField), ".");
