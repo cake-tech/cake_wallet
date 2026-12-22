@@ -4,6 +4,7 @@ import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/transaction_description.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/store/app_store.dart";
+import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/view_model/transaction_details_view_model.dart";
@@ -31,6 +32,8 @@ class _MockWallet extends Mock
 class _MockWalletAddresses extends Mock implements WalletAddresses {}
 
 class _MockDescriptionBox extends Mock implements Box<TransactionDescription> {}
+
+class _MockFiatConversionStore extends Mock implements FiatConversionStore {}
 
 class _MockSendViewModel extends Mock implements SendViewModel {}
 
@@ -76,6 +79,7 @@ List<String> _memoRows(_Transaction transaction) {
     transactionDescriptionBox: descriptions,
     wallet: wallet,
     appStore: appStore,
+    fiatConversionStore: _MockFiatConversionStore(),
     sendViewModel: _MockSendViewModel(),
   );
 

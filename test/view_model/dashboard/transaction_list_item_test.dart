@@ -1,6 +1,10 @@
 import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/store/app_store.dart";
+import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
+import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/transaction_list_item.dart";
 import "package:cw_core/amount/money.dart";
@@ -13,11 +17,16 @@ import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:mobx/mobx.dart" show ObservableMap;
 import "package:mocktail/mocktail.dart";
 
 class _MockBalanceViewModel extends Mock implements BalanceViewModel {}
 
 class _MockAppStore extends Mock implements AppStore {}
+
+class _MockSettingsStore extends Mock implements SettingsStore {}
+
+class _MockFiatConversionStore extends Mock implements FiatConversionStore {}
 
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
@@ -41,15 +50,19 @@ class _FakeTransactionInfo extends TransactionInfo {
 
 void main() {
   late _MockBalanceViewModel balanceViewModel;
+  late _MockAppStore appStore;
 
   setUpAll(() => S.current = const S());
 
   setUp(() {
+    appStore = _MockAppStore();
     balanceViewModel = _MockBalanceViewModel();
     final wallet = _MockWallet();
     when(() => wallet.type).thenReturn(WalletType.monero);
+    when(() => wallet.currency).thenReturn(CryptoCurrency.xmr);
     when(() => balanceViewModel.wallet).thenReturn(wallet);
     when(() => balanceViewModel.displayMode).thenReturn(BalanceDisplayMode.displayableBalance);
+    when(() => balanceViewModel.isFiatDisabled).thenReturn(false);
   });
 
   TransactionListItem itemFor(
@@ -64,7 +77,7 @@ void main() {
           additionalInfo: additionalInfo,
         ),
         balanceViewModel: balanceViewModel,
-        appStore: _MockAppStore(),
+        appStore: appStore,
         key: const ValueKey("tx1"),
       );
 
@@ -112,6 +125,60 @@ void main() {
       expect(shielding.noteTitle("Note"), isEmpty);
       expect(shielding.formattedTitle, S.current.shielding);
       expect(migration.noteTitle("Note"), isEmpty);
+    });
+  });
+
+  group("formattedFiatAmount", () {
+    late _MockSettingsStore settingsStore;
+    late _MockFiatConversionStore fiatConversionStore;
+
+    setUp(() {
+      settingsStore = _MockSettingsStore();
+      when(() => settingsStore.languageCode).thenReturn("en");
+      when(() => settingsStore.fiatCurrency).thenReturn(FiatCurrency.usd);
+      when(() => settingsStore.showFiatIsoCode).thenReturn(true);
+      when(() => settingsStore.fiatValueMode).thenReturn(FiatValueMode.historical);
+      when(() => appStore.settingsStore).thenReturn(settingsStore);
+
+      fiatConversionStore = _MockFiatConversionStore();
+      when(() => fiatConversionStore.prices)
+          .thenReturn(ObservableMap.of({CryptoCurrency.xmr: 400.0}));
+      when(
+        () => fiatConversionStore.historicalPrice(
+          CryptoCurrency.xmr,
+          DateTime.utc(2026, 11, 19, 16, 15),
+        ),
+      ).thenReturn(150);
+      when(() => balanceViewModel.fiatConversionStore).thenReturn(fiatConversionStore);
+    });
+
+    test("is the value at the time of the transaction", () {
+      expect(itemFor(TransactionDirection.incoming).formattedFiatAmount, contains("18.60"));
+    });
+
+    test("is the value of today when that is set as the default", () {
+      when(() => settingsStore.fiatValueMode).thenReturn(FiatValueMode.current);
+
+      expect(itemFor(TransactionDirection.incoming).formattedFiatAmount, contains("49.60"));
+    });
+
+    test("is empty as long as the price at the time of the transaction is not known", () {
+      when(
+        () => fiatConversionStore.historicalPrice(
+          CryptoCurrency.xmr,
+          DateTime.utc(2026, 11, 19, 16, 15),
+        ),
+      ).thenReturn(null);
+
+      expect(itemFor(TransactionDirection.incoming).formattedFiatAmount, isEmpty);
+    });
+
+    test("is empty when the price of today is missing", () {
+      when(() => settingsStore.fiatValueMode).thenReturn(FiatValueMode.current);
+      when(() => fiatConversionStore.prices)
+          .thenReturn(ObservableMap.of({CryptoCurrency.xmr: 0.0}));
+
+      expect(itemFor(TransactionDirection.incoming).formattedFiatAmount, isEmpty);
     });
   });
 }

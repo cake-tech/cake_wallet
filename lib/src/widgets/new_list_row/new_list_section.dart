@@ -176,6 +176,7 @@ class NewListSections extends StatelessWidget {
         label: item.label,
         options: item.options,
         optionImagePath: item.optionImagePath,
+        leadingEndWidget: item.leadingEndWidget,
         onTap: item.onTap,
         selectedIndex: 0,
         isFirstInSection: isFirst,

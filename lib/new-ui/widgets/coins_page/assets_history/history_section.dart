@@ -1,6 +1,7 @@
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount_raw.dart';
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/anonpay_history_tile.dart';
@@ -23,6 +24,7 @@ import 'package:cake_wallet/view_model/dashboard/transaction_list_item.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/transaction_direction.dart';
+import "package:cw_core/transaction_info.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:intl/intl.dart';
@@ -247,7 +249,8 @@ class HistorySection extends StatelessWidget {
                                   createdAt:
                                       _formatTransactionDate(session.inProgressSince!, localeName),
                                   amount: item.amount,
-                                  amountFiat: _computeFiatAmount(item.amount.amount),
+                                  amountFiat:
+                                      _computeFiatAmount(item.amount.amount, item.transaction),
                                   direction: direction,
                                   pending: pending,
                                   roundedTop: roundedTop,
@@ -285,9 +288,22 @@ class HistorySection extends StatelessWidget {
         ));
   }
 
-  String _computeFiatAmount(BigInt amount) {
+  String _computeFiatAmount(BigInt amount, TransactionInfo? transaction) {
+    if (dashboardViewModel.balanceDisplayMode == BalanceDisplayMode.hiddenBalance) {
+      return "---";
+    }
+
     final settingsStore = dashboardViewModel.appStore.settingsStore;
-    final price = dashboardViewModel.balanceViewModel.price;
+    final balanceViewModel = dashboardViewModel.balanceViewModel;
+    final isHistorical = settingsStore.fiatValueMode == FiatValueMode.historical;
+    final price = isHistorical && transaction != null
+        ? balanceViewModel.fiatConversionStore
+            .historicalPrice(CryptoCurrency.btc, transaction.date)
+        : balanceViewModel.price;
+    if (balanceViewModel.isFiatDisabled || price == null || price <= 0) {
+      return "";
+    }
+
     final cryptoAmount = double.parse(Money(amount, CryptoCurrency.btc).toString());
     final raw = calculateFiatAmountRaw(
       cryptoAmount: cryptoAmount,

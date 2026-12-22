@@ -1,5 +1,8 @@
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/address_validator.dart";
+import "package:cake_wallet/entities/calculate_fiat_amount_raw.dart";
+import "package:cake_wallet/entities/fiat_api_mode.dart";
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import "package:cake_wallet/entities/priority_for_wallet_type.dart";
 import "package:cake_wallet/entities/transaction_description.dart";
 import "package:cake_wallet/evm/evm.dart";
@@ -14,11 +17,13 @@ import "package:cake_wallet/src/screens/transaction_details/standart_list_item.d
 import "package:cake_wallet/src/screens/transaction_details/transaction_details_list_item.dart";
 import "package:cake_wallet/src/screens/transaction_details/transaction_expandable_list_item.dart";
 import "package:cake_wallet/store/app_store.dart";
+import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/tron/tron.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/zano/zano.dart";
 import "package:collection/collection.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/transaction_direction.dart";
@@ -74,9 +79,12 @@ class TxDetailRowDefinition {
     required Key key,
   }) listItemBuilder;
 
+  static const dateKey = "standard_list_item_transaction_details_date_key";
+  static const feeKey = "standard_list_item_transaction_details_fee_key";
+
   static final List<TxDetailRowDefinition> defs = [
     TxDetailRowDefinition(
-      keyString: "standard_list_item_transaction_details_date_key",
+      keyString: dateKey,
       title: S.current.transaction_details_date,
       valueGetter: (vm) => DateFormat("d MMMM yyyy, HH:mm", vm._appStore.settingsStore.languageCode)
           .format(vm.transactionInfo.date),
@@ -90,7 +98,7 @@ class TxDetailRowDefinition {
           !isLightning(vm.transactionInfo),
     ),
     TxDetailRowDefinition(
-      keyString: "standard_list_item_transaction_details_fee_key",
+      keyString: feeKey,
       title: S.current.transaction_details_fee,
       valueGetter: (vm) => vm.feeAmount,
       applicable: (vm) =>
@@ -239,6 +247,7 @@ abstract class TransactionDetailsViewModelBase with Store {
     required this.transactionDescriptionBox,
     required this.wallet,
     required AppStore appStore,
+    required FiatConversionStore fiatConversionStore,
     required this.sendViewModel,
     this.canReplaceByFee = false,
   })  : items = [],
@@ -246,6 +255,7 @@ abstract class TransactionDetailsViewModelBase with Store {
         newFee = 0,
         isRecipientAddressShown = false,
         _appStore = appStore,
+        _fiatConversionStore = fiatConversionStore,
         showRecipientAddress = appStore.settingsStore.shouldSaveRecipientAddress {
     final tx = transactionInfo;
 
@@ -291,6 +301,7 @@ abstract class TransactionDetailsViewModelBase with Store {
   final WalletBase wallet;
   final SendViewModel sendViewModel;
   final AppStore _appStore;
+  final FiatConversionStore _fiatConversionStore;
 
   final List<TransactionDetailsListItem> items;
   final List<TransactionDetailsListItem> rbfListItems;
@@ -352,7 +363,7 @@ abstract class TransactionDetailsViewModelBase with Store {
     return transactionInfo.amount;
   }
 
-  TransactionDirection get _transactionDirection {
+  TransactionDirection get transactionDirection {
     final isPayjoin = transactionInfo.additionalInfo["isPayjoin"] == true;
     if (!isPayjoin) {
       return transactionInfo.direction;
@@ -369,8 +380,14 @@ abstract class TransactionDetailsViewModelBase with Store {
   }
 
   @computed
-  String get transactionAmount =>
-      _appStore.amountParsingProxy.asDisplayStringWithSymbol(_transactionAmount);
+  String get transactionAmount {
+    final amount = _appStore.amountParsingProxy.asDisplayStringWithSymbol(_transactionAmount);
+    if (transactionInfo.isReplaced == true || _transactionAmount.isZero) {
+      return amount;
+    }
+
+    return transactionDirection == TransactionDirection.incoming ? "+$amount" : "-$amount";
+  }
 
   @computed
   String get feeAmount =>
@@ -378,6 +395,48 @@ abstract class TransactionDetailsViewModelBase with Store {
 
   @computed
   String get transactionCopyAmount => _appStore.amountParsingProxy.asDisplayString(_transactionAmount);
+
+  FiatValueMode get fiatValueMode => _appStore.settingsStore.fiatValueMode;
+
+  String? fiatAmount(FiatValueMode mode) =>
+      _fiatAmount(double.parse(_transactionAmount.toString()), transactionAsset, mode);
+
+  String? get feeFiatAmount {
+    final fee = transactionInfo.fee;
+    return fee == null
+        ? null
+        : _fiatAmount(double.parse(fee.toString()), wallet.currency, fiatValueMode);
+  }
+
+  String? get currentPriceDescription {
+    final price = _fiatAmount(1, transactionAsset, FiatValueMode.current);
+    if (price == null) {
+      return null;
+    }
+
+    final date =
+        DateFormat("d MMM yyyy", _appStore.settingsStore.languageCode).format(DateTime.now());
+    return "$date (1 ${transactionAsset.title} = $price)";
+  }
+
+  String? _fiatAmount(double cryptoAmount, CryptoCurrency asset, FiatValueMode mode) {
+    final settingsStore = _appStore.settingsStore;
+    if (settingsStore.fiatApiMode == FiatApiMode.disabled) {
+      return null;
+    }
+
+    final crypto = asset == CryptoCurrency.btcln ? CryptoCurrency.btc : asset;
+    final price = mode == FiatValueMode.historical
+        ? _fiatConversionStore.historicalPrice(crypto, transactionInfo.date)
+        : _fiatConversionStore.prices[crypto];
+    if (price == null || price <= 0) {
+      return null;
+    }
+
+    final fiatAmount = calculateFiatAmountRaw(cryptoAmount: cryptoAmount, price: price)
+        .withLocalSeperator(settingsStore.languageCode);
+    return settingsStore.fiatCurrency.formatFor(fiatAmount, isoCode: settingsStore.showFiatIsoCode);
+  }
 
   // TODO(malik1004x): integrate these getters with the TransactionInfo object
   String get formattedPendingStatus {
@@ -462,11 +521,12 @@ abstract class TransactionDetailsViewModelBase with Store {
     if (transactionInfo.additionalInfo['isAutoShield'] == true) {
       return S.current.shielding;
     }
-    if (_transactionDirection == TransactionDirection.incoming) {
-      return S.current.received;
+    final isIncoming = transactionDirection == TransactionDirection.incoming;
+    if (formattedStatus.isNotEmpty) {
+      return isIncoming ? S.current.received : S.current.sent;
     }
 
-    return S.current.sent;
+    return isIncoming ? S.current.received_transaction : S.current.sent_transaction;
   }
 
   @observable

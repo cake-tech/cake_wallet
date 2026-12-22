@@ -1265,6 +1265,7 @@ Future<void> setup({
       transactionDescriptionBox: _transactionDescriptionBox,
       wallet: wallet,
       appStore: getIt.get<AppStore>(),
+      fiatConversionStore: getIt.get<FiatConversionStore>(),
       sendViewModel: getIt.get<SendViewModel>(),
       canReplaceByFee: canReplaceByFee,
     );

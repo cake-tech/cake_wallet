@@ -1,12 +1,15 @@
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import 'package:cake_wallet/entities/language_service.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart';
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart';
+import "package:cake_wallet/new-ui/widgets/fiat_value_info_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/picker.dart";
 import "package:cake_wallet/new-ui/widgets/pill_segmented_control.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import "package:cake_wallet/new-ui/widgets/send_page/floating_icon_button.dart";
 import 'package:cake_wallet/src/screens/settings/widgets/settings_theme_choice.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
@@ -133,6 +136,18 @@ class DisplaySettingsPage extends StatelessWidget {
                       value: _displaySettingsViewModel.showTransactionNotesInHistory,
                       onChanged: _displaySettingsViewModel.setShowTransactionNotesInHistory,
                     ),
+                    if (!_displaySettingsViewModel.disabledFiatApiMode)
+                      ListItemSelector(
+                        keyValue: "display_settings_default_fiat_value",
+                        label: S.of(context).default_fiat_value,
+                        options: [_displaySettingsViewModel.fiatValueMode.title],
+                        onTap: () => _showFiatValueModePicker(context),
+                        leadingEndWidget: FloatingIconButton(
+                          iconPath: "assets/new-ui/info.svg",
+                          semanticLabel: S.of(context).info,
+                          onPressed: () => FiatValueInfoSheet.show(context),
+                        ),
+                      ),
                   ],
                 },
               ),
@@ -229,6 +244,23 @@ class DisplaySettingsPage extends StatelessWidget {
         selectedAtIndex: selectedAtIndex,
         mainAxisAlignment: MainAxisAlignment.start,
         onItemSelected: _displaySettingsViewModel.setSyncStatusDisplayMode,
+        displayItem: (mode) => mode.title,
+        isSeparated: false,
+      ),
+    );
+  }
+
+  Future<void> _showFiatValueModePicker(BuildContext context) async {
+    final items = FiatValueMode.values.toList();
+    final selectedAtIndex = items.indexOf(_displaySettingsViewModel.fiatValueMode);
+
+    await showPopUp<void>(
+      context: context,
+      builder: (_) => Picker(
+        items: items,
+        selectedAtIndex: selectedAtIndex,
+        mainAxisAlignment: MainAxisAlignment.start,
+        onItemSelected: _displaySettingsViewModel.setFiatValueMode,
         displayItem: (mode) => mode.title,
         isSeparated: false,
       ),

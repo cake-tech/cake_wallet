@@ -16,12 +16,14 @@ class ListItemSelectorWidget extends StatelessWidget {
     this.onTap,
     this.testId,
     this.optionImagePath,
+    this.leadingEndWidget,
   });
 
   final String keyValue;
   final String label;
   final List<String> options;
   final String? optionImagePath;
+  final Widget? leadingEndWidget;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
   final bool isFirstInSection;
@@ -40,7 +42,16 @@ class ListItemSelectorWidget extends StatelessWidget {
         builder: (context, textStyle, labelStyle) => Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(child: Text(label, style: textStyle)),
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Flexible(child: Text(label, style: textStyle)),
+                    if (leadingEndWidget != null) leadingEndWidget!,
+                  ],
+                ),
+              ),
               Flexible(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4.0),

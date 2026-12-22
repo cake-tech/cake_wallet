@@ -1,5 +1,6 @@
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
 import "package:cake_wallet/reactions/wallet_connect.dart";
 import 'package:cake_wallet/store/app_store.dart';
@@ -53,6 +54,9 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @computed
   bool get showTransactionNotesInHistory => _settingsStore.showTransactionNotesInHistory;
+
+  @computed
+  FiatValueMode get fiatValueMode => _settingsStore.fiatValueMode;
 
   @computed
   bool get showNftsTabSetting {
@@ -269,6 +273,9 @@ abstract class DisplaySettingsViewModelBase with Store {
   @action
   void setShowTransactionNotesInHistory(bool value) =>
       _settingsStore.showTransactionNotesInHistory = value;
+
+  @action
+  void setFiatValueMode(FiatValueMode value) => _settingsStore.fiatValueMode = value;
 
   @action
   void setShouldShowCallScamWarning(bool value) => _settingsStore.shouldShowCallScamWarning = value;

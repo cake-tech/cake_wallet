@@ -144,6 +144,7 @@ class PreferencesKey {
   static const shouldShowChartsInDashboard = "should_show_charts_in_dashboard";
   static const shouldShowNftsTab = "should_show_nfts_tab";
   static const showTransactionNotesInHistory = "show_transaction_notes_in_history";
+  static const fiatValueMode = "fiat_value_mode";
   static const shouldShowCallScamWarning = "should_show_call_scam_warning";
   static const showFiatIsoCode = "show_fiat_iso_code";
   static const showAddressBookPopupEnabled = 'show_address_book_popup_enabled';
