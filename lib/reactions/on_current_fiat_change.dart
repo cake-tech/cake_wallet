@@ -11,16 +11,21 @@ ReactionDisposer? _onCurrentFiatCurrencyChangeDisposer;
 void startCurrentFiatChangeReaction(
     AppStore appStore, SettingsStore settingsStore, FiatConversionStore fiatConversionStore) {
   _onCurrentFiatCurrencyChangeDisposer?.reaction.dispose();
+  fiatConversionStore.invalidatePrices(settingsStore.fiatCurrency);
   _onCurrentFiatCurrencyChangeDisposer =
       reaction((_) => settingsStore.fiatCurrency, (FiatCurrency fiatCurrency) async {
+    // Drop prices denominated in the previous fiat before anything can
+    // read them under the new label, even if no refetch follows.
+    fiatConversionStore.invalidatePrices(fiatCurrency);
     if (appStore.wallet == null || settingsStore.fiatApiMode == FiatApiMode.disabled) {
       return;
     }
 
     final cryptoCurrency = appStore.wallet!.currency;
-    fiatConversionStore.prices[cryptoCurrency] = await FiatConversionService.fetchPrice(
+    final price = await FiatConversionService.fetchPrice(
         crypto: cryptoCurrency,
         fiat: fiatCurrency,
         torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly);
+    fiatConversionStore.setPrice(cryptoCurrency, fiatCurrency, price);
   });
 }

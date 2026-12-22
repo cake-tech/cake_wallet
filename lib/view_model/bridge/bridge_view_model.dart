@@ -296,14 +296,15 @@ abstract class BridgeViewModelBase extends WalletChangeListenerViewModel with St
     if (fiatConversionStore.prices[crypto] != null) return;
 
     try {
+      final fiat = settingsStore.fiatCurrency;
       final p = await FiatConversionService.fetchPrice(
         crypto: crypto,
-        fiat: settingsStore.fiatCurrency,
+        fiat: fiat,
         torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly,
       );
 
       runInAction(() {
-        fiatConversionStore.prices[crypto] = p;
+        fiatConversionStore.setPrice(crypto, fiat, p);
       });
     } catch (e) {
       printV('Error ensuring fiat price for $crypto: $e');
