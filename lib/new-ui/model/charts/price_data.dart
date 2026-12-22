@@ -31,12 +31,10 @@ Currency currencyFromApiString(String key) {
 class PriceData implements Comparable<PriceData> {
   const PriceData({required this.time, required this.base, required this.quote,});
 
-  factory PriceData.fromJson(Map<String, dynamic> json) => PriceData(
+  factory PriceData.fromJson(Map<String, dynamic> json, Currency from, Currency to) => PriceData(
         time: DateTimeX.fromSecondsSinceEpoch(json["timestamp"] as int),
-        base: currencyFromApiString(json["fromCurrency"] as String),
-        quote: Money.parse(
-            json["price"] as String, currencyFromApiString(json["toCurrency"] as String),
-            strictParsing: false),
+        base: from,
+        quote: Money.parse(json["price"] as String, to, strictParsing: false),
       );
   final DateTime time;
   final Currency base;
@@ -68,7 +66,7 @@ class PriceData implements Comparable<PriceData> {
         end?.secondsSinceEpoch ?? 0x7FFFFFFFFFFFFFFF,
       ],
     );
-    return List.generate(json.length, (index) => PriceData.fromJson(json[index]));
+    return List.generate(json.length, (index) => PriceData.fromJson(json[index], from, to));
   }
 
   Future<void> insert() async {

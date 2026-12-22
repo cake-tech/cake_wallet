@@ -1,6 +1,7 @@
 import "package:cake_wallet/core/fiat_conversion_service.dart";
 import "package:cake_wallet/entities/fiat_api_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/new-ui/model/charts/price_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
@@ -13,9 +14,11 @@ part 'fiat_conversion_store.g.dart';
 class FiatConversionStore = FiatConversionStoreBase with _$FiatConversionStore;
 
 abstract class FiatConversionStoreBase with Store {
-  FiatConversionStoreBase(this._settingsStore) : prices = ObservableMap<CryptoCurrency, double>();
+  FiatConversionStoreBase(this._settingsStore, this._priceStore)
+      : prices = ObservableMap<CryptoCurrency, double>();
 
   final SettingsStore _settingsStore;
+  final PriceStore _priceStore;
 
   @observable
   ObservableMap<CryptoCurrency, double> prices;
@@ -60,6 +63,13 @@ abstract class FiatConversionStoreBase with Store {
       quote: Money.parse(_plainDecimal(price), fiat, strictParsing: false),
     );
     return rate.convert(amount).copyWith(currency: target);
+  }
+
+  double? historicalPrice(CryptoCurrency crypto, DateTime time) {
+    if (_settingsStore.fiatApiMode == FiatApiMode.disabled || !prices.containsKey(crypto)) {
+      return null;
+    }
+    return _priceStore.historicalPrice(_settingsStore.fiatCurrency, crypto, time);
   }
 
   Future<double?> _price(CryptoCurrency crypto, FiatCurrency fiat) async {

@@ -4,6 +4,7 @@ import "dart:typed_data";
 
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/model/charts/price_store.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/eth/evm_chain_id.dart";
@@ -175,7 +176,10 @@ void main() {
         wcKeyService: KeyServiceImpl(),
         bottomSheetService: WcServiceRig.sheets,
         walletKit: rig.kit,
-        fiatConversionStore: FiatConversionStore(rig.appStore.settingsStore),
+        fiatConversionStore: FiatConversionStore(
+          rig.appStore.settingsStore,
+          PriceStore(settingsStore: rig.appStore.settingsStore),
+        ),
       );
     }
 
@@ -1171,15 +1175,20 @@ void main() {
       wcKeyService: KeyServiceImpl(),
       bottomSheetService: WcServiceRig.sheets,
       walletKit: rig.kit,
-      fiatConversionStore: FiatConversionStore(rig.appStore.settingsStore),
+      fiatConversionStore: FiatConversionStore(
+        rig.appStore.settingsStore,
+        PriceStore(settingsStore: rig.appStore.settingsStore),
+      ),
     );
 
     expect(service.ethClient, same(service.ethClient));
   });
 
   test("the network fee carries its fiat value from the store the service was given", () async {
-    final prices = FiatConversionStore(rig.appStore.settingsStore)
-      ..prices[CryptoCurrency.eth] = 2000;
+    final prices = FiatConversionStore(
+      rig.appStore.settingsStore,
+      PriceStore(settingsStore: rig.appStore.settingsStore),
+    )..prices[CryptoCurrency.eth] = 2000;
     EvmChainServiceImpl(
       reference: EVMChainId.ethereum,
       appStore: rig.appStore,

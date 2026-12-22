@@ -371,7 +371,9 @@ Future<void> setup({
   getIt.registerSingleton<TradeFilterStore>(TradeFilterStore());
   getIt.registerSingleton<OrderFilterStore>(OrderFilterStore());
   getIt.registerSingleton<TransactionFilterStore>(TransactionFilterStore(getIt.get<AppStore>()));
-  getIt.registerSingleton<FiatConversionStore>(FiatConversionStore(getIt.get<SettingsStore>()));
+  getIt.registerLazySingleton<PriceStore>(() => PriceStore(settingsStore: getIt.get<SettingsStore>()));
+  getIt.registerSingleton<FiatConversionStore>(
+      FiatConversionStore(getIt.get<SettingsStore>(), getIt.get<PriceStore>()));
   getIt.registerSingleton<AnonpayTransactionsStore>(
       AnonpayTransactionsStore(anonpayInvoiceInfoSource: _anonpayInvoiceInfoSource));
   getIt.registerSingleton<SeedSettingsStore>(SeedSettingsStore());
@@ -592,8 +594,6 @@ Future<void> setup({
       lightningMode: params.lightningMode,
     );
   });
-
-  getIt.registerLazySingleton<PriceStore>(() => PriceStore(settingsStore: getIt.get<SettingsStore>()));
 
   getIt.registerFactory<ChartsBloc>(
           () => ChartsBloc(appStore: getIt.get<AppStore>(), priceStore: getIt.get<PriceStore>()));

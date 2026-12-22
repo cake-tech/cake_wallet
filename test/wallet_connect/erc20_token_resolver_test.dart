@@ -1,6 +1,7 @@
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/model/charts/price_store.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/erc20_decoder.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/erc20_token_resolver.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/evm/evm_calldata.dart";
@@ -138,7 +139,10 @@ void main() {
   });
 
   test("a fiat value comes from the store the resolver was given", () {
-    final prices = FiatConversionStore(appStore.settingsStore)..prices[CryptoCurrency.eth] = 2000;
+    final prices = FiatConversionStore(
+      appStore.settingsStore,
+      PriceStore(settingsStore: appStore.settingsStore),
+    )..prices[CryptoCurrency.eth] = 2000;
     final priced = Erc20TokenResolver(appStore, fiatConversionStore: prices);
 
     expect(priced.fiatFor(CryptoCurrency.eth, "1.5"), ltr(r"~ $3,000.00"));
@@ -147,7 +151,10 @@ void main() {
   });
 
   test("a fiat value follows the currency format setting", () {
-    final prices = FiatConversionStore(appStore.settingsStore)..prices[CryptoCurrency.eth] = 2000;
+    final prices = FiatConversionStore(
+      appStore.settingsStore,
+      PriceStore(settingsStore: appStore.settingsStore),
+    )..prices[CryptoCurrency.eth] = 2000;
     final priced = Erc20TokenResolver(appStore, fiatConversionStore: prices);
     (appStore.settingsStore as _FiatSettings).showFiatIsoCode = true;
 

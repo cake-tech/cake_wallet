@@ -1,4 +1,7 @@
+import "dart:async";
+
 import "package:cake_wallet/entities/fiat_api_mode.dart";
+import "package:cake_wallet/new-ui/model/charts/datetime_extension.dart";
 import "package:cake_wallet/new-ui/model/charts/price_api_client.dart";
 import "package:cake_wallet/new-ui/model/charts/price_data.dart";
 import "package:cake_wallet/new-ui/model/charts/util/chart_range.dart";
@@ -6,6 +9,7 @@ import "package:cake_wallet/store/settings_store.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/currency.dart";
 import "package:cw_core/utils/print_verbose.dart";
+import "package:mobx/mobx.dart";
 
 abstract class PriceSource {
   const PriceSource();
@@ -69,13 +73,14 @@ class ApiPriceSource extends PriceSource {
     DateTime end,
     Currency from,
     Currency to,
-    Duration interval,
-      {required bool torOnly,}
-      ) =>
-      PriceApiClient.getPrices(
+    Duration interval, {
+    required bool torOnly,
+  }) async =>
+      await PriceApiClient.getPrices(
         torOnly: torOnly,
         PriceRequest(beginTime: start, interval: interval, from: from, to: to),
-      );
+      ) ??
+      [];
 
   @override
   Future<PriceData?> getLatest(
@@ -100,7 +105,7 @@ class ApiPriceSource extends PriceSource {
 }
 
 class PriceStore {
-  const PriceStore({required this.settingsStore});
+  PriceStore({required this.settingsStore});
 
   final SettingsStore settingsStore;
 
@@ -172,6 +177,77 @@ class PriceStore {
       return datum.quote;
     }
     return null;
+  }
+
+  static const historicalPricePrecision = Duration(hours: 4);
+
+  // fields keyed by "fiat/coin/year", e.g. "fiat.USD/crypto.BTC/2024"
+  final _years = ObservableMap<String, Map<int, double>>(); // time in seconds to price
+  final _loadingYears = <String>{};
+  final _yearsDownloadedAt = <String, DateTime>{};
+
+  double? historicalPrice(Currency fiat, Currency crypto, DateTime time) {
+    final alignedTime = _alignedStart(time, historicalPricePrecision).toUtc();
+    if (alignedTime.isAfter(DateTime.now())) {
+      return null;
+    }
+
+    final key = "${fiat.apiString}/${crypto.apiString}/${alignedTime.year}";
+    final prices = _years[key];
+    final price = prices?[alignedTime.secondsSinceEpoch];
+    final downloadedAt = _yearsDownloadedAt[key];
+    final isDownloaded = downloadedAt != null && !downloadedAt.isBefore(alignedTime);
+    if (price == null && !isDownloaded && _loadingYears.add(key)) {
+      // load full year to hide exact time from request
+      unawaited(_loadYear(key, fiat, crypto, alignedTime.year, download: prices != null));
+    }
+    return price;
+  }
+
+  Future<void> _loadYear(
+    String key,
+    Currency fiat,
+    Currency crypto,
+    int year, {
+    required bool download,
+  }) async {
+    final now = DateTime.now();
+    final start = DateTime.utc(year);
+    final lastPrice = DateTime.utc(year + 1).subtract(historicalPricePrecision);
+    final end = lastPrice.isBefore(now) ? lastPrice : now;
+
+    if (download) {
+      if (!await _download(fiat, crypto, start, end, historicalPricePrecision)) {
+        _loadingYears.remove(key);
+        return;
+      }
+      _yearsDownloadedAt[key] = now;
+    }
+
+    final prices = await PriceData.get(fiat, crypto, start, end);
+    _loadingYears.remove(key);
+    _years[key] = {
+      for (final price in prices)
+        price.time.secondsSinceEpoch: double.parse(price.quote.toString()),
+    };
+  }
+
+  Future<bool> _download(
+    Currency from,
+    Currency to,
+    DateTime start,
+    DateTime end,
+    Duration interval,
+  ) async {
+    final prices = await PriceApiClient.getPrices(
+      PriceRequest(beginTime: start, endTime: end, interval: interval, from: from, to: to),
+      torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly,
+    );
+    if (prices == null) {
+      return false;
+    }
+    await PriceData.insertMany(prices);
+    return true;
   }
 
   static List<PriceData> _alignedData(

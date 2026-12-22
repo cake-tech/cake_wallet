@@ -31,10 +31,12 @@ class PriceRequest {
     required this.from,
     required this.to,
     this.beginTime,
+    this.endTime,
     this.count,
   });
 
   final DateTime? beginTime;
+  final DateTime? endTime;
   final Duration interval;
   final int? count;
   final Currency from;
@@ -42,7 +44,7 @@ class PriceRequest {
 
   Uri get uri => Uri.https(priceApiHost, "/v3/rates", {
         "start": (beginTime?.secondsSinceEpoch ?? 0).toString(),
-        "end": DateTime.now().secondsSinceEpoch.toString(),
+        "end": (endTime ?? DateTime.now()).secondsSinceEpoch.toString(),
         "interval": "${interval.inSeconds}",
         if (count != null) "count": count.toString(),
         "quote": from.apiString,
@@ -57,6 +59,9 @@ class PriceApiClient {
     try {
       final resp =
           await ProxyWrapper().get(headers: {"x-api-key": secrets.fiatApiKey}, clearnetUri: uri);
+      if (resp.statusCode == 404) {
+        return {};
+      }
       if (!(resp.statusCode >= 200 && resp.statusCode < 300)) {
         printV("server returned code: ${resp.statusCode}\nuri: ${uri}\nresp body: ${resp.body}");
         return null;
@@ -68,12 +73,13 @@ class PriceApiClient {
     }
   }
 
-  static Future<List<PriceData>> getPrices(PriceRequest request, {bool torOnly = false}) async {
+  static Future<List<PriceData>?> getPrices(PriceRequest request, {bool torOnly = false}) async {
     final List<PriceData> ret = [];
     printV(request.uri);
     final data = await _getJson(torOnly ? request.onionUri : request.uri);
+    // return null if request failed
     if (data == null) {
-      return [];
+      return null;
     }
     final results = data["results"] as Map<String, dynamic>?;
     if (results == null) {
