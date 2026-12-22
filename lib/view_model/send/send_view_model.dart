@@ -47,7 +47,6 @@ import 'package:cake_wallet/zcash/zcash.dart';
 import 'package:cw_core/amount/money.dart';
 import "package:cw_core/amount/money_local.dart";
 import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/exceptions.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/lnurl.dart';
@@ -56,7 +55,6 @@ import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_info.dart';
-import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/coin_control/coin_control_wallet.dart';
 import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_coin_type.dart';
@@ -334,9 +332,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       } else if (coinTypeToSpendFrom == UnspentCoinType.nonMweb) {
         return balance.raw.available;
       } else if (isMwebAvailable && coinTypeToSpendFrom == UnspentCoinType.any) {
-        return balanceViewModel.balances.values.first.combinedAvailableBalance.toStringWithPrecision(
-        fractionalDigits: 8,
-      );
+        return balanceViewModel.balances.values.first.combinedAvailableBalance;
       }
     }
 

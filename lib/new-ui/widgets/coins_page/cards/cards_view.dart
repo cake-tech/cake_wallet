@@ -196,8 +196,6 @@ class _CardsViewState extends State<CardsView> {
                 designSwitchDuration: Duration(milliseconds: 150),
                 asset: asset,
                 balance: walletBalance,
-                fiatCurrency: walletBalanceRecord?.fiatCurrency ??
-                    widget.dashboardViewModel.settingsStore.fiatCurrency,
                 fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
                 fiatBalance: _hideFiatBalance ? null : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,
