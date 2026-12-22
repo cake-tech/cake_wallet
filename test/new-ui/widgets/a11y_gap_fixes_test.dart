@@ -10,6 +10,7 @@ import "package:cake_wallet/new-ui/widgets/charts_page/range_selector.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/cards/cards_view.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/top_bar_widget/lightning_switcher.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_address_type_selector.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_amount_modal.dart";
 import "package:cake_wallet/src/screens/pin_code/pin_code_widget.dart";
@@ -32,6 +33,8 @@ import "package:cake_wallet/view_model/dashboard/receive_option_view_model.dart"
 import "package:cake_wallet/view_model/settings/choices_list_item.dart";
 import "package:cake_wallet/view_model/settings/display_settings_view_model.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
+import "package:cw_core/amount/exchange_rate.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/card_design.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -42,6 +45,7 @@ import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter/semantics.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mobx/mobx.dart" show ObservableList, ObservableMap;
 import "package:mocktail/mocktail.dart";
@@ -61,6 +65,20 @@ class _MockReceiveOptionViewModel extends Mock implements ReceiveOptionViewModel
 class _MockDisplaySettingsViewModel extends Mock implements DisplaySettingsViewModel {}
 
 class _MockSettingsStore extends Mock implements SettingsStore {}
+
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+      : super(const MoneySettingsState(
+          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+          displayMode: BalanceDisplayMode.displayableBalance,
+        ));
+}
+
+class _ZeroXmrBalance extends Balance {
+  _ZeroXmrBalance() : super(Money.zero(CryptoCurrency.xmr), Money.zero(CryptoCurrency.xmr));
+}
+
+String ltr(String amount) => "\u2066$amount\u2069";
 
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
@@ -84,7 +102,10 @@ void main() {
   Widget wrap(Widget child) => MaterialApp(
         localizationsDelegates: localizationDelegates,
         supportedLocales: S.delegate.supportedLocales,
-        home: Scaffold(body: Center(child: child)),
+        home: BlocProvider<MoneySettingsCubit>(
+          create: (_) => _FakeMoneySettingsCubit(),
+          child: Scaffold(body: Center(child: child)),
+        ),
       );
 
   SemanticsNode one(WidgetTester tester, String id) {
@@ -194,10 +215,26 @@ void main() {
     when(() => wallet.currency).thenReturn(CryptoCurrency.xmr);
     when(() => dashboard.balanceViewModel).thenReturn(balance);
     when(() => balance.displayMode).thenReturn(BalanceDisplayMode.displayableBalance);
-    when(() => balance.getMainBalanceRecord(any())).thenReturn(null);
+    when(() => balance.getMainBalanceRecord(any())).thenReturn(
+      BalanceRecord(
+        raw: _ZeroXmrBalance(),
+        exchangeRate: ExchangeRate.fromAmounts(
+          Money.parse("1", CryptoCurrency.xmr),
+          Money.parse("100", FiatCurrency.usd),
+        ),
+        availableBalance: "0",
+        secondAvailableBalance: "",
+        asset: CryptoCurrency.xmr,
+        secondAsset: CryptoCurrency.xmr,
+        fiatCurrency: FiatCurrency.usd,
+        showFiatIsoCode: false,
+        formattedAssetTitle: "XMR",
+      ),
+    );
     when(() => balance.showCombinedBalance).thenReturn(false);
     when(() => dashboard.mwebEnabled).thenReturn(false);
     when(() => dashboard.hasMweb).thenReturn(false);
+    when(() => dashboard.hasBalance).thenReturn(true);
     when(() => dashboard.isEnabledTradeAction).thenReturn(false);
     when(() => dashboard.settingsStore).thenReturn(settingsStore);
     when(() => settingsStore.fiatCurrency).thenReturn(FiatCurrency.usd);
@@ -241,7 +278,7 @@ void main() {
       await pumpCardsView(tester);
 
       expect(one(tester, "balance_card_crypto_balance_key"), isSemantics(label: "0\nXMR"));
-      expect(one(tester, "balance_card_fiat_balance_key"), isSemantics(label: "0.00"));
+      expect(one(tester, "balance_card_fiat_balance_key"), isSemantics(label: ltr(r"$0.00")));
       handle.dispose();
     });
 
@@ -256,9 +293,9 @@ void main() {
               accountName: "Savings",
               accountIndex: 1,
               selected: true,
-              balance: "1.5",
-              assetName: "BTC",
-              fiatBalance: "USD 90,000.00",
+              balance: Money.parse("1.5", CryptoCurrency.btc),
+              asset: CryptoCurrency.btc,
+              fiatBalance: Money.fromInt(9000000, FiatCurrency.usd),
               excludeAccountName: excluded,
             ),
           ),
@@ -276,12 +313,12 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         wrap(
-          const BalanceCard(
+          BalanceCard(
             width: 300,
             design: CardDesign.genericDefault,
-            balance: "1.5",
-            assetName: "BTC",
-            fiatBalance: "USD 90,000.00",
+            balance: Money.parse("1.5", CryptoCurrency.btc),
+            asset: CryptoCurrency.btc,
+            fiatBalance: Money.fromInt(9000000, FiatCurrency.usd),
           ),
         ),
       );
@@ -289,7 +326,7 @@ void main() {
       expect(platformNodesWithId(tester, "balance_card_crypto_balance_key"), isEmpty);
       expect(platformNodesWithId(tester, "balance_card_fiat_balance_key"), isEmpty);
       expect(find.bySemanticsLabel(RegExp("1.5")), findsNothing);
-      expect(find.bySemanticsLabel("USD 90,000.00"), findsOneWidget);
+      expect(find.bySemanticsLabel(ltr(r"$90,000.00")), findsOneWidget);
       handle.dispose();
     });
   });

@@ -11,6 +11,7 @@ class AccountBalanceCalculator {
   static Map<int, ElectrumBalance> fromCoins(
     Iterable<BitcoinUnspent> coins, {
     required CryptoCurrency currency,
+    Set<String> frozenIds = const {},
   }) {
     final confirmed = <int, int>{};
     final unconfirmed = <int, int>{};
@@ -19,7 +20,7 @@ class AccountBalanceCalculator {
     for (final coin in coins) {
       final account = coin.bitcoinAddressRecord.accountIndex;
 
-      if (coin.isFrozen) _add(frozen, account, coin.value);
+      if (frozenIds.contains(coin.id)) _add(frozen, account, coin.value);
 
       if ((coin.confirmations ?? 0) > 0) {
         _add(confirmed, account, coin.value);

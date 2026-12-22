@@ -171,12 +171,6 @@ class OtherSettingsPage extends BasePage {
                         label: S.of(context).export_lightning_logs,
                         onTap: () => onExportLNLog(context),
                       ),
-                    if (_otherSettingsViewModel.hasPayjoin)
-                      ListItemRegularRow(
-                        keyValue: "export_payjoin_logs",
-                        label: S.of(context).export_payjoin_logs,
-                        onTap: () => onExportPJLog(context),
-                      ),
                   ],
                 ],
                 "image_cache": [
@@ -239,11 +233,6 @@ class OtherSettingsPage extends BasePage {
                             label: '[dev] secure storage preferences',
                             onTap: () =>
                                 Navigator.of(context).pushNamed(Routes.devSecurePreferences)),
-                        ListItemRegularRow(
-                            keyValue: '[dev] background sync logs',
-                            label: '[dev] background sync logs',
-                            onTap: () =>
-                                Navigator.of(context).pushNamed(Routes.devBackgroundSyncLogs)),
                         ListItemRegularRow(
                             keyValue: '[dev] socket health logs',
                             label: '[dev] socket health logs',
@@ -311,14 +300,6 @@ class OtherSettingsPage extends BasePage {
 
     if (file != null && context.mounted) {
       await ShareUtil.shareFile(filePath: file.path, fileName: "Lightning.log", context: context);
-    }
-  }
-
-  Future<void> onExportPJLog(BuildContext context) async {
-    final file = await _otherSettingsViewModel.getPayjoinLog();
-
-    if (file != null && context.mounted) {
-      await ShareUtil.shareFile(filePath: file.path, fileName: "Payjoin.log", context: context);
     }
   }
 

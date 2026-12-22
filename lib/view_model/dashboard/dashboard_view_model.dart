@@ -29,6 +29,7 @@ import 'package:cake_wallet/order/order_provider_description.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/store/dashboard/order_filter_store.dart';
 import 'package:cake_wallet/utils/device_info.dart';
+import 'package:cake_wallet/utils/feature_flag.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
 import 'package:cw_core/transaction_direction.dart';
@@ -740,8 +741,17 @@ abstract class DashboardViewModelBase with Store {
       _items.forEach((e) {
         if (e is TransactionListItem &&
             _payjoinTransactions.any((t) => t.session.txId == e.transaction.id)) {
-          _payjoinTransactions.firstWhere((t) => t.session.txId == e.transaction.id).transaction =
-              e.transaction;
+          final payjoinItem =
+              _payjoinTransactions.firstWhere((t) => t.session.txId == e.transaction.id);
+          // Amount and direction come from applyTransactionMetadata in the
+          // wallet, which skips zero session amounts. Don't write them here:
+          // this mutates the wallet's own transaction, which gets persisted.
+          if (payjoinItem.session.isSenderSession &&
+              payjoinItem.session.recipientAddress != null &&
+              payjoinItem.session.recipientAddress!.isNotEmpty) {
+            e.transaction.to = payjoinItem.session.recipientAddress;
+          }
+          payjoinItem.transaction = e.transaction;
         }
       });
       _items.addAll(_payjoinTransactions);
@@ -766,6 +776,10 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get hasLightning =>
       wallet.type == WalletType.bitcoin && wallet.isSoftwareWallet && bitcoin!.useLightning(wallet);
+
+  @computed
+  bool get hasPayjoin =>
+      wallet.type == WalletType.bitcoin && wallet.hasPayjoinSupport && DeviceInfo.instance.isMobile;
 
   @computed
   bool get hasWalletConnect =>
@@ -968,7 +982,7 @@ abstract class DashboardViewModelBase with Store {
 
   @action
   Future<bool> isBackgroundSyncEnabled() async {
-    if (!Platform.isAndroid) {
+    if (!FeatureFlag.isBackgroundSyncEnabled) {
       return false;
     }
     final resp = await FlutterDaemon().getBackgroundSyncStatus();

@@ -152,7 +152,7 @@ class _NewPickerState<Item> extends State<NewPicker<Item>> {
                     SizedBox(height: 16),
                     NewPrimaryButton(
                         onPressed: Navigator.of(context).maybePop,
-                        text: "Continue",
+                        text: S.of(context).continue_text,
                         color: Theme.of(context).colorScheme.primary,
                         textColor: Theme.of(context).colorScheme.onPrimary),
                   ],
@@ -443,7 +443,7 @@ class _PickerSliderPageState<Item> extends State<PickerSliderPage<Item>> {
                     widget.onSubmitted(sliderValue);
                     Navigator.of(context).pop();
                   },
-                  text: "Continue",
+                  text: S.of(context).continue_text,
                   color: Theme.of(context).colorScheme.primary,
                   textColor: Theme.of(context).colorScheme.onPrimary),
             )
