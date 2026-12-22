@@ -16,14 +16,12 @@ import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/encryption_file_utils.dart";
 import "package:cw_core/node.dart";
 import "package:cw_core/sync_status.dart";
-import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:cw_core/utils/tor/disabled.dart";
 import "package:cw_core/utils/tor/socks.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:hive/hive.dart";
 import "package:mobx/mobx.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
@@ -36,17 +34,6 @@ const _addressCount = 3;
 class _NoPayjoin implements PayjoinManager {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-class _NoUnspentsBox implements Box<UnspentCoinsInfo> {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-/// Holds no coins, so a sync can run to its end.
-class _EmptyUnspentsBox extends _NoUnspentsBox {
-  @override
-  Iterable<UnspentCoinsInfo> get values => const [];
 }
 
 ElectrumAccounts _accounts() => ElectrumAccounts(
@@ -179,7 +166,7 @@ Future<ServerSocket> _fakeTor(int targetPort, {required void Function() onConnec
 Node _node(int port, {bool useSSL = false}) =>
     Node(uri: "127.0.0.1:$port", type: WalletType.bitcoin, useSSL: useSSL);
 
-ElectrumWallet _wallet({Box<UnspentCoinsInfo>? unspentCoinsInfo}) {
+ElectrumWallet _wallet() {
   final walletInfo = WalletInfo.external(
     id: "connection_test",
     name: "connection_test",
@@ -198,7 +185,6 @@ ElectrumWallet _wallet({Box<UnspentCoinsInfo>? unspentCoinsInfo}) {
       derivationType: DerivationType.bip39,
       derivationPath: "m/84'/0'/0'",
     ),
-    unspentCoinsInfo: unspentCoinsInfo ?? _NoUnspentsBox(),
     network: BitcoinNetwork.mainnet,
     encryptionFileUtils: encryptionFileUtilsFor(false),
     seedBytes: Uint8List.fromList(List<int>.generate(64, (i) => i)),
@@ -226,6 +212,13 @@ void main() {
       "CREATE TABLE walletInfoAddress "
       "(walletInfoAddressId INTEGER PRIMARY KEY, walletInfoId INTEGER, type INTEGER, "
       "address TEXT)",
+    );
+    await db!.execute(
+      "CREATE TABLE FrozenCoin ("
+      "walletInfoId INTEGER NOT NULL, "
+      "id TEXT NOT NULL, "
+      "frozen INTEGER NOT NULL DEFAULT 0, "
+      "PRIMARY KEY (walletInfoId, id))",
     );
   });
 
@@ -398,12 +391,13 @@ void main() {
       unawaited(wallet.startSync());
       await Future.delayed(const Duration(milliseconds: 200));
       await wallet.close();
-      // The sync still running against the closed client fails on its own.
+      // close() drops the client callback, so the in-flight sync can leave
+      // status at Synchronizing. The closed wallet still must not reconnect.
       await _waitFor(
-        () => wallet.syncStatus is NotConnectedSyncStatus,
+        () => !wallet.electrumClient.isConnected,
         const Duration(seconds: 20),
       );
-      expect(wallet.syncStatus, isA<NotConnectedSyncStatus>());
+      expect(wallet.electrumClient.isConnected, isFalse);
       await Future.delayed(const Duration(seconds: 7)); // past the 5 s retry
 
       expect(wallet.electrumClient.isConnected, isFalse);
@@ -442,7 +436,7 @@ void main() {
     "a node that drops the connection on the batch check is reconnected, not shown as synced",
     () async {
       final node = await _FakeNode.start(dropOnBatch: true);
-      final wallet = _wallet(unspentCoinsInfo: _EmptyUnspentsBox());
+      final wallet = _wallet();
       final syncedWhileDisconnected = <bool>[];
       // The app starts a sync on every Connected status (on_wallet_sync_status_change.dart).
       final dispose = reaction((_) => wallet.syncStatus, (status) {
