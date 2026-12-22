@@ -68,18 +68,17 @@ class TxDetailRowDefinition {
   final String title;
   final String Function(TransactionDetailsViewModelBase) valueGetter;
   final bool Function(TransactionDetailsViewModelBase) applicable;
-  final dynamic Function({
-    required String title,
-    required String value,
-    required Key key,
-  }) listItemBuilder;
+  final dynamic Function({required String title, required String value, required Key key})
+  listItemBuilder;
 
   static final List<TxDetailRowDefinition> defs = [
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_date_key",
       title: S.current.transaction_details_date,
-      valueGetter: (vm) => DateFormat("d MMMM yyyy, HH:mm", vm._appStore.settingsStore.languageCode)
-          .format(vm.transactionInfo.date),
+      valueGetter: (vm) => DateFormat(
+        "d MMMM yyyy, HH:mm",
+        vm._appStore.settingsStore.languageCode,
+      ).format(vm.transactionInfo.date),
     ),
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_height_key",
@@ -94,7 +93,7 @@ class TxDetailRowDefinition {
       title: S.current.transaction_details_fee,
       valueGetter: (vm) => vm.feeAmount,
       applicable: (vm) =>
-      vm.wallet.type != WalletType.nano &&
+          vm.wallet.type != WalletType.nano &&
           vm.transactionInfo.additionalInfo["isSelfSend"] != true &&
           (vm.transactionInfo.fee?.toStringWithSymbol() ?? "").isNotEmpty,
     ),
@@ -103,8 +102,12 @@ class TxDetailRowDefinition {
       title: S.current.confirmations,
       valueGetter: (vm) => "${vm.transactionInfo.confirmations}/${vm.neededConfirmations}",
       applicable: (vm) =>
-          [...electrumWalletTypes, ...evmWalletTypes, WalletType.zcash, WalletType.monero]
-              .contains(vm.wallet.type) &&
+          [
+            ...electrumWalletTypes,
+            ...evmWalletTypes,
+            WalletType.zcash,
+            WalletType.monero,
+          ].contains(vm.wallet.type) &&
           !isLightning(vm.transactionInfo),
       listItemBuilder: ConfirmationsListItem.new,
     ),
@@ -124,7 +127,8 @@ class TxDetailRowDefinition {
               );
             }
           case WalletType.bitcoin:
-            ret = (bitcoin!.getTransactionAddresses(vm.wallet, vm.transactionInfo) ?? [])
+            ret =
+                (bitcoin!.getTransactionAddresses(vm.wallet, vm.transactionInfo) ?? [])
                     .firstOrNull ??
                 "";
           case WalletType.tron:
@@ -242,22 +246,23 @@ abstract class TransactionDetailsViewModelBase with Store {
     required AppStore appStore,
     required this.sendViewModel,
     this.canReplaceByFee = false,
-  })  : items = [],
-        rbfListItems = [],
-        newFee = 0,
-        isRecipientAddressShown = false,
-        _appStore = appStore,
-        showRecipientAddress = appStore.settingsStore.shouldSaveRecipientAddress {
+  }) : items = [],
+       rbfListItems = [],
+       newFee = 0,
+       isRecipientAddressShown = false,
+       _appStore = appStore,
+       showRecipientAddress = appStore.settingsStore.shouldSaveRecipientAddress {
     final tx = transactionInfo;
 
     for (final def in TxDetailRowDefinition.defs) {
       if (def.applicable(this)) {
         items.add(
           def.listItemBuilder(
-            title: def.title,
-            value: def.valueGetter(this),
-            key: ValueKey(def.keyString),
-          ) as TransactionDetailsListItem,
+                title: def.title,
+                value: def.valueGetter(this),
+                key: ValueKey(def.keyString),
+              )
+              as TransactionDetailsListItem,
         );
       }
     }
@@ -274,8 +279,10 @@ abstract class TransactionDetailsViewModelBase with Store {
       final recipientAddress = description.recipientAddress;
 
       if (recipientAddress?.isNotEmpty ?? false) {
-        final recipientAddressForDisplay =
-            _moneroRecipientAddressForDisplay(recipientAddress!, wallet.type);
+        final recipientAddressForDisplay = _moneroRecipientAddressForDisplay(
+          recipientAddress!,
+          wallet.type,
+        );
         items.add(
           AddressListItem(
             title: S.current.transaction_details_recipient_address,
@@ -338,7 +345,7 @@ abstract class TransactionDetailsViewModelBase with Store {
       WalletType.solana => solana!.assetOfTransaction(wallet, transactionInfo),
       WalletType.tron => tron!.assetOfTransaction(wallet, transactionInfo),
       WalletType.zano => zano!.assetOfTransaction(wallet, transactionInfo) ?? CryptoCurrency.zano,
-      _ => walletTypeToCryptoCurrency(wallet.type)
+      _ => walletTypeToCryptoCurrency(wallet.type),
     };
   }
 
@@ -378,7 +385,8 @@ abstract class TransactionDetailsViewModelBase with Store {
       _appStore.amountParsingProxy.asDisplayStringWithSymbol(transactionInfo.fee!);
 
   @computed
-  String get transactionCopyAmount => _appStore.amountParsingProxy.asDisplayString(_transactionAmount);
+  String get transactionCopyAmount =>
+      _appStore.amountParsingProxy.asDisplayString(_transactionAmount);
 
   // TODO(malik1004x): integrate these getters with the TransactionInfo object
   String get formattedPendingStatus {
@@ -567,7 +575,8 @@ abstract class TransactionDetailsViewModelBase with Store {
 
     if (transactionInfo.fee != null && rawTransaction.isNotEmpty) {
       final size = bitcoin!.getTransactionVSize(wallet, rawTransaction);
-      final recommendedRate = (transactionInfo.fee! / BigInt.from(size)) +
+      final recommendedRate =
+          (transactionInfo.fee! / BigInt.from(size)) +
           transactionInfo.fee!.copyWith(amount: BigInt.one);
 
       rbfListItems.add(
@@ -636,11 +645,13 @@ abstract class TransactionDetailsViewModelBase with Store {
     if (wallet.type == WalletType.bitcoin &&
         transactionInfo.direction == TransactionDirection.outgoing) {
       final descriptionKey = "${transactionInfo.txHash}_${wallet.walletAddresses.primaryAddress}";
-      final description = transactionDescriptionBox.values
-          .firstWhereOrNull((val) => val.id == descriptionKey || val.id == transactionInfo.txHash);
+      final description = transactionDescriptionBox.values.firstWhereOrNull(
+        (val) => val.id == descriptionKey || val.id == transactionInfo.txHash,
+      );
 
-      if (RegExp(AddressValidator.silentPaymentAddressPatternMainnet)
-          .hasMatch(description?.recipientAddress ?? "")) {
+      if (RegExp(
+        AddressValidator.silentPaymentAddressPatternMainnet,
+      ).hasMatch(description?.recipientAddress ?? "")) {
         canReplaceByFee = false;
         return;
       }

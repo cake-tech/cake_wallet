@@ -27,10 +27,7 @@ abstract class OrderFilterStoreBase with Store {
     }
   }
 
-  List<OrderListItem> filtered({
-    required List<OrderListItem> orders,
-    required WalletBase wallet,
-  }) {
+  List<OrderListItem> filtered({required List<OrderListItem> orders, required WalletBase wallet}) {
     if (!displayCakePay) return <OrderListItem>[];
 
     return orders.where((item) {
@@ -44,8 +41,8 @@ abstract class OrderFilterStoreBase with Store {
 
   bool _isOrderInAccount(Order order, WalletBase wallet) =>
       order.accountIndex == -1 ||
-          switch (wallet.type) {
-                .monero || .bitcoin => order.accountIndex == wallet.currentAccountIndex,
-            _ => true,
-          };
+      switch (wallet.type) {
+        .monero || .bitcoin => order.accountIndex == wallet.currentAccountIndex,
+        _ => true,
+      };
 }
