@@ -162,6 +162,7 @@ class AssetTile extends StatelessWidget {
                       showSecondary
                           ? balance.fiatSecondAvailableBalanceRaw
                           : balance.fiatAvailableBalanceRaw,
+                      trimZeros: false,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),

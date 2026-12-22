@@ -48,6 +48,7 @@ BalanceViewModel _buildViewModel({
   when(() => settingsStore.languageCode).thenReturn("en");
   when(() => settingsStore.sortBalanceBy).thenReturn(sortBalanceBy);
   when(() => settingsStore.pinNativeTokenAtTop).thenReturn(pinNativeTokenAtTop);
+  when(() => settingsStore.mwebAlwaysScan).thenReturn(false);
 
   final wallet = _MockWallet();
   when(() => wallet.type).thenReturn(walletType);
