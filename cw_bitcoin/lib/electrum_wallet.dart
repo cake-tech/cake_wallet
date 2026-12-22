@@ -3315,10 +3315,7 @@ abstract class ElectrumWalletBase
             _trackAccountResolution(infos, expectedAccounts[txid] ?? const {});
           }
 
-          for (final tx in infos) {
-            _applyLitecoinPegOutTag(tx);
-            transactionHistory.addOne(tx);
-          }
+          _addResolvedEntries(infos);
 
           await transactionHistory.save();
         } catch (e, stacktrace) {
@@ -3367,10 +3364,7 @@ abstract class ElectrumWalletBase
             _trackAccountResolution(infos, expectedAccounts[txid] ?? const {});
           }
 
-          for (final tx in infos) {
-            _applyLitecoinPegOutTag(tx);
-            transactionHistory.addOne(tx);
-          }
+          _addResolvedEntries(infos);
 
           chunkUpdatedHistory = true;
         }
@@ -4336,6 +4330,26 @@ abstract class ElectrumWalletBase
       {"tx_hash": txId, "height": 0}
     ]);
     unawaited(resolveQueuedTransactionDetails());
+  }
+
+  void _addResolvedEntries(List<ElectrumTransactionInfo> infos) {
+    final stored = transactionHistory.transactions[infos.first.id];
+    final isSilentPaymentSpend = hasAccountsSupport &&
+        stored?.direction == TransactionDirection.outgoing &&
+        infos.every((tx) =>
+        tx.direction == TransactionDirection.incoming &&
+            tx.additionalInfo["hasMissingInputTx"] != true);
+
+    if (stored != null && isSilentPaymentSpend) {
+      stored.accountIndex = 0;
+      transactionHistory.addOne(stored);
+    }
+
+    for (final tx in infos) {
+      if (transactionHistory.transactions.containsKey(transactionHistory.keyFor(tx))) continue;
+      _applyLitecoinPegOutTag(tx);
+      transactionHistory.addOne(tx);
+    }
   }
 
   bool _isSelfSend(List<BitcoinOutput> outputs, int accountIndex) {
