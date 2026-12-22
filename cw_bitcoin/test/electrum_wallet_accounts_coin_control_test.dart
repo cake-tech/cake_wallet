@@ -32,7 +32,7 @@ class _FakeFrozenCoinsStore implements FrozenCoinsStore {
   Future<void> deleteWallet(int walletInfoId) async => _byWallet.remove(walletInfoId);
 }
 
-ElectrumWallet buildWallet() => ElectrumWallet(
+ElectrumWallet buildWallet({int currentAccountIndex = 0}) => ElectrumWallet(
       password: "",
       walletInfo: WalletInfo.external(
         id: "bitcoin_accounts_test",
@@ -44,6 +44,7 @@ ElectrumWallet buildWallet() => ElectrumWallet(
         dirPath: "",
         path: "",
         address: "",
+        currentAccountIndex: currentAccountIndex,
       ),
       derivationInfo: DerivationInfo(
         derivationType: DerivationType.bip39,
@@ -68,6 +69,13 @@ BitcoinUnspent coin(String hash, {required int accountIndex, int value = 1000}) 
       0,
     );
 
+Future<void> refreshAccountBalances(ElectrumWallet wallet) async {
+  wallet.accounts.setBalancesFromCoins(
+    wallet.unspentCoins,
+    frozenIds: await wallet.frozenIds(),
+  );
+}
+
 void main() {
   final originalStore = FrozenCoinsStore.instance;
 
@@ -80,7 +88,9 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FrozenCoinsStore.instance = _FakeFrozenCoinsStore();
-    wallet = buildWallet()..unspentCoins = [first, second, other];
+    wallet = buildWallet()
+      ..unspentCoins = [first, second, other]
+      ..accounts.getOrCreate(1);
   });
 
   tearDown(() => FrozenCoinsStore.instance = originalStore);
@@ -89,9 +99,11 @@ void main() {
     test("lists only the current account's coins", () {
       expect(wallet.unspents.map((coin) => coin.id), [first.id, second.id]);
 
-      wallet.walletInfo.currentAccountIndex = 1;
+      final accountOne = buildWallet(currentAccountIndex: 1)
+        ..unspentCoins = [first, second, other]
+        ..accounts.getOrCreate(1);
 
-      expect(wallet.unspents.map((coin) => coin.id), [other.id]);
+      expect(accountOne.unspents.map((coin) => coin.id), [other.id]);
     });
   });
 
@@ -122,13 +134,17 @@ void main() {
 
     test("keeps each account's frozen amount after switching accounts", () async {
       await wallet.setFrozen(first.id, true);
+      await refreshAccountBalances(wallet);
 
-      wallet.walletInfo.currentAccountIndex = 1;
-      await wallet.setFrozen(other.id, true);
+      final accountOne = buildWallet(currentAccountIndex: 1)
+        ..unspentCoins = [first, second, other]
+        ..accounts.getOrCreate(1);
+      await accountOne.setFrozen(other.id, true);
+      await refreshAccountBalances(accountOne);
 
-      expect(wallet.balanceForAccount(0).frozen, Money.fromInt(first.value, CryptoCurrency.btc));
-      expect(wallet.balanceForAccount(1).frozen, Money.fromInt(other.value, CryptoCurrency.btc));
-      expect(wallet.balance[CryptoCurrency.btc]!.frozen, Money.fromInt(other.value, CryptoCurrency.btc));
+      expect(wallet.accounts[0]!.balance.frozen, Money.fromInt(first.value, CryptoCurrency.btc));
+      expect(accountOne.accounts[1]!.balance.frozen, Money.fromInt(other.value, CryptoCurrency.btc));
+      expect(accountOne.balance[CryptoCurrency.btc]!.frozen, Money.fromInt(other.value, CryptoCurrency.btc));
     });
   });
 }
