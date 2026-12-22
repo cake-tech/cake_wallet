@@ -1,4 +1,6 @@
 import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
+import "dart:async";
+
 import "package:cake_wallet/utils/decimal_input_formatter.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/currency.dart";
@@ -9,11 +11,14 @@ import "package:flutter_bloc/flutter_bloc.dart";
 ///
 /// The text representation is determined by [MoneySettingsState.useBaseUnit].
 /// When the user edits the text, the controller parses it back into [amount].
+///
+/// The controller reads the unit from [settings] directly, so parsing and
+/// formatting stay correct even before the controller is attached to a field or
+/// while the field is unmounted.
 class MoneyEditingController extends TextEditingController {
-  MoneyEditingController({required Currency currency, Money? amount, MoneySettingsState? settings})
+  MoneyEditingController({required Currency currency, required this.settings, Money? amount})
     : _currency = currency,
-      _amount = amount,
-      _settings = settings {
+      _amount = amount {
     if (amount != null && amount.currency != currency) {
       throw ArgumentError.value(
         amount,
@@ -23,13 +28,19 @@ class MoneyEditingController extends TextEditingController {
     }
 
     _writeText();
+    _settingsSubscription = settings.stream.listen(_onSettingsChanged);
   }
+
+  final MoneySettingsCubit settings;
+  late final StreamSubscription<MoneySettingsState> _settingsSubscription;
 
   Currency _currency;
   Currency get currency => _currency;
   set currency(Currency currency) {
-    _currency = currency;
-    amount = null;
+    if (currency != _currency) {
+      _currency = currency;
+      amount = null;
+    }
   }
 
   Money? _amount;
@@ -47,14 +58,16 @@ class MoneyEditingController extends TextEditingController {
     _writeText();
   }
 
-  MoneySettingsState? _settings;
-  void updateSettings(MoneySettingsState settings) {
-    final wasUsingBaseUnit = _useBaseUnit;
-    _settings = settings;
+  bool get _useBaseUnit => settings.state.useBaseUnit(currency);
 
+  /// Whether the current text was formatted or parsed in base units.
+  late bool _renderedUseBaseUnit;
+
+  void _onSettingsChanged(MoneySettingsState state) {
     // Also rewrites text that does not parse (e.g. a lone "."), which the
     // input formatter of the new unit might otherwise never accept again.
     if (_useBaseUnit != wasUsingBaseUnit) {
+    if (state.useBaseUnit(currency) != _renderedUseBaseUnit) {
       _writeText();
     }
   }
@@ -81,6 +94,7 @@ class MoneyEditingController extends TextEditingController {
   bool _isWritingText = false;
   void _writeText() {
     final text = _format(_amount);
+    _renderedUseBaseUnit = _useBaseUnit;
     if (text == value.text) {
       return;
     }
@@ -97,9 +111,16 @@ class MoneyEditingController extends TextEditingController {
   set value(TextEditingValue newValue) {
     if (!_isWritingText) {
       _amount = _parse(newValue.text);
+      _renderedUseBaseUnit = _useBaseUnit;
     }
 
     super.value = newValue;
+  }
+
+  @override
+  void dispose() {
+    _settingsSubscription.cancel();
+    super.dispose();
   }
 }
 
@@ -343,9 +364,12 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
     // when the currency changes. Report that to the parent once the frame is
     // done, so it does not keep the amount of the previous currency.
     if (_ownsController && _controller.amount != previousAmount) {
+    final resetController = _controller;
+    final resetAmount = resetController.amount;
+    if (_ownsController && resetAmount != previousAmount) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          widget.onChanged?.call(_controller.amount);
+        if (mounted && identical(_controller, resetController)) {
+          widget.onChanged?.call(resetAmount);
         }
       });
     }
@@ -369,8 +393,13 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
   }
 
   void _attachController() {
+    final settings = context.read<MoneySettingsCubit>();
     final external = widget.controller;
     if (external != null) {
+      assert(
+        identical(external.settings, settings),
+        "The controller must use the same MoneySettingsCubit as the field.",
+      );
       _controller = external;
       _ownsController = false;
       // Rewriting the text of an external controller notifies its listeners,
@@ -384,7 +413,7 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
       _controller = MoneyEditingController(
         currency: widget.currency,
         amount: widget.initialAmount,
-        settings: _settings,
+        settings: settings,
       );
       _ownsController = true;
     }
@@ -397,50 +426,43 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
   }
 
   @override
-  Widget build(BuildContext context) => BlocListener<MoneySettingsCubit, MoneySettingsState>(
-    listenWhen: (previous, current) =>
+  Widget build(BuildContext context) => BlocBuilder<MoneySettingsCubit, MoneySettingsState>(
+    buildWhen: (previous, current) =>
         previous.useBaseUnit(widget.currency) != current.useBaseUnit(widget.currency),
-    listener: (context, state) {
-      _settings = state;
-      _controller.updateSettings(state);
-    },
-    child: BlocBuilder<MoneySettingsCubit, MoneySettingsState>(
-      buildWhen: (previous, current) =>
-          previous.useBaseUnit(widget.currency) != current.useBaseUnit(widget.currency),
-      builder: (context, state) {
-        final maxDecimals = state.useBaseUnit(widget.currency) ? 0 : widget.currency.decimals;
+    builder: (context, state) {
+      final maxDecimals = state.useBaseUnit(widget.currency) ? 0 : widget.currency.decimals;
 
-        return TextField(
-          controller: _controller,
-          focusNode: widget.focusNode,
-          decoration: widget.decoration ?? const InputDecoration(),
-          style: widget.style,
-          strutStyle: widget.strutStyle,
-          textAlign: widget.textAlign,
-          textAlignVertical: widget.textAlignVertical,
-          textInputAction: widget.textInputAction,
-          enabled: widget.enabled,
-          readOnly: widget.readOnly,
-          autofocus: widget.autofocus,
-          showCursor: widget.showCursor,
-          cursorColor: widget.cursorColor,
-          cursorWidth: widget.cursorWidth,
-          cursorHeight: widget.cursorHeight,
-          enableInteractiveSelection: widget.enableInteractiveSelection,
-          contextMenuBuilder: widget.contextMenuBuilder,
-          scrollPadding: widget.scrollPadding,
-          maxLines: 1,
-          autocorrect: false,
-          enableSuggestions: false,
-          keyboardType: TextInputType.numberWithOptions(signed: false, decimal: maxDecimals > 0),
-          inputFormatters: [DecimalInputFormatter(maxDecimals: maxDecimals)],
-          onChanged: (_) => widget.onChanged?.call(_controller.amount),
-          onTap: widget.onTap,
-          onTapOutside: widget.onTapOutside,
-          onEditingComplete: widget.onEditingComplete,
-          onSubmitted: widget.onSubmitted,
-        );
-      },
+      return TextField(
+        controller: _controller,
+        focusNode: widget.focusNode,
+        decoration: widget.decoration ?? const InputDecoration(),
+        style: widget.style,
+        strutStyle: widget.strutStyle,
+        textAlign: widget.textAlign,
+        textAlignVertical: widget.textAlignVertical,
+        textInputAction: widget.textInputAction,
+        enabled: widget.enabled,
+        readOnly: widget.readOnly,
+        autofocus: widget.autofocus,
+        showCursor: widget.showCursor,
+        cursorColor: widget.cursorColor,
+        cursorWidth: widget.cursorWidth,
+        cursorHeight: widget.cursorHeight,
+        enableInteractiveSelection: widget.enableInteractiveSelection,
+        contextMenuBuilder: widget.contextMenuBuilder,
+        scrollPadding: widget.scrollPadding,
+        maxLines: 1,
+        autocorrect: false,
+        enableSuggestions: false,
+        keyboardType: TextInputType.numberWithOptions(signed: false, decimal: maxDecimals > 0),
+        inputFormatters: [DecimalInputFormatter(maxDecimals: maxDecimals)],
+        onChanged: (_) => widget.onChanged?.call(_controller.amount),
+        onTap: widget.onTap,
+        onTapOutside: widget.onTapOutside,
+        onEditingComplete: widget.onEditingComplete,
+        onSubmitted: widget.onSubmitted,
+      );
+    },
     ),
   );
 }
