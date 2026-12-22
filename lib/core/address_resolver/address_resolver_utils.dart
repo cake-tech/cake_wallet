@@ -30,8 +30,24 @@ class AddressResolverUtils {
       ..sort((a, b) => b.length.compareTo(a.length));
     for (final tld in domains) {
       final pattern = RegExp(r'([A-Za-z0-9-]+)\.' + RegExp.escape(tld), caseSensitive: false);
-      final match = pattern.firstMatch(raw);
-      if (match != null) return match.group(0)!;
+      for (final match in pattern.allMatches(raw)) {
+        final before = match.start == 0 ? '' : raw[match.start - 1];
+        final after = match.end >= raw.length ? '' : raw[match.end];
+        final afterNext = match.end + 1 >= raw.length ? '' : raw[match.end + 1];
+        final badBefore = before.isNotEmpty &&
+            (before.codeUnitAt(0) > 127 || RegExp(r'[A-Za-z0-9_@.\-]').hasMatch(before));
+        // A trailing '.' only counts as part of a longer domain when an
+        // alphanumeric follows it, so a sentence-ending period still extracts.
+        final badAfter = after.isNotEmpty &&
+            (after.codeUnitAt(0) > 127 ||
+                RegExp(r'[A-Za-z0-9_@\-]').hasMatch(after) ||
+                (after == '.' &&
+                    afterNext.isNotEmpty &&
+                    RegExp(r'[A-Za-z0-9]').hasMatch(afterNext)));
+        if (!badBefore && !badAfter) {
+          return match.group(0)!.toLowerCase();
+        }
+      }
     }
     return '';
   }

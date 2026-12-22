@@ -175,6 +175,61 @@ ltcmweb1qq0at62jjucmawxp78qutn0cqwkwahcfx7fxls0r2ma5llg5w6wyy2qe20gxa3rku2658j88
         expect(UnstoppableAddressProvider.unstoppableDomains, contains('bitcoin'));
         expect(UnstoppableAddressProvider.unstoppableDomains, contains('x'));
         expect(UnstoppableAddressProvider.unstoppableDomains, contains('wallet'));
+        expect(UnstoppableAddressProvider.unstoppableDomains, contains('bio'));
+        expect(UnstoppableAddressProvider.unstoppableDomains, contains('energy'));
+        expect(UnstoppableAddressProvider.unstoppableDomains, contains('gold'));
+        expect(UnstoppableAddressProvider.unstoppableDomains, contains('support'));
+        expect(UnstoppableAddressProvider.unstoppableDomains, contains('town'));
+      });
+
+      test('canHandle accepts the new TLDs', () {
+        final provider = UnstoppableAddressProvider();
+        expect(provider.canHandle('name.town'), isTrue);
+        expect(provider.canHandle('name.gold'), isTrue);
+        expect(provider.canHandle('name.energy'), isTrue);
+        expect(provider.canHandle('name.bio'), isTrue);
+        expect(provider.canHandle('name.support'), isTrue);
+        expect(provider.canHandle('NAME.TOWN'), isTrue);
+        expect(provider.canHandle('  name.town  '), isTrue);
+        expect(provider.canHandle('sub.name.town'), isTrue);
+      });
+
+      test('canHandle rejects emails and malformed domains', () {
+        final provider = UnstoppableAddressProvider();
+        expect(provider.canHandle('alice@foo.bio'), isFalse);
+        expect(provider.canHandle('name.town.'), isFalse);
+        expect(provider.canHandle('a..town'), isFalse);
+        expect(provider.canHandle('.town'), isFalse);
+        expect(provider.canHandle('na me.town'), isFalse);
+        expect(provider.canHandle('name.notatld'), isFalse);
+      });
+
+      test('extractUnstoppableDomain extracts a domain from text', () {
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('pay name.gold please'),
+          'name.gold',
+        );
+        expect(AddressResolverUtils.extractUnstoppableDomain('NAME.TOWN'), 'name.town');
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('x.townhouse or y.town'),
+          'y.town',
+        );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('pay name.town.'),
+          'name.town',
+        );
+      });
+
+      test('extractUnstoppableDomain has no false positives', () {
+        expect(AddressResolverUtils.extractUnstoppableDomain('x.townhouse'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('my_name.town'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('sub.name.town'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('ñame.town'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('alice@foo.bio'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town.evil.com'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town@evil.com'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town_foo'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.townñ'), '');
       });
     });
   });
