@@ -76,4 +76,19 @@ void main() {
     expect(calls, 2);
     expect(history.length, 2);
   });
+
+  test("throws when a later page fails instead of returning a partial history", () async {
+    final node = _FakeNode(250);
+
+    Future<Map<String, dynamic>> fetchPage(String? head) async {
+      if (head != null) {
+        node.requestedHeads.add(head);
+        return {"error": "Too many requests"};
+      }
+      return node.fetchPage(head);
+    }
+
+    await expectLater(fetchFullAccountHistory(fetchPage), throwsA(isA<StateError>()));
+    expect(node.requestedHeads.length, 2);
+  });
 }
