@@ -23,7 +23,7 @@ on:
         type: string
         default: ""
       qa_ref:
-        description: "cake-qa git ref to test (empty = that repo's default branch). Used by the broken-label acceptance run."
+        description: "cake-qa git ref to test (empty = default branch; requires scripts/ci/, i.e. cake-qa#75 or newer)."
         type: string
         default: ""
       test_file:
@@ -253,11 +253,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check LLM router health
-        uses: ./.github/actions/qa-llm-health
-        with:
-          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
-
       - name: Setup QA environment
         id: setup_qa
         uses: ./.github/actions/qa-setup-env
@@ -265,6 +260,13 @@ jobs:
           qa_ref: ${{ inputs.qa_ref || 'main' }}
           deploy_key: ${{ secrets.QA_DEPLOY_KEY }}
           use_npm_cache: "true"
+
+      - name: Check LLM router health
+        id: llm_health
+        uses: ./.github/actions/qa-llm-health
+        with:
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          soft_fail: ${{ needs.resolve.outputs.suite == 'tests/generated/no-funds.e2e.ts' }}
 
       - name: Download the build artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -281,7 +283,7 @@ jobs:
           shard: ${{ matrix.shard }}
           grep: ${{ inputs.grep }}
           shadow_build: run-${{ github.run_id }}
-          glm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
           seed_btc: ${{ secrets.E2E_SECRET_SEED_BTC }}
           seed_sol: ${{ secrets.E2E_SECRET_SEED_SOL }}
           seed_xmr: ${{ secrets.E2E_SECRET_SEED_XMR }}
@@ -300,8 +302,8 @@ jobs:
         if: inputs.runs_on == 'ubuntu-latest'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
-          GLM_BASE_URL: https://llm.cakewallet.com/v1
-          GLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          LLM_BASE_URL: https://llm.cakewallet.com/v1
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
           E2E_SECRET_SEED_BTC: ${{ secrets.E2E_SECRET_SEED_BTC }}
           E2E_SECRET_SEED_SOL: ${{ secrets.E2E_SECRET_SEED_SOL }}
           E2E_SECRET_SEED_XMR: ${{ secrets.E2E_SECRET_SEED_XMR }}
@@ -325,7 +327,7 @@ jobs:
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
             adb install -r apk/app-release.apk
-            nohup node cake-qa/tools/glm-proxy.mjs > "$RUNNER_TEMP/glm-proxy.log" 2>&1 &
+            nohup node cake-qa/tools/llm-proxy.mjs > "$RUNNER_TEMP/llm-proxy.log" 2>&1 &
             sleep 2
             adb kill-server; adb start-server; i=0; until adb shell true >/dev/null 2>&1; do i=$((i+1)); if [ "$i" -ge 30 ]; then break; fi; sleep 2; done
             CW_PACKAGE=$(adb shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p' | grep -m1 '^com\.cakewallet\.test_'); [ -n "$CW_PACKAGE" ] || exit 1; BUILD_VERSION=$(adb shell dumpsys package "$CW_PACKAGE" </dev/null | tr -d '\r' | awk -F= '/versionName=/{if(!vn) vn=$2} /versionCode=/{if(!vc){split($2,a," "); vc=a[1]}} END{if(vn){printf "v%s", vn; if(vc) printf " (build %s)", vc}}' || true); { echo "CW_PACKAGE=$CW_PACKAGE"; echo "BUILD_VERSION=$BUILD_VERSION"; echo "DEVICE_DESC=Android Emulator x86_64 (API 34)"; } >> "$GITHUB_ENV"; cd cake-qa && CW_PACKAGE="$CW_PACKAGE" node node_modules/.bin/e2e run --target pixel "$SUITE" --reporter list,junit,markdown ${GREP:+--grep} ${GREP:+"$GREP"} --shard "$SHARD"
@@ -342,7 +344,7 @@ jobs:
           fi
 
       - name: Extract PR summary
-        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success' && steps.llm_health.outcome == 'success'
         env:
           PLATFORM: android
           LANE: ${{ needs.resolve.outputs.lane || 'no-funds' }}
@@ -381,11 +383,11 @@ jobs:
           if-no-files-found: warn
 
       - name: Encrypt and upload trace
-        if: always() && steps.redact.outcome == 'success'
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
         uses: ./.github/actions/qa-encrypt-trace
         with:
           pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
-          trace_entries: report.json junit.xml results artifacts
+          trace_entries: report.json junit.xml results artifacts infra-retry
           output_filename: e2e-trace.tgz.gpg
           artifact_name: e2e-trace-${{ steps.redact.outputs.shard_id }}
 
@@ -432,6 +434,15 @@ jobs:
           path: cake-qa
           ssh-key: ${{ secrets.QA_DEPLOY_KEY }}
           persist-credentials: false
+
+      - name: Verify cake-qa/scripts/ci compatibility
+        env:
+          QA_REF_LABEL: ${{ steps.qa_ref.outputs.ref || inputs.qa_ref || 'main' }}
+        run: |
+          if [ ! -d cake-qa/scripts/ci ]; then
+            echo "::error::Checked-out cake-qa ref (${QA_REF_LABEL}) is missing scripts/ci/ (requires cake-tech/cake-qa#75 or newer)."
+            exit 1
+          fi
 
       - name: Node
         id: node
@@ -502,7 +513,9 @@ jobs:
             --jobs-json "$RUNNER_TEMP/jobs.json" \
             --changed-files "$RUNNER_TEMP/changed-files.json" \
             --marker "$MARKER" \
-            --out "$RUNNER_TEMP/comment.md"
+            --out "$RUNNER_TEMP/comment.md" \
+            --meta-out "$RUNNER_TEMP/comment-meta.json"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post or update PR comment
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
@@ -511,18 +524,9 @@ jobs:
           MARKER: ${{ needs.resolve.outputs.marker || '<!-- qa-e2e-android -->' }}
         with:
           script: |
-            const fs = require('fs');
+            const { pathToFileURL } = require('url');
             const path = require('path');
-            const body = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'comment.md'), 'utf8').trim();
-            const { owner, repo } = context.repo;
-            const issue_number = Number(process.env.PR_NUMBER);
-            if (!Number.isInteger(issue_number) || issue_number <= 0) return;
-            const markerMatch = body.match(/^<!--\s*[A-Za-z0-9._-]+\s*-->/);
-            const marker = markerMatch ? markerMatch[0] : process.env.MARKER;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-            const prev = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body && c.body.includes(marker));
-            if (prev) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: prev.id, body });
-            } else {
-              await github.rest.issues.createComment({ owner, repo, issue_number, body });
-            }
+            const { postOrUpdatePrComment } = await import(
+              pathToFileURL(path.resolve('cake-qa/scripts/ci/post-pr-comment.mjs')).href
+            );
+            await postOrUpdatePrComment({ github, context, core, env: process.env });

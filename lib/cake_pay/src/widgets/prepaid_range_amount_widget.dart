@@ -1,4 +1,6 @@
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
+import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dart';
 import 'package:flutter/material.dart';
 
@@ -14,7 +16,7 @@ class PrepaidRangeAmountWidget extends StatefulWidget {
     required this.onAmountChanged,
   });
 
-  final String fiatCurrency;
+  final FiatCurrency fiatCurrency;
   final List<PrepaidRange> prepaidRanges;
   final FocusNode amountFieldFocus;
   final TextEditingController amountController;
@@ -37,6 +39,8 @@ class _PrepaidRangeAmountWidgetState extends State<PrepaidRangeAmountWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final isoCode = BaseUnit.settingsFor(context, widget.fiatCurrency).showFiatIsoCode;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -76,7 +80,7 @@ class _PrepaidRangeAmountWidgetState extends State<PrepaidRangeAmountWidget> {
               .map(
                 (range) => DropdownMenuItem<PrepaidRange>(
                   value: range,
-                  child: Text(_rangeLabel(range)),
+                  child: Text(_rangeLabel(range, isoCode)),
                 ),
               )
               .toList(),
@@ -124,8 +128,11 @@ class _PrepaidRangeAmountWidgetState extends State<PrepaidRangeAmountWidget> {
     );
   }
 
-  String _rangeLabel(PrepaidRange range) {
-    return '${widget.fiatCurrency} ${_formatAmount(range.minValue)} - ${_formatAmount(range.maxValue)}';
+  String _rangeLabel(PrepaidRange range, bool isoCode) {
+    final min = widget.fiatCurrency.formatFor(_formatAmount(range.minValue), isoCode: isoCode);
+    final max = widget.fiatCurrency.formatFor(_formatAmount(range.maxValue), isoCode: isoCode);
+
+    return "$min - $max";
   }
 
   String _formatAmount(double value) {

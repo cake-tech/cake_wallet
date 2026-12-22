@@ -35,6 +35,15 @@ const doNotTranslate = [
   "EURC",
   "USDT",
   "USDC",
+  "Zcash",
+  "NU8",
+  "Payjoin",
+  "Bitcoin",
+  "Nano",
+  "BIP39",
+  "Monero",
+  "Wownero",
+  "Tor",
 ];
 
 final _doNotTranslatePattern =
