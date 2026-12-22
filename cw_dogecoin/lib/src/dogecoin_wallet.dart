@@ -62,8 +62,11 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
     });
   }
 
+  // Dogecoin Core's wallet dust limit since 1.14.6 is 0.01 DOGE (1e6 koinu), see
+  // doc/fee-recommendation.md in dogecoin/dogecoin. It is also the soft dust limit of
+  // relay nodes, so outputs above it need no extra fee.
   @override
-  BigInt get networkDustAmount => BigInt.from(100000000); // 1 DOGE = 1e8 koinu
+  BigInt get networkDustAmount => BigInt.from(1000000);
 
   static int estimatedDogeCoinTransactionSize(int inputsCount, int outputsCounts) =>
       inputsCount * 180 + outputsCounts * 34 + 10;

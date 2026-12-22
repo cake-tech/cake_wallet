@@ -334,7 +334,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       } else if (coinTypeToSpendFrom == UnspentCoinType.nonMweb) {
         return balance.raw.available;
       } else if (isMwebAvailable && coinTypeToSpendFrom == UnspentCoinType.any) {
-        return balanceViewModel.balances.values.first.combinedAvailableBalance;
+        return balanceViewModel.balances.values.first.combinedAvailableBalance.toStringWithPrecision(
+        fractionalDigits: 8,
+      );
       }
     }
 
