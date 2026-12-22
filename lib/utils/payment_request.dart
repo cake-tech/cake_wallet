@@ -95,6 +95,8 @@ class PaymentRequest {
       }
     }
 
+    amount = _expandScientific(amount);
+
     if (scheme == "nano-gpt") {
       scheme = walletType ?? "nano";
     }
@@ -183,6 +185,53 @@ class PaymentRequest {
     }
 
     return formatFixed(raw, token.decimals);
+  }
+
+  /// Expands a scientific-notation amount (e.g. "2.218E-5") into an exact
+  /// decimal string ("0.00002218") by shifting digits, never via double.
+  ///
+  /// Some wallets emit scientific notation in QR codes even though URI
+  /// schemes such as BIP21 define the amount as a plain decimal, so this is
+  /// input leniency only. A comma decimal separator is accepted, matching
+  /// the amount sanitizer. Anything out of range (exponent magnitude over
+  /// 100, input over 120 characters) or negative is returned verbatim so
+  /// the amount validator rejects it instead of silently changing it. A
+  /// zero mantissa is exactly "0" whatever the exponent says.
+  ///
+  /// This runs after the ERC-681 branch, whose `value` is denominated in
+  /// wei: a sub-wei value such as "1.5e-1" is rejected there as an empty
+  /// amount, so it can never reach this method and be misread as 0.15 ETH.
+  static String _expandScientific(String amount) {
+    if (amount.length > 120) {
+      return amount;
+    }
+    final match = RegExp(r"^([+-]?)(\d*)(?:[.,](\d*))?[eE]([+-]?\d+)$").firstMatch(amount.trim());
+    if (match == null || match.group(1) == "-") {
+      return amount;
+    }
+    final intPart = match.group(2)!;
+    final fracPart = match.group(3) ?? "";
+    final digits = intPart + fracPart;
+    if (digits.isEmpty) {
+      return amount;
+    }
+    if (digits.replaceAll("0", "").isEmpty) {
+      return "0";
+    }
+    final exp = int.tryParse(match.group(4)!);
+    if (exp == null || exp.abs() > 100) {
+      return amount;
+    }
+    final point = intPart.length + exp;
+    final String expanded;
+    if (point <= 0) {
+      expanded = "0.${"0" * (-point)}$digits";
+    } else if (point >= digits.length) {
+      expanded = "$digits${"0" * (point - digits.length)}";
+    } else {
+      expanded = "${digits.substring(0, point)}.${digits.substring(point)}";
+    }
+    return expanded.contains(".") ? expanded.replaceFirst(RegExp(r"\.?0+$"), "") : expanded;
   }
 
   /// Checks if the amount string is already in a usable format (e.g., "123.45") and doesn't need to be converted from raw format.

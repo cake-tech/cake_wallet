@@ -385,6 +385,12 @@ class ERC681URI extends PaymentURI {
   static String _normalizeToIntegerWei(String input) {
     final raw = input.replaceAll(",", ".").trim();
 
+    // Reject negatives and absurd lengths up front; an empty result drops
+    // the amount while keeping the address, instead of altering the value.
+    if (raw.length > 120 || raw.startsWith("-")) {
+      return "";
+    }
+
     // First we check if it's already a plain integer (basically just a number with no dot, no exponent)
     try {
       final isPlainInteger = RegExp(r"^[+-]?\d+$").hasMatch(raw) &&
@@ -397,12 +403,25 @@ class ERC681URI extends PaymentURI {
       // Then we check if it's a scientific notation
       if (_scientificPattern.hasMatch(raw)) {
         final mantissaStr = raw.toLowerCase().split("e")[0];
-        final exp = int.parse(raw.toLowerCase().split("e")[1]);
+        // A zero mantissa is exactly zero wei whatever the exponent says.
+        if (mantissaStr.replaceAll(RegExp(r"[+0.]"), "").isEmpty) {
+          return "0";
+        }
+        final exp = int.tryParse(raw.toLowerCase().split("e")[1]);
+        // Cap the exponent before expanding so a hostile QR cannot force a
+        // huge allocation, and reject amounts that are not an exact integer
+        // number of wei (e.g. "1.5e-1" is 0.15 wei) instead of truncating.
+        if (exp == null || exp.abs() > 100 || !_isExactInteger(mantissaStr, exp)) {
+          return "";
+        }
         return _expandDecimal(mantissaStr, exp);
       }
 
       // Lastly, we check if it's a fixed decimal ETH amount, here we shift by 18 to get wei for the amount
       if (raw.contains(".")) {
+        if (!_isExactInteger(raw, 18)) {
+          return "";
+        }
         return _expandDecimal(raw, 18);
       }
       return raw;
@@ -411,6 +430,28 @@ class ERC681URI extends PaymentURI {
     }
 
     // If none of these checks work, we return the raw input
+  }
+
+  /// Whether `mantissa * 10^expShift` is an exact integer, i.e. expanding it
+  /// would not drop any non-zero digit. Trailing zeros beyond the cut are
+  /// fine ("1.500e2" is exactly 150); anything else is sub-wei dust that
+  /// must be rejected rather than truncated.
+  static bool _isExactInteger(String mantissa, int expShift) {
+    final parts = mantissa.replaceFirst(RegExp(r"^\+"), "").split(".");
+    if (parts.length > 2) {
+      return false;
+    }
+    final fracLen = parts.length > 1 ? parts[1].length : 0;
+    final digits = parts.join();
+    final shift = expShift - fracLen;
+    if (shift >= 0) {
+      return true;
+    }
+    final cut = digits.length + shift;
+    if (cut <= 0) {
+      return digits.replaceAll("0", "").isEmpty;
+    }
+    return digits.substring(cut).replaceAll("0", "").isEmpty;
   }
 
   /// Expands a decimal string by shifting the decimal point `expShift` places
