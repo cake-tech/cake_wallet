@@ -17,11 +17,8 @@ import "package:cw_core/encryption_file_utils.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/output_info.dart";
 import "package:cw_core/pathForWallet.dart";
-import "package:cw_core/payjoin_session.dart";
 import "package:cw_core/pending_transaction.dart";
-import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/wallet_info.dart";
-import "package:hive/hive.dart";
 import "package:ledger_bitcoin/ledger_bitcoin.dart";
 
 class BitcoinMultisigWallet extends BitcoinWallet {
@@ -30,8 +27,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     required WalletInfo walletInfo,
     required super.password,
     required super.derivationInfo,
-    required super.unspentCoinsInfo,
-    required super.payjoinBox,
     required super.encryptionFileUtils,
     super.networkParam,
     super.initialBalance,
@@ -208,8 +203,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
     required BitcoinMultisigConfig multisigConfig,
     required String password,
     required WalletInfo walletInfo,
-    required Box<UnspentCoinsInfo> unspentCoinsInfo,
-    required Box<PayjoinSession> payjoinBox,
     required EncryptionFileUtils encryptionFileUtils,
     BasedUtxoNetwork? network,
   }) async {
@@ -223,8 +216,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
       password: password,
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfo,
-      payjoinBox: payjoinBox,
       encryptionFileUtils: encryptionFileUtils,
       networkParam: network,
     );
@@ -238,8 +229,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
   static Future<BitcoinMultisigWallet> open({
     required String name,
     required WalletInfo walletInfo,
-    required Box<UnspentCoinsInfo> unspentCoinsInfo,
-    required Box<PayjoinSession> payjoinBox,
     required String password,
     required EncryptionFileUtils encryptionFileUtils,
   }) async {
@@ -276,8 +265,6 @@ class BitcoinMultisigWallet extends BitcoinWallet {
       password: password,
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfo,
-      payjoinBox: payjoinBox,
       encryptionFileUtils: encryptionFileUtils,
       networkParam: network,
       initialAddresses: snp.addresses,

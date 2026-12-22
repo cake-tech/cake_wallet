@@ -8,22 +8,16 @@ import 'package:cw_bitcoin/bitcoin_wallet.dart';
 import 'package:cw_bitcoin/bitcoin_wallet_creation_credentials.dart';
 import 'package:cw_bitcoin/mnemonic_is_incorrect_exception.dart';
 import 'package:cw_bitcoin/multisig/multisig_wallet.dart';
-import "package:cw_core/balance.dart";
 import "package:cw_core/coin_control/coin_notes_store.dart";
 import "package:cw_core/coin_control/frozen_coins_store.dart";
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/exceptions/cake_exception.dart';
-import 'package:cw_core/unspent_coins_info.dart';
-import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/multisig/multisig_wallet_service.dart";
 import 'package:cw_core/pathForWallet.dart';
-import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/utils/zpub.dart';
-import "package:cw_core/wallet_base.dart";
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
-import 'package:hive/hive.dart';
 
 class BitcoinWalletService extends WalletService<
         BitcoinNewWalletCredentials,
@@ -127,8 +121,6 @@ class BitcoinWalletService extends WalletService<
       password: password,
       name: name,
       walletInfo: walletInfo,
-      unspentCoinsInfo: unspentCoinsInfoSource,
-      payjoinBox: payjoinSessionSource,
       encryptionFileUtils: encryptionFileUtils,
     );
   }
@@ -218,16 +210,14 @@ class BitcoinWalletService extends WalletService<
   }
 
   @override
-  Future<WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>>
-      restoreMultiSigWallet(BitcoinMutiSigWalletCredentials credentials, {bool? isTestnet}) async {
+  Future<BitcoinMultisigWallet> restoreMultiSigWallet(BitcoinMutiSigWalletCredentials credentials,
+      {bool? isTestnet}) async {
     final network = isTestnet == true ? BitcoinNetwork.testnet : BitcoinNetwork.mainnet;
     credentials.walletInfo?.network = network.value;
 
     final wallet = await BitcoinMultisigWallet.create(
       password: credentials.password!,
       walletInfo: credentials.walletInfo!,
-      unspentCoinsInfo: unspentCoinsInfoSource,
-      payjoinBox: payjoinSessionSource,
       network: network,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
       multisigConfig: credentials.multisigConfig,

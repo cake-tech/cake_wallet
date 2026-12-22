@@ -45,7 +45,7 @@ void main() {
     });
 
     test("keyOrigin keeps a path without the m/ prefix", () {
-      const signer = BitcoinMultisigSigner(
+      final signer = BitcoinMultisigSigner(
         xPub: _xpub1,
         masterFingerprint: "d34db33f",
         derivationPath: "48'/0'/0'/2'",
