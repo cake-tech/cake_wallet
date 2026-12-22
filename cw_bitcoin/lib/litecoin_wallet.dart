@@ -38,6 +38,7 @@ import 'package:cw_bitcoin/litecoin_wallet_addresses.dart';
 import 'package:cw_bitcoin/output_ordering.dart';
 import 'package:cw_bitcoin/pending_bitcoin_transaction.dart';
 import 'package:cw_bitcoin/psbt/transaction_builder.dart';
+import 'package:cw_bitcoin/raw_transaction.dart';
 import 'package:cw_bitcoin/utils.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
@@ -1340,11 +1341,10 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
   }
 
   Future<void> commitPsbtUR(List<String> urCodes) async {
-    if (urCodes.isEmpty) throw ScanValueException("No QR code got scanned");
-    bool isUr = urCodes.any((str) {
-      return str.startsWith("ur:psbt/");
-    });
-    if (!isUr) return;
+    // Only a ur:psbt can be extracted (through MWEB) and broadcast here.
+    // Anything else — a raw signed transaction included — must throw so
+    // the UI does not report a broadcast that never happened.
+    requireUrPsbtScan(urCodes);
 
     final ur = URDecoder();
     for (final inp in urCodes) {
@@ -1381,7 +1381,8 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
 
     final resp2 = await CwMweb.psbtExtract(PsbtExtractRequest(psbtB64: psbtB64));
 
-    final btcTx = BtcTransaction.fromRaw(hex.encode(resp2.rawTx));
+    final rawHex = hex.encode(resp2.rawTx);
+    final btcTx = BtcTransaction.fromRaw(rawHex);
 
     final tx = PendingBitcoinTransaction(
       btcTx,
@@ -1394,6 +1395,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       network: network,
       hasChange: resp.recipient.length > 1,
       isMweb: !isRegular,
+      hexOverride: rawHex,
       isViewOnly: false,
     );
     tx.outputAddresses = resp2.outputId;
@@ -1573,7 +1575,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
   }
 
   @override
-  Future<BtcTransaction> buildHardwareWalletTransaction({
+  Future<({BtcTransaction tx, String rawHex})> buildHardwareWalletTransaction({
     required List<BitcoinOutput> outputs,
     required BigInt fee,
     required BasedUtxoNetwork network,
@@ -1629,7 +1631,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       publicKeys: publicKeys,
     );
 
-    return BtcTransaction.fromRaw(rawHex);
+    return (tx: BtcTransaction.fromRaw(rawHex), rawHex: rawHex);
   }
 
   @override

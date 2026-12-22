@@ -67,7 +67,7 @@ class PayjoinStorage {
       return null;
     }
     try {
-      return storedOriginalTransaction(originalPsbt).txId();
+      return storedOriginalTxId(originalPsbt);
     } catch (_) {
       return null;
     }
