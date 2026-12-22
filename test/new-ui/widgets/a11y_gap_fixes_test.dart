@@ -221,13 +221,9 @@ void main() {
           Money.parse("1", CryptoCurrency.xmr),
           Money.parse("100", FiatCurrency.usd),
         ),
-        availableBalance: "0",
-        secondAvailableBalance: "",
         asset: CryptoCurrency.xmr,
         secondAsset: CryptoCurrency.xmr,
         fiatCurrency: FiatCurrency.usd,
-        showFiatIsoCode: false,
-        formattedAssetTitle: "XMR",
       ),
     );
     when(() => balance.showCombinedBalance).thenReturn(false);

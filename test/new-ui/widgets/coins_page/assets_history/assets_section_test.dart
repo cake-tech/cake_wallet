@@ -1,6 +1,10 @@
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_tile.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/assets_section.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_provider.dart";
+import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cw_core/amount/exchange_rate.dart";
@@ -25,6 +29,28 @@ class _MockBalanceViewModel extends Mock implements BalanceViewModel {}
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
 
+class _FakeSettingsStore extends Fake implements SettingsStore {
+  _FakeSettingsStore({bool showFiatIsoCode = false}) : isoCode = Observable(showFiatIsoCode);
+
+  final Observable<bool> isoCode;
+
+  @override
+  BitcoinAmountDisplayMode get displayAmountsInSatoshi => BitcoinAmountDisplayMode.bitcoin;
+
+  @override
+  BalanceDisplayMode get balanceDisplayMode => BalanceDisplayMode.fullBalance;
+
+  @override
+  bool get showFiatIsoCode => isoCode.value;
+}
+
+Widget _wrapWithMoneySettings(SettingsStore settingsStore, Widget child) => MaterialApp(
+      home: MoneySettingsProvider(
+        settingsStore: settingsStore,
+        child: Scaffold(body: child),
+      ),
+    );
+
 class _TestBalance extends Balance {
   _TestBalance(CryptoCurrency currency, String available, {String? secondAvailable})
       : super(
@@ -40,7 +66,7 @@ ExchangeRate _usdRate(Currency currency) =>
 
 void main() {
   testWidgets("redraws the fiat value when the currency format changes", (tester) async {
-    final showFiatIsoCode = Observable(false);
+    final settingsStore = _FakeSettingsStore();
     const asset = CryptoCurrency(title: "TST", name: "tst", decimals: 8);
     final wallet = _MockWallet();
     when(() => wallet.currency).thenReturn(CryptoCurrency.btc);
@@ -65,22 +91,22 @@ void main() {
     when(() => dashboard.wallet).thenReturn(wallet);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CustomScrollView(slivers: [AssetsSection(dashboardViewModel: dashboard)]),
-        ),
+      _wrapWithMoneySettings(
+        settingsStore,
+        CustomScrollView(slivers: [AssetsSection(dashboardViewModel: dashboard)]),
       ),
     );
 
     expect(find.text(ltr(r"$12.34")), findsOneWidget);
 
-    runInAction(() => showFiatIsoCode.value = true);
+    runInAction(() => settingsStore.isoCode.value = true);
     await tester.pump();
 
     expect(find.text(ltr("USD 12.34")), findsOneWidget);
   });
 
   testWidgets("shows each Litecoin tile's own fiat value when MWEB is on", (tester) async {
+    final settingsStore = _FakeSettingsStore();
     final wallet = _MockWallet();
     when(() => wallet.currency).thenReturn(CryptoCurrency.ltc);
     final balances = _MockBalanceViewModel();
@@ -101,10 +127,9 @@ void main() {
     when(() => dashboard.wallet).thenReturn(wallet);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CustomScrollView(slivers: [AssetsSection(dashboardViewModel: dashboard)]),
-        ),
+      _wrapWithMoneySettings(
+        settingsStore,
+        CustomScrollView(slivers: [AssetsSection(dashboardViewModel: dashboard)]),
       ),
     );
 
