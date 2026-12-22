@@ -312,22 +312,22 @@ void main() {
       await _waitForArchivePage(tester);
 
       expect(find.text("1.25 ${currency.title}"), findsOneWidget);
-      expect(find.text(ltr(r"$25,00")), findsOneWidget);
+      expect(find.text(ltr(r"$25.00")), findsOneWidget);
       expect(find.text("3. Travel"), findsOneWidget);
-      expect(find.text(ltr(r"$0,00")), findsNothing);
+      expect(find.text(ltr(r"$0.00")), findsNothing);
 
       if (currency == CryptoCurrency.btc) {
         runInAction(() => amountDisplayMode.value = BitcoinAmountDisplayMode.satoshi);
         await tester.pumpAndSettle();
         expect(find.text("125,000,000 sats"), findsOneWidget);
-        expect(find.text(ltr(r"$25,00")), findsOneWidget);
+        expect(find.text(ltr(r"$25.00")), findsOneWidget);
       }
 
       runInAction(() => displayMode.value = BalanceDisplayMode.hiddenBalance);
       await tester.pumpAndSettle();
-      expect(find.text("●●●●●●"), findsOneWidget);
-      expect(find.text(ltr(r"$●●●●●")), findsOneWidget);
-      expect(find.text(ltr(r"$25,00")), findsNothing);
+      // MoneyText hides the crypto and the fiat amount the same way.
+      expect(find.text("●●●●●●"), findsNWidgets(2));
+      expect(find.text(ltr(r"$25.00")), findsNothing);
     });
   }
 
@@ -506,7 +506,6 @@ void main() {
       const <Gradient>[CardDesign.gradientBlue],
       "Savings",
       archivedAccount.id,
-      false,
       1,
     );
     final savedState = CardCustomizerSaved(
@@ -516,7 +515,6 @@ void main() {
       const <Gradient>[CardDesign.gradientBlue],
       "Savings",
       archivedAccount.id,
-      false,
       1,
     );
 
@@ -533,7 +531,7 @@ void main() {
         await finishArchiveReload.future;
       }
     });
-    when(() => balanceViewModel.accountFiatBalance(any())).thenReturn("0,00 USD");
+    when(() => balanceViewModel.accountFiatBalance(any())).thenReturn(Money.zero(FiatCurrency.usd));
     when(() => wallet.type).thenReturn(WalletType.monero);
     when(() => wallet.currency).thenReturn(CryptoCurrency.xmr);
     when(() => bloc.state).thenAnswer((_) => customizerState);
@@ -611,7 +609,7 @@ void main() {
     final frontCard = tester
         .widgetList<BalanceCard>(find.byType(BalanceCard))
         .singleWhere((card) => card.onCustomizeTapped != null);
-    expect(frontCard.fiatBalance, "0,00 USD");
+    expect(frontCard.fiatBalance, Money.zero(FiatCurrency.usd));
     frontCard.onCustomizeTapped!();
     await tester.pumpAndSettle();
     expect(find.byType(CardCustomizer), findsOneWidget);

@@ -1,8 +1,10 @@
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/card_design.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
 
 
@@ -11,16 +13,15 @@ class BalanceCard extends StatelessWidget {
       {super.key,
       required this.width,
       required this.design,
+      required this.asset,
       this.gradient,
       this.borderRadius = 20,
       this.selected = false,
       this.accountName = "",
       this.accountBalance,
-      this.balance = "",
-      this.fiatBalance = "",
-      this.assetName = "",
+      this.balance,
+      this.fiatBalance,
       this.designSwitchDuration = const Duration(),
-      this.capitalizeAssetName = true,
       this.onCustomizeTapped,
       this.accountIndex,
       this.fiatFirst = false,
@@ -32,12 +33,11 @@ class BalanceCard extends StatelessWidget {
   final Money? accountBalance;
   final bool excludeAccountName;
   final String accountName;
-  final String balance;
-  final String fiatBalance;
+  final Money? balance;
+  final Money? fiatBalance;
+  final CryptoCurrency asset;
   final bool fiatFirst;
   final int? accountIndex;
-  final bool capitalizeAssetName;
-  final String assetName;
   final bool selected;
   final CardDesign design;
   final Duration designSwitchDuration;
@@ -48,16 +48,10 @@ class BalanceCard extends StatelessWidget {
     final Duration textFadeDuration = Duration(milliseconds: 80);
     final double iconWidth = width * 0.15;
 
-    final name = fiatFirst ? "" : assetName;
-    final resolvedAssetName = capitalizeAssetName ? name.toUpperCase() : name.toLowerCase();
-
     final leadText = fiatFirst ? S.of(context).wallet_balance : accountName;
 
-    final bool showText = accountBalance != null ||
-        leadText.isNotEmpty ||
-        balance.isNotEmpty ||
-        fiatBalance.isNotEmpty ||
-        resolvedAssetName.isNotEmpty;
+    final bool showText =
+        accountBalance != null || leadText.isNotEmpty || balance != null || fiatBalance != null;
 
     final height = width * 0.62;
 
@@ -176,7 +170,9 @@ class BalanceCard extends StatelessWidget {
                               );
                             },
                             child: Row(
-                              key: ValueKey("$balance ${resolvedAssetName.toUpperCase()}"),
+                              key: ValueKey(fiatFirst
+                                  ? "${fiatBalance?.toStringWithSymbol()}"
+                                  : "$balance ${asset.symbol.toUpperCase()}"),
                               spacing: 8.0,
                               children: [
                                 AnimatedDefaultTextStyle(
@@ -186,23 +182,28 @@ class BalanceCard extends StatelessWidget {
                                       fontSize: 28,
                                       fontWeight: FontWeight.w500,
                                       letterSpacing: -0.4),
-                                  child: !fiatFirst && balance.isEmpty
+                                  child: !fiatFirst && balance == null
                                       ? MoneyText.optional(
                                           accountBalance,
                                           fractionalDigits: accountBalance?.decimals ?? 8,
                                           showSymbol: false,
                                         )
-                                      : Text(fiatFirst ? fiatBalance : balance),
+                                      : MoneyText.optional(
+                                          fiatFirst ? fiatBalance : balance,
+                                          trimZeros: !fiatFirst,
+                                          showSymbol: fiatFirst,
+                                        ),
                                 ),
-                                AnimatedDefaultTextStyle(
-                                  duration: designSwitchDuration,
-                                  style: DefaultTextStyle.of(context).style.copyWith(
-                                      color: design.colors.textColorSecondary,
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w400,
-                                      letterSpacing: -0.4),
-                                  child: Text(resolvedAssetName),
-                                ),
+                                if (!fiatFirst)
+                                  AnimatedDefaultTextStyle(
+                                    duration: designSwitchDuration,
+                                    style: DefaultTextStyle.of(context).style.copyWith(
+                                        color: design.colors.textColorSecondary,
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.w400,
+                                        letterSpacing: -0.4),
+                                    child: CurrencySymbolText(asset),
+                                  ),
                               ],
                             ),
                           ),
@@ -231,9 +232,11 @@ class BalanceCard extends StatelessWidget {
                               ],
                             );
                           },
-                          child: Text(
-                            key: ValueKey(fiatFirst ? balance : fiatBalance),
-                            fiatFirst ? "$assetName $balance" : fiatBalance,
+                          child: MoneyText.optional(
+                            fiatFirst ? balance : fiatBalance,
+                            withSymbolPrefix: true,
+                            trimZeros: fiatFirst,
+                            key: const ValueKey("balance_card_sub_balance"),
                           ),
                         ),
                         ),
@@ -283,7 +286,7 @@ class BalanceCard extends StatelessWidget {
                     excludeFromSemantics: true,
                     behavior: HitTestBehavior.opaque,
                     onTap: onCustomizeTapped,
-                    child: Container(
+                    child: SizedBox(
                       height: 40,
                       width: 40,
                       child: Center(
