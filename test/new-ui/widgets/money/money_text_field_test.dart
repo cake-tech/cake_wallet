@@ -518,6 +518,51 @@ void main() {
       expect(changes.last, isNull);
       expect(_textField(tester).controller!.text, isEmpty);
     });
+
+    testWidgets("a controller switch before the reset callback does not report the replacement", (
+      tester,
+    ) async {
+      final changes = <Money?>[];
+      final cubit = _cubit(_bitcoinMode);
+      final replacement = MoneyEditingController(
+        currency: CryptoCurrency.xmr,
+        settings: cubit,
+        amount: _xmrHalf,
+      );
+      addTearDown(replacement.dispose);
+
+      await _pump(
+        tester,
+        MoneyTextField(
+          currency: CryptoCurrency.btc,
+          initialAmount: _btcHalf,
+          onChanged: changes.add,
+        ),
+        _bitcoinMode,
+        cubit: cubit,
+      );
+
+      final element = tester.element(find.byType(MoneyTextField));
+
+      // Apply two updates before a frame runs: the first triggers the owned
+      // controller reset notification, the second swaps in another controller.
+      final root = tester.binding.rootElement!;
+      root.owner!.buildScope(root, () {
+        element.update(MoneyTextField(currency: CryptoCurrency.xmr, onChanged: changes.add));
+        element.update(
+          MoneyTextField(
+            currency: CryptoCurrency.xmr,
+            controller: replacement,
+            onChanged: changes.add,
+          ),
+        );
+      });
+
+      await tester.pump();
+
+      expect(changes, isEmpty);
+      expect(find.text("0.5"), findsOneWidget);
+    });
   });
 
   group("unit switching edge cases", () {

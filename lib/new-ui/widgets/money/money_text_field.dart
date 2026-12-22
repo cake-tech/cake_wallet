@@ -354,13 +354,12 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
     _detachController();
     _attachController();
 
-    // An owned controller is recreated from [MoneyTextField.initialAmount]
-    // when the currency changes. Report that to the parent once the frame is
-    // done, so it does not keep the amount of the previous currency.
-    if (_ownsController && _controller.amount != previousAmount) {
+    final resetController = _controller;
+    final resetAmount = resetController.amount;
+    if (_ownsController && resetAmount != previousAmount) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          widget.onChanged?.call(_controller.amount);
+        if (mounted && identical(_controller, resetController)) {
+          widget.onChanged?.call(resetAmount);
         }
       });
     }
