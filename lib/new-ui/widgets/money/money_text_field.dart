@@ -1,6 +1,6 @@
-import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "dart:async";
 
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/utils/decimal_input_formatter.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/currency.dart";
@@ -17,8 +17,8 @@ import "package:flutter_bloc/flutter_bloc.dart";
 /// while the field is unmounted.
 class MoneyEditingController extends TextEditingController {
   MoneyEditingController({required Currency currency, required this.settings, Money? amount})
-    : _currency = currency,
-      _amount = amount {
+      : _currency = currency,
+        _amount = amount {
     if (amount != null && amount.currency != currency) {
       throw ArgumentError.value(
         amount,
@@ -66,13 +66,10 @@ class MoneyEditingController extends TextEditingController {
   void _onSettingsChanged(MoneySettingsState state) {
     // Also rewrites text that does not parse (e.g. a lone "."), which the
     // input formatter of the new unit might otherwise never accept again.
-    if (_useBaseUnit != wasUsingBaseUnit) {
     if (state.useBaseUnit(currency) != _renderedUseBaseUnit) {
       _writeText();
     }
   }
-
-  bool get _useBaseUnit => _settings?.useBaseUnit(currency) ?? false;
 
   Money? _parse(String text) {
     final trimmed = text.trim();
@@ -164,9 +161,9 @@ class MoneyTextField extends StatefulWidget {
     this.onEditingComplete,
     this.onSubmitted,
   }) : assert(
-         initialAmount == null || controller == null,
-         "Provide either initialAmount or controller, not both.",
-       );
+  initialAmount == null || controller == null,
+  "Provide either initialAmount or controller, not both.",
+  );
 
   /// The currency of the edited [Money] value.
   final Currency currency;
@@ -325,9 +322,9 @@ class MoneyTextField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
 
   static Widget _defaultContextMenuBuilder(
-    BuildContext context,
-    EditableTextState editableTextState,
-  ) => AdaptiveTextSelectionToolbar.editableText(editableTextState: editableTextState);
+      BuildContext context,
+      EditableTextState editableTextState,
+      ) => AdaptiveTextSelectionToolbar.editableText(editableTextState: editableTextState);
 
   @override
   State<MoneyTextField> createState() => _MoneyTextFieldState();
@@ -335,14 +332,12 @@ class MoneyTextField extends StatefulWidget {
 
 class _MoneyTextFieldState extends State<MoneyTextField> {
   late MoneyEditingController _controller;
-  late MoneySettingsState _settings;
   bool _ownsController = false;
 
   @override
   void initState() {
     super.initState();
     _assertCurrencies();
-    _settings = context.read<MoneySettingsCubit>().state;
     _attachController();
   }
 
@@ -357,13 +352,8 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
 
     final previousAmount = _controller.amount;
     _detachController();
-    _settings = context.read<MoneySettingsCubit>().state;
     _attachController();
 
-    // An owned controller is recreated from [MoneyTextField.initialAmount]
-    // when the currency changes. Report that to the parent once the frame is
-    // done, so it does not keep the amount of the previous currency.
-    if (_ownsController && _controller.amount != previousAmount) {
     final resetController = _controller;
     final resetAmount = resetController.amount;
     if (_ownsController && resetAmount != previousAmount) {
@@ -383,12 +373,12 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
 
   void _assertCurrencies() {
     assert(
-      widget.initialAmount == null || widget.initialAmount!.currency == widget.currency,
-      "initialAmount must use the same currency as the field.",
+    widget.initialAmount == null || widget.initialAmount!.currency == widget.currency,
+    "initialAmount must use the same currency as the field.",
     );
     assert(
-      widget.controller == null || widget.controller!.currency == widget.currency,
-      "The controller must use the same currency as the field.",
+    widget.controller == null || widget.controller!.currency == widget.currency,
+    "The controller must use the same currency as the field.",
     );
   }
 
@@ -397,18 +387,11 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
     final external = widget.controller;
     if (external != null) {
       assert(
-        identical(external.settings, settings),
-        "The controller must use the same MoneySettingsCubit as the field.",
+      identical(external.settings, settings),
+      "The controller must use the same MoneySettingsCubit as the field.",
       );
       _controller = external;
       _ownsController = false;
-      // Rewriting the text of an external controller notifies its listeners,
-      // which may belong to an ancestor. Do that after the current build.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && identical(_controller, external)) {
-          external.updateSettings(_settings);
-        }
-      });
     } else {
       _controller = MoneyEditingController(
         currency: widget.currency,
@@ -428,7 +411,7 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
   @override
   Widget build(BuildContext context) => BlocBuilder<MoneySettingsCubit, MoneySettingsState>(
     buildWhen: (previous, current) =>
-        previous.useBaseUnit(widget.currency) != current.useBaseUnit(widget.currency),
+    previous.useBaseUnit(widget.currency) != current.useBaseUnit(widget.currency),
     builder: (context, state) {
       final maxDecimals = state.useBaseUnit(widget.currency) ? 0 : widget.currency.decimals;
 
@@ -463,6 +446,5 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
         onSubmitted: widget.onSubmitted,
       );
     },
-    ),
   );
 }

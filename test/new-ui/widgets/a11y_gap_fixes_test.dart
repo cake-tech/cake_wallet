@@ -83,16 +83,6 @@ String ltr(String amount) => "\u2066$amount\u2069";
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
 
-class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
-  _FakeMoneySettingsCubit()
-    : super(
-        const MoneySettingsState(
-          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
-          displayMode: BalanceDisplayMode.fullBalance,
-        ),
-      );
-}
-
 void main() {
   late bool registeredThemeStore;
 
