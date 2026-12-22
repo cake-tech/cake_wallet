@@ -63,6 +63,7 @@ class ReceiveAmountDisplay extends StatelessWidget {
                       child: MoneyText.optional(
                         walletAddressListViewModel.fiatAmount,
                         isHiddenAmount: false,
+                        trimZeros: false,
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                             fontSize: 16,
