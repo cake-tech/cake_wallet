@@ -6,6 +6,7 @@ import 'dart:math' show Random, max, min;
 import 'package:bitcoin_base/bitcoin_base.dart';
 import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_account_balance_calculator.dart";
+import "package:cw_bitcoin/electrum_account_transaction_builder.dart";
 import "package:cw_bitcoin/electrum_balance.dart";
 import "package:cw_bitcoin/electrum_wallet_exceptions.dart";
 import 'package:cw_bitcoin/lightning/lightning_wallet.dart';
@@ -444,61 +445,6 @@ abstract class ElectrumWalletBase
       (result[addr.accountIndex] ??= <String>{}).add(addr.address);
     }
     return result;
-  }
-
-  Set<int> _accountsForTransaction(
-      ElectrumTransactionBundle bundle,
-      Map<int, Set<String>> addressesByAccount,
-      ) {
-    final txAddresses = {..._inputAddresses(bundle), ..._outputAddresses(bundle)};
-
-    return {
-      for (final MapEntry(key: account, value: accountAddresses) in addressesByAccount.entries)
-        if (txAddresses.any(accountAddresses.contains)) account,
-    };
-  }
-
-  List<String> _inputAddresses(ElectrumTransactionBundle bundle) {
-    final inputs = bundle.originalTransaction.inputs;
-    final addresses = <String>[];
-
-    for (var i = 0; i < inputs.length && i < bundle.ins.length; i++) {
-      final spentOutputs = bundle.ins[i]?.outputs;
-      final outputIndex = inputs[i].txIndex;
-      if (spentOutputs == null || outputIndex >= spentOutputs.length) continue;
-
-      addresses.add(addressFromOutputScript(spentOutputs[outputIndex].scriptPubKey, network));
-    }
-
-    return addresses;
-  }
-
-  Iterable<String> _outputAddresses(ElectrumTransactionBundle bundle) =>
-      bundle.originalTransaction.outputs
-          .map((output) => addressFromOutputScript(output.scriptPubKey, network));
-
-  List<ElectrumTransactionInfo> _transactionInfosFor(
-    ElectrumTransactionBundle bundle, {
-    required String txId,
-    required Map<int, Set<String>> addressesByAccount,
-    int? height,
-  }) {
-    ElectrumTransactionInfo infoFor(Set<String> addresses, int? accountIndex) =>
-        ElectrumTransactionInfo.fromElectrumBundle(
-          bundle,
-          walletInfo.type,
-          network,
-          addresses: addresses,
-          height: height,
-        )
-          ..id = txId
-          ..accountIndex = accountIndex;
-
-    final owners =
-        hasAccountsSupport ? _accountsForTransaction(bundle, addressesByAccount) : <int>{};
-    if (owners.isEmpty) return [infoFor(addressesSet, null)];
-
-    return [for (final account in owners) infoFor(addressesByAccount[account]!, account)];
   }
 
   Set<String> get addressesSet => walletAddresses.allAddresses
@@ -2879,10 +2825,13 @@ abstract class ElectrumWalletBase
   }) async {
     try {
       final bundle = await getTransactionExpanded(hash: hash, height: height);
-      final infos = _transactionInfosFor(
+      final infos = AccountTransactionBuilder.build(
         bundle,
         txId: hash,
+        type: walletInfo.type,
+        network: network,
         addressesByAccount: addressesSetByAccount,
+        splitByAccount: hasAccountsSupport,
         height: height,
       );
 
@@ -3671,10 +3620,13 @@ abstract class ElectrumWalletBase
             continue;
           }
 
-          final infos = _transactionInfosFor(
+          final infos = AccountTransactionBuilder.build(
             bundle,
             txId: txId,
+            type: walletInfo.type,
+            network: network,
             addressesByAccount: addressesByAccount,
+            splitByAccount: hasAccountsSupport,
             height: heightsByHash?[txId],
           );
 
@@ -4336,9 +4288,7 @@ abstract class ElectrumWalletBase
     final stored = transactionHistory.transactions[infos.first.id];
     final isSilentPaymentSpend = hasAccountsSupport &&
         stored?.direction == TransactionDirection.outgoing &&
-        infos.every((tx) =>
-        tx.direction == TransactionDirection.incoming &&
-            tx.additionalInfo["hasMissingInputTx"] != true);
+        infos.every((tx) => tx.direction == TransactionDirection.incoming);
 
     if (stored != null && isSilentPaymentSpend) {
       stored.accountIndex = 0;

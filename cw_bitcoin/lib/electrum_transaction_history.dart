@@ -16,12 +16,12 @@ class ElectrumTransactionHistory = ElectrumTransactionHistoryBase with _$Electru
 
 abstract class ElectrumTransactionHistoryBase
     extends TransactionHistoryBase<ElectrumTransactionInfo> with Store {
-  ElectrumTransactionHistoryBase(
-      {required this.walletInfo, required String password, required this.encryptionFileUtils})
-      : _password = password,
-        _height = 0 {
-    transactions = ObservableMap<String, ElectrumTransactionInfo>();
-  }
+  ElectrumTransactionHistoryBase({
+    required this.walletInfo,
+    required String password,
+    required this.encryptionFileUtils,
+  })  : _password = password,
+        _height = 0;
 
   final WalletInfo walletInfo;
   final EncryptionFileUtils encryptionFileUtils;
