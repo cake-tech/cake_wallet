@@ -7,7 +7,7 @@ import "package:cake_wallet/view_model/seed_settings_view_model.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:mobx/mobx.dart";
+import "package:mobx/mobx.dart" hide when;
 import "package:mocktail/mocktail.dart";
 import "package:polyseed/polyseed.dart";
 
