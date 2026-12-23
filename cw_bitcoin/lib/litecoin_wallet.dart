@@ -1575,7 +1575,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
   }
 
   @override
-  Future<({BtcTransaction tx, String rawHex})> buildHardwareWalletTransaction({
+  Future<HardwareSignedTransaction> buildHardwareWalletTransaction({
     required List<BitcoinOutput> outputs,
     required BigInt fee,
     required BasedUtxoNetwork network,
@@ -1631,7 +1631,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
       publicKeys: publicKeys,
     );
 
-    return (tx: BtcTransaction.fromRaw(rawHex), rawHex: rawHex);
+    return HardwareSignedTransaction(tx: BtcTransaction.fromRaw(rawHex), rawHex: rawHex);
   }
 
   @override

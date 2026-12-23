@@ -1897,7 +1897,7 @@ abstract class ElectrumWalletBase
       }
 
       if (walletInfo.isHardwareWallet) {
-        final (:tx, :rawHex) = await buildHardwareWalletTransaction(
+        final signed = await buildHardwareWalletTransaction(
           utxos: estimatedTx.utxos,
           outputs: updatedOutputs,
           publicKeys: estimatedTx.publicKeys,
@@ -1912,7 +1912,7 @@ abstract class ElectrumWalletBase
         );
 
         return PendingBitcoinTransaction(
-          tx,
+          signed.tx,
           type,
           accountIndex: currentAccountIndex,
           electrumClient: electrumClient,
@@ -1924,7 +1924,7 @@ abstract class ElectrumWalletBase
           isSendAll: estimatedTx.isSendAll,
           hasTaprootInputs: false,
           // ToDo: (Konsti) Support Taproot,
-          hexOverride: rawHex,
+          hexOverride: signed.rawHex,
           isViewOnly: false,
         )..addListener((transaction) async {
             transactionHistory.addOne(transaction);
@@ -2043,7 +2043,7 @@ abstract class ElectrumWalletBase
 
   HardwareWalletService? hardwareWalletService;
 
-  Future<({BtcTransaction tx, String rawHex})> buildHardwareWalletTransaction({
+  Future<HardwareSignedTransaction> buildHardwareWalletTransaction({
     required List<BitcoinOutput> outputs,
     required BigInt fee,
     required BasedUtxoNetwork network,

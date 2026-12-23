@@ -1,5 +1,6 @@
 import 'dart:math' show min;
 
+import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:cw_core/exceptions/cake_exception.dart';
 
@@ -87,4 +88,16 @@ void requireUrPsbtScan(List<String> urCodes) {
   } catch (_) {
     return null;
   }
+}
+
+/// A hardware-wallet-signed transaction together with the exact raw hex the
+/// device returned, so it can be broadcast verbatim instead of re-serialized
+/// from [tx]. A plain class rather than a record because cw_bitcoin_cash,
+/// which overrides the hardware signing method, still targets a pre-3.0
+/// language version where records are unavailable.
+class HardwareSignedTransaction {
+  const HardwareSignedTransaction({required this.tx, required this.rawHex});
+
+  final BtcTransaction tx;
+  final String rawHex;
 }
