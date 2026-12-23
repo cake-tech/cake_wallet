@@ -161,6 +161,20 @@ void main() {
       expect(merged.additionalInfo, {"note": "new", "owned": true, "fresh": 1});
     });
 
+    test("keeps a known fee, height and confirmations a partial rebuild lacks", () {
+      final existing = record(date: base)
+        ..fee = Money.fromInt(1000, currency)
+        ..height = 800000
+        ..confirmations = 4;
+      final rebuilt = record(date: base);
+
+      ElectrumTransactionResolver.mergeResolved(existing, rebuilt);
+
+      expect(rebuilt.fee, Money.fromInt(1000, currency));
+      expect(rebuilt.height, 800000);
+      expect(rebuilt.confirmations, 4);
+    });
+
     test("takes the rebuilt account index when it has one", () {
       final existing = record(date: base)..accountIndex = 3;
       final rebuilt = record(date: base)..accountIndex = 5;

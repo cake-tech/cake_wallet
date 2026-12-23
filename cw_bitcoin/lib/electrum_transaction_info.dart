@@ -134,7 +134,7 @@ class ElectrumTransactionInfo extends TransactionInfo {
       }
     }
 
-    final isPayjoin = walletInputCount > 0 && walletInputCount < vins.length;
+    final isDetectedPayjoin = walletInputCount > 0 && walletInputCount < vins.length;
 
     for (dynamic out in vout) {
       final outAddresses = out['scriptPubKey']['addresses'] as List<Object>? ?? [];
@@ -161,8 +161,8 @@ class ElectrumTransactionInfo extends TransactionInfo {
         date: date,
         confirmations: confirmations,
         additionalInfo: {
-          if (isPayjoin) 'isPayjoin': true,
-          if (isPayjoin) 'payjoinDirection': direction.name,
+          if (isDetectedPayjoin) 'isDetectedPayjoin': true,
+          if (isDetectedPayjoin) 'payjoinDirection': direction.name,
         });
   }
 
@@ -258,9 +258,9 @@ class ElectrumTransactionInfo extends TransactionInfo {
     // Payjoin detection requires full input data: with a missing input transaction,
     // ownedInputTotal is undercounted and ownedInputCount no longer reflects the
     // wallet's true input contribution, so a normal send with change can look like a
-    // payjoin (spurious isPayjoin / pjNetFlow flip the tx direction in the UI).
+    // payjoin (spurious isDetectedPayjoin / pjNetFlow flip the tx direction in the UI).
     final hasMissingInputTx = unresolvedInputTxids.isNotEmpty;
-    final isPayjoin = !hasMissingInputTx &&
+    final isDetectedPayjoin = !hasMissingInputTx &&
         ownedInputCount > 0 &&
         ownedInputCount < bundle.originalTransaction.inputs.length;
 
@@ -355,6 +355,9 @@ class ElectrumTransactionInfo extends TransactionInfo {
     final receivedSum = receivedAmounts.isEmpty ? 0 : receivedAmounts.reduce((a, b) => a + b);
     final netFlow = receivedSum - ownedInputTotal;
 
+    // A payjoin send keeps the co-spend amount above (our inputs minus our
+    // change); its Payjoin session sets the exact amount in
+    // applyTransactionMetadata.
     if (!hasMissingInputTx &&
         direction == TransactionDirection.outgoing &&
         ownedInputTotal > 0 &&
@@ -364,15 +367,6 @@ class ElectrumTransactionInfo extends TransactionInfo {
       // ownedInputTotal is undercounted and netFlow is meaningless.
       direction = TransactionDirection.incoming;
       walletDisplayAmount = netFlow;
-    } else if (isPayjoin && direction == TransactionDirection.outgoing) {
-      // Payjoin send: net debit minus fee = intended amount. Skipped when the
-      // data is inconsistent (negative fee, or a result that isn't positive
-      // because the counterparty's input doesn't cover the fee).
-      final txFee = inputAmount - totalOutAmount;
-      final intendedAmount = ownedInputTotal - receivedSum - txFee;
-      if (txFee >= 0 && intendedAmount > 0) {
-        walletDisplayAmount = intendedAmount;
-      }
     }
 
     // MWEB HogEx. Needs only the first parent, which the first-pass sync
@@ -457,11 +451,11 @@ class ElectrumTransactionInfo extends TransactionInfo {
         // Size of the address set this was classified against; see
         // ElectrumTransactionResolver.needsAddressRecheck.
         'addressSetSizeKey': addresses.length,
-        if (isPayjoin) 'isPayjoin': true,
-        if (isPayjoin) 'payjoinDirection': direction.name,
-        if (isPayjoin) 'pjWalletInput': ownedInputTotal,
-        if (isPayjoin) 'pjReceived': receivedSum,
-        if (isPayjoin) 'pjNetFlow': netFlow,
+        if (isDetectedPayjoin) 'isDetectedPayjoin': true,
+        if (isDetectedPayjoin) 'payjoinDirection': direction.name,
+        if (isDetectedPayjoin) 'pjWalletInput': ownedInputTotal,
+        if (isDetectedPayjoin) 'pjReceived': receivedSum,
+        if (isDetectedPayjoin) 'pjNetFlow': netFlow,
       },
       confirmations: bundle.confirmations,
     );

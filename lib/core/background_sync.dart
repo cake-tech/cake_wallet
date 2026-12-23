@@ -240,7 +240,12 @@ class BackgroundSync {
           }
 
           if (tx.isAmountPending) {
-            continue;
+            // Going past it would lose its notification, but one that never resolves mustn't block the rest.
+            if (DateTime.now().difference(tx.date) > const Duration(days: 1)) {
+              continue;
+            }
+
+            break;
           }
 
           await sharedPreferences.setString(PreferencesKey.backgroundSyncLastTrigger(wallet.name),

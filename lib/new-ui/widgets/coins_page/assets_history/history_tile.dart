@@ -22,6 +22,7 @@ class HistoryTile extends StatelessWidget {
     required this.bottomSeparator,
     required this.hasTokens,
     required this.showAmountSign,
+    this.isDirectionKnown = true,
     this.chainIconPath,
     this.asset,
     this.badgeIconPath,
@@ -39,6 +40,7 @@ class HistoryTile extends StatelessWidget {
   final bool hasTokens;
   final String? chainIconPath;
   final TransactionDirection direction;
+  final bool isDirectionKnown;
   final bool pending;
   final CryptoCurrency? asset;
   final String? badgeIconPath;
@@ -106,6 +108,20 @@ class HistoryTile extends StatelessWidget {
             ),
           )
         ],
+      );
+    }
+
+    if (!isDirectionKnown) {
+      return Center(
+        child: CakeImageWidget(
+          imageUrl: "assets/new-ui/history.svg",
+          width: 24,
+          height: 24,
+          colorFilter: ColorFilter.mode(
+            Theme.of(context).colorScheme.onSurfaceVariant,
+            BlendMode.srcIn,
+          ),
+        ),
       );
     }
 

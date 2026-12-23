@@ -6,6 +6,7 @@ import "package:cw_bitcoin/electrum_transaction_info.dart";
 import "package:cw_bitcoin/electrum_transaction_isolate.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_bitcoin/input_ownership.dart";
+import "package:cw_bitcoin/raw_transaction_id.dart";
 import "package:cw_core/get_height_by_date.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:flutter/foundation.dart";
@@ -24,7 +25,7 @@ class ElectrumTransactionResolver {
     int rawTxHexCacheCapChars = defaultRawTxHexCacheCapChars,
   }) : _rawTxHexCacheCapChars = rawTxHexCacheCapChars;
 
-  /// 32M hex characters, which is 16 MB of raw bytes.
+  /// 32M hex characters, which take about 32 MB of memory.
   static const int defaultRawTxHexCacheCapChars = 32 * 1024 * 1024;
 
   final ElectrumWalletBase _wallet;
@@ -73,19 +74,10 @@ class ElectrumTransactionResolver {
 
   /// Caches [hex] only when it really is the transaction [txid]. The cache
   /// outlives a node switch, so one node's wrong data would otherwise be
-  /// reused for every later rebuild. Pass [parsed] when the caller already
-  /// has it, to avoid parsing the hex again.
-  void cacheRawTxHex(String txid, String hex, {BtcTransaction? parsed}) {
-    if (hex.isEmpty) {
-      return;
-    }
-
-    try {
-      if ((parsed ?? BtcTransaction.fromRaw(hex)).txId() == txid) {
-        _putRawTxHex(txid, hex);
-      }
-    } catch (_) {
-      // Not a well-formed transaction, so it isn't cached.
+  /// reused for every later rebuild.
+  void cacheRawTxHex(String txid, String hex) {
+    if (RawTransactionId.matches(hex, txid)) {
+      _putRawTxHex(txid, hex);
     }
   }
 
@@ -109,8 +101,15 @@ class ElectrumTransactionResolver {
   DateTime? _lastHistorySaveAt;
   static const _historySaveInterval = Duration(seconds: 3);
 
+  bool _hasUnsavedChanges = false;
+
+  void _addToHistory(ElectrumTransactionInfo info) {
+    _wallet.transactionHistory.addOne(info);
+    _hasUnsavedChanges = true;
+  }
+
   Future<void> _maybePersistHistory({bool force = false}) async {
-    if (_stopped) {
+    if (_stopped || !_hasUnsavedChanges) {
       return;
     }
 
@@ -121,6 +120,7 @@ class ElectrumTransactionResolver {
 
     if (force || readyToSave) {
       _lastHistorySaveAt = now;
+      _hasUnsavedChanges = false;
       await _wallet.transactionHistory.save();
     }
   }
@@ -135,8 +135,8 @@ class ElectrumTransactionResolver {
   /// Progress of each prioritized tx.
   final ObservableMap<String, TransactionResolutionProgress> resolutionProgress = ObservableMap();
 
-  /// Parents already parsed for a background tx that paused mid-resolution
-  final Map<String, Map<String, BtcTransaction>> _parsedParentsOfPausedTransaction = {};
+  // Only ids: their parents stay in the raw hex cache, which has a size limit.
+  final Set<String> _pausedTxIds = {};
 
   /// Attempts spent so far per prioritized txid, and the earliest time its
   /// next attempt may start. A tx stays prioritized until it's actually
@@ -152,6 +152,15 @@ class ElectrumTransactionResolver {
   Completer<void>? _wake;
 
   bool _stopped = false;
+
+  /// The tx [_runResolutionLoop] is resolving right now.
+  String? _inFlightTxId;
+
+  /// Whether the resolution loop owns [txId]'s history record: it's being
+  /// resolved, or paused mid-resolution. A
+  /// recheck write would replace that record with a parent-less rebuild.
+  bool _isOwnedByResolutionLoop(String txId) =>
+      txId == _inFlightTxId || _pausedTxIds.contains(txId);
 
   void stop() {
     _stopped = true;
@@ -218,6 +227,9 @@ class ElectrumTransactionResolver {
     _ensureResolutionLoopRunning();
   }
 
+  /// Leaves [txId] to the background queue again, once the user closes it.
+  void stopPrioritizing(String txId) => _stopPrioritizing(txId, hasFailed: false);
+
   void _reportProgress(String txId, int resolvedInputs, int totalInputs) {
     if (_prioritizedTxIds.contains(txId)) {
       resolutionProgress[txId] = TransactionResolutionProgress(
@@ -257,6 +269,7 @@ class ElectrumTransactionResolver {
     // Built once per run and reused, not rebuilt on every pick. Sorted
     // so the top-priority candidate is last.
     List<String>? pendingQueue;
+    final prefetchedTxIds = <String>{};
 
     while (true) {
       if (_stopped) {
@@ -267,8 +280,19 @@ class ElectrumTransactionResolver {
       // that never make a network call can't block the UI from staying responsive.
       await Future<void>.delayed(Duration.zero);
 
-      final txId =
-          _nextPrioritizedTxId() ?? _nextBackgroundTxId(pendingQueue ??= _buildPendingQueue());
+      if (!_wallet.electrumClient.isConnected) {
+        // The sync after a reconnect starts the background queue again.
+        if (_prioritizedTxIds.isEmpty) {
+          break;
+        }
+
+        await _sleepUnlessWoken(_priorityRetryMaxDelay);
+        continue;
+      }
+
+      final prioritizedTxId = _nextPrioritizedTxId();
+      final queue = pendingQueue ??= _buildPendingQueue();
+      final txId = prioritizedTxId ?? _nextBackgroundTxId(queue);
       if (txId == null) {
         if (_prioritizedTxIds.isEmpty) {
           break;
@@ -279,11 +303,30 @@ class ElectrumTransactionResolver {
         continue;
       }
 
+      if (prioritizedTxId == null && !prefetchedTxIds.contains(txId)) {
+        final batch = [txId, ...queue.reversed.take(_prefetchTxCount - 1)];
+        prefetchedTxIds.addAll(batch);
+        await _prefetch(batch);
+
+        // Back to the queue, so the tx the user just opened goes first.
+        if (_stopped || _nextPrioritizedTxId() != null) {
+          queue.add(txId);
+          continue;
+        }
+
+        if (!_wallet.transactionHistory.transactions.containsKey(txId)) {
+          continue;
+        }
+      }
+
+      _inFlightTxId = txId;
       try {
         await _resolveTransactionDetails(txId);
       } catch (e, stacktrace) {
         printV("resolution loop: failed for $txId, will retry: $e");
         printV(stacktrace);
+      } finally {
+        _inFlightTxId = null;
       }
 
       _finishAttempt(txId);
@@ -301,6 +344,50 @@ class ElectrumTransactionResolver {
       printV("resolution loop: final history save failed: $e");
       printV(stacktrace);
     }
+  }
+
+  static const int _prefetchTxCount = 10;
+
+  /// Caches [txIds] and the parents of the small ones in shared round trips.
+  /// Whatever fails here is fetched by each tx's own resolution instead.
+  Future<void> _prefetch(List<String> txIds) async {
+    try {
+      await _fetchIntoCache(txIds);
+      if (_stopped || _nextPrioritizedTxId() != null) {
+        return;
+      }
+
+      final targets = await parseTransactions({
+        for (final txId in txIds)
+          if (cachedRawTxHex(txId) case final String hex) txId: {"hex": hex},
+      });
+      final parentTxIds = {
+        for (final target in targets.values)
+          if (target.inputs.length <= _resolutionInputChunkSize)
+            for (final input in target.inputs)
+              if (!isCoinbaseTxId(input.txId)) input.txId,
+      };
+
+      for (final chunk in _chunked(parentTxIds.toList(), _resolutionInputChunkSize)) {
+        if (_stopped || _nextPrioritizedTxId() != null) {
+          return;
+        }
+        await _fetchIntoCache(chunk);
+      }
+    } catch (e) {
+      printV("resolution prefetch failed: $e");
+    }
+  }
+
+  Future<void> _fetchIntoCache(List<String> txIds) async {
+    final missing = txIds.where((txId) => cachedRawTxHex(txId) == null).toList();
+    if (missing.isEmpty) {
+      return;
+    }
+
+    final verbose =
+        await _wallet.fetchTransactionVerboseBatch(missing, timeoutMs: _resolutionBatchTimeoutMs);
+    cacheParsedHexes(verbose, await parseTransactions(verbose));
   }
 
   /// Whether background resolution of [txId] should pause so a prioritized
@@ -334,7 +421,8 @@ class ElectrumTransactionResolver {
 
       final txInfo = _wallet.transactionHistory.transactions[candidate];
 
-      if (txInfo != null && !txInfo.needsResolution) {
+      // Missing means the sync removed it after the queue was built.
+      if (txInfo == null || !txInfo.needsResolution) {
         continue;
       }
 
@@ -358,8 +446,12 @@ class ElectrumTransactionResolver {
       }
     }
 
+    await _sleepUnlessWoken(delay.isNegative ? Duration.zero : delay);
+  }
+
+  Future<void> _sleepUnlessWoken(Duration delay) async {
     final wake = _wake = Completer<void>();
-    await Future.any([Future<void>.delayed(delay.isNegative ? Duration.zero : delay), wake.future]);
+    await Future.any([Future<void>.delayed(delay), wake.future]);
 
     _wake = null;
   }
@@ -374,6 +466,11 @@ class ElectrumTransactionResolver {
     final stored = _wallet.transactionHistory.transactions[txId];
     if (stored != null && !stored.needsResolution) {
       _stopPrioritizing(txId, hasFailed: false);
+      return;
+    }
+
+    // Being offline says nothing about the tx, so it doesn't use up an attempt.
+    if (!_wallet.electrumClient.isConnected) {
       return;
     }
 
@@ -428,12 +525,28 @@ class ElectrumTransactionResolver {
   static bool isRebuildable(ElectrumTransactionInfo tx) =>
       !tx.isReceivedSilentPayment && !tx.isLightning && !_isMwebRecord(tx);
 
-  // An MWEB record's id is its output id, which it lists as its own output.
-  static bool _isMwebRecord(ElectrumTransactionInfo tx) =>
-      tx.outputAddresses?.contains(tx.id) ?? false;
+  // Neither kind of MWEB record is on the chain: a receive lists its own id as output, and a
+  // send has mweb inputs only and no outputs.
+  static bool _isMwebRecord(ElectrumTransactionInfo tx) {
+    final outputs = tx.outputAddresses ?? const <String>[];
+    if (outputs.isNotEmpty) {
+      return outputs.contains(tx.id);
+    }
+
+    final inputs = tx.inputAddresses ?? const <String>[];
+    return inputs.isNotEmpty && inputs.every((address) => address.contains("mweb"));
+  }
+
+  static const _payjoinGuessKeys = [
+    "isDetectedPayjoin",
+    "payjoinDirection",
+    "pjWalletInput",
+    "pjReceived",
+    "pjNetFlow",
+  ];
 
   /// Copies into [rebuilt] every field of [existing] that the chain cannot
-  /// re-derive, then returns it. The fee is left to the caller.
+  /// re-derive, then returns it.
   @visibleForTesting
   static ElectrumTransactionInfo mergeResolved(
     ElectrumTransactionInfo existing,
@@ -450,8 +563,61 @@ class ElectrumTransactionResolver {
     // Parents may not be resolved yet, so the build can fail to find the
     // owning account; don't drop one found earlier.
     rebuilt.accountIndex ??= existing.accountIndex;
-    rebuilt.additionalInfo = {...existing.additionalInfo, ...rebuilt.additionalInfo};
+    // The fee is fixed per txid, but a partial rebuild can't compute it.
+    rebuilt.fee ??= existing.fee;
+    // The sync may have seen the tx confirm after this rebuild started.
+    if ((existing.height ?? 0) > 0) {
+      rebuilt.height = existing.height;
+      if (existing.confirmations > 0) {
+        rebuilt.confirmations = existing.confirmations;
+      }
+    }
+    final kept = {...existing.additionalInfo};
+    // With every parent known the rebuild redoes the payjoin guess, so an old one must not survive.
+    final unresolved = rebuilt.additionalInfo["unresolvedInputTxids"] as List<dynamic>?;
+    if (unresolved != null && unresolved.isEmpty) {
+      _payjoinGuessKeys.forEach(kept.remove);
+    }
+    rebuilt.additionalInfo = {...kept, ...rebuilt.additionalInfo};
     return rebuilt;
+  }
+
+  /// Stores the sync's parent-less [fetched] and returns the record now in the history.
+  ElectrumTransactionInfo storeFetched(ElectrumTransactionInfo fetched) {
+    final history = _wallet.transactionHistory;
+    final current = history.transactions[fetched.id];
+    if (current == null) {
+      history.addOne(fetched);
+      return fetched;
+    }
+
+    // Another sync pass or this resolver may have got further while the fetch was running.
+    final isCurrentAsFar = fetched.needsResolution &&
+        fetched.resolutionState.index <= current.resolutionState.index;
+    final keepsCurrent = !isRebuildable(current) || isCurrentAsFar;
+    final stored = keepsCurrent ? current : mergeResolved(current, fetched);
+
+    if (keepsCurrent) {
+      if (current.accountIndex == null && fetched.accountIndex != null) {
+        current.accountIndex = fetched.accountIndex;
+        // It was classified without that account's addresses.
+        if (!current.needsResolution) {
+          _staleTxIds.add(current.id);
+        }
+      }
+      if ((fetched.height ?? 0) > 0) {
+        current.height = fetched.height;
+        if (fetched.confirmations > 0) {
+          current.confirmations = fetched.confirmations;
+        }
+      }
+    }
+    if (stored.confirmations > 0) {
+      stored.isPending = false;
+    }
+
+    history.addOne(stored);
+    return stored;
   }
 
   /// Orders txs needing resolution: fully-resolved-inputs first, then oldest
@@ -483,7 +649,12 @@ class ElectrumTransactionResolver {
 
     // A single whole-transaction fetch
     final timeoutMs = _timeoutMsFor(txId);
-    final targetVerbose = await _wallet.fetchTransactionVerboseBatch([txId], timeoutMs: timeoutMs);
+    final cachedTargetHex = existingTxInfo != null ? cachedRawTxHex(txId) : null;
+    final targetVerbose = cachedTargetHex != null
+        ? {
+            txId: <String, dynamic>{"hex": cachedTargetHex},
+          }
+        : await _wallet.fetchTransactionVerboseBatch([txId], timeoutMs: timeoutMs);
     if (_stopped) {
       return existingTxInfo;
     }
@@ -508,6 +679,9 @@ class ElectrumTransactionResolver {
       if (time == null && height > 0) {
         time = (getDateByBitcoinHeight(height).millisecondsSinceEpoch / 1000).round();
       }
+      if (confirmations == null && (existingTxInfo?.confirmations ?? 0) > 0) {
+        confirmations = existingTxInfo!.confirmations;
+      }
       if (confirmations == null) {
         final tip = await _wallet.getUpdatedChainTip();
         if (tip > 0 && height > 0) {
@@ -521,14 +695,10 @@ class ElectrumTransactionResolver {
     final totalInputs = parentInputs.length;
     final allInputTxids = parentInputs.map((v) => v.txId).toSet();
 
-    final alreadyParsed = _parsedParentsOfPausedTransaction.remove(txId) ?? {};
+    _pausedTxIds.remove(txId);
     final cachedVerbose = <String, Map<String, dynamic>>{};
     final uncachedInputTxids = <String>[];
     for (final t in allInputTxids) {
-      if (alreadyParsed.containsKey(t)) {
-        continue;
-      }
-
       final cachedHex = cachedRawTxHex(t);
       if (cachedHex != null) {
         cachedVerbose[t] = {"hex": cachedHex};
@@ -536,26 +706,37 @@ class ElectrumTransactionResolver {
         uncachedInputTxids.add(t);
       }
     }
-    final parsedInputTxById = {...alreadyParsed, ...await parseTransactions(cachedVerbose)};
+    final parsedInputTxById = {...await parseTransactions(cachedVerbose)};
 
     final walletType = _wallet.walletInfo.type;
     final walletNetwork = _wallet.network;
-    final ownAddresses = _wallet.classificationAddressesSet;
-    final ownAddressesByAccount = _wallet.classificationAddressesSetByAccount;
+    var ownAddresses = _wallet.classificationAddressesSet;
+    var ownAddressesByAccount = _wallet.classificationAddressesSetByAccount;
 
     // Depends only on the tx and the address set, not on which parents are
     // fetched, so it's derived once and reused by every rebuild below. Only
     // a large tx is worth an isolate spawn (hundreds of pubkey address
     // derivations); for an ordinary one the spawn costs more than the work.
-    final derived = totalInputs > maxInputsToProcessInline
-        ? await deriveTransactionAddressesInIsolate(targetOriginal, ownAddresses, walletNetwork)
-        : DerivedTransactionAddresses.derive(targetOriginal, ownAddresses, walletNetwork);
+    Future<DerivedTransactionAddresses> deriveAddresses() async =>
+        totalInputs > maxInputsToProcessInline
+            ? await deriveTransactionAddressesInIsolate(targetOriginal, ownAddresses, walletNetwork)
+            : DerivedTransactionAddresses.derive(targetOriginal, ownAddresses, walletNetwork);
+    var derived = await deriveAddresses();
 
     if (_stopped) {
       return existingTxInfo;
     }
 
     Future<ElectrumTransactionInfo> buildTransactionAndAddToHistory() async {
+      // Addresses found while this tx was resolving may own more of it.
+      var latestAddresses = _wallet.classificationAddressesSet;
+      while (latestAddresses.length != ownAddresses.length) {
+        ownAddresses = latestAddresses;
+        ownAddressesByAccount = _wallet.classificationAddressesSetByAccount;
+        derived = await deriveAddresses();
+        latestAddresses = _wallet.classificationAddressesSet;
+      }
+
       final ins = targetOriginal.inputs.map((v) => parsedInputTxById[v.txId]).toList();
       final bundle = ElectrumTransactionBundle(
         targetOriginal,
@@ -584,12 +765,15 @@ class ElectrumTransactionResolver {
 
       // Read at write time: a long resolution may have seen the record change
       // (e.g. a sync update) since [existingTxInfo] was captured at its start.
-      final current = _wallet.transactionHistory.transactions[txId] ?? existingTxInfo;
+      final current = _wallet.transactionHistory.transactions[txId];
       if (current != null) {
         mergeResolved(current, info);
+      } else if (existingTxInfo != null) {
+        // The sync removed it, e.g. as replaced; adding it would bring it back.
+        return info;
       }
 
-      _wallet.transactionHistory.addOne(info);
+      _addToHistory(info);
       return info;
     }
 
@@ -651,8 +835,8 @@ class ElectrumTransactionResolver {
 
       if (shouldPauseForOpenedTransaction) {
         // Hand the loop to the tx the user has open; this one stays pending
-        // and resumes from here (cached parents, kept parses) on a rerun.
-        _parsedParentsOfPausedTransaction[txId] = parsedInputTxById;
+        // and resumes from here (cached parents) on a rerun.
+        _pausedTxIds.add(txId);
         _isRerunRequested = true;
         return latestResolvedInfo;
       }
@@ -736,6 +920,8 @@ class ElectrumTransactionResolver {
   /// 150-tx batch of parent fetches.
   static const int _recheckChunkSize = 10;
 
+  static const int _maxLegacyRechecksPerPass = 50;
+
   /// (tx, address) pairs already flagged this session, so a tx that can never
   /// settle for an address isn't rechecked on every sync. Cleared for a tx whose
   /// recheck couldn't fetch it, so the next sync flags it again.
@@ -748,12 +934,12 @@ class ElectrumTransactionResolver {
   /// Called by the sync for every stored [tx] it finds in [address]'s history.
   /// An address can only take part in txs that appear in its own history, so
   /// this finds exactly the txs a newly discovered address could change.
-  void flagIfStale(ElectrumTransactionInfo tx, String address) {
+  void flagIfStale(ElectrumTransactionInfo tx, String address, {int? addressAccountIndex}) {
     if (_flaggedPairs[tx.id]?.contains(address) ?? false) {
       return;
     }
 
-    if (isStaleForAddress(tx, address)) {
+    if (isStaleForAddress(tx, address, addressAccountIndex: addressAccountIndex)) {
       (_flaggedPairs[tx.id] ??= <String>{}).add(address);
       _staleTxIds.add(tx.id);
     }
@@ -762,13 +948,27 @@ class ElectrumTransactionResolver {
   /// Whether [tx], which appears in [address]'s history, was classified without
   /// knowing [address] belongs to the wallet.
   @visibleForTesting
-  static bool isStaleForAddress(ElectrumTransactionInfo tx, String address) {
+  static bool isStaleForAddress(
+    ElectrumTransactionInfo tx,
+    String address, {
+    int? addressAccountIndex,
+  }) {
     Set<dynamic> addressesOf(String key) =>
         ((tx.additionalInfo[key] as List?)?.cast<Map<dynamic, dynamic>>() ?? const [])
             .map((entry) => entry["address"])
             .toSet();
 
-    if (tx.outputAddresses?.contains(address) ?? false) {
+    final isOutput = tx.outputAddresses?.contains(address) ?? false;
+    final isOtherAccount = tx.accountIndex != null &&
+        addressAccountIndex != null &&
+        addressAccountIndex != tx.accountIndex;
+    // A tx is classified for one account, picked from its inputs first, so only another account's
+    // input can still change that, and only while no input is known to be ours.
+    if (isOtherAccount && (isOutput || addressesOf("ownedInputs").isNotEmpty)) {
+      return false;
+    }
+
+    if (isOutput) {
       return !addressesOf("ownedOutputs").contains(address);
     }
 
@@ -819,7 +1019,12 @@ class ElectrumTransactionResolver {
               (tx.additionalInfo["addressSetSizeKey"] == null &&
                   needsAddressRecheck(tx, addresses))),
     );
-    final newestFirstCandidates = candidates.toList()..sort((a, b) => b.date.compareTo(a.date));
+    final sortedCandidates = candidates.toList()..sort((a, b) => b.date.compareTo(a.date));
+    // An upgrade makes the whole history a candidate; the rest waits for later syncs.
+    final newestFirstCandidates = [
+      ...sortedCandidates.where((tx) => flagged.contains(tx.id)),
+      ...sortedCandidates.where((tx) => !flagged.contains(tx.id)).take(_maxLegacyRechecksPerPass),
+    ];
 
     if (newestFirstCandidates.isEmpty) {
       return;
@@ -913,6 +1118,7 @@ class ElectrumTransactionResolver {
     }
 
     tx.additionalInfo["addressSetSizeKey"] = count;
+    _hasUnsavedChanges = true;
     return true;
   }
 
@@ -927,7 +1133,16 @@ class ElectrumTransactionResolver {
   }) async {
     // A rebuild would overwrite what these records were stored with, so they
     // are never refetched, whichever caller passed them in.
-    final rebuildable = candidates.where(isRebuildable).toList();
+    final rebuildable = <ElectrumTransactionInfo>[];
+
+    for (final tx in candidates.where(isRebuildable)) {
+      if (_isOwnedByResolutionLoop(tx.id)) {
+        _staleTxIds.add(tx.id);
+      } else {
+        rebuildable.add(tx);
+      }
+    }
+
     final transactionsStillAmbiguous = <ElectrumTransactionInfo>[];
     var anyUpdated = false;
 
@@ -957,9 +1172,19 @@ class ElectrumTransactionResolver {
           continue;
         }
 
+        // The resolution loop may have picked it up during the refetch; leave
+        // it to that loop and recheck it on a later sync.
+        if (_isOwnedByResolutionLoop(captured.id)) {
+          _staleTxIds.add(captured.id);
+          continue;
+        }
+
         // The record may have changed since this pass captured it, so the
         // checks and the write-back below use the one in history now.
-        final tx = _wallet.transactionHistory.transactions[captured.id] ?? captured;
+        final tx = _wallet.transactionHistory.transactions[captured.id];
+        if (tx == null) {
+          continue;
+        }
 
         // Never let this pass regress a transaction from resolved back to
         // unresolved.
@@ -1004,7 +1229,7 @@ class ElectrumTransactionResolver {
 
         mergeResolved(tx, refetched);
 
-        _wallet.transactionHistory.addOne(refetched);
+        _addToHistory(refetched);
         updated = true;
       }
 

@@ -268,6 +268,7 @@ abstract class Bitcoin {
   Future<PendingTransaction> replaceByFee(Object wallet, String transactionHash, String fee);
   Future<String?> canReplaceByFee(Object wallet, Object tx);
   void prioritizeTransactionResolution(Object wallet, TransactionInfo tx);
+  void stopPrioritizingTransactionResolution(Object wallet, TransactionInfo tx);
   ({int resolvedInputs, int totalInputs, bool hasFailed})? transactionResolutionProgress(
       Object wallet, TransactionInfo tx);
   Future<TransactionInfo?> refreshTransactionIfStale(Object wallet, TransactionInfo tx);

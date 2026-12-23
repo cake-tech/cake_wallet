@@ -106,6 +106,16 @@ void main() {
     });
   });
 
+  test("merging a full rebuild drops the old payjoin guess", () {
+    final outputs = [externalOut(externalAmount)];
+    final guessed = build({addrA}, outputs);
+    final rebuilt = ElectrumTransactionResolver.mergeResolved(guessed, build({addrA, addrB}, outputs));
+
+    expect(guessed.additionalInfo["isDetectedPayjoin"], isTrue);
+    expect(rebuilt.additionalInfo.containsKey("isDetectedPayjoin"), isFalse);
+    expect(rebuilt.additionalInfo.containsKey("pjNetFlow"), isFalse);
+  });
+
   group("output becomes owned when the address set grows", () {
     // A is spent either way; B only receives the change.
     final outputs = [externalOut(externalAmount), outTo(keyB, changeAmount)];

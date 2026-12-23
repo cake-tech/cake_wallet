@@ -8,6 +8,7 @@ import "package:cake_wallet/store/dashboard/payjoin_transactions_store.dart";
 import "package:cake_wallet/store/dashboard/trade_filter_store.dart";
 import "package:cake_wallet/store/dashboard/trades_store.dart";
 import "package:cake_wallet/store/dashboard/transaction_filter_store.dart";
+import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
@@ -40,6 +41,8 @@ class _MockTradeFilterStore extends Mock implements TradeFilterStore {}
 class _MockOrderFilterStore extends Mock implements OrderFilterStore {}
 
 class _MockTransactionFilterStore extends Mock implements TransactionFilterStore {}
+
+class _MockTransactionNotesStore extends Mock implements TransactionNotesStore {}
 
 class _MockSettingsStore extends Mock implements SettingsStore {}
 
@@ -91,6 +94,7 @@ class _DashboardViewModelProbe extends DashboardViewModelBase {
     required super.ordersStore,
     required super.anonpayTransactionsStore,
     required super.payjoinTransactionsStore,
+    required super.transactionNotesStore,
     required super.sharedPreferences,
     required super.keyService,
   });
@@ -190,6 +194,7 @@ void main() {
         ordersStore: _MockOrdersStore(),
         anonpayTransactionsStore: _MockAnonpayTransactionsStore(),
         payjoinTransactionsStore: _MockPayjoinTransactionsStore(),
+        transactionNotesStore: _MockTransactionNotesStore(),
         sharedPreferences: sharedPreferences,
         keyService: _MockKeyService(),
       );

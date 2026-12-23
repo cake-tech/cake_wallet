@@ -1,3 +1,4 @@
+import 'package:cake_wallet/entities/payjoin_transaction_info.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/evm/evm.dart';
@@ -72,7 +73,7 @@ class TransactionListItem extends ActionListItem with Keyable {
   }
 
   TransactionDirection get displayDirection {
-    final isPayjoin = transaction.additionalInfo['isPayjoin'] == true;
+    final isPayjoin = transaction.isConfirmedPayjoin;
     if (!isPayjoin) return transaction.direction;
     final pjNetFlow = transaction.additionalInfo['pjNetFlow'];
     if (pjNetFlow is int) {
@@ -102,7 +103,7 @@ class TransactionListItem extends ActionListItem with Keyable {
     if (transaction.additionalInfo['isIronwoodMigration'] == true) {
       return 'Migration';
     }
-    final isPayjoin = transaction.additionalInfo['isPayjoin'] == true;
+    final isPayjoin = transaction.isConfirmedPayjoin;
     final displayDirection = this.displayDirection;
 
     if (transaction.additionalInfo['isAutoShield'] == true) {
@@ -112,6 +113,11 @@ class TransactionListItem extends ActionListItem with Keyable {
         return status.isNotEmpty ? "$baseString $status" : "$baseString...";
       }
       return S.current.shielding;
+    }
+    // The direction isn't known yet either, so don't claim it was received.
+    if (isAmountPending) {
+      final status = transaction.isPending ? formattedStatus : "";
+      return status.isNotEmpty ? "${S.current.transaction} $status" : S.current.transaction;
     }
     if (transaction.isPending) {
       final status = formattedStatus;

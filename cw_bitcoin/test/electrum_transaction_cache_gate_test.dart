@@ -46,7 +46,7 @@ void main() {
       expect(resolver.cachedRawTxHex(realTxid), isNull);
     });
 
-    test("an MWEB-flagged hex is not cached, since it can't be checked against its txid", () {
+    test("an MWEB-flagged hex filed under a different txid is not cached", () {
       final mwebHex = rawTxHex(
         inputs: [RawInput(txid: "aa" * 32)],
         outputs: [RawOutput(amount: 50000, scriptPubKey: outScript)],

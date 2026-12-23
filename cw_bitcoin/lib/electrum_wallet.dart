@@ -39,6 +39,7 @@ import 'package:cw_bitcoin/electrum_transaction_resolver.dart';
 import 'package:cw_bitcoin/electrum_wallet_addresses.dart';
 import 'package:cw_bitcoin/exceptions.dart';
 import 'package:cw_bitcoin/pending_bitcoin_transaction.dart';
+import 'package:cw_bitcoin/raw_transaction_id.dart';
 import 'package:cw_bitcoin/utils.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -2487,10 +2488,10 @@ abstract class ElectrumWalletBase
   Future<String?> canReplaceByFee(ElectrumTransactionInfo tx) async {
     try {
       final bundle = await getTransactionExpanded(hash: tx.txHash, forceResolveInputs: false);
-      if (bundle.originalTransaction.txId() != tx.txHash) return null;
+      if (!RawTransactionId.matches(bundle.hex, tx.txHash)) return null;
       _updateInputsAndOutputs(tx, bundle);
       if (bundle.confirmations > 0) return null;
-      return bundle.originalTransaction.canReplaceByFee ? bundle.originalTransaction.toHex() : null;
+      return bundle.originalTransaction.canReplaceByFee ? bundle.hex : null;
     } catch (e) {
       return null;
     }
@@ -2498,7 +2499,7 @@ abstract class ElectrumWalletBase
 
   Future<bool> isChangeSufficientForFee(String txId, int newFee) async {
     final bundle = await getTransactionExpanded(hash: txId, forceResolveInputs: true);
-    if (bundle.originalTransaction.txId() != txId) {
+    if (!RawTransactionId.matches(bundle.hex, txId)) {
       throw RbfException("Transaction does not match $txId");
     }
     final outputs = bundle.originalTransaction.outputs;
@@ -2523,7 +2524,7 @@ abstract class ElectrumWalletBase
     for (int i = 0; i < bundle.originalTransaction.inputs.length; i++) {
       final input = bundle.originalTransaction.inputs[i];
       final inputTransaction = bundle.ins[i];
-      if (inputTransaction == null || inputTransaction.txId() != input.txId) {
+      if (inputTransaction == null || !RawTransactionId.matches(bundle.insHex?[i], input.txId)) {
         throw RbfException("Missing input transaction for fee calculation");
       }
       final vout = input.txIndex;
@@ -2542,7 +2543,7 @@ abstract class ElectrumWalletBase
   Future<PendingBitcoinTransaction> replaceByFee(String hash, int newFee) async {
     try {
       final bundle = await getTransactionExpanded(hash: hash, forceResolveInputs: true);
-      if (bundle.originalTransaction.txId() != hash) {
+      if (!RawTransactionId.matches(bundle.hex, hash)) {
         throw RbfException("Transaction does not match $hash");
       }
 
@@ -2557,7 +2558,7 @@ abstract class ElectrumWalletBase
       for (var i = 0; i < bundle.originalTransaction.inputs.length; i++) {
         final input = bundle.originalTransaction.inputs[i];
         final inputTransaction = bundle.ins[i];
-        if (inputTransaction == null || inputTransaction.txId() != input.txId) {
+        if (inputTransaction == null || !RawTransactionId.matches(bundle.insHex?[i], input.txId)) {
           throw RbfException("Missing input transaction for replace-by-fee");
         }
         final vout = input.txIndex;
@@ -2856,7 +2857,7 @@ abstract class ElectrumWalletBase
     }
 
     final original = BtcTransaction.fromRaw(transactionHex);
-    _transactionResolver.cacheRawTxHex(hash, transactionHex, parsed: original);
+    _transactionResolver.cacheRawTxHex(hash, transactionHex);
     final ins = <BtcTransaction?>[];
     final insHex = <String?>[];
 
@@ -2886,7 +2887,7 @@ abstract class ElectrumWalletBase
           return (null, null);
         }
         final parent = BtcTransaction.fromRaw(inputTransactionHex);
-        _transactionResolver.cacheRawTxHex(parentTxId, inputTransactionHex, parsed: parent);
+        _transactionResolver.cacheRawTxHex(parentTxId, inputTransactionHex);
         return (parent, inputTransactionHex);
       } catch (_) {
         return (null, null);
@@ -2977,6 +2978,10 @@ abstract class ElectrumWalletBase
   /// Resolves [txId] ahead of the background queue.
   void prioritizeTransactionResolution(String txId) => _transactionResolver.prioritize(txId);
 
+  /// Leaves [txId] to the background queue again.
+  void stopPrioritizingTransactionResolution(String txId) =>
+      _transactionResolver.stopPrioritizing(txId);
+
   /// Observable progress of a prioritized tx, or null when it isn't
   /// prioritized.resolutionProgress].
   TransactionResolutionProgress? transactionResolutionProgress(String txId) =>
@@ -3031,10 +3036,12 @@ abstract class ElectrumWalletBase
           final info =
               await fetchTransactionInfo(hash: tx.id, height: tx.height, retryOnFailure: true);
 
-          if (info != null) {
-            tx.confirmations = info.confirmations;
-            tx.isPending = tx.confirmations == 0;
-            transactionHistory.addOne(tx);
+          // The resolver may have replaced or the sync removed the record during the fetch.
+          final current = transactionHistory.transactions[tx.id];
+          if (info != null && current != null) {
+            current.confirmations = info.confirmations;
+            current.isPending = current.confirmations == 0;
+            transactionHistory.addOne(current);
             await transactionHistory.save();
           }
         }
@@ -3230,7 +3237,11 @@ abstract class ElectrumWalletBase
               !hasExhaustedAccountRetries;
 
           if (storedTx != null && !needsAccount) {
-            _transactionResolver.flagIfStale(storedTx, addressRecord.address);
+            _transactionResolver.flagIfStale(
+              storedTx,
+              addressRecord.address,
+              addressAccountIndex: addressRecord.accountIndex,
+            );
             if (height > 0) {
               final oldHeight = storedTx.height;
               final oldConfs = storedTx.confirmations;
@@ -3321,13 +3332,15 @@ abstract class ElectrumWalletBase
         if (txid.isEmpty) return;
 
         try {
-          final tx = await fetchTransactionInfo(
+          final fetched = await fetchTransactionInfo(
             hash: txid,
             height: item['height'] as int?,
             retryOnFailure: true,
           );
 
-          if (tx == null) return;
+          if (fetched == null) return;
+
+          final tx = _transactionResolver.storeFetched(fetched);
 
           resolved[tx.id] = tx;
 
@@ -3335,7 +3348,6 @@ abstract class ElectrumWalletBase
 
           _applyLitecoinPegOutTag(tx);
 
-          transactionHistory.addOne(tx);
           await transactionHistory.save();
         } catch (e, stacktrace) {
           _onError?.call(FlutterErrorDetails(
@@ -3375,8 +3387,10 @@ abstract class ElectrumWalletBase
         bool chunkUpdatedHistory = false;
 
         for (final txid in hashes) {
-          final tx = infosByHash[txid];
-          if (tx == null) continue;
+          final fetched = infosByHash[txid];
+          if (fetched == null) continue;
+
+          final tx = _transactionResolver.storeFetched(fetched);
 
           resolved[tx.id] = tx;
 
@@ -3384,7 +3398,6 @@ abstract class ElectrumWalletBase
 
           _applyLitecoinPegOutTag(tx);
 
-          transactionHistory.addOne(tx);
           chunkUpdatedHistory = true;
         }
 
@@ -5037,6 +5050,17 @@ Future<void> _handleScanSilentPayments(ScanData scanData) async {
         );
       }
 
+      // A dropped connection errors every subscription, and an unhandled error kills this isolate.
+      void onScanError(Object error, StackTrace stackTrace) {
+        log("scan stream failed: $error", LogLevel.error);
+        log(stackTrace.toString(), LogLevel.error);
+        _scanningStream = null;
+
+        if (shouldUpdateSyncStatus) {
+          scanData.sendPort.send(SyncResponse(syncHeight, LostConnectionSyncStatus()));
+        }
+      }
+
       void listenFn(Map<String, dynamic> event, ElectrumTweaksSubscribe req) async {
         final response = req.onResponse(event);
 
@@ -5077,7 +5101,7 @@ Future<void> _handleScanSilentPayments(ScanData scanData) async {
             );
 
             if (nextStream != null) {
-              nextStream.listen((event) => listenFn(event, req));
+              nextStream.listen((event) => listenFn(event, req), onError: onScanError);
             } else {
               if (shouldUpdateSyncStatus)
                 scanData.sendPort.send(
@@ -5273,7 +5297,7 @@ Future<void> _handleScanSilentPayments(ScanData scanData) async {
         }
       }
 
-      _scanningStream?.listen((event) => listenFn(event, req));
+      _scanningStream?.listen((event) => listenFn(event, req), onError: onScanError);
     }
 
     if (scanData.rescanHeights != null) {

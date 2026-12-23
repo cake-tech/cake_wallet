@@ -20,7 +20,7 @@ import "package:flutter/services.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
-class TransactionDetailsModal extends StatelessWidget {
+class TransactionDetailsModal extends StatefulWidget {
   const TransactionDetailsModal({
     required this.transactionDetailsViewModel,
     this.highlightNoteField = false,
@@ -29,6 +29,17 @@ class TransactionDetailsModal extends StatelessWidget {
 
   final TransactionDetailsViewModel transactionDetailsViewModel;
   final bool highlightNoteField;
+
+  @override
+  State<TransactionDetailsModal> createState() => _TransactionDetailsModalState();
+}
+
+class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
+  @override
+  void dispose() {
+    widget.transactionDetailsViewModel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -57,7 +68,7 @@ class TransactionDetailsModal extends StatelessWidget {
                       child: Column(
                         children: [
                           _TransactionDetailsHeader(
-                            transactionDetailsViewModel: transactionDetailsViewModel,
+                            transactionDetailsViewModel: widget.transactionDetailsViewModel,
                           ),
                           Padding(
                             padding: const EdgeInsets.all(16),
@@ -65,14 +76,14 @@ class TransactionDetailsModal extends StatelessWidget {
                               spacing: 12,
                               children: [
                                 _TransactionDetailsItemsSection(
-                                  transactionDetailsViewModel: transactionDetailsViewModel,
+                                  transactionDetailsViewModel: widget.transactionDetailsViewModel,
                                 ),
                                 _TransactionNoteCard(
-                                  transactionDetailsViewModel: transactionDetailsViewModel,
-                                  highlightNoteField: highlightNoteField,
+                                  transactionDetailsViewModel: widget.transactionDetailsViewModel,
+                                  highlightNoteField: widget.highlightNoteField,
                                 ),
                                 _TransactionDetailsActionsSection(
-                                  transactionDetailsViewModel: transactionDetailsViewModel,
+                                  transactionDetailsViewModel: widget.transactionDetailsViewModel,
                                 ),
                               ],
                             ),

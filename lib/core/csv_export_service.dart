@@ -251,6 +251,17 @@ class CsvExportService {
     return "'$field";
   }
 
+  static const _pendingMessageDuration = Duration(seconds: 6);
+
+  // History lists transactions by date, so the ids would mean nothing to the user.
+  String _summarizeDates(List<DateTime> dates, String localeName) {
+    const maxShown = 3;
+    final format = DateFormat("d MMMM yyyy, HH:mm", localeName);
+    final shown = dates.take(maxShown).map(format.format);
+    final hiddenCount = dates.length - maxShown;
+    return [...shown, if (hiddenCount > 0) "+$hiddenCount"].join("\n");
+  }
+
   String _isoDate(DateTime dt) => dt.toUtc().toIso8601String();
 
   Future<void> exportToCsv(List<ActionListItem> items, BuildContext context) async {
@@ -262,8 +273,18 @@ class CsvExportService {
       return;
     }
 
-    if (dataItems.whereType<TransactionListItem>().any((e) => e.transaction.isAmountPending)) {
-      await showBar<void>(context, S.current.csv_pending_transactions);
+    final pendingDates = dataItems
+        .whereType<TransactionListItem>()
+        .where((item) => item.transaction.isAmountPending)
+        .map((item) => item.date)
+        .toList();
+    if (pendingDates.isNotEmpty) {
+      final localeName = Localizations.localeOf(context).toString();
+      await showBar<void>(
+        context,
+        "${S.current.csv_pending_transactions}\n${_summarizeDates(pendingDates, localeName)}",
+        duration: _pendingMessageDuration,
+      );
       return;
     }
 
@@ -279,17 +300,7 @@ class CsvExportService {
 
     showPersistentActionOverlay(context, exportFuture, text: S.current.generating_csv);
 
-    try {
-      await exportFuture;
-    } on StateError {
-      if (!context.mounted) {
-        return;
-      }
-
-      // A transaction went pending after the check above.
-      await showBar<void>(context, S.current.csv_pending_transactions);
-      return;
-    }
+    await exportFuture;
 
     if (!context.mounted) return;
 

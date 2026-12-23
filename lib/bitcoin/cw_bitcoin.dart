@@ -520,6 +520,12 @@ class CWBitcoin extends Bitcoin {
   }
 
   @override
+  void stopPrioritizingTransactionResolution(Object wallet, TransactionInfo tx) {
+    final bitcoinWallet = wallet as ElectrumWallet;
+    bitcoinWallet.stopPrioritizingTransactionResolution(tx.id);
+  }
+
+  @override
   ({int resolvedInputs, int totalInputs, bool hasFailed})? transactionResolutionProgress(
     Object wallet,
     TransactionInfo tx,

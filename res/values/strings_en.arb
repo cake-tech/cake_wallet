@@ -249,7 +249,6 @@
   "change_provider": "Change Provider",
   "change_provider_desc_1": "Select a provider from your whitelisted options.",
   "change_provider_desc_2": "You can manage your options from the swap configuration.",
-  "change_received": "Change received",
   "change_rep": "Change Representative",
   "change_rep_message": "Are you sure that you want to change representatives?",
   "change_rep_successful": "Successfully changed representative",

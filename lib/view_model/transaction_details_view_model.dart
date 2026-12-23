@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/payjoin_transaction_info.dart";
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/address_validator.dart";
 import "package:cake_wallet/di.dart";
@@ -103,8 +104,12 @@ class TxDetailRowDefinition {
   final bool Function(TransactionDetailsViewModelBase) applicable;
 
   /// If true, this row is shown on the secondary "Advanced Info" page
-  /// instead of the main transaction details list.
+  /// instead of the main transaction details list (Electrum wallets only).
   final bool advanced;
+
+  // Other wallets have too few rows to hide the transaction ID behind another tap.
+  bool isAdvancedFor(TransactionDetailsViewModelBase vm) =>
+      advanced && electrumWalletTypes.contains(vm.wallet.type);
 
   final dynamic Function({
     required String title,
@@ -161,7 +166,7 @@ class TxDetailRowDefinition {
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_size_key",
       title: S.current.size,
-      valueGetter: (vm) => "${vm.transactionInfo.additionalInfo['txSize']} bytes",
+      valueGetter: (vm) => "${vm.transactionInfo.additionalInfo['txSize']} vB",
       applicable: (vm) =>
           electrumWalletTypes.contains(vm.wallet.type) &&
           vm.transactionInfo.additionalInfo['txSize'] != null,
@@ -363,6 +368,13 @@ abstract class TransactionDetailsViewModelBase with Store {
   /// [feeFetchFailed]).
   void retryAmountResolution() => bitcoin!.prioritizeTransactionResolution(wallet, transactionInfo);
 
+  /// Call when the view closes, so the resolver goes back to its normal order.
+  void dispose() {
+    if (electrumWalletTypes.contains(wallet.type)) {
+      bitcoin!.stopPrioritizingTransactionResolution(wallet, transactionInfo);
+    }
+  }
+
   /// Rows from [TxDetailRowDefinition.defs] for the main view, or with
   /// [advanced] the Advanced Info view. Rebuilt whenever the tx resolves
   /// further, since the defs read [transactionInfo].
@@ -370,7 +382,7 @@ abstract class TransactionDetailsViewModelBase with Store {
     final newItems = <TransactionDetailsListItem>[];
 
     for (final def in TxDetailRowDefinition.defs) {
-      if (def.advanced == advanced && def.applicable(this)) {
+      if (def.isAdvancedFor(this) == advanced && def.applicable(this)) {
         newItems.add(def.listItemBuilder(
           title: def.title,
           value: def.valueGetter(this),
@@ -458,6 +470,7 @@ abstract class TransactionDetailsViewModelBase with Store {
   bool get isFetchingFee =>
       electrumWalletTypes.contains(wallet.type) &&
       transactionInfo.fee == null &&
+      transactionInfo.additionalInfo["isCoinbase"] != true &&
       !(_resolutionProgress?.hasFailed ?? false);
 
   // Inputs resolved so far while isFetchingFee is true (e.g. "120/365"). Live
@@ -522,7 +535,7 @@ abstract class TransactionDetailsViewModelBase with Store {
   }
 
   TransactionDirection get _transactionDirection {
-    final isPayjoin = transactionInfo.additionalInfo["isPayjoin"] == true;
+    final isPayjoin = transactionInfo.isConfirmedPayjoin;
     if (!isPayjoin) {
       return transactionInfo.direction;
     }
@@ -542,14 +555,7 @@ abstract class TransactionDetailsViewModelBase with Store {
       _appStore.amountParsingProxy.asDisplayStringWithSymbol(_transactionAmount);
 
   @computed
-  String get transactionFiatAmount {
-    final price = getIt.get<FiatConversionStore>().prices[transactionAsset];
-    final fiatValue = calculateFiatAmountRaw(
-      cryptoAmount: double.parse(transactionInfo.amount.toString()),
-      price: price,
-    ).withLocalSeperator(_appStore.settingsStore.languageCode);
-    return "${_appStore.settingsStore.fiatCurrency.title} $fiatValue";
-  }
+  String get transactionFiatAmount => _formatFiat(transactionInfo.amount);
 
   @computed
   String get feeAmount =>
@@ -558,17 +564,7 @@ abstract class TransactionDetailsViewModelBase with Store {
   @computed
   String get feeFiatAmount {
     final fee = transactionInfo.fee;
-
-    if (fee == null) {
-      return "";
-    }
-
-    final price = getIt.get<FiatConversionStore>().prices[transactionAsset];
-    final fiatValue =
-        calculateFiatAmountRaw(cryptoAmount: double.parse(fee.toString()), price: price)
-            .withLocalSeperator(_appStore.settingsStore.languageCode);
-
-    return "${_appStore.settingsStore.fiatCurrency.title} $fiatValue";
+    return fee == null ? "" : _formatFiat(fee);
   }
 
   /// Whether we are certain this wallet funded the tx: it is outgoing, the
@@ -608,8 +604,16 @@ abstract class TransactionDetailsViewModelBase with Store {
   String _formatCrypto(Money money) =>
       _appStore.amountParsingProxy.asDisplayStringWithSymbol(money);
 
+  /// Empty when there is no price, so the view hides the line instead of showing 0.00.
   String _formatFiat(Money money) {
-    final price = getIt.get<FiatConversionStore>().prices[transactionAsset];
+    // Lightning has no price of its own.
+    final asset =
+        transactionAsset == CryptoCurrency.btcln ? CryptoCurrency.btc : transactionAsset;
+    final price = getIt.get<FiatConversionStore>().prices[asset];
+    if (price == null) {
+      return "";
+    }
+
     final fiatValue = calculateFiatAmountRaw(
       cryptoAmount: double.parse(money.toString()),
       price: price,
@@ -733,7 +737,8 @@ abstract class TransactionDetailsViewModelBase with Store {
           isOutput: false,
           txCount: addressRecord?.txCount,
           balanceDisplay: addressRecord != null
-              ? _appStore.amountParsingProxy.getDisplayCryptoString(addressRecord.balance, currency)
+              ? _appStore.amountParsingProxy
+                  .asDisplayStringWithSymbol(Money.fromInt(addressRecord.balance, currency))
               : null,
         ),
       );
@@ -755,7 +760,8 @@ abstract class TransactionDetailsViewModelBase with Store {
           isUnspent: isUnspent,
           txCount: addressRecord?.txCount,
           balanceDisplay: addressRecord != null
-              ? _appStore.amountParsingProxy.getDisplayCryptoString(addressRecord.balance, currency)
+              ? _appStore.amountParsingProxy
+                  .asDisplayStringWithSymbol(Money.fromInt(addressRecord.balance, currency))
               : null,
         ),
       );

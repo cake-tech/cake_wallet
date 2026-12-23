@@ -4,7 +4,8 @@ import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:cw_bitcoin/address_from_output.dart';
 import 'package:cw_bitcoin/electrum_transaction_info.dart';
 import 'package:cw_bitcoin/input_ownership.dart';
-// import 'package:cw_core/utils/print_verbose.dart';
+import 'package:cw_bitcoin/raw_transaction_id.dart';
+import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
 
 /// Parses raw tx hex found in [verboseByHash] (under the `hex` key) into
@@ -29,10 +30,9 @@ Future<Map<String, BtcTransaction>> parseTransactions(
       ? _parseTransactionsSync(hexByTxId)
       : await Isolate.run(() => _parseTransactionsSync(hexByTxId));
 
-  // for (final txId in failed) {
-  //   printV('parseTransactions: BtcTransaction.fromRaw failed for '
-  //       'txid=$txId (hexLength=${hexByTxId[txId]?.length})');
-  // }
+  for (final txId in failed) {
+    printV("parseTransactions: dropped $txId (hexLength=${hexByTxId[txId]?.length})");
+  }
 
   return parsed;
 }
@@ -44,12 +44,10 @@ Future<Map<String, BtcTransaction>> parseTransactions(
   final failed = <String>[];
   for (final entry in hexByTxId.entries) {
     try {
-      final transaction = BtcTransaction.fromRaw(entry.value);
-
       // A hex that doesn't hash to its own key is left out, so a node answering
       // with the wrong transaction is never returned.
-      if (transaction.txId() == entry.key) {
-        parsed[entry.key] = transaction;
+      if (RawTransactionId.matches(entry.value, entry.key)) {
+        parsed[entry.key] = BtcTransaction.fromRaw(entry.value);
       } else {
         failed.add(entry.key);
       }

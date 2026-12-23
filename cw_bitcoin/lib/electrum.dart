@@ -120,8 +120,23 @@ class ElectrumClient {
         if (!identical(socket, newSocket)) {
           return;
         }
+
+        final List<String> messages;
         try {
-          for (final message in electrumLineReader.feed(event)) {
+          messages = electrumLineReader.feed(event);
+        } on FormatException catch (e) {
+          // The node is sending a line with no end, so nothing more on this socket is usable.
+          printV("socket.listen: $e");
+
+          newSocket.destroy();
+          socket = null;
+          _setConnectionStatus(ConnectionStatus.disconnected);
+
+          return;
+        }
+
+        try {
+          for (final message in messages) {
             _parseResponse(message);
           }
         } catch (e) {

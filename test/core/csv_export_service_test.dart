@@ -1,5 +1,6 @@
 import 'package:cake_wallet/anonpay/anonpay_invoice_info.dart';
 import 'package:cake_wallet/core/csv_export_service.dart';
+import "package:cake_wallet/generated/i18n.dart";
 import 'package:cake_wallet/entities/transaction_description.dart';
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/view_model/dashboard/anonpay_transaction_list_item.dart';
@@ -16,7 +17,7 @@ import 'package:cw_core/transaction_history.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/wallet_addresses.dart';
 import 'package:cw_core/wallet_base.dart';
-import 'package:flutter/foundation.dart';
+import "package:flutter/material.dart";
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 
@@ -475,6 +476,30 @@ void main() {
         key: ValueKey(id),
       );
     }
+
+    testWidgets("says which transactions are pending, by date, long enough to read", (
+      tester,
+    ) async {
+      S.current = const S();
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox.expand())));
+      final export = service.exportToCsv(
+        [for (var i = 0; i < 5; i++) pendingItem("tx$i")],
+        tester.element(find.byType(SizedBox).first),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+
+      const date = "15 June 2024, 12:00";
+      expect(
+        find.text("${S.current.csv_pending_transactions}\n$date\n$date\n$date\n+2"),
+        findsOneWidget,
+      );
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(date), findsNothing);
+      await export;
+    });
 
     test('a transaction whose amount is pending throws instead of exporting it', () {
       expect(() => service.buildCsvContent([pendingItem('tx1')]), throwsStateError);
