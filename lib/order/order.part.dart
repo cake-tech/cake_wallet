@@ -27,7 +27,7 @@ class OrderAdapter extends TypeAdapter<Order> {
       walletId: fields[8] == null ? '' : fields[8] as String,
       from: fields[2] as String?,
       to: fields[3] as String?,
-      accountIndex: fields[13] == null ? -1 : fields[13] as int,
+      accountIndex: fields[13] == null ? 0 : fields[13] as int,
     )
       ..stateRaw = fields[4] == null ? '' : fields[4] as String
       ..providerRaw = fields[9] == null ? 0 : fields[9] as int
