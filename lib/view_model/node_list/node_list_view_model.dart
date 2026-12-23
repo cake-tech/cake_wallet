@@ -78,7 +78,9 @@ abstract class NodeListViewModelBase with Store {
       return settingsStore.getCurrentNode(walletType, chainId: chainId);
     }
 
-    final node = isPow ? settingsStore.powNodes[walletType] : settingsStore.nodes[walletType];
+    final node = isPow
+        ? settingsStore.powNodes[powNodeWalletType(walletType)]
+        : settingsStore.nodes[walletType];
     if (node == null) {
       throw NodeLookupException('No node for wallet type: $walletType');
     }
@@ -111,7 +113,11 @@ abstract class NodeListViewModelBase with Store {
   final NodeResetter _resetter = NodeResetter();
   int _bindGeneration = 0;
 
-  bool get isResetting => _resetter.isResetting;
+  /// Observable mirror of the resetter's flag so the page can disable
+  /// add/edit/select while a reset replaces the list underneath them.
+  final Observable<bool> _isResetting = Observable(false);
+
+  bool get isResetting => _isResetting.value;
 
   Future<void> speedTestNodes() async {
     if (isResetting) {
@@ -222,40 +228,69 @@ abstract class NodeListViewModelBase with Store {
     final scope = _currentScope();
     final current = isPow ? settingsStore.powNodes[scope.type] : settingsStore.nodes[scope.type];
 
-    final selected = await _resetter.reset(
-      scope: scope,
-      current: current,
-      scopeStillCurrent: () {
-        try {
-          return _currentScope() == scope;
-        } catch (_) {
-          return false;
-        }
-      },
-      loadDefaults: () => scope.isPow ? loadDefaultNanoPowNodes() : loadDefaultNodes(scope.type),
-      loadExisting: () => scope.isPow
-          ? Node.getAllForWalletTypePow(scope.type)
-          : Node.getAllForWalletType(scope.type),
-      replaceScope: (merged) =>
-          resetScopeToDefault(type: scope.type, isPow: scope.isPow, merged: merged),
-      setCurrent: (node) async {
-        try {
-          await settingsStore.setCurrentNode(node, scope.type, isPow: scope.isPow);
-        } catch (_) {
-          // The database already holds the reset list; keep the in-memory
-          // selection pointing at a node that exists there, then surface
-          // the failure. The orphaned preference is repaired on next start
-          // by checkCurrentNodes.
-          if (scope.isPow) {
-            settingsStore.powNodes[scope.type] = node;
-          } else {
-            settingsStore.nodes[scope.type] = node;
+    runInAction(() => _isResetting.value = true);
+    try {
+      await _resetScope(scope, current);
+    } finally {
+      runInAction(() => _isResetting.value = false);
+    }
+  }
+
+  Future<void> _resetScope(NodeResetScope scope, Node? current) async {
+    final Node? selected;
+    try {
+      selected = await _resetter.reset(
+        scope: scope,
+        current: current,
+        scopeStillCurrent: () {
+          try {
+            return _currentScope() == scope;
+          } catch (_) {
+            return false;
           }
-          rethrow;
-        }
-      },
-      testnetNodeUri: scope.isTestnet ? publicBitcoinTestnetElectrumUri : null,
-    );
+        },
+        loadDefaults: () => scope.isPow ? loadDefaultNanoPowNodes() : loadDefaultNodes(scope.type),
+        loadExisting: () => scope.isPow
+            ? Node.getAllForWalletTypePow(scope.type)
+            : Node.getAllForWalletType(scope.type),
+        replaceScope: (merged) => resetScopeToDefault(
+          type: scope.type,
+          isPow: scope.isPow,
+          merged: merged,
+          // The testnet node shares the bitcoin scope; a mainnet reset must
+          // not delete it (a testnet reset re-adds and selects it instead).
+          preserveUris: scope.type == WalletType.bitcoin && !scope.isTestnet
+              ? const [publicBitcoinTestnetElectrumUri]
+              : const [],
+        ),
+        setCurrent: (node) async {
+          try {
+            await settingsStore.setCurrentNode(node, scope.type, isPow: scope.isPow);
+          } catch (_) {
+            // The database already holds the reset list; keep the in-memory
+            // selection pointing at a node that exists there, then surface
+            // the failure. The orphaned preference is repaired on next start
+            // by checkCurrentNodes.
+            if (scope.isPow) {
+              settingsStore.powNodes[scope.type] = node;
+            } else {
+              settingsStore.nodes[scope.type] = node;
+            }
+            rethrow;
+          }
+        },
+        testnetNodeUri: scope.isTestnet ? publicBitcoinTestnetElectrumUri : null,
+      );
+    } catch (_) {
+      // The scope may already have been replaced in the database (e.g.
+      // selecting the default failed afterwards); reload the in-memory
+      // list so the page never keeps showing deleted nodes, then surface
+      // the original failure.
+      try {
+        await bindNodes();
+      } catch (_) {}
+      rethrow;
+    }
 
     if (selected != null) {
       await bindNodes();
@@ -290,9 +325,10 @@ abstract class NodeListViewModelBase with Store {
       throw BadChainIdException('Cannot set node for EVM wallet: chainId or wallet type not found');
     }
 
-    // For non-EVM wallets, use the wallet type directly
+    // For non-EVM wallets, use the wallet type directly; proof-of-work
+    // selection is canonicalized (Banano shares Nano's).
     if (isPow) {
-      settingsStore.powNodes[walletType] = node;
+      settingsStore.powNodes[powNodeWalletType(walletType)] = node;
     } else {
       settingsStore.nodes[walletType] = node;
     }
@@ -316,9 +352,11 @@ abstract class NodeListViewModelBase with Store {
         fetched = await Node.getAllForWalletType(nodeWalletType);
       }
     } else {
-      // For non-EVM wallets, use the wallet type directly
+      // For non-EVM wallets, use the wallet type directly; proof-of-work
+      // nodes are stored under the canonical type (Banano shares Nano's),
+      // so reloading with the wallet type would show an empty Banano list.
       fetched = isPow
-          ? await Node.getAllForWalletTypePow(walletType)
+          ? await Node.getAllForWalletTypePow(powNodeWalletType(walletType))
           : await Node.getAllForWalletType(walletType);
     }
 

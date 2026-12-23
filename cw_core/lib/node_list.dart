@@ -188,6 +188,15 @@ Future<Node> getDefaultNodeFromFiles(WalletType type, {bool isPow = false}) asyn
   }
 }
 
+/// The wallet type proof-of-work nodes are stored and selected under.
+/// Banano shares the Nano proof-of-work list: its nodes are stored with
+/// type nano, the current-node preference is the Nano one, and the
+/// in-memory selection lives under [WalletType.nano]. Every PoW lookup,
+/// selection and list reload must canonicalize through here, or a Banano
+/// page reads an empty list and a stale selection the reset never updates.
+WalletType powNodeWalletType(WalletType type) =>
+    type == WalletType.banano ? WalletType.nano : type;
+
 String _resetNodeKey(Node node) =>
     '${node.typeRaw}|${node.isPow}|${node.uriRaw}|${node.path ?? ''}';
 
@@ -234,21 +243,45 @@ List<Node> mergeResetDefaults({required List<Node> defaults, required List<Node>
 /// in a single transaction, so a failure mid-way leaves the previous list
 /// untouched. Nodes of other scopes are not affected. The ids assigned by
 /// the database are written back to the [merged] nodes.
+///
+/// Stored nodes whose uri is in [preserveUris] survive the replacement
+/// (unless [merged] contains that uri, in which case the merged node wins):
+/// the Bitcoin testnet node shares the bitcoin scope, so a mainnet reset
+/// must not delete it.
 Future<void> resetScopeToDefault(
-    {required WalletType type, required bool isPow, required List<Node> merged}) async {
+    {required WalletType type,
+    required bool isPow,
+    required List<Node> merged,
+    List<String> preserveUris = const []}) async {
   if (merged.isEmpty) {
     throw StateError('Cannot reset nodes: no default nodes for $type (isPow: $isPow)');
   }
+  final mergedUris = merged.map((node) => node.uriRaw).toSet();
+  final preserved = preserveUris.where((uri) => !mergedUris.contains(uri)).toList();
   await db!.transaction((txn) async {
-    await txn.delete(Node.tableName,
-        where: 'typeRaw = ? AND isPow = ?', whereArgs: [serializeToInt(type), isPow ? 1 : 0]);
-    for (final node in merged) {
+    final where = StringBuffer('typeRaw = ? AND isPow = ?');
+    final whereArgs = <Object?>[serializeToInt(type), isPow ? 1 : 0];
+    if (preserved.isNotEmpty) {
+      where.write(' AND uri NOT IN (${List.filled(preserved.length, '?').join(', ')})');
+      whereArgs.addAll(preserved);
+    }
+    await txn.delete(Node.tableName, where: where.toString(), whereArgs: whereArgs);
+    // Insert nodes with a preserved id first: an id-less insert lets SQLite
+    // pick the next rowid, which can be exactly a preserved id that has not
+    // been reinserted yet, and the later insert would then replace (lose)
+    // the id-less node. Abort on any remaining conflict instead of silently
+    // replacing a row.
+    final ordered = [
+      ...merged.where((node) => node.id != 0),
+      ...merged.where((node) => node.id == 0),
+    ];
+    for (final node in ordered) {
       final map = node.toMap();
       if (map[Node.selfIdColumn] == 0) {
         map[Node.selfIdColumn] = null;
       }
-      node.id = await txn.insert(Node.tableName, map,
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      node.id =
+          await txn.insert(Node.tableName, map, conflictAlgorithm: ConflictAlgorithm.abort);
     }
   });
 }

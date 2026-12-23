@@ -11,6 +11,7 @@ class NodeListRow extends StatelessWidget {
       required this.onEditComplete,
       required this.isSelected,
       required this.isPow,
+      this.enabled = true,
       this.speed,
       this.vertical = 10.0,
       this.horizontal = 12.0});
@@ -20,6 +21,11 @@ class NodeListRow extends StatelessWidget {
   final VoidCallback onTap;
   final Future<void> Function(Object?) onEditComplete;
   final bool isSelected;
+
+  /// False while a node reset is replacing the list: selecting or editing
+  /// a node then would race the replacement (a saved edit can resurrect a
+  /// deleted node).
+  final bool enabled;
   final NodeSpeed? speed;
   final double vertical;
   final double horizontal;
@@ -34,7 +40,7 @@ class NodeListRow extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: vertical, horizontal: horizontal),
           child: Row(
@@ -104,12 +110,14 @@ class NodeListRow extends StatelessWidget {
           ),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () async {
-            final res = await Navigator.of(context).pushNamed(
-                isPow ? Routes.newPowNode : Routes.newNode,
-                arguments: {'editingNode': node, 'isSelected': isSelected});
-            await onEditComplete(res);
-          },
+          onTap: !enabled
+              ? null
+              : () async {
+                  final res = await Navigator.of(context).pushNamed(
+                      isPow ? Routes.newPowNode : Routes.newNode,
+                      arguments: {'editingNode': node, 'isSelected': isSelected});
+                  await onEditComplete(res);
+                },
           child: Padding(
             padding: const EdgeInsets.only(right: 8.0, left: 12.0),
             child: CakeImageWidget(

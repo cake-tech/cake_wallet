@@ -41,6 +41,7 @@ import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/package_info.dart';
 import 'package:cake_wallet/view_model/settings/sync_mode.dart';
 import 'package:cw_core/node.dart';
+import 'package:cw_core/node_list.dart' show powNodeWalletType;
 import 'package:cw_core/set_app_secure_native.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -1238,7 +1239,8 @@ abstract class SettingsStoreBase with Store {
   }
 
   Node getCurrentPowNode(WalletType walletType) {
-    final node = powNodes[walletType];
+    // Banano shares the Nano proof-of-work selection.
+    final node = powNodes[powNodeWalletType(walletType)];
 
     if (node == null) {
       throw NodeLookupException('No pow node found for wallet type: ${walletType.toString()}');
@@ -2403,7 +2405,7 @@ abstract class SettingsStoreBase with Store {
   }
 
   Future<void> _writeCurrentPowNodePreference(Node node, WalletType walletType) async {
-    switch (walletType) {
+    switch (powNodeWalletType(walletType)) {
       case WalletType.nano:
         await _sharedPreferences.setInt(PreferencesKey.currentNanoPowNodeIdKey, node.id);
         break;
@@ -2422,12 +2424,14 @@ abstract class SettingsStoreBase with Store {
   /// change only run once the selection is persisted; if the write fails,
   /// the in-memory selection is left untouched and the error propagates.
   Future<void> setCurrentNode(Node node, WalletType walletType, {bool isPow = false}) async {
+    // Banano proof-of-work selection lives under Nano, like its stored list.
+    final effectiveType = isPow ? powNodeWalletType(walletType) : walletType;
     if (isPow) {
-      await _writeCurrentPowNodePreference(node, walletType);
+      await _writeCurrentPowNodePreference(node, effectiveType);
     } else {
-      await _writeCurrentNodePreference(node, walletType);
+      await _writeCurrentNodePreference(node, effectiveType);
     }
-    _assignCurrentNode(node, walletType, isPow: isPow);
+    _assignCurrentNode(node, effectiveType, isPow: isPow);
   }
 
   @action

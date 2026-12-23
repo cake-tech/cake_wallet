@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:cake_wallet/view_model/node_list/node_reset.dart';
 import 'package:cw_core/node.dart';
+import 'package:cw_core/node_list.dart' show powNodeWalletType;
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -165,6 +166,14 @@ void main() {
             evmNodeWalletType: WalletType.polygon),
         const NodeResetScope(type: WalletType.polygon, isPow: false),
       );
+    });
+
+    test('Banano proof-of-work canonicalizes to Nano for list and selection', () {
+      // Stored PoW nodes, the preference and powNodes all live under Nano;
+      // a Banano page must read/write that same key, not banano.
+      expect(powNodeWalletType(WalletType.banano), WalletType.nano);
+      expect(powNodeWalletType(WalletType.nano), WalletType.nano);
+      expect(powNodeWalletType(WalletType.monero), WalletType.monero);
     });
 
     test('testnet flag only applies to Bitcoin regular nodes', () {

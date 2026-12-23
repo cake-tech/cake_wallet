@@ -63,20 +63,28 @@ class _ManageNodesPageState extends State<ManageNodesPage> {
                       size: 36,
                       icon: Icon(Icons.restart_alt),
                       semanticLabel: S.of(context).node_reset_settings_title,
-                      onPressed: () => _confirmReset(context))
+                      // Disabled while a reset runs, like add/edit below:
+                      // mutating the list mid-replacement races it.
+                      onPressed: widget.nodeListViewModel.isResetting
+                          ? () {}
+                          : () => _confirmReset(context))
                   : SizedBox.shrink(),
             ),
-            ModernButton(
-                size: 36,
-                icon: Icon(Icons.add),
-                semanticLabel: S.of(context).add_new_node,
-                onPressed: () async {
-                  final res = await Navigator.of(context)
-                      .pushNamed(widget.isPow ? Routes.newPowNode : Routes.newNode);
-                  if (res != null && res is Node) {
-                    widget.nodeListViewModel.nodes.add(res);
-                  }
-                })
+            Observer(
+              builder: (_) => ModernButton(
+                  size: 36,
+                  icon: Icon(Icons.add),
+                  semanticLabel: S.of(context).add_new_node,
+                  onPressed: widget.nodeListViewModel.isResetting
+                      ? () {}
+                      : () async {
+                          final res = await Navigator.of(context)
+                              .pushNamed(widget.isPow ? Routes.newPowNode : Routes.newNode);
+                          if (res != null && res is Node) {
+                            widget.nodeListViewModel.nodes.add(res);
+                          }
+                        }),
+            )
           ],
         ),
       ),
@@ -98,6 +106,7 @@ class _ManageNodesPageState extends State<ManageNodesPage> {
                 },
                 onTap: () {},
                 isSelected: true,
+                enabled: !widget.nodeListViewModel.isResetting,
                 isPow: widget.isPow)),
       ),
       content: Column(
@@ -130,6 +139,7 @@ class _ManageNodesPageState extends State<ManageNodesPage> {
                           final nodeListRow = NodeListRow(
                             node: node,
                             isSelected: false,
+                            enabled: !widget.nodeListViewModel.isResetting,
                             isPow: widget.isPow,
                             speed: widget.nodeListViewModel.nodeSpeedFor(node),
                             onEditComplete: (res) async {

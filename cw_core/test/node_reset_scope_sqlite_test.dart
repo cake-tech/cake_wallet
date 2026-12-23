@@ -57,6 +57,52 @@ void main() {
     expect((await Node.getAllForWalletTypePow(WalletType.nano)).single.id, pow.id);
   });
 
+  test('an id-less default cannot take a preserved id and then be replaced', () async {
+    // Other-scope row keeps max(id) at 1, so after the scope delete an
+    // id-less insert would be assigned rowid 2 -- exactly the preserved id
+    // of the matched node inserted after it.
+    final otherScope = _node('btc.example.com:50002', type: WalletType.bitcoin);
+    await otherScope.save();
+    final matched = _node('matched.example.com:18081');
+    await matched.save();
+    expect(matched.id, otherScope.id + 1);
+
+    final merged = [
+      _node('new-default.example.com:18081', isDefault: true),
+      _node('matched.example.com:18081', id: matched.id),
+    ];
+    await resetScopeToDefault(type: WalletType.monero, isPow: false, merged: merged);
+
+    final moneroNodes = await Node.getAllForWalletType(WalletType.monero);
+    expect(moneroNodes, hasLength(2));
+    expect(moneroNodes.map((node) => node.uriRaw),
+        containsAll(['new-default.example.com:18081', 'matched.example.com:18081']));
+    expect(merged[1].id, matched.id);
+    expect(merged[0].id, isNot(matched.id));
+  });
+
+  test('preserveUris keeps the bitcoin testnet node through a mainnet reset', () async {
+    final testnet = _node('electrs.cakewallet.com:50002', type: WalletType.bitcoin);
+    await testnet.save();
+    final customMainnet = _node('custom.example.com:50002', type: WalletType.bitcoin);
+    await customMainnet.save();
+
+    await resetScopeToDefault(
+      type: WalletType.bitcoin,
+      isPow: false,
+      merged: [
+        _node('btc-electrum.cakewallet.com:50002', type: WalletType.bitcoin, isDefault: true)
+      ],
+      preserveUris: const ['electrs.cakewallet.com:50002'],
+    );
+
+    final bitcoinNodes = await Node.getAllForWalletType(WalletType.bitcoin);
+    expect(bitcoinNodes.map((node) => node.uriRaw),
+        containsAll(['btc-electrum.cakewallet.com:50002', 'electrs.cakewallet.com:50002']));
+    expect(bitcoinNodes, hasLength(2));
+    expect(bitcoinNodes.firstWhere((node) => node.uriRaw == testnet.uriRaw).id, testnet.id);
+  });
+
   test('a failing insert rolls the whole scope back', () async {
     final existing = _node('custom.example.com:18081');
     await existing.save();
