@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobx/mobx.dart';
 import 'package:cake_wallet/view_model/auth_state.dart';
@@ -65,11 +64,13 @@ abstract class AuthViewModelBase with Store {
     if (isSuccessfulAuthenticated) {
       // Persist the new PIN-timeout anchor before reporting success, so a
       // resume racing the write cannot demand the PIN again right away.
+      // Report it synchronously once the write lands (as biometricAuth
+      // does): deferring to a post-frame callback would leave auth()
+      // completed with the state still executing until some later frame
+      // happens to run, and AuthPage already defers its own reaction.
       await _authService.saveLastAuthTime();
-      WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-        state = ExecutedSuccessfullyState();
-        _failureCounter = 0;
-      });
+      state = ExecutedSuccessfullyState();
+      _failureCounter = 0;
     } else {
       _failureCounter += 1;
 

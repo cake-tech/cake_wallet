@@ -188,6 +188,12 @@ class RootState extends State<Root> with WidgetsBindingObserver {
       case AppLifecycleState.hidden:
         _requireAuthGeneration++;
         widget.appStore.wallet?.pauseUpdates();
+        // Hidden is real backgrounding, not a shade/focus change: on
+        // desktop it is a minimized or fully occluded window and on web
+        // a hidden tab, and neither ever reaches paused (paused is
+        // iOS/Android only). On mobile hidden is synthesized just
+        // before paused, so arming here covers every platform.
+        _armLockOnBackground();
         break;
       case AppLifecycleState.paused:
         _requireAuthGeneration++;
@@ -195,15 +201,7 @@ class RootState extends State<Root> with WidgetsBindingObserver {
           return;
         }
 
-        if (!_isInactive &&
-            (widget.authenticationStore.state == AuthenticationState.allowed ||
-                widget.authenticationStore.state == AuthenticationState.allowedCreate)) {
-          setState(() {
-            _requestAuth = false;
-            _setInactive(true);
-          });
-          _updateBottomSheetHold();
-        }
+        _armLockOnBackground();
 
         if (widget.appStore.wallet?.type == WalletType.bitcoin) {
           bitcoin!.stopPayjoinSessions(widget.appStore.wallet!);
@@ -274,6 +272,30 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     }
   }
 
+  /// Arms the resume lock when the app really leaves the foreground
+  /// (hidden or paused). Inactive alone never arms it: the notification
+  /// shade, a system dialog and focus loss are inactive -> resumed with
+  /// the app visible throughout. Arming only records that the next
+  /// resume must re-check; whether it locks is decided by that check's
+  /// result in [_checkRequireAuth]. The QR scanner is exempt, mirroring
+  /// the paused handler, and an already-open unlock route needs no
+  /// arming: it opened because the lock was armed, and after a
+  /// successful authentication re-arming under the closing route would
+  /// leave the app marked inactive behind the dashboard.
+  void _armLockOnBackground() {
+    if (isQrScannerShown || _isUnlockRouteOpen || _isInactive) {
+      return;
+    }
+    if (widget.authenticationStore.state == AuthenticationState.allowed ||
+        widget.authenticationStore.state == AuthenticationState.allowedCreate) {
+      setState(() {
+        _requestAuth = false;
+        _setInactive(true);
+      });
+      _updateBottomSheetHold();
+    }
+  }
+
   /// Runs a requireAuth check and applies its result unless a newer check
   /// or lifecycle/unlock transition superseded it. A result that arrives
   /// while the unlock route is open is not applied (a "no PIN due" must
@@ -296,12 +318,14 @@ class RootState extends State<Root> with WidgetsBindingObserver {
         _requestAuth = value;
         if (value) {
           // A due PIN only locks when the app really went to the
-          // background: _isInactive is set by the paused handler (and
-          // cleared by a successful authentication or a "no PIN due"
-          // result), never by inactive. Returning from the notification
-          // shade, a system dialog or a focus change is inactive ->
-          // resumed with no paused in between, so it must not lock, not
-          // even with the "always" timeout. The deferred re-check after
+          // background: _isInactive is armed by the hidden/paused
+          // handlers (and cleared by a successful authentication or a
+          // "no PIN due" result), never by inactive. Returning from the
+          // notification shade, a system dialog or a focus change is
+          // inactive -> resumed with no hidden/paused in between, so it
+          // must not lock, not even with the "always" timeout, while a
+          // minimized desktop window or hidden tab (hidden, never
+          // paused) does. The deferred re-check after
           // the unlock route closes without authentication still locks:
           // _isInactive stayed true while the route was open. Only lock
           // in the allowed state, mirroring the paused handler.
