@@ -146,30 +146,32 @@ void main() {
   }
 
   // Completing a check only queues its result handler as a microtask, and
-  // Root pushes the unlock route from a post-frame callback in build().
-  // So mounting the route takes three frames after the completion: one
-  // pump flushes the microtask (setState), the next builds and runs the
-  // post-frame pushNamed, and only the frame after that builds the
-  // route's page. A final timed pump finishes the 300ms route
-  // transition so exactly one unlock page is in the tree. Two plain
-  // pumps stop one frame short and find no unlock text at all.
+  // Root pushes the unlock route from a post-frame callback in build(),
+  // so mounting the route takes several frames after the completion:
+  // one pump flushes the microtask (setState), the next builds and runs
+  // the post-frame pushNamed, and only the frame after that builds the
+  // route's page and starts its transition. Fixed pump counts stop
+  // short of that sequence -- in CI a 400ms timed pump still left the
+  // previous unlock page in the tree next to the new one, and left a
+  // popped page behind after a clean authentication -- so settle until
+  // no frame is scheduled instead of guessing the frame count. That
+  // runs the microtask, the build, the push and the whole transition,
+  // and likewise finishes a reverse transition still pending from an
+  // earlier pop, so exactly the routes that should exist are in the
+  // tree when a test asserts.
   Future<void> pumpRouteFrames(WidgetTester tester) async {
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
-  // Popping likewise needs the reverse transition to finish before the
-  // old unlock page leaves the tree and the deferred re-check it
-  // triggers can be observed without the old page still matching.
+  // Popping likewise needs the reverse transition to finish and the
+  // overlay entry to be removed before the old unlock page leaves the
+  // tree; settle for the same reason as above. If the app is
+  // backgrounded and frames are suppressed, settling returns with the
+  // route still closing, as in a real backgrounded app, and the settle
+  // on the visible return finishes removing it.
   Future<void> popUnlockRoute(WidgetTester tester) async {
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   // The initial check's result is applied from a post-frame callback,
@@ -544,12 +546,19 @@ void main() {
     await popUnlockRoute(tester);
     expect(inactiveEvents.last, isTrue);
 
-    // Returning visible without focus then locks if the PIN is due.
+    // Returning visible without focus then locks if the PIN is due:
+    // exactly one return check, and exactly one unlock page in the
+    // tree afterwards -- the closing page from before the backgrounding
+    // must be gone, not stacked under the new one (skipOffstage: false
+    // counts pages a finder would otherwise skip under an opaque route).
+    final checksBeforeReturn = requireAuthChecks.length;
     await becomeVisibleUnfocused(tester);
+    expect(requireAuthChecks.length, checksBeforeReturn + 1);
     requireAuthChecks.last.complete(true);
     await pumpRouteFrames(tester);
 
-    expect(find.text("unlock"), findsOneWidget);
+    expect(requireAuthChecks.length, checksBeforeReturn + 1);
+    expect(find.text("unlock", skipOffstage: false), findsOneWidget);
     expect(inactiveEvents.last, isTrue);
   });
 
@@ -572,7 +581,9 @@ void main() {
 
     expect(requireAuthChecks.length, checksBeforeClose);
     expect(find.text("dashboard"), findsOneWidget);
-    expect(find.text("unlock"), findsNothing);
+    // No unlock page left in the tree at all, not even offstage under
+    // the dashboard: the close finished and nothing re-locked.
+    expect(find.text("unlock", skipOffstage: false), findsNothing);
     expect(inactiveEvents.last, isFalse);
   });
 
