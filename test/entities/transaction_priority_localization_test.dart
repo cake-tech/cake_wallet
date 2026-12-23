@@ -5,13 +5,41 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cw_bitcoin/bitcoin_transaction_priority.dart";
 import "package:cw_core/monero_transaction_priority.dart";
 import "package:cw_core/transaction_priority.dart";
-import "package:cw_decred/transaction_priority.dart";
 import "package:cw_dogecoin/cw_dogecoin.dart";
 import "package:cw_evm/evm_chain_transaction_priority.dart";
 import "package:flutter_test/flutter_test.dart";
 
 class _UnknownPriority extends TransactionPriority {
   const _UnknownPriority() : super(title: "Turbo", raw: 99);
+}
+
+// cw_decred is not part of every cakewallet flavor: the Linux/macOS
+// configure (scripts/linux/app_config.sh, scripts/macos/app_config.sh, the
+// one the unit-test CI runs) omits --decred, so importing it here breaks
+// that flavor with "Couldn't resolve the package cw_decred". The other
+// imports are in that configure: cw_core, cw_bitcoin (--bitcoin; it also
+// provides the Litecoin and Bitcoin Cash priorities), cw_dogecoin
+// (--dogecoin) and cw_evm (--ethereum and the other EVM chains).
+// Decred is therefore mirrored as strings, exactly as in
+// cw_decred/lib/transaction_priority.dart (titles, raw values, toString
+// labels and the atom/byte rate label). Drift is caught where the real
+// class is available: cw_decred/test/transaction_priority_test.dart pins
+// DecredTransactionPriority.all, so a new or renamed Decred title fails
+// there and forces this mirror and the localization map to be updated.
+class _DecredPriority extends TransactionPriority {
+  const _DecredPriority({required String title, required int raw, required this.label})
+      : super(title: title, raw: raw);
+
+  final String label;
+
+  static const List<_DecredPriority> all = [fast, medium, slow];
+  static const _DecredPriority slow =
+      _DecredPriority(title: "Slow", raw: 0, label: "Slow ~24hrs");
+  static const _DecredPriority medium =
+      _DecredPriority(title: "Medium", raw: 1, label: "Medium");
+  static const _DecredPriority fast = _DecredPriority(title: "Fast", raw: 2, label: "Fast");
+
+  String labelWithRate(int rate) => "$label ($rate atom/byte)";
 }
 
 void main() {
@@ -25,7 +53,7 @@ void main() {
     ...BitcoinCashTransactionPriority.all,
     ...DogecoinTransactionPriority.all,
     ...EVMChainTransactionPriority.all,
-    ...DecredTransactionPriority.all,
+    ..._DecredPriority.all,
   ];
 
   test("default locale gives the English titles without loading", () {
@@ -87,10 +115,22 @@ void main() {
       "Lento (3 Litoshi/byte)",
     );
 
-    const dcrSlow = DecredTransactionPriority.slow;
+    const decredLabels = {
+      "Slow": "Lento ~24hrs",
+      "Medium": "Media",
+      "Fast": "Rápido",
+    };
+    for (final decred in _DecredPriority.all) {
+      expect(
+        localizedTransactionPriorityLabel(es, decred, decred.label),
+        decredLabels[decred.title],
+        reason: "Decred ${decred.title}",
+      );
+    }
     expect(
-      localizedTransactionPriorityLabel(es, dcrSlow, dcrSlow.toString()),
-      "Lento ~24hrs",
+      localizedTransactionPriorityLabel(
+          es, _DecredPriority.slow, _DecredPriority.slow.labelWithRate(2)),
+      "Lento ~24hrs (2 atom/byte)",
     );
 
     const evmMedium = EVMChainTransactionPriority.medium;
