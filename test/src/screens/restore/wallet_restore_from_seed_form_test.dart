@@ -78,6 +78,35 @@ List<TextSpan> _invalidSpans(WidgetTester tester) {
       .toList();
 }
 
+/// Enters [text] into the seed field as keyboard input would.
+///
+/// tester.enterText cannot be used here: its showKeyboard step looks for a
+/// descendant (or the root itself) matching find.byType(EditableText), and
+/// byType matches the exact runtime type only. The seed field is a
+/// ValidatableAnnotatedEditableText, an EditableText subclass, so that finder
+/// is empty and state() throws "Bad state: No element" even though the keyed
+/// field is in the tree and onstage. Instead, focus the field so it opens its
+/// text input connection and drive that connection through testTextInput, the
+/// route the enterText docs prescribe for custom EditableText-like widgets.
+/// The text then reaches the controller exactly as typed or pasted input
+/// does, firing the same change listeners.
+Future<void> _enterSeedText(WidgetTester tester, String text) async {
+  final seedField = find.byKey(_seedFieldKey);
+  expect(seedField, findsOneWidget);
+
+  final field = tester.widget<ValidatableAnnotatedEditableText>(seedField);
+  field.focusNode.requestFocus();
+  await tester.pump();
+  expect(field.focusNode.hasFocus, isTrue);
+
+  tester.testTextInput.enterText(text);
+  await tester.pump();
+
+  // Guard against a silently unconnected input leaving the field empty,
+  // which would let the language and span assertions pass vacuously.
+  expect(field.controller.text, text);
+}
+
 void main() {
   late Monero? previousMonero;
 
@@ -177,8 +206,7 @@ void main() {
     expect(formKey.currentState!.language, "POLYSEED_English");
     expect(languageChanges, ["POLYSEED_English"]);
 
-    await tester.enterText(find.byKey(_seedFieldKey), "abandon");
-    await tester.pump();
+    await _enterSeedText(tester, "abandon");
 
     expect(formKey.currentState!.language, "POLYSEED_English");
     expect(_invalidSpans(tester), isEmpty);
@@ -194,8 +222,7 @@ void main() {
       PolyseedLang.getByEnglishName("Spanish"),
       PolyseedCoin.POLYSEED_MONERO,
     );
-    await tester.enterText(find.byKey(_seedFieldKey), spanishSeed);
-    await tester.pump();
+    await _enterSeedText(tester, spanishSeed);
     // Let the MobX reaction to the persisted type change run: it must not
     // reset the autodetected Spanish back to English.
     await tester.pump(Duration.zero);
