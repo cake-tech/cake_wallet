@@ -32,7 +32,12 @@ class _MockSettingsStore extends Mock implements SettingsStore {}
 
 class _MockThemeStore extends Mock implements ThemeStore {}
 
-class _MockAuthPageState extends Mock implements AuthPageState<AuthPage> {}
+class _MockAuthPageState extends Mock implements AuthPageState<AuthPage> {
+  // Mock.toString has fewer named arguments than Diagnosticable.toString,
+  // which AuthPageState inherits through State.
+  @override
+  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) => "_MockAuthPageState";
+}
 
 void main() {
   late _MockAuthService authService;
