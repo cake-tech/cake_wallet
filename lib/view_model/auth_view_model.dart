@@ -17,9 +17,7 @@ abstract class AuthViewModelBase with Store {
   AuthViewModelBase(
       this._authService, this._sharedPreferences, this._settingsStore, this._biometricAuth)
       : _failureCounter = 0,
-        state = InitialExecutionState() {
-    reaction((_) => state, _saveLastAuthTime);
-  }
+        state = InitialExecutionState();
 
   static const maxFailedLogins = 3;
   static const banTimeout = 180; // 3 minutes
@@ -65,6 +63,9 @@ abstract class AuthViewModelBase with Store {
     }
 
     if (isSuccessfulAuthenticated) {
+      // Persist the new PIN-timeout anchor before reporting success, so a
+      // resume racing the write cannot demand the PIN again right away.
+      await _authService.saveLastAuthTime();
       WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
         state = ExecutedSuccessfullyState();
         _failureCounter = 0;
@@ -123,15 +124,10 @@ abstract class AuthViewModelBase with Store {
   @action
   Future<void> biometricAuth() async {
       if (await _biometricAuth.canCheckBiometrics() && await _biometricAuth.isAuthenticated()) {
+        await _authService.saveLastAuthTime();
         state = ExecutedSuccessfullyState();
       } else {
         state = FailureState("Biometric authentication failed");
       }
-  }
-
-  void _saveLastAuthTime(ExecutionState state) {
-    if (state is ExecutedSuccessfullyState) {
-      _authService.saveLastAuthTime();
-    }
   }
 }

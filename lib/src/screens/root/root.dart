@@ -73,6 +73,13 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   bool _requestAuth;
   bool _isUnlockRouteOpen = false;
 
+  /// Generation of the latest requireAuth() check whose result may still be
+  /// applied. Bumped whenever a newer check starts and whenever the app
+  /// leaves the foreground or the unlock flow changes state, so a slow
+  /// result from an earlier resume can never unlock (or re-lock) the app
+  /// after a newer check has already decided.
+  int _requireAuthGeneration = 0;
+
   StreamSubscription<Uri?>? stream;
   ReactionDisposer? _walletReactionDisposer;
   ReactionDisposer? _deepLinksReactionDisposer;
@@ -81,9 +88,15 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   void initState() {
     WidgetsBinding.instance.addObserver(this);
 
+    final generation = ++_requireAuthGeneration;
     widget.authService.requireAuth().then((value) {
+      if (generation != _requireAuthGeneration) {
+        return;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        setState(() => _requestAuth = value);
+        if (mounted && generation == _requireAuthGeneration) {
+          setState(() => _requestAuth = value);
+        }
       });
     });
     _isInactiveController = StreamController<bool>.broadcast();
@@ -163,9 +176,11 @@ class RootState extends State<Root> with WidgetsBindingObserver {
         unawaited(widget.appStore.wallet?.resumeUpdates());
         break;
       case AppLifecycleState.hidden:
+        _requireAuthGeneration++;
         widget.appStore.wallet?.pauseUpdates();
         break;
       case AppLifecycleState.paused:
+        _requireAuthGeneration++;
         if (isQrScannerShown) {
           return;
         }
@@ -188,8 +203,11 @@ class RootState extends State<Root> with WidgetsBindingObserver {
 
         break;
       case AppLifecycleState.resumed:
+        final generation = ++_requireAuthGeneration;
         widget.authService.requireAuth().then((value) {
-          if (mounted) {
+          // Ignore stale results, and never let a "no PIN due" result
+          // release the dashboard while the unlock route is already open.
+          if (mounted && generation == _requireAuthGeneration && !_isUnlockRouteOpen) {
             setState(() {
               _requestAuth = value;
               if (!value && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
@@ -263,6 +281,7 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     if (_isInactive && !_postFrameCallback && _requestAuth) {
       _postFrameCallback = true;
       _isUnlockRouteOpen = true;
+      _requireAuthGeneration++;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         bool isTotpPageNext = false;
         final unlockRoute = widget.navigatorKey.currentState?.pushNamed(
@@ -323,6 +342,7 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   }
 
   void _reset() {
+    _requireAuthGeneration++;
     setState(() {
       _postFrameCallback = false;
       _setInactive(false);
@@ -345,6 +365,7 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   }
 
   void _onUnlockRouteClosed() {
+    _requireAuthGeneration++;
     _isUnlockRouteOpen = false;
     _updateBottomSheetHold();
   }

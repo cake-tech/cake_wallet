@@ -11,8 +11,24 @@ enum PinCodeRequiredDuration {
 
   final int value;
 
+  /// The duration for [raw], or null when [raw] matches no known duration.
+  static PinCodeRequiredDuration? tryDeserialize({required int raw}) {
+    for (final duration in PinCodeRequiredDuration.values) {
+      if (duration.value == raw) {
+        return duration;
+      }
+    }
+    return null;
+  }
+
+  /// The duration for [raw]. An unknown value fails closed to
+  /// [PinCodeRequiredDuration.always] instead of throwing or silently
+  /// weakening the PIN timeout.
   static PinCodeRequiredDuration deserialize({required int raw}) =>
-      PinCodeRequiredDuration.values.firstWhere((e) => e.value == raw);
+      PinCodeRequiredDuration.values.firstWhere(
+        (e) => e.value == raw,
+        orElse: () => PinCodeRequiredDuration.always,
+      );
 
   @override
   String toString() {
