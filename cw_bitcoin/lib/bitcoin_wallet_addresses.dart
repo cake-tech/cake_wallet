@@ -88,7 +88,7 @@ abstract class BitcoinWalletAddressesBase extends ElectrumWalletAddresses with S
       return;
     }
 
-    if (!payjoinManager.canCreateReceiver) {
+    if (!await payjoinManager.canCreateReceiver) {
       printV("Skipping payjoin receiver creation: no spendable UTXOs available");
       payjoinEndpoint = null;
       payjoinAddress = null;

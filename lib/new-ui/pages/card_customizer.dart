@@ -15,24 +15,24 @@ import "package:cake_wallet/src/widgets/new_list_row/list_Item_style_wrapper.dar
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/wallet_account_list/account_list_item.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/card_design.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 
 class CardCustomizer extends StatefulWidget {
   const CardCustomizer({
-    required this.cryptoTitle,
-    required this.cryptoName,
+    required this.crypto,
     this.account,
     this.fiatBalance,
     super.key,
   });
 
-  final String cryptoTitle;
-  final String cryptoName;
+  final CryptoCurrency crypto;
   final AccountListItem? account;
-  final String? fiatBalance;
+  final Money? fiatBalance;
 
   static Future<bool> show({
     required BuildContext context,
@@ -45,7 +45,6 @@ class CardCustomizer extends StatefulWidget {
     final bloc = getIt.get<CardCustomizerBloc>(
       param1: CardCustomizerBlocParams(
         lightningMode: lightningMode,
-        amountDisplayMode: dashboardViewModel.settingsStore.displayAmountsInSatoshi,
         canHide: canHide,
       ),
     );
@@ -61,9 +60,7 @@ class CardCustomizer extends StatefulWidget {
       value: bloc,
       child: Material(
         child: CardCustomizer(
-          cryptoTitle: dashboardViewModel.wallet.currency.fullName ??
-              dashboardViewModel.wallet.currency.name,
-          cryptoName: dashboardViewModel.wallet.currency.name,
+          crypto: lightningMode ? CryptoCurrency.btcln : dashboardViewModel.wallet.currency,
           account: account,
           fiatBalance: account == null ? null : balanceViewModel.accountFiatBalance(account),
         ),
@@ -210,10 +207,9 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                 ? S.of(context).unnamed_account
                                 : state.accountName,
                         accountBalance: widget.account?.balance,
-                        balance: _isAccount ? "" : "0.00",
-                        fiatBalance: widget.fiatBalance ?? "",
-                        assetName: state.displaySats ? "sats" : widget.cryptoName,
-                        capitalizeAssetName: !state.displaySats,
+                        balance: _isAccount ? null : Money.zero(widget.crypto),
+                        fiatBalance: widget.fiatBalance,
+                        asset: widget.crypto,
                         design: state.selectedDesign,
                       ),
                       if (_isAccount)
@@ -288,6 +284,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                                                 designSwitchDuration:
                                                     const Duration(milliseconds: 300),
                                                 design: _cardStylePreviewDesign(state, index),
+                                                asset: widget.crypto,
                                               ),
                                             ),
                                           ),

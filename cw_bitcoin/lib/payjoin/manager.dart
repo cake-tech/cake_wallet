@@ -47,7 +47,7 @@ class PayjoinManager {
 
   /// True when the wallet has at least one spendable, non-frozen UTXO.
   /// Required to contribute a receiver input to a payjoin proposal.
-  bool get canCreateReceiver => _wallet.isPayjoinAvailable;
+  Future<bool> get canCreateReceiver => _wallet.isPayjoinAvailable;
   final PayjoinEventStore _eventStore = PayjoinEventStore();
   final Map<String, PayjoinReceiverWorker> _runningReceivers = {};
   final Map<String, PayjoinSenderWorker> _runningSenders = {};
@@ -70,6 +70,9 @@ class PayjoinManager {
   static const _reservationLifetime = Duration(hours: 24);
 
   Future<void>? _originalTxIdBackfill;
+
+  /// Receiver sessions already closed for their confirmed transaction this run.
+  final Set<String> _closedReceivers = {};
 
   var _logStreamController = StreamController<String>.broadcast();
 
@@ -208,19 +211,20 @@ class PayjoinManager {
         return;
       }
 
-      // The proposal was already posted but the worker was killed before
-      // markReceiverSessionComplete ran. Nothing is left for a worker to do
-      // (it would throw on Monitor), so complete the session here.
       if (state is pj.MonitorReceiveSession) {
         await _tryProcessOriginalPayloadFromEvents(sessionId);
-        final txId = _proposalTxIdFromMonitor(state.inner);
         final stored = await _payjoinStorage.getReceiverSession(sessionId);
+        final txId = stored?.txId ?? "";
         await _payjoinStorage.markReceiverSessionComplete(
           sessionId,
           txId,
           _receiverNetAmountFromEvents(sessionId) ?? stored?.rawAmount ?? "0",
+          usedFallback: stored?.usedFallback ?? false,
         );
         writePayjoinLog("Receiver($sessionId) resume: proposal already posted, txId=$txId");
+        if (txId.isNotEmpty) {
+          await _tryCloseReceiver(sessionId, txId);
+        }
         return;
       }
 
@@ -280,23 +284,124 @@ class PayjoinManager {
     }
   }
 
-  String _proposalTxIdFromMonitor(pj.Monitor monitor) {
-    try {
-      if (!monitor.proposalTxidIsStable()) {
-        return "";
-      }
-      String? txId;
-      monitor.checkForTransaction(
-        findTransaction: _TransactionFinder((id) {
-          txId ??= id;
-          return null;
-        }),
-      ).dispose();
-      return txId ?? "";
-    } catch (e) {
-      writePayjoinLog("[WARNING] Monitor txId extraction: $e");
-      return "";
+  pj.ResolvedBy? _classifyReceiver(String sessionId, Uint8List tx, {required bool close}) {
+    final persister = PayjoinReceiverPersister(_eventStore, sessionId);
+    final replay = pj.replayReceiverEventLog(persister: persister);
+    final state = replay.state();
+    replay.dispose();
+    final resolution = pj.classifyReceiverTx(session: state, tx: tx);
+    if (resolution == null) {
+      return null;
     }
+    try {
+      final resolvedBy = resolution.resolvedBy();
+      if (close) {
+        pj.closeReceiverSession(session: state, resolution: resolution)
+          ..save(persister: persister)
+          ..dispose();
+        writePayjoinLog("Receiver($sessionId) closed: resolved by ${resolvedBy.name}");
+      }
+      return resolvedBy;
+    } finally {
+      resolution.dispose();
+    }
+  }
+
+  /// Closes receiver [sessionId] in the event log once its recorded
+  /// transaction [txId] is confirmed. [txHex] and [confirmations] skip the
+  /// fetch when the caller already has the raw transaction.
+  Future<void> _tryCloseReceiver(
+    String sessionId,
+    String txId, {
+    String? txHex,
+    int? confirmations,
+  }) async {
+    if (_closedReceivers.contains(sessionId)) {
+      return;
+    }
+    try {
+      if (txHex == null || confirmations == null) {
+        final bundle = await _wallet.getTransactionExpanded(hash: txId);
+        txHex = bundle.hex;
+        confirmations = bundle.confirmations;
+      }
+      if (confirmations <= 0 || txHex == null || txHex.isEmpty) {
+        return;
+      }
+      await _eventStore.ensureOpen();
+      final resolvedBy = _classifyReceiver(
+        sessionId,
+        Uint8List.fromList(BytesUtils.fromHexString(txHex)),
+        close: true,
+      );
+      if (resolvedBy != null) {
+        _closedReceivers.add(sessionId);
+      }
+    } catch (e) {
+      writePayjoinLog("[WARNING] Receiver($sessionId) close: $e");
+    }
+  }
+
+  /// Matches the wallet transaction [txId] against receiver sessions that
+  /// the sender's original reached but that aren't tied to a broadcast
+  /// transaction yet, and records the outcome on the session it resolves.
+  Future<PayjoinSession?> _classifyAgainstReceivers(
+    String txId,
+    String txHex,
+    int confirmations,
+  ) async {
+    final candidates = await _payjoinStorage.readUnresolvedReceiverSessions(_wallet.id);
+    if (candidates.isEmpty) {
+      return null;
+    }
+    await _eventStore.ensureOpen();
+    final tx = Uint8List.fromList(BytesUtils.fromHexString(txHex));
+    for (final session in candidates) {
+      final sessionId = session.receiver;
+      if (sessionId == null) {
+        continue;
+      }
+      try {
+        final resolvedBy = _classifyReceiver(sessionId, tx, close: confirmations > 0);
+        if (resolvedBy == null || resolvedBy == pj.ResolvedBy.unrecognized) {
+          continue;
+        }
+        writePayjoinLog("Receiver($sessionId) tx $txId resolved by ${resolvedBy.name}");
+        _runningReceivers.remove(sessionId)
+          ?..cancel()
+          ..dispose();
+        _waitingReceivers.remove(sessionId);
+        switch (resolvedBy) {
+          case pj.ResolvedBy.payjoin:
+            await _payjoinStorage.markReceiverSessionComplete(
+              sessionId,
+              txId,
+              _receiverNetAmountFromEvents(sessionId) ?? session.rawAmount ?? "0",
+            );
+            break;
+          case pj.ResolvedBy.fallback:
+            var total = 0;
+            for (final output in BtcTransaction.fromRaw(txHex).outputs) {
+              if (_wallet.isMine(output.scriptPubKey)) {
+                total += output.amount.toInt();
+              }
+            }
+            await _payjoinStorage.markReceiverSessionComplete(
+              sessionId,
+              txId,
+              total.toString(),
+              usedFallback: true,
+            );
+            break;
+          case pj.ResolvedBy.unrecognized:
+            continue;
+        }
+        return _payjoinStorage.getSessionByEndpoint(sessionId);
+      } catch (e) {
+        writePayjoinLog("[WARNING] Receiver($sessionId) classify $txId: $e");
+      }
+    }
+    return null;
   }
 
   Future<void> _resumeSenderSession(String pjUri) async {
@@ -352,7 +457,7 @@ class PayjoinManager {
           // The FFI's Closed(Success) PSBT strips the sender's witness data
           // (final_script_witness = null) while keeping the receiver's. Re-sign
           // to populate the sender's signature before broadcasting.
-          final utxos = _wallet.getUtxoWithPrivateKeys();
+          final utxos = await _wallet.getUtxoWithPrivateKeys();
           final finalizedPsbt = await _wallet.signPsbt(psbt, utxos);
           final txId = getTxIdFromPsbtV0(finalizedPsbt);
           try {
@@ -606,7 +711,7 @@ class PayjoinManager {
     // wallet has no spendable UTXOs. Without a receiver input the proposal
     // can never be finalized and the session would be marked unrecoverable
     // after wasting directory/OHTTP round-trips.
-    if (!_wallet.isPayjoinAvailable) {
+    if (!(await _wallet.isPayjoinAvailable)) {
       writePayjoinLog("Refusing to create payjoin receiver session: no spendable UTXOs available");
       throw StateError("Cannot start payjoin receiver: no spendable UTXOs available");
     }
@@ -842,10 +947,10 @@ class PayjoinManager {
     int? accountIndex,
   ) async {
     final released = await _payjoinStorage.readReleasedReceivers(_receiverReservations.keys);
-    var utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
+    var utxos = await _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
     if (utxos.isEmpty) {
       await _wallet.updateAllUnspents();
-      utxos = _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
+      utxos = await _wallet.getUtxoWithPrivateKeys(confirmedOnly: true, accountIndex: accountIndex);
     }
 
     final reservedSince = DateTime.now().subtract(_reservationLifetime);
@@ -1008,7 +1113,7 @@ class PayjoinManager {
         return;
       }
 
-      final utxos = _wallet.getUtxoWithPrivateKeys();
+      final utxos = await _wallet.getUtxoWithPrivateKeys();
       writePayjoinLog(
         "Sender($endpoint) utxos=${utxos.length}; types=${utxos.map((u) => u.utxo.scriptType.value).toList()}",
       );
@@ -1467,19 +1572,27 @@ class PayjoinManager {
   Future<PayjoinSession?> sessionForTxId(String txId) =>
       _payjoinStorage.getSessionByTxId(txId, walletId: _wallet.id);
 
-  /// Looks up a payjoin session for [txId] in this wallet's storage. If no
-  /// session has [txId] recorded yet (common when the receiver worker was
-  /// killed before reaching `markReceiverSessionComplete` — e.g. mid
-  /// wallet-switch), fall back to matching the tx's [outputAddresses] against
-  /// receiver sessions' [PayjoinSession.recipientAddress]. A match
-  /// retroactively associates the broadcast tx with the receiver session so
-  /// the dashboard can render the correct (incoming) direction.
-  Future<PayjoinSession?> sessionForTxIdWithBackfill(
+  Future<PayjoinSession?> sessionForStoredTx(String txId, int confirmations) async {
+    final session = await sessionForTxId(txId);
+    final receiver = session?.receiver;
+    if (session != null && !session.isSenderSession && receiver != null && confirmations > 0) {
+      await _tryCloseReceiver(receiver, txId);
+    }
+    return session;
+  }
+
+  Future<PayjoinSession?> classifyNewTx(
     String txId,
+    String txHex,
+    int confirmations,
     List<String> outputAddresses,
   ) async {
-    final direct = await _payjoinStorage.getSessionByTxId(txId, walletId: _wallet.id);
+    final direct = await sessionForTxId(txId);
     if (direct != null) {
+      final receiver = direct.receiver;
+      if (!direct.isSenderSession && receiver != null && confirmations > 0) {
+        await _tryCloseReceiver(receiver, txId, txHex: txHex, confirmations: confirmations);
+      }
       return direct;
     }
 
@@ -1487,36 +1600,29 @@ class PayjoinManager {
     if (fallback != null) {
       return fallback;
     }
-    if (outputAddresses.isEmpty) {
-      return null;
+
+    if (txHex.isNotEmpty) {
+      final classified = await _classifyAgainstReceivers(txId, txHex, confirmations);
+      if (classified != null) {
+        return classified;
+      }
     }
 
     final matched = await _payjoinStorage.findReceiverSessionByRecipientAddress(
       _wallet.id,
       outputAddresses.toSet(),
     );
-    if (matched == null || matched.receiver == null) {
+    final receiver = matched?.receiver;
+    if (matched == null || receiver == null) {
       return null;
     }
-    if (matched.txId?.isNotEmpty ?? false) {
-      return null;
-    }
-    if (matched.status == PayjoinSessionStatus.success.name ||
-        matched.status == PayjoinSessionStatus.cancelled.name) {
-      return null;
-    }
-
-    // Backfill: this broadcast IS the receiver's payjoin outcome.
-    unawaited(
-      _payjoinStorage.mutateReceiver(matched.receiver!, (session) {
-        session.status = PayjoinSessionStatus.success.name;
-        session.txId = txId;
-      }),
-    );
-    writePayjoinLog(
-      "Receiver(${matched.receiver}) backfilled txId=$txId via output-address match",
-    );
-    return matched;
+    await _payjoinStorage.mutateReceiver(receiver, (session) {
+      session
+        ..status = PayjoinSessionStatus.success.name
+        ..txId = txId;
+    });
+    writePayjoinLog("Receiver($receiver) backfilled txId=$txId via output-address match");
+    return _payjoinStorage.getSessionByEndpoint(receiver);
   }
 
   /// Returns the session whose original transaction is [txId] after
@@ -1641,13 +1747,4 @@ class _EphemeralReceiverPersister extends pj.JsonReceiverSessionPersister {
 
   @override
   void close() => _events.clear();
-}
-
-class _TransactionFinder extends pj.TransactionFinder {
-  _TransactionFinder(this.fn);
-
-  final Uint8List? Function(String) fn;
-
-  @override
-  Uint8List? callback(String txid) => fn(txid);
 }

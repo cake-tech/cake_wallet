@@ -79,6 +79,9 @@ class RigSettingsStore extends Fake implements SettingsStore {
   FiatCurrency fiatCurrency = FiatCurrency.usd;
 
   @override
+  bool showFiatIsoCode = false;
+
+  @override
   Node getCurrentNode(WalletType walletType, {int? chainId}) =>
       Node(uri: "node-for-chain-$chainId.invalid", type: walletType);
 

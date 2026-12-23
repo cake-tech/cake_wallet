@@ -1,5 +1,6 @@
 import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
@@ -115,6 +116,49 @@ void main() {
 
       expect(find.text("0.12345678"), findsOneWidget);
       expect(find.text("0.12345678 BTC"), findsNothing);
+    });
+  });
+
+  group("fiat currency", () {
+    testWidgets("shows the sign the way FiatCurrency formats it", (tester) async {
+      await _pump(tester, MoneyText(Money.parse("1234.5", FiatCurrency.eur)), _visibleBtc);
+
+      expect(find.text("\u20661,234.5 €\u2069"), findsOneWidget);
+      expect(find.textContaining("EUR"), findsNothing);
+    });
+
+    testWidgets("shows the code in front when the format is ISO codes", (tester) async {
+      await _pump(
+        tester,
+        MoneyText(Money.parse("1234.5", FiatCurrency.eur)),
+        _visibleBtc.copyWith(showFiatIsoCode: true),
+      );
+
+      expect(find.text("\u2066EUR 1,234.5\u2069"), findsOneWidget);
+    });
+
+    testWidgets("redraws when the currency format changes", (tester) async {
+      final cubit = await _pump(
+        tester,
+        MoneyText(Money.parse("12.34", FiatCurrency.usd)),
+        _visibleBtc,
+      );
+      expect(find.text("\u2066\$12.34\u2069"), findsOneWidget);
+
+      cubit.setState(_visibleBtc.copyWith(showFiatIsoCode: true));
+      await tester.pump();
+
+      expect(find.text("\u2066USD 12.34\u2069"), findsOneWidget);
+    });
+
+    testWidgets("keeps < inside the amount", (tester) async {
+      await _pump(
+        tester,
+        MoneyText(Money.parse("0.5", FiatCurrency.usd), fractionalDigits: 0),
+        _visibleBtc,
+      );
+
+      expect(find.text("\u2066< \$1\u2069"), findsOneWidget);
     });
   });
 

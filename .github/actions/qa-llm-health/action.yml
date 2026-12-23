@@ -1,14 +1,23 @@
 name: QA LLM Router Health Check
-description: Verify the QA LLM router returns at least one available model
+description: Thin shim delegating LLM router health probing to cake-qa/scripts/ci/llm-health.sh
 
 inputs:
-  glm_base_url:
-    description: "LLM router base URL"
+  llm_base_url:
+    description: "LLM router base URL (default: https://llm.cakewallet.com/v1)"
     required: false
-    default: https://llm.cakewallet.com/v1
-  glm_api_key:
+    default: ""
+  llm_api_key:
     description: "LLM router API key"
-    required: true
+    required: false
+    default: ""
+  glm_base_url:
+    description: "Deprecated alias for llm_base_url"
+    required: false
+    default: ""
+  glm_api_key:
+    description: "Deprecated alias for llm_api_key"
+    required: false
+    default: ""
   soft_fail:
     description: "Warn and continue instead of failing pre-flight when the router is unreachable (for deterministic 0-LLM suites)"
     required: false
@@ -20,64 +29,7 @@ runs:
     - name: Check LLM router health
       shell: bash
       env:
-        GLM_BASE_URL: ${{ inputs.glm_base_url }}
-        GLM_API_KEY: ${{ inputs.glm_api_key }}
+        LLM_BASE_URL: ${{ inputs.llm_base_url || inputs.glm_base_url }}
+        LLM_API_KEY: ${{ inputs.llm_api_key || inputs.glm_api_key }}
         SOFT_FAIL: ${{ inputs.soft_fail }}
-      run: |
-        set -euo pipefail
-        if [[ ! "$SOFT_FAIL" =~ ^(true|false)$ ]]; then
-          echo "::error::Invalid soft_fail='$SOFT_FAIL' (expected true or false)"
-          exit 1
-        fi
-        [ -n "$GLM_API_KEY" ] || { echo "::error::LLM API key secret is not configured"; exit 1; }
-
-        STATUS="000"
-        MODELS_OK=0
-        IS_TRANSIENT=0
-        for attempt in 1 2 3 4; do
-          STATUS=$(curl -sS -o "$RUNNER_TEMP/llm-models.json" -w '%{http_code}' --max-time 15 \
-            -H "Authorization: Bearer $GLM_API_KEY" \
-            "$GLM_BASE_URL/models") || true
-          STATUS=${STATUS:-000}
-          if [ "$STATUS" = "200" ]; then
-            if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])).get("data",[]); assert isinstance(d,list) and len(d)>0' "$RUNNER_TEMP/llm-models.json" 2>/dev/null; then
-              MODELS_OK=1
-              break
-            fi
-          fi
-          # Retry transient transport / 429 / 5xx / empty-model blips (~24s total backoff);
-          # fail fast (hard error even under soft_fail=true) on 4xx auth/config errors.
-          case "$STATUS" in
-            000|429|500|502|503|504|200)
-              IS_TRANSIENT=1
-              if [ "$attempt" -lt 4 ]; then
-                echo "LLM router health probe attempt ${attempt}/4 returned HTTP ${STATUS}; retrying in 8s..."
-                sleep 8
-              fi
-              ;;
-            *)
-              IS_TRANSIENT=0
-              break
-              ;;
-          esac
-        done
-
-        if [ "$MODELS_OK" -eq 1 ]; then
-          exit 0
-        fi
-
-        if [ "$STATUS" = "200" ]; then
-          MSG="LLM router returned no available models at $GLM_BASE_URL/models"
-        else
-          MSG="LLM router health check failed (HTTP $STATUS) at $GLM_BASE_URL/models"
-        fi
-        if [ -s "$RUNNER_TEMP/llm-models.json" ]; then
-          head -c 300 "$RUNNER_TEMP/llm-models.json" 2>/dev/null || true
-          echo
-        fi
-        if [ "$SOFT_FAIL" = "true" ] && [ "$IS_TRANSIENT" -eq 1 ]; then
-          echo "::warning::${MSG}; continuing deterministic suite without LLM fallback (soft_fail=true)"
-          exit 0
-        fi
-        echo "::error::${MSG}"
-        exit 1
+      run: bash cake-qa/scripts/ci/llm-health.sh

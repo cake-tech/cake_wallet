@@ -76,6 +76,7 @@ void main() {
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.languageCode).thenReturn("en");
     when(() => settingsStore.fiatCurrency).thenReturn(FiatCurrency.usd);
+    when(() => settingsStore.showFiatIsoCode).thenReturn(false);
     appStore = _MockAppStore();
     when(() => appStore.settingsStore).thenReturn(settingsStore);
 

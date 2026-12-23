@@ -1,5 +1,6 @@
 import "dart:math";
 
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cw_core/amount/money.dart";
@@ -215,7 +216,8 @@ class MoneyText extends StatelessWidget {
   /// Show the currency symbol
   final bool showSymbol;
 
-  /// Prefix the amount with the currency symbol if [showSymbol] is true
+  /// Prefix the amount with the currency symbol if [showSymbol] is true.
+  /// Ignored for fiat: [FiatCurrency] places its own sign.
   final bool withSymbolPrefix;
 
   /// Trim the zeros at the end of an amount
@@ -233,6 +235,21 @@ class MoneyText extends StatelessWidget {
 
     final requirePrefix =
         withComparisonPrefix && !baseUnit && !amount.isZero && amount.abs() < smallestUnit;
+
+    final currency = amount.currency;
+    if (showSymbol && currency is FiatCurrency) {
+      final number = (requirePrefix ? minAmount : amount).toLocalStringWithPrecision(
+        fractionalDigits: fractionalDigits,
+        trimZeros: trimZeros,
+        useBaseUnit: baseUnit,
+        locale: (locale ?? Localizations.localeOf(context)).toString(),
+      );
+
+      return currency.formatFor(
+        requirePrefix ? "< $number" : number,
+        isoCode: state.showFiatIsoCode,
+      );
+    }
 
     if (requirePrefix) {
       final minAmountString = showSymbol

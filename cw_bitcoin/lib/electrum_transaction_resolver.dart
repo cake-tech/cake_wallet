@@ -761,7 +761,11 @@ class ElectrumTransactionResolver {
         throw Exception("fromElectrumBundle failed to build info for txid=$txId");
       }
       info.id = txId;
-      await _wallet.applyTransactionMetadata(info, txId: txId);
+      await _wallet.applyTransactionMetadata(
+        info,
+        txId: txId,
+        txHex: targetVerbose[txId]?["hex"] as String?,
+      );
 
       // Read at write time: a long resolution may have seen the record change
       // (e.g. a sync update) since [existingTxInfo] was captured at its start.

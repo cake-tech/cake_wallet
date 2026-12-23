@@ -16,6 +16,8 @@ import "abi_hex.dart";
 import "stubs.dart";
 import "wc_service_rig.dart";
 
+String ltr(String amount) => "\u2066$amount\u2069";
+
 class _TokenEvm extends Fake implements EVM {
   final walletTokens = <Erc20Token>[];
   final onChain = <String, Erc20Token>{};
@@ -34,6 +36,9 @@ class _TokenEvm extends Fake implements EVM {
 class _FiatSettings extends Fake implements SettingsStore {
   @override
   FiatCurrency fiatCurrency = FiatCurrency.usd;
+
+  @override
+  bool showFiatIsoCode = false;
 }
 
 class _AppStore extends Fake implements AppStore {
@@ -136,8 +141,16 @@ void main() {
     final prices = FiatConversionStore(appStore.settingsStore)..prices[CryptoCurrency.eth] = 2000;
     final priced = Erc20TokenResolver(appStore, fiatConversionStore: prices);
 
-    expect(priced.fiatFor(CryptoCurrency.eth, "1.5"), "~ 3,000.00 USD");
+    expect(priced.fiatFor(CryptoCurrency.eth, "1.5"), ltr(r"~ $3,000.00"));
     expect(priced.fiatFor(CryptoCurrency.maticpoly, "1.5"), isNull);
     expect(resolver.fiatFor(CryptoCurrency.eth, "1.5"), isNull);
+  });
+
+  test("a fiat value follows the currency format setting", () {
+    final prices = FiatConversionStore(appStore.settingsStore)..prices[CryptoCurrency.eth] = 2000;
+    final priced = Erc20TokenResolver(appStore, fiatConversionStore: prices);
+    (appStore.settingsStore as _FiatSettings).showFiatIsoCode = true;
+
+    expect(priced.fiatFor(CryptoCurrency.eth, "1.5"), ltr("~ USD 3,000.00"));
   });
 }

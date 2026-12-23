@@ -116,6 +116,7 @@ import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/receive_page_option.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/transaction_priority.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/unspent_coins_info.dart';
 import 'package:cw_core/unspent_transaction_output.dart';
@@ -217,14 +218,12 @@ abstract class Bitcoin {
   int getFeeRate(Object wallet, TransactionPriority priority);
   Future<void> generateNewAddress(Object wallet, String label);
   Future<void> updateAddress(Object wallet,String address, String label);
-  Object createBitcoinTransactionCredentials(List<Output> outputs, {required TransactionPriority priority, int? feeRate, UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any, String? payjoinUri, bool shouldSaveRecipientAddress = false});
+  Object createBitcoinTransactionCredentials(List<Output> outputs, {required TransactionPriority priority, int? feeRate, UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any, CoinSelection coinSelection = const AllCoinSelection(), String? payjoinUri, bool shouldSaveRecipientAddress = false});
 
   String getAddress(Object wallet);
   List<ElectrumSubAddress> getSilentPaymentAddresses(Object wallet);
   List<ElectrumSubAddress> getSilentPaymentReceivedAddresses(Object wallet);
 
-  Future<Money> estimateFakeSendAllTxAmount(WalletBase wallet, TransactionPriority priority,
-      {UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any});
   List<ElectrumSubAddress> getSubAddresses(Object wallet);
   List<ElectrumSubAddress> getAddressRecords(Object wallet, Set<String> addresses);
 
@@ -232,11 +231,8 @@ abstract class Bitcoin {
   int formatterStringDoubleToBitcoinAmount(String amount);
   String bitcoinTransactionPriorityWithLabel(TransactionPriority priority, int rate, {int? customRate});
 
-  List<Unspent> getUnspents(Object wallet, {UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any});
-  Future<void> updateUnspents(Object wallet);
-  WalletService createBitcoinWalletService(
-      Box<UnspentCoinsInfo> unspentCoinSource, bool isDirect);
-  WalletService createLitecoinWalletService(Box<UnspentCoinsInfo> unspentCoinSource, bool isDirect);
+  WalletService createBitcoinWalletService(bool isDirect);
+  WalletService createLitecoinWalletService(bool isDirect);
   TransactionPriority getBitcoinTransactionPriorityMedium();
   TransactionPriority getBitcoinTransactionPriorityCustom();
   TransactionPriority getLitecoinTransactionPriorityMedium();
@@ -253,7 +249,7 @@ abstract class Bitcoin {
   ReceivePageOption getBitcoinLightningReceivePageOption();
   ReceivePageOption getBitcoinSegwitPageOption();
   ReceivePageOption getLitecoinMwebReceivePageOption();
-  bool isPayjoinAvailable(Object wallet);
+  Future<bool> isPayjoinAvailable(Object wallet);
   bool hasSelectedSilentPayments(Object wallet);
   bool hasSelectedLightning(Object wallet);
   bool isBitcoinReceivePageOption(ReceivePageOption option);
@@ -275,7 +271,7 @@ abstract class Bitcoin {
   int getTransactionVSize(Object wallet, String txHex);
   Future<bool> isChangeSufficientForFee(Object wallet, String txId, String newFee);
   int getFeeAmountForPriority(Object wallet, TransactionPriority priority, int inputsCount, int outputsCount, {int? size});
-  int getEstimatedFeeWithFeeRate(Object wallet, int feeRate, int? amount,
+  Future<int> getEstimatedFeeWithFeeRate(Object wallet, int feeRate, int? amount,
       {int? outputsCount, int? size});
   int feeAmountWithFeeRate(Object wallet, int feeRate, int inputsCount, int outputsCount, {int? size});
   Future<bool> checkIfMempoolAPIIsEnabled(Object wallet);
@@ -350,6 +346,7 @@ Future<void> generateMonero(bool hasImplementation) async {
 import 'package:cw_core/account.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_transaction_output.dart';
 import 'package:cw_core/unspent_coins_info.dart';
 import 'package:mobx/mobx.dart';
@@ -452,8 +449,6 @@ abstract class Monero {
   List<TransactionPriority> getTransactionPriorities();
   List<String> getMoneroWordList(String language);
 
-  List<Unspent> getUnspents(Object wallet);
-  Future<void> updateUnspents(Object wallet);
 
   Future<int> getCurrentHeight();
 
@@ -481,7 +476,7 @@ abstract class Monero {
 WalletCredentials createMoneroNewWalletCredentials({required String name, required String language, required int seedType, required String? passphrase, String? password, String? mnemonic});
   Map<String, String> getKeys(Object wallet);
   int? getRestoreHeight(Object wallet);
-  Object createMoneroTransactionCreationCredentials({required List<Output> outputs, required TransactionPriority priority});
+  Object createMoneroTransactionCreationCredentials({required List<Output> outputs, required TransactionPriority priority, CoinSelection coinSelection = const AllCoinSelection()});
   Object createMoneroTransactionCreationCredentialsRaw({required List<OutputInfo> outputs, required TransactionPriority priority});
   String formatterMoneroAmountToString({required int amount});
   double formatterMoneroAmountToDouble({required int amount});
@@ -490,7 +485,7 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   bool isViewOnly();
   void onStartup();
   int getTransactionInfoAccountId(TransactionInfo tx);
-  WalletService createMoneroWalletService(Box<UnspentCoinsInfo> unspentCoinSource);
+  WalletService createMoneroWalletService();
   Map<String, String> pendingTransactionInfo(Object transaction);
   Future<void> setLedgerConnection(Object wallet, ledger.LedgerConnection connection);
   void resetLedgerConnection();
@@ -508,7 +503,6 @@ WalletCredentials createMoneroNewWalletCredentials({required String name, requir
   bool isBackgroundSyncRunning(Object wallet);
   Future<void> startBackgroundSync(Object wallet);
   Future<void> stopBackgroundSync(Object wallet, String password);
-  Future<Money> getSendingBalance(WalletBase wallet);
 }
 
 abstract class MoneroSubaddressList {
@@ -545,6 +539,7 @@ Future<void> generateWownero(bool hasImplementation) async {
 import 'package:cw_core/account.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_transaction_output.dart';
 import 'package:cw_core/unspent_coins_info.dart';
 import 'package:mobx/mobx.dart';
@@ -648,8 +643,6 @@ abstract class Wownero {
   List<TransactionPriority> getTransactionPriorities();
   List<String> getWowneroWordList(String language);
 
-  List<Unspent> getUnspents(Object wallet);
-  Future<void> updateUnspents(Object wallet);
 
   Future<int> getCurrentHeight();
   void wownerocCheck();
@@ -675,7 +668,7 @@ abstract class Wownero {
   void setCurrentAccount(Object wallet, int id, String label, String? balance);
   void onStartup();
   int getTransactionInfoAccountId(TransactionInfo tx);
-  WalletService createWowneroWalletService(Box<UnspentCoinsInfo> unspentCoinSource);
+  WalletService createWowneroWalletService();
   Map<String, String> pendingTransactionInfo(Object transaction);
   String getLegacySeed(Object wallet, String langName);
   Map<String, List<int>> debugCallLength();
@@ -724,6 +717,7 @@ Future<void> generateBitcoinCash(bool hasImplementation) async {
   const bitcoinCashCommonHeaders = """
 import 'dart:typed_data';
 
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_transaction_output.dart';
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/unspent_coins_info.dart';
@@ -743,8 +737,7 @@ import 'package:cw_bitcoin/bitcoin_transaction_priority.dart';
 abstract class BitcoinCash {
   String getCashAddrFormat(String address);
 
-  WalletService createBitcoinCashWalletService(
-      Box<UnspentCoinsInfo> unspentCoinSource, bool isDirect);
+  WalletService createBitcoinCashWalletService(bool isDirect);
 
   WalletCredentials createBitcoinCashNewWalletCredentials(
       {required String name, WalletInfo? walletInfo, String? password, String? passphrase, String? mnemonic});
@@ -1296,6 +1289,7 @@ import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/output_info.dart';
 import 'package:cw_core/wallet_service.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_transaction_output.dart';
 import 'package:cw_core/unspent_coins_info.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
@@ -1319,21 +1313,19 @@ abstract class Decred {
       {required String name, required String mnemonic, required String password, String? passphrase});
   WalletCredentials createDecredRestoreWalletFromPubkeyCredentials(
       {required String name, required String pubkey, required String password});
-  WalletService createDecredWalletService(Box<UnspentCoinsInfo> unspentCoinSource, bool isDirect);
+  WalletService createDecredWalletService(bool isDirect);
 
   List<TransactionPriority> getTransactionPriorities();
   TransactionPriority getDecredTransactionPriorityMedium();
   TransactionPriority getDecredTransactionPrioritySlow();
   TransactionPriority deserializeDecredTransactionPriority(int raw);
 
-  Object createDecredTransactionCredentials(List<Output> outputs, TransactionPriority priority);
+  Object createDecredTransactionCredentials(List<Output> outputs, TransactionPriority priority, {CoinSelection coinSelection = const AllCoinSelection()});
 
   List<WalletInfoAddressInfo> getAddressInfos(Object wallet);
   Future<void> updateAddress(Object wallet, String address, String label);
   Future<void> generateNewAddress(Object wallet, String label);
 
-  List<Unspent> getUnspents(Object wallet);
-  void updateUnspents(Object wallet);
 
   int heightByDate(DateTime date);
 
@@ -1377,7 +1369,7 @@ import 'package:cw_dogecoin/cw_dogecoin.dart';
   const dogecoinContent = """
 abstract class DogeCoin {
 
-  WalletService createDogeCoinWalletService(Box<UnspentCoinsInfo> unspentCoinSource, bool isDirect);
+  WalletService createDogeCoinWalletService(bool isDirect);
 
   WalletCredentials createDogeCoinNewWalletCredentials(
       {required String name, WalletInfo? walletInfo, String? password, String? passphrase, String? mnemonic});

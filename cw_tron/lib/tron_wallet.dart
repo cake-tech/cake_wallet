@@ -18,6 +18,7 @@ import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_priority.dart';
 import "package:cw_core/utils/print_verbose.dart";
 import 'package:cw_core/wallet_addresses.dart';
+import "package:cw_core/coin_control/coin_selection.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_keys_file.dart';
@@ -243,7 +244,9 @@ abstract class TronWalletBase
   }
 
   @override
-  int calculateEstimatedFee(TransactionPriority priority, int? amount) => 0;
+  Future<int> calculateEstimatedFee(TransactionPriority priority, int? amount,
+          {CoinSelection selection = const AllCoinSelection()}) async =>
+      0;
 
   @override
   Future<void> changePassword(String password) => throw UnimplementedError("changePassword");
@@ -335,12 +338,7 @@ abstract class TronWalletBase
 
     final hasMultiDestination = outputs.length > 1;
 
-    final transactionCurrency = balance.keys.firstWhere(
-        (currency) =>
-            currency.title == tronCredentials.currency.title &&
-            currency.tag == tronCredentials.currency.tag,
-        orElse: () => throw TransactionGenerationException(
-            'Currency ${tronCredentials.currency.title} ${tronCredentials.currency.tag} is not accessible in the wallet, try to enable it first.'));
+    final transactionCurrency = resolveTransactionCurrency(tronCredentials.currency, balance.keys);
 
     final walletBalanceForCurrency = balance[transactionCurrency]!.balance;
 
@@ -379,6 +377,17 @@ abstract class TronWalletBase
 
     return pendingTransaction;
   }
+
+  static CryptoCurrency resolveTransactionCurrency(
+    CryptoCurrency requestedCurrency,
+    Iterable<CryptoCurrency> availableCurrencies,
+  ) =>
+      availableCurrencies.firstWhere(
+        requestedCurrency.isSameAsset,
+        orElse: () => throw TransactionGenerationException(
+          "Currency ${requestedCurrency.title} ${requestedCurrency.tag} is not accessible in the wallet, try to enable it first.",
+        ),
+      );
 
   @override
   Future<void> updateTransactionsHistory() async {
