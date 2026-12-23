@@ -75,7 +75,16 @@ abstract class FiatConversionStoreBase with Store {
   /// Called when the selected fiat changes, before any refetch, so no
   /// reader can pair an old price with the new fiat label. Readers degrade
   /// to their existing no-price handling until prices are refetched.
+  ///
+  /// A no-op when the cache is already denominated in [fiat]: registering
+  /// the fiat-change reaction again (a repeated bootstrapOnline) must not
+  /// throw away prices that are already in the selected fiat, since the
+  /// periodic rate update does not refetch immediately and never covers
+  /// non-wallet currencies.
   void invalidatePrices(FiatCurrency fiat) {
+    if (_pricesFiat?.raw == fiat.raw) {
+      return;
+    }
     prices.clear();
     _fetchedAt.clear();
     _pricesFiat = fiat;
@@ -90,6 +99,17 @@ abstract class FiatConversionStoreBase with Store {
 
     final price = await _price(crypto, fiat);
     if (price == null) {
+      return Money.zero(target);
+    }
+
+    // A fiat-denominated result is only served while that fiat is still
+    // the selected one. Callers capture the selected fiat, await this,
+    // then display the value under the currently selected fiat's label,
+    // so a fetch that lands after a fiat switch must degrade to the
+    // no-price zero instead of the previous fiat's value. A
+    // crypto-denominated result is derived from an explicit fiat input
+    // amount and stays valid.
+    if (target is FiatCurrency && target.raw != _settingsStore.fiatCurrency.raw) {
       return Money.zero(target);
     }
 
@@ -161,7 +181,7 @@ abstract class FiatConversionStoreBase with Store {
     }
 
     // Discarded by setPrice if the selected fiat changed while fetching;
-    // the caller still gets the price in the fiat it asked for.
+    // convert() likewise refuses to serve it as a current fiat amount.
     setPrice(crypto, fiat, price);
     return price;
   }

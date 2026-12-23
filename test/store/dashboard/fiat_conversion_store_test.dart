@@ -84,9 +84,11 @@ void main() {
     store.invalidatePrices(FiatCurrency.eur);
     completer.complete(100);
 
-    // The caller asked for USD and still gets the USD price...
-    expect(await pending, Money.parse("100", FiatCurrency.usd));
-    // ...but it is not cached under the EUR label.
+    // The caller displays the result under the currently selected fiat's
+    // label, so a USD value landing after the switch to EUR must degrade
+    // to the no-price zero instead of being served as current...
+    expect(await pending, Money.zero(FiatCurrency.usd));
+    // ...and it is not cached under the EUR label.
     expect(store.prices, isEmpty);
     expect(store.convertSync(oneXmr(), FiatCurrency.eur), isNull);
   });
@@ -131,6 +133,49 @@ void main() {
     nextPrice = 0; // fetchPrice returns 0 on failure
     expect(await store.convert(oneXmr(), FiatCurrency.usd), Money.parse("100", FiatCurrency.usd));
     expect(store.prices[CryptoCurrency.xmr], 100);
+  });
+
+  test("an in-flight fiat-to-crypto convert still converts after switching fiat", () async {
+    final completer = Completer<double>();
+    final store = makeStore(
+      fetcher: ({
+        required CryptoCurrency crypto,
+        required FiatCurrency fiat,
+        required bool torOnly,
+      }) =>
+          completer.future,
+    );
+
+    // The crypto result is derived from an explicit USD input amount, so
+    // switching the selected fiat does not invalidate it.
+    final pending = store.convert(Money.parse("100", FiatCurrency.usd), CryptoCurrency.xmr);
+    selectedFiat = FiatCurrency.eur;
+    store.invalidatePrices(FiatCurrency.eur);
+    completer.complete(100);
+
+    expect(await pending, Money.parse("1", CryptoCurrency.xmr));
+    expect(store.prices, isEmpty);
+  });
+
+  test("convert never serves a fiat amount in a fiat that is not selected", () async {
+    final store = makeStore();
+    store.setPrice(CryptoCurrency.xmr, FiatCurrency.usd, 100);
+
+    selectedFiat = FiatCurrency.eur;
+    expect(await store.convert(oneXmr(), FiatCurrency.usd), Money.zero(FiatCurrency.usd));
+  });
+
+  test("invalidatePrices keeps prices already denominated in that fiat", () {
+    final store = makeStore();
+    store.setPrice(CryptoCurrency.xmr, FiatCurrency.usd, 100);
+
+    // Re-registering the fiat-change reaction (repeated bootstrapOnline)
+    // invalidates with the still-selected fiat and must not drop prices
+    // the periodic update will not immediately refetch.
+    store.invalidatePrices(FiatCurrency.usd);
+
+    expect(store.prices[CryptoCurrency.xmr], 100);
+    expect(store.convertSync(oneXmr(), FiatCurrency.usd), Money.parse("100", FiatCurrency.usd));
   });
 
   test("invalidatePrices empties the cache until prices are refetched", () {
