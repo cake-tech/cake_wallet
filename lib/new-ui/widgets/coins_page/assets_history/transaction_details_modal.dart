@@ -10,6 +10,7 @@ import "package:cake_wallet/src/screens/transaction_details/address_list_item.da
 import "package:cake_wallet/src/screens/transaction_details/confirmations_list_item.dart";
 import "package:cake_wallet/src/screens/transaction_details/transaction_details_list_item.dart";
 import "package:cake_wallet/src/widgets/fee_fetch_progress_indicator.dart";
+import "package:cake_wallet/src/widgets/fee_load_failed_message.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/utils/address_formatter.dart";
 import "package:cake_wallet/utils/test_id.dart";
@@ -101,7 +102,6 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
       );
 }
 
-/// Asset icon, title/status, amount and fiat amount at the top of the modal.
 class _TransactionDetailsHeader extends StatelessWidget {
   const _TransactionDetailsHeader({required this.transactionDetailsViewModel});
 
@@ -118,7 +118,7 @@ class _TransactionDetailsHeader extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-        (transactionDetailsViewModel.isAmountPending
+            (transactionDetailsViewModel.isAmountPending
                 ? S.of(context).transaction
                 : transactionDetailsViewModel.formattedTitle) +
                 transactionDetailsViewModel.formattedStatus,
@@ -126,7 +126,7 @@ class _TransactionDetailsHeader extends StatelessWidget {
           ),
           _TransactionDetailsAmount(transactionDetailsViewModel: transactionDetailsViewModel),
           if (!transactionDetailsViewModel.isAmountPending &&
-          transactionDetailsViewModel.transactionFiatAmount.isNotEmpty)
+              transactionDetailsViewModel.transactionFiatAmount.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
@@ -150,8 +150,6 @@ class _TransactionDetailsAmount extends StatelessWidget {
   Widget build(BuildContext context) => Observer(
         builder: (context) {
           final vm = transactionDetailsViewModel;
-          // isAmountPending is only true while ownership is unresolved (see
-          // fromElectrumBundle); this rebuilds as the live tx resolves.
           if (vm.isAmountPending) {
             if (vm.feeFetchFailed) {
               return Column(
@@ -163,7 +161,7 @@ class _TransactionDetailsAmount extends StatelessWidget {
                   ),
                   TextButton(
                     key: const ValueKey("transaction_details_amount_retry_button_key"),
-                    onPressed: vm.retryAmountResolution,
+                    onPressed: vm.retryResolution,
                     child: Text(S.of(context).try_again),
                   ),
                 ],
@@ -198,8 +196,6 @@ class _TransactionDetailsAmount extends StatelessWidget {
       );
 }
 
-/// The main list of transaction rows (id, fee, confirmations, ...) plus the
-/// "total paid" / "change received" breakdown rows for confident sends.
 class _TransactionDetailsItemsSection extends StatelessWidget {
   const _TransactionDetailsItemsSection({required this.transactionDetailsViewModel});
 
@@ -216,11 +212,13 @@ class _TransactionDetailsItemsSection extends StatelessWidget {
                   }
 
                   final shouldBuildBottomWidget = item.value.length > 25;
+                  final isFeeUnknown = _TransactionDetailsRowTrailing.isFeeRow(item) &&
+                      transactionDetailsViewModel.transactionInfo.fee == null;
                   final keyValue = ((item.key as ValueKey?)?.value as String?) ?? item.title;
 
                   return ListItemRegularRow(
                     testId: TestId.fromKey(item.key),
-                    copyableText: item.value,
+                    copyableText: isFeeUnknown ? null : item.value,
                     showArrow: false,
                     keyValue: keyValue,
                     label: _TransactionDetailsRowTrailing.isFeeRow(item)
@@ -251,9 +249,6 @@ class _TransactionDetailsItemsSection extends StatelessWidget {
 
     final rows = <ListItem>[];
 
-    // "Sent + fee" needs a known fee for this wallet's share.
-    // For a co-spend/consolidation transaction (see hasForeignInputs) that
-    // share can't be known for certain, and the fee row itself is hidden.
     if (!vm.hasForeignInputs) {
       rows.add(
         ListItemRegularRow(
@@ -284,10 +279,6 @@ class _TransactionDetailsRowTrailing extends StatelessWidget {
   static bool isFeeRow(TransactionDetailsListItem item) =>
       (item.key as ValueKey?)?.value == "standard_list_item_transaction_details_fee_key";
 
-  // Nested Observer: isFetchingFee/feeFetch* change on every fee-fetch progress
-  // tick. Reading them here instead of in the section's outer Observer keeps
-  // those ticks from also re-running the section's row building (including the
-  // O(all wallet transactions) send-breakdown scan) on every single chunk.
   @override
   Widget build(BuildContext context) => Observer(
         builder: (_) {
@@ -311,6 +302,8 @@ class _TransactionDetailsRowTrailing extends StatelessWidget {
                       resolved: vm.feeFetchResolvedInputs,
                       total: vm.feeFetchTotalInputs,
                     )
+                  : isFeeRow(item) && vm.isFeeLoadFailed
+                  ? FeeLoadFailedMessage(onRetry: vm.retryResolution)
                   : isFeeRow(item) && vm.feeFiatAmount.isNotEmpty
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -330,7 +323,6 @@ class _TransactionDetailsRowTrailing extends StatelessWidget {
       );
 }
 
-/// Full-width widget shown below a row whose value is too long for the trailing slot.
 class _TransactionDetailsRowBottom extends StatelessWidget {
   const _TransactionDetailsRowBottom({required this.item});
 
@@ -478,7 +470,6 @@ class _TransactionNoteCardState extends State<_TransactionNoteCard> {
       );
 }
 
-/// Advanced info / view on explorer / bump fee links at the bottom of the modal.
 class _TransactionDetailsActionsSection extends StatelessWidget {
   const _TransactionDetailsActionsSection({required this.transactionDetailsViewModel});
 

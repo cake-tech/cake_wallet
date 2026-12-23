@@ -4,11 +4,14 @@ import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction
 import "package:cake_wallet/src/screens/transaction_details/standart_list_item.dart";
 import "package:cake_wallet/view_model/transaction_details_view_model.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/transaction_info.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mocktail/mocktail.dart";
 
 import "../../utils/semantics_helpers.dart";
+
+class _MockTransactionInfo extends Mock implements TransactionInfo {}
 
 class _MockTransactionDetailsViewModel extends Mock implements TransactionDetailsViewModel {}
 
@@ -43,6 +46,7 @@ _MockTransactionDetailsViewModel _buildViewModel({
   when(() => viewModel.isAmountPending).thenReturn(isAmountPending);
   when(() => viewModel.feeFetchFailed).thenReturn(false);
   when(() => viewModel.isFetchingFee).thenReturn(false);
+  when(() => viewModel.isFeeLoadFailed).thenReturn(false);
   when(() => viewModel.feeFetchResolvedInputs).thenReturn(0);
   when(() => viewModel.feeFetchTotalInputs).thenReturn(0);
   when(() => viewModel.isConfidentSend).thenReturn(false);
@@ -102,5 +106,33 @@ void main() {
     final neutralTitle = S.of(tester.element(find.byType(TransactionDetailsModal))).transaction;
     expect(find.text("$neutralTitle (pending)"), findsOneWidget);
     expect(find.textContaining("Sent"), findsNothing);
+  });
+
+  testWidgets("a fee that can't be loaded says so and can be retried", (tester) async {
+    final viewModel = _buildViewModel(
+      isAmountPending: false,
+      formattedTitle: "Sent",
+      formattedStatus: "",
+    );
+    final transaction = _MockTransactionInfo();
+    when(() => viewModel.transactionInfo).thenReturn(transaction);
+    when(() => viewModel.isFeeLoadFailed).thenReturn(true);
+    when(() => viewModel.items).thenReturn([
+      StandartListItem(
+        title: "Fee",
+        value: "Loading...",
+        key: const ValueKey("standard_list_item_transaction_details_fee_key"),
+      ),
+    ]);
+
+    await _pumpModal(tester, viewModel);
+    await tester.pumpAndSettle();
+
+    final strings = S.of(tester.element(find.byType(TransactionDetailsModal)));
+    expect(find.text(strings.fee_load_failed), findsOneWidget);
+    expect(find.text("Loading..."), findsNothing);
+
+    await tester.tap(find.text(strings.try_again));
+    verify(viewModel.retryResolution).called(1);
   });
 }

@@ -2982,8 +2982,7 @@ abstract class ElectrumWalletBase
   void stopPrioritizingTransactionResolution(String txId) =>
       _transactionResolver.stopPrioritizing(txId);
 
-  /// Observable progress of a prioritized tx, or null when it isn't
-  /// prioritized.resolutionProgress].
+  /// Observable progress of a prioritized tx, or null when it isn't prioritized.
   TransactionResolutionProgress? transactionResolutionProgress(String txId) =>
       _transactionResolver.resolutionProgress[txId];
 

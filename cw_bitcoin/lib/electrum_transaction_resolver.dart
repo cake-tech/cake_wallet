@@ -592,8 +592,8 @@ class ElectrumTransactionResolver {
     }
 
     // Another sync pass or this resolver may have got further while the fetch was running.
-    final isCurrentAsFar = fetched.needsResolution &&
-        fetched.resolutionState.index <= current.resolutionState.index;
+    final isCurrentAsFar =
+        fetched.needsResolution && fetched.resolutionState.index <= current.resolutionState.index;
     final keepsCurrent = !isRebuildable(current) || isCurrentAsFar;
     final stored = keepsCurrent ? current : mergeResolved(current, fetched);
 

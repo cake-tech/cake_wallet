@@ -148,9 +148,11 @@ class TxDetailRowDefinition {
           return hasFee;
         }
 
-        return vm.transactionInfo.direction != TransactionDirection.incoming &&
-          !vm.hasForeignInputs &&
-          (hasFee || vm.isFetchingFee);
+        final hasPaidFee =
+            vm.transactionInfo.direction != TransactionDirection.incoming || vm.ownsAllInputs;
+        return hasPaidFee &&
+            !vm.hasForeignInputs &&
+            (hasFee || vm.isFetchingFee || (vm.isFeeLoadFailed && !vm.isAmountPending));
       },
     ),
     TxDetailRowDefinition(
@@ -160,13 +162,13 @@ class TxDetailRowDefinition {
           vm.transactionInfo.fee != null ? vm.feeAmount : S.current.loading_three_dots,
       applicable: (vm) =>
           electrumWalletTypes.contains(vm.wallet.type) &&
-          (vm.transactionInfo.fee != null || vm.isFetchingFee),
+          (vm.transactionInfo.fee != null || vm.isFetchingFee || vm.isFeeLoadFailed),
       advanced: true,
     ),
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_size_key",
       title: S.current.size,
-      valueGetter: (vm) => "${vm.transactionInfo.additionalInfo['txSize']} vB",
+      valueGetter: (vm) => "${vm.transactionInfo.additionalInfo['txSize']} ${vm._sizeUnit}",
       applicable: (vm) =>
           electrumWalletTypes.contains(vm.wallet.type) &&
           vm.transactionInfo.additionalInfo['txSize'] != null,
@@ -365,8 +367,8 @@ abstract class TransactionDetailsViewModelBase with Store {
   }
 
   /// Asks the resolver to try this tx again after it gave up (see
-  /// [feeFetchFailed]).
-  void retryAmountResolution() => bitcoin!.prioritizeTransactionResolution(wallet, transactionInfo);
+  /// [feeFetchFailed] and [isFeeLoadFailed]).
+  void retryResolution() => bitcoin!.prioritizeTransactionResolution(wallet, transactionInfo);
 
   /// Call when the view closes, so the resolver goes back to its normal order.
   void dispose() {
@@ -466,12 +468,23 @@ abstract class TransactionDetailsViewModelBase with Store {
           ? bitcoin!.transactionResolutionProgress(wallet, transactionInfo)
           : null;
 
-  @computed
-  bool get isFetchingFee =>
+  bool get _isFeeMissing =>
       electrumWalletTypes.contains(wallet.type) &&
       transactionInfo.fee == null &&
-      transactionInfo.additionalInfo["isCoinbase"] != true &&
-      !(_resolutionProgress?.hasFailed ?? false);
+      transactionInfo.additionalInfo["isCoinbase"] != true;
+
+  @computed
+  bool get isFetchingFee => _isFeeMissing && !(_resolutionProgress?.hasFailed ?? false);
+
+  /// The fee is still unknown and the resolver gave up on it.
+  @computed
+  bool get isFeeLoadFailed => _isFeeMissing && (_resolutionProgress?.hasFailed ?? false);
+
+  // Without segwit there is no virtual size, so the size is in plain bytes.
+  bool get _hasVirtualSize =>
+      wallet.type != WalletType.bitcoinCash && wallet.type != WalletType.dogecoin;
+
+  String get _sizeUnit => _hasVirtualSize ? "vB" : "bytes";
 
   // Inputs resolved so far while isFetchingFee is true (e.g. "120/365"). Live
   // progress once the resolver reaches this tx; until then, what its last
@@ -584,7 +597,9 @@ abstract class TransactionDetailsViewModelBase with Store {
         isFullyResolved;
   }
 
-  String get feeTitle => isConfidentSend ? S.current.fee_paid : S.current.transaction_details_fee;
+  String get feeTitle => isConfidentSend || ownsAllInputs
+      ? S.current.fee_paid
+      : S.current.transaction_details_fee;
 
   /// Whether this is a co-spend transaction mixing in other parties' inputs,
   /// the fee row is hidden entirely for these, since this
@@ -593,6 +608,13 @@ abstract class TransactionDetailsViewModelBase with Store {
     final totalInputCount = transactionInfo.additionalInfo['totalInputCount'] as int?;
     final ownedInputCount = (transactionInfo.additionalInfo['ownedInputs'] as List?)?.length ?? 0;
     return totalInputCount != null && ownedInputCount > 0 && ownedInputCount < totalInputCount;
+  }
+
+  /// True for a send to ourselves too, which counts as received although we paid its fee.
+  bool get ownsAllInputs {
+    final totalInputCount = transactionInfo.additionalInfo["totalInputCount"] as int?;
+    final ownedInputCount = (transactionInfo.additionalInfo["ownedInputs"] as List?)?.length ?? 0;
+    return ownedInputCount > 0 && ownedInputCount == totalInputCount;
   }
 
   bool get isAmountPending => transactionInfo.isAmountPending;
@@ -656,7 +678,7 @@ abstract class TransactionDetailsViewModelBase with Store {
 
     final satPerVByte = fee.amount.toInt() / txSize;
 
-    return "${satPerVByte.toStringAsFixed(2)} sat/vB";
+    return "${satPerVByte.toStringAsFixed(2)} sat/${_hasVirtualSize ? "vB" : "byte"}";
   }
 
   // Deliberately not @computed: @computed would rerun _computeAddressBreakdown

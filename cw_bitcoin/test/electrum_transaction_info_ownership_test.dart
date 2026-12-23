@@ -262,8 +262,7 @@ void main() {
     // effect is a receive, not a 0-amount send.
     test(
         "payjoin receiver: owns one input but is credited more than it put"
-        " in -> once resolved, reclassified as incoming with the net amount",
-        () {
+        " in -> once resolved, reclassified as incoming with the net amount", () {
       const ownedInputAmount = 33554432;
       const ownedOutputAmount = 50000000;
       const strangerInputAmount = 1800000000;
@@ -326,8 +325,7 @@ void main() {
 
     test(
         "payjoin receiver, owned input's parent not fetched yet -> stays"
-        " outgoing/0 and not exact rather than prematurely flipping to incoming",
-        () {
+        " outgoing/0 and not exact rather than prematurely flipping to incoming", () {
       const ownedOutputAmount = 50000000;
       const strangerInputAmount = 1800000000;
       const strangerChangeAmount = 1783000000;

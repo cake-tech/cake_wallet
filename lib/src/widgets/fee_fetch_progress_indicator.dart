@@ -1,7 +1,6 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:flutter/material.dart";
 
-/// A small ring progress indicator with a "resolved/total" count next to it.
 class FeeFetchProgressIndicator extends StatelessWidget {
   const FeeFetchProgressIndicator({
     required this.resolved,
@@ -30,10 +29,7 @@ class FeeFetchProgressIndicator extends StatelessWidget {
           if (hasCount)
             Text(
               count,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           SizedBox.square(
             dimension: diameter,
@@ -41,7 +37,9 @@ class FeeFetchProgressIndicator extends StatelessWidget {
               value: hasCount && resolved > 0 ? resolved / total : null,
               strokeWidth: 2,
               color: const Color(0xFFFFB84E),
-              backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.2),
             ),
           ),
         ],

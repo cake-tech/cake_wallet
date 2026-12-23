@@ -67,6 +67,8 @@ class WalletLoadingService {
       if (!isBackground) {
         unawaited(sharedPreferences.setString(
             PreferencesKey.backgroundSyncLastTrigger(name), DateTime.now().toIso8601String()));
+        unawaited(
+            sharedPreferences.remove(PreferencesKey.backgroundSyncPendingTransactions(name)));
       }
       final walletService = walletServiceFactory.call(type);
       final walletPassword = password ?? (await keyService.getWalletPassword(walletName: name));

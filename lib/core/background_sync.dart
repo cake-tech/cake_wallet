@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import "package:cake_wallet/core/background_sync_transaction_queue.dart";
 import 'package:cake_wallet/core/key_service.dart';
 import 'package:cake_wallet/core/wallet_loading_service.dart';
 import 'package:cake_wallet/di.dart';
@@ -223,33 +224,12 @@ class BackgroundSync {
             }
           }
         }
-        final txs = wallet.transactionHistory;
-        final sortedTxs = txs.transactions.values.toList()
-          ..sort((a, b) => a.date.compareTo(b.date));
         final sharedPreferences = await SharedPreferences.getInstance();
-        for (final tx in sortedTxs) {
-          final lastTriggerString =
-              sharedPreferences.getString(PreferencesKey.backgroundSyncLastTrigger(wallet.name));
-          final lastTriggerDate =
-              lastTriggerString != null ? DateTime.parse(lastTriggerString) : DateTime.now();
-          final keys = sharedPreferences.getKeys();
-          if (tx.date.isBefore(lastTriggerDate)) {
-            printV(
-                "w: ${wallet.name}, tx: ${tx.date} is before $lastTriggerDate (lastTriggerString: $lastTriggerString) (k: ${keys.length})");
-            continue;
-          }
-
-          if (tx.isAmountPending) {
-            // Going past it would lose its notification, but one that never resolves mustn't block the rest.
-            if (DateTime.now().difference(tx.date) > const Duration(days: 1)) {
-              continue;
-            }
-
-            break;
-          }
-
-          await sharedPreferences.setString(PreferencesKey.backgroundSyncLastTrigger(wallet.name),
-              tx.date.add(Duration(minutes: 1)).toIso8601String());
+        final queue = BackgroundSyncTransactionQueue(
+          preferences: sharedPreferences,
+          walletName: wallet.name,
+        );
+        await for (final tx in queue.take(wallet.transactionHistory.transactions.values)) {
           final action = tx.additionalInfo['isAutoShield'] == true
               ? "Autoshield"
               : tx.direction == TransactionDirection.incoming

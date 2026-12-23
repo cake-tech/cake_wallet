@@ -137,7 +137,8 @@ void main() {
       test("never fetches or rewrites a gated record (${tx.id}), even when flagged stale",
           () async {
         final history = _FakeHistory({tx.id: tx});
-        final wallet = _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
+        final wallet =
+            _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
         resolver = ElectrumTransactionResolver(wallet);
 
         final stale = tx.outputAddresses!.first;
@@ -165,7 +166,8 @@ void main() {
         additionalInfo: {"addressSetSizeKey": 1},
       );
       final history = _FakeHistory({ordinary.id: ordinary});
-      final wallet = _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
+      final wallet =
+          _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
       resolver = ElectrumTransactionResolver(wallet);
 
       resolver.flagIfStale(ordinary, newAddress);
@@ -189,7 +191,8 @@ void main() {
         },
       );
       final history = _FakeHistory({legacy.id: legacy});
-      final wallet = _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
+      final wallet =
+          _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
       resolver = ElectrumTransactionResolver(wallet);
 
       await resolver.recheckStaleTransactions();
@@ -203,7 +206,8 @@ void main() {
       test("returns a gated record (${tx.id}) unchanged without fetching or prioritizing it",
           () async {
         final history = _FakeHistory({tx.id: tx});
-        final wallet = _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
+        final wallet =
+            _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
         resolver = ElectrumTransactionResolver(wallet);
 
         expect(
@@ -230,7 +234,8 @@ void main() {
         additionalInfo: {"addressSetSizeKey": 1},
       );
       final history = _FakeHistory({ordinary.id: ordinary});
-      final wallet = _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
+      final wallet =
+          _FakeWallet(history: history, classificationAddressesSet: {walletAddress, newAddress});
       resolver = ElectrumTransactionResolver(wallet);
 
       await resolver.refreshIfStale(ordinary.id);

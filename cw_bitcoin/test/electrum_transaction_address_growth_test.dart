@@ -109,7 +109,8 @@ void main() {
   test("merging a full rebuild drops the old payjoin guess", () {
     final outputs = [externalOut(externalAmount)];
     final guessed = build({addrA}, outputs);
-    final rebuilt = ElectrumTransactionResolver.mergeResolved(guessed, build({addrA, addrB}, outputs));
+    final rebuilt =
+        ElectrumTransactionResolver.mergeResolved(guessed, build({addrA, addrB}, outputs));
 
     expect(guessed.additionalInfo["isDetectedPayjoin"], isTrue);
     expect(rebuilt.additionalInfo.containsKey("isDetectedPayjoin"), isFalse);
