@@ -87,11 +87,14 @@ class PaymentRequest {
         // The URI carried an amount (value/uint256) that ERC-681 parsing
         // rejected as unusable, e.g. a sub-wei value. That is not the same
         // as a URI with no amount: applying it must not leave a previously
-        // typed amount paired with this new address.
+        // typed amount paired with this new address. A raw token amount
+        // only counts as usable if resolveTokenAmount can parse it:
+        // normalization can pass through a uint256 that is not a number
+        // at all, which resolves to no amount just like a rejected one.
         final carriedAmount = [uri.queryParameters["value"], uri.queryParameters["uint256"]]
             .any((param) => param != null && param.trim().isNotEmpty);
         amountRejected =
-            carriedAmount && amount.isEmpty && (rawTokenAmount == null || rawTokenAmount.isEmpty);
+            carriedAmount && amount.isEmpty && BigInt.tryParse(rawTokenAmount ?? "") == null;
       } else if (scheme == "tron") {
         final token = uri.queryParameters["token"];
         if (token != null && token.isNotEmpty) {

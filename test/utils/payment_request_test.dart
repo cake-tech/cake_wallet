@@ -192,6 +192,15 @@ void main() {
         ));
         expect(tokenRequest.amount, "");
         expect(tokenRequest.amountRejected, isTrue);
+        // A uint256 that is not a number at all survives normalization as
+        // a non-empty raw token amount but resolves to no amount, so it
+        // is rejected too and must clear a previously typed amount.
+        final unparseableTokenRequest = PaymentRequest.fromUri(Uri.parse(
+          "ethereum:0xdAC17F958D2ee523a2206206994597C13D831ec7@1/transfer"
+          "?address=$ethAddress&uint256=abc",
+        ));
+        expect(unparseableTokenRequest.amount, "");
+        expect(unparseableTokenRequest.amountRejected, isTrue);
       });
 
       test("does not mark an amount-less or valid ERC-681 URI as amountRejected", () {
@@ -210,6 +219,14 @@ void main() {
         );
         expect(
           PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=0")).amountRejected,
+          isFalse,
+        );
+        // A parseable raw token amount is usable even though amount is empty.
+        expect(
+          PaymentRequest.fromUri(Uri.parse(
+            "ethereum:0xdAC17F958D2ee523a2206206994597C13D831ec7@1/transfer"
+            "?address=$ethAddress&uint256=1000000",
+          )).amountRejected,
           isFalse,
         );
         // A usable amount param alongside a rejected uint256 still applies.
