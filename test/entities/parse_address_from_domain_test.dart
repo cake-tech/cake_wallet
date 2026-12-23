@@ -218,6 +218,44 @@ ltcmweb1qq0at62jjucmawxp78qutn0cqwkwahcfx7fxls0r2ma5llg5w6wyy2qe20gxa3rku2658j88
           AddressResolverUtils.extractUnstoppableDomain('pay name.town.'),
           'name.town',
         );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('pay name.town. Thanks'),
+          'name.town',
+        );
+      });
+
+      test('extractUnstoppableDomain allows Unicode punctuation boundaries', () {
+        // Curly quotes, guillemets, Unicode spaces, dashes and CJK sentence
+        // punctuation can never occur inside a domain label, so they are
+        // safe boundaries on both sides.
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('pay “name.town” please'),
+          'name.town',
+        );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('«name.town»'),
+          'name.town',
+        );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('pay\u00A0name.town\u00A0please'),
+          'name.town',
+        );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('name.town—thanks'),
+          'name.town',
+        );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('《name.town》'),
+          'name.town',
+        );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('name.town、thanks'),
+          'name.town',
+        );
+        expect(
+          AddressResolverUtils.extractUnstoppableDomain('pay name.town.”'),
+          'name.town',
+        );
       });
 
       test('extractUnstoppableDomain has no false positives', () {
@@ -230,6 +268,20 @@ ltcmweb1qq0at62jjucmawxp78qutn0cqwkwahcfx7fxls0r2ma5llg5w6wyy2qe20gxa3rku2658j88
         expect(AddressResolverUtils.extractUnstoppableDomain('name.town@evil.com'), '');
         expect(AddressResolverUtils.extractUnstoppableDomain('name.town_foo'), '');
         expect(AddressResolverUtils.extractUnstoppableDomain('name.townñ'), '');
+        // A '.' followed by a label character is a longer domain, not a
+        // sentence-ending period, whatever that character is.
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town.ñ'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town._x'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town.-x'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town.中文'), '');
+        // Non-ASCII letters and emoji can continue a label (IDN and emoji
+        // domains), and U+3002 is a label separator to IDNA, so none of
+        // them is a safe boundary.
+        expect(AddressResolverUtils.extractUnstoppableDomain('中文name.town'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town中文'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town😀'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('😀name.town'), '');
+        expect(AddressResolverUtils.extractUnstoppableDomain('name.town。evil'), '');
       });
     });
   });
