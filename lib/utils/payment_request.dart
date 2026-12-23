@@ -110,6 +110,24 @@ class PaymentRequest {
 
     amount = _expandScientific(amount);
 
+    if (_isUnusableAmount(amount)) {
+      // The URI carried an amount that must never be applied: scientific
+      // notation _expandScientific refused (out of range or negative), a
+      // negative amount, or a non-finite one. Leaving it verbatim is not
+      // safe: applying it runs through withMaxDecimals, which truncates
+      // the fraction to the currency decimals and can cut off the
+      // exponent, turning e.g. a Nano "1.000...001e101" (fraction longer
+      // than Nano's 30 decimals) into the apparently valid "1.000...000"
+      // next to the scanned address. Reject it like a sub-wei ERC-681
+      // value instead: no amount, and amountRejected so any previously
+      // typed amount is cleared rather than paired with this address.
+      // The raw token amount goes too, so resolveTokenAmount cannot
+      // resurrect a usable amount from the same rejected URI.
+      amount = "";
+      amountRejected = true;
+      rawTokenAmount = null;
+    }
+
     if (scheme == "nano-gpt") {
       scheme = walletType ?? "nano";
     }
@@ -182,8 +200,10 @@ class PaymentRequest {
   final String? rawTokenAmount;
 
   /// The source URI carried an amount that parsing rejected as unusable
-  /// (see [PaymentRequest.fromUri]), leaving [amount] empty. Distinct from
-  /// a request that simply has no amount, where a typed amount may be
+  /// (see [PaymentRequest.fromUri]: a sub-wei ERC-681 value, an
+  /// out-of-range or negative scientific amount, a negative or
+  /// non-finite amount), leaving [amount] empty. Distinct from a
+  /// request that simply has no amount, where a typed amount may be
   /// kept: a rejected amount must clear any previously typed amount
   /// instead of pairing it with the new address.
   final bool amountRejected;
@@ -212,6 +232,32 @@ class PaymentRequest {
     return formatFixed(raw, token.decimals);
   }
 
+  /// Whether an amount that survived [_expandScientific] must be
+  /// rejected outright instead of being applied to the send form.
+  ///
+  /// Scientific notation still present at this point is exactly what
+  /// expansion refused (exponent magnitude over 100, over-long input,
+  /// negative, or no digits), and no legitimate amount contains an
+  /// "e": plain decimals, raw Nano/Banano integers and ERC-681 amounts
+  /// are digits with an optional decimal separator. Negative and
+  /// non-finite amounts ("Infinity"/"NaN", or a plain integer large
+  /// enough to overflow double) are likewise never usable. Rejecting here,
+  /// rather than leaving the text for the amount validator, matters
+  /// because applying an amount truncates its fraction with
+  /// withMaxDecimals, which can drop an exponent and leave a
+  /// valid-looking decimal behind.
+  static bool _isUnusableAmount(String amount) {
+    final trimmed = amount.trim();
+    if (trimmed.isEmpty) {
+      return false;
+    }
+    if (trimmed.startsWith("-") || trimmed.contains(RegExp(r"[eE]"))) {
+      return true;
+    }
+    final parsed = double.tryParse(trimmed.sanitized());
+    return parsed != null && !parsed.isFinite;
+  }
+
   /// Expands a scientific-notation amount (e.g. "2.218E-5") into an exact
   /// decimal string ("0.00002218") by shifting digits, never via double.
   ///
@@ -219,9 +265,9 @@ class PaymentRequest {
   /// schemes such as BIP21 define the amount as a plain decimal, so this is
   /// input leniency only. A comma decimal separator is accepted, matching
   /// the amount sanitizer. Anything out of range (exponent magnitude over
-  /// 100, input over 120 characters) or negative is returned verbatim so
-  /// the amount validator rejects it instead of silently changing it. A
-  /// zero mantissa is exactly "0" whatever the exponent says.
+  /// 100, input over 120 characters) or negative is returned verbatim
+  /// for [_isUnusableAmount] to reject instead of silently changing it.
+  /// A zero mantissa is exactly "0" whatever the exponent says.
   ///
   /// This runs after the ERC-681 branch, whose `value` is denominated in
   /// wei: a sub-wei value such as "1.5e-1" is rejected there as an empty
@@ -272,13 +318,12 @@ class PaymentRequest {
       return false;
     }
     if (!parsed.isFinite || parsed < 0 || amount.contains(RegExp(r"[eE]"))) {
-      // Negative, non-finite and still-scientific amounts are left
-      // verbatim for the amount validator to reject. _expandScientific
-      // expands every in-range exponent, so scientific notation reaching
-      // this point is out of range: "1e100000" parses as Infinity here,
-      // as do textual "Infinity"/"NaN", and toInt() below throws on
-      // non-finite values. Returning true keeps them out of the raw
-      // conversion, which must never reinterpret them either.
+      // Negative, non-finite and still-scientific amounts never reach
+      // this point: _isUnusableAmount rejects them in fromUri, because
+      // leaving them verbatim let withMaxDecimals truncate an exponent
+      // into a valid-looking decimal. This stays as a guard so the raw
+      // conversion can never reinterpret such an amount, and so toInt()
+      // below never sees a non-finite value (it throws on those).
       return true;
     }
     if (amount.contains(".") && parsed > 0 && parsed < 1000000000) {

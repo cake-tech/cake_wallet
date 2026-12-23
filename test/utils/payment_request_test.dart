@@ -1,5 +1,8 @@
+import "package:cake_wallet/core/amount_parsing_proxy.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/nano/nano.dart";
 import "package:cake_wallet/utils/payment_request.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:flutter_test/flutter_test.dart";
 
@@ -117,66 +120,101 @@ void main() {
         expect(paymentRequest.amount, "0");
       });
 
-      test("leaves negative and out-of-range amounts verbatim for the validator", () {
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=-1.5e2")).amount,
-          "-1.5e2",
-        );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=1e101")).amount,
-          "1e101",
-        );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=1e100000")).amount,
-          "1e100000",
-        );
-        final longMantissa = "${"1" * 119}e2";
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=$longMantissa")).amount,
-          longMantissa,
-        );
+      // Negative and out-of-range amounts are rejected, not left
+      // verbatim: applying a verbatim amount truncates its fraction
+      // with withMaxDecimals, which can cut off the exponent and leave
+      // a valid-looking decimal (see the truncation regression below).
+      // amountRejected makes the send form clear any typed amount
+      // instead of pairing it with the scanned address.
+      test("rejects negative and out-of-range amounts", () {
+        for (final amount in ["-1.5e2", "1e101", "1e100000", "${"1" * 119}e2"]) {
+          final paymentRequest =
+              PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=$amount"));
+
+          expect(paymentRequest.address, btcAddress);
+          expect(paymentRequest.amount, "", reason: amount);
+          expect(paymentRequest.amountRejected, isTrue, reason: amount);
+        }
       });
 
       // Regression: in flavors built with --nano the raw conversion
-      // heuristic runs for every scheme, and a verbatim out-of-range
-      // amount such as "1e100000" parses as Infinity there, where
-      // toInt() throws. Non-finite and negative amounts must be left
-      // verbatim for the validator, never converted or thrown on.
-      test("leaves non-finite and negative amounts verbatim instead of throwing", () {
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=Infinity")).amount,
-          "Infinity",
+      // heuristic runs for every scheme, and an out-of-range amount
+      // such as "1e100000" parses as Infinity there, where toInt()
+      // throws. Non-finite and negative amounts must be rejected
+      // before that heuristic, never converted or thrown on.
+      test("rejects non-finite and negative amounts instead of throwing", () {
+        for (final uri in [
+          "bitcoin:$btcAddress?amount=Infinity",
+          "bitcoin:$btcAddress?amount=-Infinity",
+          "bitcoin:$btcAddress?amount=NaN",
+          "bitcoin:$btcAddress?amount=-1e100000",
+          // Even for a nano address, where the raw conversion would
+          // otherwise run.
+          "nano:nano_example?amount=1e100000",
+          "nano:nano_example?amount=Infinity",
+          "nano:nano_example?amount=NaN",
+          "nano:nano_example?amount=1e101",
+          "nano:nano_example?amount=-1.5",
+          "banano:ban_example?amount=Infinity",
+        ]) {
+          final paymentRequest = PaymentRequest.fromUri(Uri.parse(uri));
+
+          expect(paymentRequest.amount, "", reason: uri);
+          expect(paymentRequest.amountRejected, isTrue, reason: uri);
+        }
+      });
+
+      // Regression: applying a scanned amount runs it through
+      // AmountParsingProxy.getDisplayCryptoAmount, whose
+      // withMaxDecimals truncates the fraction to the currency
+      // decimals. A mantissa fraction longer than that pushes the
+      // exponent past the cut, so an out-of-range scientific amount
+      // used to become an apparently valid decimal next to the
+      // scanned address: for Nano (30 decimals) the amount below
+      // truncated to "1." followed by 30 zeros. The parser must
+      // reject it so the exact transformation the send form performs
+      // yields no amount at all.
+      test("an out-of-range scientific amount cannot truncate into a valid one", () {
+        final proxy = AmountParsingProxy(BitcoinAmountDisplayMode.bitcoin);
+
+        for (final (scheme, currency) in [
+          ("nano", CryptoCurrency.nano),
+          ("banano", CryptoCurrency.banano),
+        ]) {
+          final amount = "1.${"0" * currency.decimals}1e101";
+          final paymentRequest =
+              PaymentRequest.fromUri(Uri.parse("$scheme:${scheme}_example?amount=$amount"));
+
+          expect(paymentRequest.amount, "", reason: amount);
+          expect(paymentRequest.amountRejected, isTrue, reason: amount);
+          expect(
+            proxy.getDisplayCryptoAmount(paymentRequest.amount, currency),
+            "",
+            reason: amount,
+          );
+        }
+
+        // Same truncation at Bitcoin's 8 decimals: this used to apply
+        // as the valid amount "1.12345678".
+        final paymentRequest = PaymentRequest.fromUri(
+          Uri.parse("bitcoin:$btcAddress?amount=1.123456781e101"),
         );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=-Infinity")).amount,
-          "-Infinity",
-        );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=NaN")).amount,
-          "NaN",
-        );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=-1e100000")).amount,
-          "-1e100000",
-        );
-        // Even for a nano address, where the raw conversion would
-        // otherwise run, these stay verbatim.
-        expect(
-          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=1e100000")).amount,
-          "1e100000",
-        );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=Infinity")).amount,
-          "Infinity",
-        );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=1e101")).amount,
-          "1e101",
-        );
-        expect(
-          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=-1.5")).amount,
-          "-1.5",
-        );
+        expect(paymentRequest.amount, "");
+        expect(paymentRequest.amountRejected, isTrue);
+        expect(proxy.getDisplayCryptoAmount(paymentRequest.amount, CryptoCurrency.btc), "");
+      });
+
+      // A rejected amount param must not let resolveTokenAmount
+      // resurrect a usable amount from the same URI's uint256.
+      test("a rejected amount does not fall back to the raw token amount", () {
+        final paymentRequest = PaymentRequest.fromUri(Uri.parse(
+          "ethereum:0xdAC17F958D2ee523a2206206994597C13D831ec7@1/transfer"
+          "?address=$ethAddress&uint256=1000000&amount=1.123456781e101",
+        ));
+
+        expect(paymentRequest.amount, "");
+        expect(paymentRequest.amountRejected, isTrue);
+        expect(paymentRequest.rawTokenAmount, isNull);
       });
 
       test("leaves a plain decimal amount unchanged", () {
@@ -304,6 +342,28 @@ void main() {
               PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=1e30"));
 
           expect(paymentRequest.amount, "1${"0" * 30}");
+        } finally {
+          nano = previousNano;
+          nanoUtil = previousNanoUtil;
+        }
+      });
+
+      test("keeps a legitimate raw nano amount", () {
+        // 1 NANO in raw units, as Nano QRs carry it. The rejection of
+        // scientific/non-finite/negative amounts must not touch a
+        // plain raw integer; with the nano globals nulled (see above)
+        // it stays verbatim here, and in production the raw conversion
+        // turns it into 1 NANO.
+        final previousNano = nano;
+        final previousNanoUtil = nanoUtil;
+        nano = null;
+        nanoUtil = null;
+        try {
+          final raw = "1${"0" * 30}";
+          final paymentRequest = PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=$raw"));
+
+          expect(paymentRequest.amount, raw);
+          expect(paymentRequest.amountRejected, isFalse);
         } finally {
           nano = previousNano;
           nanoUtil = previousNanoUtil;
