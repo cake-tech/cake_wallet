@@ -137,6 +137,48 @@ void main() {
         );
       });
 
+      // Regression: in flavors built with --nano the raw conversion
+      // heuristic runs for every scheme, and a verbatim out-of-range
+      // amount such as "1e100000" parses as Infinity there, where
+      // toInt() throws. Non-finite and negative amounts must be left
+      // verbatim for the validator, never converted or thrown on.
+      test("leaves non-finite and negative amounts verbatim instead of throwing", () {
+        expect(
+          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=Infinity")).amount,
+          "Infinity",
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=-Infinity")).amount,
+          "-Infinity",
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=NaN")).amount,
+          "NaN",
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=-1e100000")).amount,
+          "-1e100000",
+        );
+        // Even for a nano address, where the raw conversion would
+        // otherwise run, these stay verbatim.
+        expect(
+          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=1e100000")).amount,
+          "1e100000",
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=Infinity")).amount,
+          "Infinity",
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=1e101")).amount,
+          "1e101",
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("nano:nano_example?amount=-1.5")).amount,
+          "-1.5",
+        );
+      });
+
       test("leaves a plain decimal amount unchanged", () {
         final paymentRequest =
             PaymentRequest.fromUri(Uri.parse("bitcoin:$btcAddress?amount=0.00002218"));

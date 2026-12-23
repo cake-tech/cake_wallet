@@ -271,12 +271,23 @@ class PaymentRequest {
     if (parsed == null) {
       return false;
     }
+    if (!parsed.isFinite || parsed < 0 || amount.contains(RegExp(r"[eE]"))) {
+      // Negative, non-finite and still-scientific amounts are left
+      // verbatim for the amount validator to reject. _expandScientific
+      // expands every in-range exponent, so scientific notation reaching
+      // this point is out of range: "1e100000" parses as Infinity here,
+      // as do textual "Infinity"/"NaN", and toInt() below throws on
+      // non-finite values. Returning true keeps them out of the raw
+      // conversion, which must never reinterpret them either.
+      return true;
+    }
     if (amount.contains(".") && parsed > 0 && parsed < 1000000000) {
       return true;
     }
 
-    // If it's a small integer (less than 1 billion), it's likely already usable
-    if (parsed == parsed.toInt() && parsed < 1000000000) {
+    // If it's a small integer (less than 1 billion), it's likely already usable.
+    // The bound is checked first so toInt() never sees a huge finite value.
+    if (parsed < 1000000000 && parsed == parsed.toInt()) {
       return true;
     }
 
