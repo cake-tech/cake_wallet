@@ -19,6 +19,7 @@ class PaymentRequest {
     this.contractAddress,
     this.chainId,
     this.rawTokenAmount,
+    this.amountRejected = false,
   });
 
   factory PaymentRequest.fromString(String input) {
@@ -50,6 +51,7 @@ class PaymentRequest {
     String? contractAddress;
     int? chainId;
     String? rawTokenAmount;
+    var amountRejected = false;
 
     if (uri != null) {
       if (uri.queryParameters["pj"] != null) {
@@ -82,6 +84,14 @@ class PaymentRequest {
         contractAddress = paymentUri.contractAddress;
         chainId = hasExplicitChainId ? paymentUri.chainId : null;
         rawTokenAmount = paymentUri.rawTokenAmount;
+        // The URI carried an amount (value/uint256) that ERC-681 parsing
+        // rejected as unusable, e.g. a sub-wei value. That is not the same
+        // as a URI with no amount: applying it must not leave a previously
+        // typed amount paired with this new address.
+        final carriedAmount = [uri.queryParameters["value"], uri.queryParameters["uint256"]]
+            .any((param) => param != null && param.trim().isNotEmpty);
+        amountRejected =
+            carriedAmount && amount.isEmpty && (rawTokenAmount == null || rawTokenAmount.isEmpty);
       } else if (scheme == "tron") {
         final token = uri.queryParameters["token"];
         if (token != null && token.isNotEmpty) {
@@ -124,6 +134,7 @@ class PaymentRequest {
       contractAddress: contractAddress,
       chainId: chainId,
       rawTokenAmount: rawTokenAmount,
+      amountRejected: amountRejected,
     );
   }
 
@@ -138,6 +149,7 @@ class PaymentRequest {
     String? contractAddress,
     int? chainId,
     String? rawTokenAmount,
+    bool? amountRejected,
   }) =>
       PaymentRequest(
         address ?? this.address,
@@ -150,6 +162,9 @@ class PaymentRequest {
         contractAddress: contractAddress ?? this.contractAddress,
         chainId: chainId ?? this.chainId,
         rawTokenAmount: rawTokenAmount ?? this.rawTokenAmount,
+        // Supplying a replacement amount supersedes the rejection.
+        amountRejected:
+            amountRejected ?? (amount != null && amount.isNotEmpty ? false : this.amountRejected),
       );
 
   final String address;
@@ -162,6 +177,13 @@ class PaymentRequest {
   final String? contractAddress;
   final int? chainId;
   final String? rawTokenAmount;
+
+  /// The source URI carried an amount that parsing rejected as unusable
+  /// (see [PaymentRequest.fromUri]), leaving [amount] empty. Distinct from
+  /// a request that simply has no amount, where a typed amount may be
+  /// kept: a rejected amount must clear any previously typed amount
+  /// instead of pairing it with the new address.
+  final bool amountRejected;
 
   String? resolveTokenAmount(CryptoCurrency token) {
     if (amount.isNotEmpty) {

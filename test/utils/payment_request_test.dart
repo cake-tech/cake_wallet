@@ -170,6 +170,66 @@ void main() {
         expect(paymentRequest.amount, "");
       });
 
+      // A rejected amount must be distinguishable from no amount at all,
+      // so applying the request clears a previously typed amount instead
+      // of pairing it with the new address.
+      test("marks a rejected ERC-681 amount as amountRejected", () {
+        expect(
+          PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=1.5e-1")).amountRejected,
+          isTrue,
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=1e999")).amountRejected,
+          isTrue,
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=-5")).amountRejected,
+          isTrue,
+        );
+        final tokenRequest = PaymentRequest.fromUri(Uri.parse(
+          "ethereum:0xdAC17F958D2ee523a2206206994597C13D831ec7@1/transfer"
+          "?address=$ethAddress&uint256=1.5e-1",
+        ));
+        expect(tokenRequest.amount, "");
+        expect(tokenRequest.amountRejected, isTrue);
+      });
+
+      test("does not mark an amount-less or valid ERC-681 URI as amountRejected", () {
+        expect(
+          PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1")).amountRejected,
+          isFalse,
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=")).amountRejected,
+          isFalse,
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=2000000000000000000"))
+              .amountRejected,
+          isFalse,
+        );
+        expect(
+          PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=0")).amountRejected,
+          isFalse,
+        );
+        // A usable amount param alongside a rejected uint256 still applies.
+        final mixed = PaymentRequest.fromUri(Uri.parse(
+          "ethereum:0xdAC17F958D2ee523a2206206994597C13D831ec7@1/transfer"
+          "?address=$ethAddress&uint256=1.5e-1&amount=2.5",
+        ));
+        expect(mixed.amount, "2.5");
+        expect(mixed.amountRejected, isFalse);
+      });
+
+      test("copyWith a replacement amount clears amountRejected", () {
+        final rejected =
+            PaymentRequest.fromUri(Uri.parse("ethereum:$ethAddress@1?value=1.5e-1"));
+
+        expect(rejected.copyWith(amount: "1").amountRejected, isFalse);
+        expect(rejected.copyWith(amount: "").amountRejected, isTrue);
+        expect(rejected.copyWith(note: "hi").amountRejected, isTrue);
+      });
+
       test("expands a nano amount before the raw conversion heuristic", () {
         // The generated nano.dart initializes these globals in flavors built
         // with --nano (e.g. cakewallet in CI) and leaves them null otherwise,

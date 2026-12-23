@@ -1207,7 +1207,13 @@ class _NewSendPageState extends State<NewSendPage> {
     final parsed = PaymentRequest.fromString(pasted);
     final parsedAmount = parsed.amount == "0" ? "" : parsed.amount;
     final merged = parsed.copyWith(
-      amount: parsedAmount.isNotEmpty ? parsedAmount : _typedCryptoAmount(),
+      // A pasted URI whose amount was rejected must not inherit the typed
+      // amount; only an amount-less paste keeps it.
+      amount: parsed.amountRejected
+          ? ""
+          : parsedAmount.isNotEmpty
+              ? parsedAmount
+              : _typedCryptoAmount(),
       note: parsed.note.isNotEmpty ? parsed.note : _memoControllers[_selectedOutput].text,
     );
 
@@ -1293,6 +1299,11 @@ class _NewSendPageState extends State<NewSendPage> {
     }
   }
 
+  void _clearAmount() {
+    widget.sendViewModel.outputs[_selectedOutput].setCryptoAmount("");
+    _amountControllers[_selectedOutput].clear();
+  }
+
   void _applyPaymentRequest(PaymentRequest paymentRequest, {String? amountOverride}) {
     if (widget.sendViewModel.usePayjoin) {
       widget.sendViewModel.setPayjoinUri(paymentRequest.pjUri);
@@ -1308,7 +1319,14 @@ class _NewSendPageState extends State<NewSendPage> {
         );
       } catch (e) {
         printV('applyPaymentRequest: failed to parse amount "$amountToApply": $e');
+        _clearAmount();
       }
+    } else if (paymentRequest.amountRejected) {
+      // The scanned URI carried an amount that was rejected (e.g. a
+      // sub-wei ERC-681 value): clear any previously typed amount instead
+      // of pairing it with the new address. A request that simply has no
+      // amount leaves the typed amount alone.
+      _clearAmount();
     }
     // _memoControllers[_selectedOutput].text = paymentRequest.note;
 
