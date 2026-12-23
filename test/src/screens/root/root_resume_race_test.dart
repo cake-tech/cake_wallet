@@ -97,6 +97,18 @@ void main() {
     await tester.pump();
   }
 
+  // Notification shade / system dialog / focus change: the app never
+  // reaches hidden or paused, it only goes inactive and back.
+  Future<void> shadeCycle(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+  }
+
   testWidgets("a stale 'no PIN due' result cannot release a newer lock", (tester) async {
     final root = await pumpUnlockedApp(tester);
     final inactiveEvents = <bool>[];
@@ -192,5 +204,78 @@ void main() {
     expect(find.text("dashboard"), findsOneWidget);
     expect(find.text("unlock"), findsNothing);
     expect(inactiveEvents.last, isFalse);
+  });
+
+  testWidgets("a PIN-due inactive/resumed cycle without paused does not lock", (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    requireAuthChecks.single.complete(false);
+    await tester.pump();
+    expect(find.text("dashboard"), findsOneWidget);
+
+    // Pulling the notification shade (or a system dialog / focus change)
+    // is inactive -> resumed with no paused in between. Even when the
+    // check says the PIN is due, as it always does with the "always"
+    // timeout, returning must not lock the app.
+    await shadeCycle(tester);
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text("dashboard"), findsOneWidget);
+    expect(find.text("unlock"), findsNothing);
+    expect(inactiveEvents, isNot(contains(true)));
+
+    // A real backgrounding afterwards still locks on resume.
+    await background(tester);
+    await resume(tester);
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text("unlock"), findsOneWidget);
+    expect(inactiveEvents.last, isTrue);
+  });
+
+  testWidgets("a shade cycle while the unlock route is open still re-locks on close",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    requireAuthChecks.single.complete(false);
+    await tester.pump();
+
+    // Background/resume with the PIN due: the unlock route opens.
+    await background(tester);
+    await resume(tester);
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("unlock"), findsOneWidget);
+
+    // A shade cycle while the route is open defers its check; closing
+    // the route without a successful authentication re-runs it and the
+    // due PIN re-locks instead of being lost.
+    await shadeCycle(tester);
+    final checksBeforeClose = requireAuthChecks.length;
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    expect(find.text("unlock"), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump();
+    expect(requireAuthChecks.length, checksBeforeClose + 1);
+
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("unlock"), findsOneWidget);
+    expect(inactiveEvents.last, isTrue);
   });
 }

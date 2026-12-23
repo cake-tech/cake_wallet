@@ -295,12 +295,21 @@ class RootState extends State<Root> with WidgetsBindingObserver {
       setState(() {
         _requestAuth = value;
         if (value) {
-          // Allow build() to push the unlock route again. Only lock when
-          // the app was in the allowed state, mirroring the paused
-          // handler, so a due check never covers setup/welcome flows.
-          _postFrameCallback = false;
-          if (widget.authenticationStore.state == AuthenticationState.allowed ||
-              widget.authenticationStore.state == AuthenticationState.allowedCreate) {
+          // A due PIN only locks when the app really went to the
+          // background: _isInactive is set by the paused handler (and
+          // cleared by a successful authentication or a "no PIN due"
+          // result), never by inactive. Returning from the notification
+          // shade, a system dialog or a focus change is inactive ->
+          // resumed with no paused in between, so it must not lock, not
+          // even with the "always" timeout. The deferred re-check after
+          // the unlock route closes without authentication still locks:
+          // _isInactive stayed true while the route was open. Only lock
+          // in the allowed state, mirroring the paused handler.
+          if (_isInactive &&
+              (widget.authenticationStore.state == AuthenticationState.allowed ||
+                  widget.authenticationStore.state == AuthenticationState.allowedCreate)) {
+            // Allow build() to push the unlock route again.
+            _postFrameCallback = false;
             _setInactive(true);
           }
         } else if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
