@@ -230,13 +230,13 @@ abstract class NodeListViewModelBase with Store {
 
     runInAction(() => _isResetting.value = true);
     try {
-      await _resetScope(scope, current);
+      await _performReset(scope, current);
     } finally {
       runInAction(() => _isResetting.value = false);
     }
   }
 
-  Future<void> _resetScope(NodeResetScope scope, Node? current) async {
+  Future<void> _performReset(NodeResetScope scope, Node? current) async {
     final Node? selected;
     try {
       selected = await _resetter.reset(
