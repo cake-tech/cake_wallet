@@ -103,6 +103,8 @@ void main() {
         resetService: _MockResetService(),
         walletList: [],
       );
+      // The mirror is process-wide (AuthService is a factory); start clean.
+      authService.invalidateLastAuthCache();
     });
 
     void stubStoredAnchor(String? value) {
@@ -147,6 +149,32 @@ void main() {
       await save;
       expect(saveCompleted, isTrue);
       expect(await authService.requireAuth(), isFalse);
+    });
+
+    test("the mirror is shared across instances (AuthService is a factory)", () async {
+      // The instance that records the PIN entry is not the one Root asks:
+      // a per-instance mirror would be invisible to the reader and demand
+      // the PIN again while the anchor write is still pending/failed.
+      stubStoredAnchor("1");
+      when(() => secureStorage.write(key: any(named: "key"), value: any(named: "value")))
+          .thenAnswer((_) => Future<void>.error(StateError("storage unavailable")));
+
+      AuthService anotherInstance() => AuthService(
+            secureStorage: secureStorage,
+            sharedPreferences: sharedPreferences,
+            settingsStore: settingsStore,
+            authenticationStore: AuthenticationStore(),
+            appStore: _MockAppStore(),
+            resetService: _MockResetService(),
+            walletList: [],
+          );
+
+      await anotherInstance().saveLastAuthTime();
+      expect(await authService.requireAuth(), isFalse);
+
+      // Invalidation (wipe routes) is likewise process-wide.
+      anotherInstance().invalidateLastAuthCache();
+      expect(await authService.requireAuth(), isTrue);
     });
 
     test("a hung write times out instead of blocking unlock success", () async {

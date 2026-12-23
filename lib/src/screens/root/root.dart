@@ -73,6 +73,16 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   bool _requestAuth;
   bool _isUnlockRouteOpen = false;
 
+  /// A resume happened while the unlock route was open, so its requireAuth
+  /// result could not be applied then (applying a "no PIN due" would
+  /// release the dashboard under the unlock route). The check is re-run
+  /// when the route closes, unless the user authenticated in the meantime
+  /// ([_authenticatedWhileUnlockOpen]): dropping the result outright would
+  /// lose a resume that requires the PIN if the route closes without a
+  /// successful authentication.
+  bool _resumedWhileUnlockOpen = false;
+  bool _authenticatedWhileUnlockOpen = false;
+
   /// Generation of the latest requireAuth() check whose result may still be
   /// applied. Bumped whenever a newer check starts and whenever the app
   /// leaves the foreground or the unlock flow changes state, so a slow
@@ -203,20 +213,10 @@ class RootState extends State<Root> with WidgetsBindingObserver {
 
         break;
       case AppLifecycleState.resumed:
-        final generation = ++_requireAuthGeneration;
-        widget.authService.requireAuth().then((value) {
-          // Ignore stale results, and never let a "no PIN due" result
-          // release the dashboard while the unlock route is already open.
-          if (mounted && generation == _requireAuthGeneration && !_isUnlockRouteOpen) {
-            setState(() {
-              _requestAuth = value;
-              if (!value && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-                _setInactive(false);
-              }
-            });
-            _updateBottomSheetHold();
-          }
-        });
+        if (_isUnlockRouteOpen && !_authenticatedWhileUnlockOpen) {
+          _resumedWhileUnlockOpen = true;
+        }
+        _checkRequireAuth();
         if (widget.appStore.wallet?.type == WalletType.bitcoin &&
             widget.appStore.settingsStore.usePayjoin) {
           bitcoin!.resumePayjoinSessions(widget.appStore.wallet!);
@@ -274,6 +274,43 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     }
   }
 
+  /// Runs a requireAuth check and applies its result unless a newer check
+  /// or lifecycle/unlock transition superseded it. A result that arrives
+  /// while the unlock route is open is not applied (a "no PIN due" must
+  /// never release the dashboard under the unlock route, and a "PIN due"
+  /// is already what the open route enforces); instead the check is
+  /// re-run when the route closes, see [_onUnlockRouteClosed].
+  void _checkRequireAuth() {
+    final generation = ++_requireAuthGeneration;
+    widget.authService.requireAuth().then((value) {
+      if (!mounted || generation != _requireAuthGeneration) {
+        return;
+      }
+      if (_isUnlockRouteOpen) {
+        if (!_authenticatedWhileUnlockOpen) {
+          _resumedWhileUnlockOpen = true;
+        }
+        return;
+      }
+      setState(() {
+        _requestAuth = value;
+        if (value) {
+          // Allow build() to push the unlock route again. Only lock when
+          // the app was in the allowed state, mirroring the paused
+          // handler, so a due check never covers setup/welcome flows.
+          _postFrameCallback = false;
+          if (widget.authenticationStore.state == AuthenticationState.allowed ||
+              widget.authenticationStore.state == AuthenticationState.allowedCreate) {
+            _setInactive(true);
+          }
+        } else if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          _setInactive(false);
+        }
+      });
+      _updateBottomSheetHold();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     // this only happens when the app has been in the background for some time
@@ -281,6 +318,8 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     if (_isInactive && !_postFrameCallback && _requestAuth) {
       _postFrameCallback = true;
       _isUnlockRouteOpen = true;
+      _resumedWhileUnlockOpen = false;
+      _authenticatedWhileUnlockOpen = false;
       _requireAuthGeneration++;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         bool isTotpPageNext = false;
@@ -342,6 +381,11 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   }
 
   void _reset() {
+    // Successful authentication: any resume check deferred while the
+    // unlock route was open is moot, the anchor was just refreshed. (With
+    // the "always" timeout a re-check on close would re-lock immediately.)
+    _authenticatedWhileUnlockOpen = true;
+    _resumedWhileUnlockOpen = false;
     _requireAuthGeneration++;
     setState(() {
       _postFrameCallback = false;
@@ -368,6 +412,16 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     _requireAuthGeneration++;
     _isUnlockRouteOpen = false;
     _updateBottomSheetHold();
+    // A resume while the route was open had its requireAuth result
+    // deferred; re-run it now so a PIN that became due is not lost when
+    // the route closed without a successful authentication. After a
+    // successful authentication there is nothing to re-check.
+    final recheck = _resumedWhileUnlockOpen && !_authenticatedWhileUnlockOpen;
+    _resumedWhileUnlockOpen = false;
+    _authenticatedWhileUnlockOpen = false;
+    if (recheck && mounted) {
+      _checkRequireAuth();
+    }
   }
 
   void _updateBottomSheetHold() {

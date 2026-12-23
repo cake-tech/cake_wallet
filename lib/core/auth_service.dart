@@ -70,7 +70,13 @@ class AuthService with Store {
   /// secure-storage write cannot make this process demand the PIN again on
   /// the next resume; after a process restart the persisted value rules, and
   /// a missing one fails closed.
-  int? _lastAuthMsCache;
+  ///
+  /// Static, not per instance: AuthService is registered as a factory, so
+  /// the instance that records a successful PIN entry is not the instance
+  /// Root later asks [requireAuth] on. A per-instance mirror would never be
+  /// seen by the reader, and a slow or failed anchor write would demand the
+  /// PIN again on the next resume despite the fresh authentication.
+  static int? _lastAuthMsCache;
 
   /// Drops the in-memory last-auth anchor. Must run on every wipe route
   /// (duress PIN, keychain-loss reset): the persisted anchor is deleted

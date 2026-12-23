@@ -132,6 +132,47 @@ void main() {
     expect(inactiveEvents.last, isTrue);
   });
 
+  testWidgets("a PIN-due resume while the unlock route is open is not lost on close",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    requireAuthChecks.single.complete(false);
+    await tester.pump();
+
+    // Background/resume with the PIN due: the unlock route opens.
+    await background(tester);
+    await resume(tester);
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("unlock"), findsOneWidget);
+
+    // Background/resume again while the unlock route is still open. Its
+    // "PIN due" result cannot be applied under the open route...
+    await background(tester);
+    await resume(tester);
+    final checksBeforeClose = requireAuthChecks.length;
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    expect(find.text("unlock"), findsOneWidget);
+
+    // ...but if the route then closes without a successful authentication,
+    // the deferred check is re-run instead of the due PIN being lost.
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump();
+    expect(requireAuthChecks.length, checksBeforeClose + 1);
+
+    requireAuthChecks.last.complete(true);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("unlock"), findsOneWidget);
+    expect(inactiveEvents.last, isTrue);
+  });
+
   testWidgets("a fresh 'no PIN due' result on resume releases the dashboard", (tester) async {
     final root = await pumpUnlockedApp(tester);
     final inactiveEvents = <bool>[];
