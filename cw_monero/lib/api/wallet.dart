@@ -155,7 +155,7 @@ String getAddress({int accountIndex = 0, int addressIndex = 0}) {
 
   // this could be a while loop, but I'm in favor of making it if to not cause freezes
   if (currentWallet!.numSubaddresses(accountIndex: accountIndex) - 1 < addressIndex) {
-    if (currentWallet!.numSubaddressAccounts() < accountIndex) {
+    if (currentWallet!.numSubaddressAccounts() <= accountIndex) {
       currentWallet!.addSubaddressAccount();
     } else {
       currentWallet!.addSubaddress(accountIndex: accountIndex);
