@@ -64,6 +64,7 @@ void main() {
     // no TOTP page, and a fixed theme so _reset schedules no timer.
     final settingsStore = _MockSettingsStore();
     when(() => settingsStore.useTOTP2FA).thenReturn(false);
+    when(() => settingsStore.shouldRequireTOTP2FAForAccessingWallet).thenReturn(false);
     final themeStore = _MockThemeStore();
     when(() => themeStore.themeMode).thenReturn(ThemeMode.light);
     final appStore = _MockAppStore();
