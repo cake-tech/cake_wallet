@@ -3,10 +3,13 @@ import "dart:async";
 import "package:cake_wallet/core/auth_service.dart";
 import "package:cake_wallet/core/node_switching_service.dart";
 import "package:cake_wallet/core/trade_monitor.dart";
+import "package:cake_wallet/src/screens/auth/auth_page.dart";
 import "package:cake_wallet/src/screens/root/root.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/authentication_store.dart";
+import "package:cake_wallet/store/settings_store.dart";
+import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/view_model/link_view_model.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -25,13 +28,21 @@ class _MockNodeSwitchingService extends Mock implements NodeSwitchingService {}
 
 class _MockTrezorConnect extends Mock implements TrezorConnect {}
 
+class _MockSettingsStore extends Mock implements SettingsStore {}
+
+class _MockThemeStore extends Mock implements ThemeStore {}
+
+class _MockAuthPageState extends Mock implements AuthPageState<AuthPage> {}
+
 void main() {
   late _MockAuthService authService;
   late List<Completer<bool>> requireAuthChecks;
+  late OnAuthenticationFinished? unlockCallback;
 
   setUp(() {
     authService = _MockAuthService();
     requireAuthChecks = [];
+    unlockCallback = null;
     when(() => authService.requireAuth()).thenAnswer((_) {
       final completer = Completer<bool>();
       requireAuthChecks.add(completer);
@@ -44,12 +55,22 @@ void main() {
     final nodeSwitchingService = _MockNodeSwitchingService();
     when(nodeSwitchingService.performHealthCheck).thenAnswer((_) async {});
 
+    // A successful unlock reads the TOTP setting and the theme mode;
+    // no TOTP page, and a fixed theme so _reset schedules no timer.
+    final settingsStore = _MockSettingsStore();
+    when(() => settingsStore.useTOTP2FA).thenReturn(false);
+    final themeStore = _MockThemeStore();
+    when(() => themeStore.themeMode).thenReturn(ThemeMode.light);
+    final appStore = _MockAppStore();
+    when(() => appStore.settingsStore).thenReturn(settingsStore);
+    when(() => appStore.themeStore).thenReturn(themeStore);
+
     final rootKey = GlobalKey<RootState>();
     await tester.pumpWidget(
       Root(
         key: rootKey,
         authenticationStore: AuthenticationStore()..allowed(),
-        appStore: _MockAppStore(),
+        appStore: appStore,
         navigatorKey: navigatorKey,
         authService: authService,
         linkViewModel: _MockLinkViewModel(),
@@ -60,10 +81,19 @@ void main() {
         bottomSheetService: BottomSheetServiceImpl(),
         child: MaterialApp(
           navigatorKey: navigatorKey,
-          onGenerateRoute: (settings) => MaterialPageRoute<void>(
-            settings: settings,
-            builder: (_) => const Scaffold(body: Text("unlock")),
-          ),
+          onGenerateRoute: (settings) {
+            // Root passes its on-authentication-finished callback as the
+            // unlock route's arguments; capture it so a test can report
+            // a successful authentication.
+            final arguments = settings.arguments;
+            if (arguments is OnAuthenticationFinished) {
+              unlockCallback = arguments;
+            }
+            return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => const Scaffold(body: Text("unlock")),
+            );
+          },
           home: const Scaffold(body: Text("dashboard")),
         ),
       ),
@@ -166,6 +196,42 @@ void main() {
     ]) {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
+    await tester.pump();
+  }
+
+  // Becoming visible again without gaining focus: hidden -> inactive,
+  // and it stays there until the window/tab is focused. From paused
+  // the chain passes through hidden first.
+  Future<void> becomeVisibleUnfocused(WidgetTester tester) async {
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    }
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+  }
+
+  Future<void> openUnlockRoute(WidgetTester tester) async {
+    await background(tester);
+    await resume(tester);
+    requireAuthChecks.last.complete(true);
+    await pumpRouteFrames(tester);
+    expect(find.text("unlock"), findsOneWidget);
+  }
+
+  // Reports a successful authentication through Root's own callback.
+  // The auth page's close() deliberately does not pop, so the unlock
+  // route stays open exactly as it does while its closing animation
+  // runs after _reset cleared the armed lock; the test pops it
+  // manually when the close should finish.
+  Future<void> authenticateSuccessfully(WidgetTester tester) async {
+    final authPageState = _MockAuthPageState();
+    when(
+      () => authPageState.close(
+        route: any(named: "route"),
+        arguments: any(named: "arguments"),
+      ),
+    ).thenAnswer((_) async {});
+    unlockCallback!(true, authPageState);
     await tester.pump();
   }
 
@@ -348,6 +414,187 @@ void main() {
     requireAuthChecks.last.complete(true);
     await pumpRouteFrames(tester);
 
+    expect(find.text("unlock"), findsOneWidget);
+    expect(inactiveEvents.last, isTrue);
+  });
+
+  testWidgets("becoming visible without focus after hidden locks when the PIN is due",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    await completeInitialCheck(tester);
+    expect(find.text("dashboard"), findsOneWidget);
+
+    await minimize(tester);
+    expect(inactiveEvents.last, isTrue);
+    expect(find.text("unlock"), findsNothing);
+
+    // The window/tab becomes visible again but does not gain focus:
+    // hidden -> inactive, with no resumed until it is focused. The
+    // dashboard is already on screen in that state, so the PIN check
+    // must run on inactive too, not only on resumed.
+    final checksBeforeVisible = requireAuthChecks.length;
+    await becomeVisibleUnfocused(tester);
+    expect(requireAuthChecks.length, checksBeforeVisible + 1);
+
+    requireAuthChecks.last.complete(true);
+    await pumpRouteFrames(tester);
+
+    expect(find.text("unlock"), findsOneWidget);
+    expect(inactiveEvents.last, isTrue);
+  });
+
+  testWidgets("becoming visible without focus after hidden shows the dashboard if not due",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    await completeInitialCheck(tester);
+
+    await minimize(tester);
+    await becomeVisibleUnfocused(tester);
+    requireAuthChecks.last.complete(false);
+    await tester.pump();
+    await tester.pump();
+
+    // No PIN due: the dashboard may stay visible unfocused, but the
+    // lock stays armed until a focused resume confirms it, so a PIN
+    // that becomes due in between still locks on focus gain.
+    expect(find.text("dashboard"), findsOneWidget);
+    expect(find.text("unlock"), findsNothing);
+    expect(inactiveEvents.last, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    requireAuthChecks.last.complete(false);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text("dashboard"), findsOneWidget);
+    expect(find.text("unlock"), findsNothing);
+    expect(inactiveEvents.last, isFalse);
+  });
+
+  testWidgets("backgrounding while the unlock route closes after success still re-locks",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    await completeInitialCheck(tester);
+    await openUnlockRoute(tester);
+
+    // Successful authentication clears the armed lock while the route
+    // is still closing...
+    await authenticateSuccessfully(tester);
+    expect(inactiveEvents.last, isFalse);
+
+    // ...and the app backgrounds in that window. It must arm again,
+    // even though the unlock route is still open.
+    await background(tester);
+    expect(inactiveEvents.last, isTrue);
+
+    // It returns to the foreground before the route finishes closing.
+    // That resume check is dropped because of the authentication, so
+    // the close itself must re-run it instead of losing a due PIN.
+    await resume(tester);
+    final checksBeforeClose = requireAuthChecks.length;
+    requireAuthChecks.last.complete(true);
+    await pumpRouteFrames(tester);
+    expect(find.text("unlock"), findsOneWidget);
+
+    await popUnlockRoute(tester);
+    expect(requireAuthChecks.length, checksBeforeClose + 1);
+
+    requireAuthChecks.last.complete(true);
+    await pumpRouteFrames(tester);
+    expect(find.text("unlock"), findsOneWidget);
+    expect(inactiveEvents.last, isTrue);
+  });
+
+  testWidgets("unlock closing while backgrounded after success locks on visible return",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    await completeInitialCheck(tester);
+    await openUnlockRoute(tester);
+    await authenticateSuccessfully(tester);
+    expect(inactiveEvents.last, isFalse);
+
+    // Background during the closing window, and the route finishes
+    // closing while still backgrounded: no check runs in the
+    // background, but the armed lock survives the close.
+    await background(tester);
+    expect(inactiveEvents.last, isTrue);
+    await popUnlockRoute(tester);
+    expect(inactiveEvents.last, isTrue);
+
+    // Returning visible without focus then locks if the PIN is due.
+    await becomeVisibleUnfocused(tester);
+    requireAuthChecks.last.complete(true);
+    await pumpRouteFrames(tester);
+
+    expect(find.text("unlock"), findsOneWidget);
+    expect(inactiveEvents.last, isTrue);
+  });
+
+  testWidgets("successful authentication and close without backgrounding does not re-lock",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    await completeInitialCheck(tester);
+    await openUnlockRoute(tester);
+    await authenticateSuccessfully(tester);
+
+    // With the "always" timeout a re-check on close would demand the
+    // PIN again immediately; without a backgrounding in between there
+    // must be no re-check at all.
+    final checksBeforeClose = requireAuthChecks.length;
+    await popUnlockRoute(tester);
+
+    expect(requireAuthChecks.length, checksBeforeClose);
+    expect(find.text("dashboard"), findsOneWidget);
+    expect(find.text("unlock"), findsNothing);
+    expect(inactiveEvents.last, isFalse);
+  });
+
+  testWidgets("visible-unfocused return while unlock is open still re-locks on close",
+      (tester) async {
+    final root = await pumpUnlockedApp(tester);
+    final inactiveEvents = <bool>[];
+    final subscription = root.isInactive.listen(inactiveEvents.add);
+    addTearDown(subscription.cancel);
+
+    await completeInitialCheck(tester);
+    await openUnlockRoute(tester);
+
+    // Background with the unlock route open and no authentication,
+    // then become visible again without focus: the check is deferred
+    // to the close, exactly as a resumed return defers it.
+    await background(tester);
+    await becomeVisibleUnfocused(tester);
+    final checksBeforeClose = requireAuthChecks.length;
+    requireAuthChecks.last.complete(true);
+    await pumpRouteFrames(tester);
+    expect(find.text("unlock"), findsOneWidget);
+
+    await popUnlockRoute(tester);
+    expect(requireAuthChecks.length, checksBeforeClose + 1);
+
+    requireAuthChecks.last.complete(true);
+    await pumpRouteFrames(tester);
     expect(find.text("unlock"), findsOneWidget);
     expect(inactiveEvents.last, isTrue);
   });
