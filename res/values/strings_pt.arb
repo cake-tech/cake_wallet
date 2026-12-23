@@ -782,6 +782,8 @@
   "node_new": "Novo nó",
   "node_port": "Porta do nó",
   "node_reset_settings_title": "Redefinir configurações",
+  "node_reset_scope_message": "Redefinir os nós de ${network}? Os nós personalizados de ${network} serão removidos e a lista integrada será restaurada. Os nomes de usuário e senhas salvos dos nós serão apagados. As configurações de proxy SOCKS dos nós integrados serão mantidas.",
+  "node_reset_failed": "Não foi possível redefinir os nós. Tente novamente.",
   "node_share_desc": "Digitalize este código QR a partir do ecrã de digitalização para importar este nó.",
   "node_test": "Teste",
   "nodes": "Nós",

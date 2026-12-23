@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
+import "package:sqflite/sqflite.dart";
 import "package:yaml/yaml.dart";
+import 'package:cw_core/db/sqlite.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/wallet_type.dart';
 
@@ -151,6 +153,9 @@ Future<List<Node>> loadAllDefaultNodes() async {
       robinhoodNodes;
 }
 
+// Global reset of every non-PoW node list. This is only used by the
+// settings migration; the user-facing reset is scoped, see
+// [resetScopeToDefault].
 Future<void> resetToDefault() async {
   final nodes = await loadAllDefaultNodes();
 
@@ -173,14 +178,6 @@ Future<void> resetToDefault() async {
   }
 }
 
-Future<void> resetPowToDefault() async {
-  final nanoPowNodes = await loadDefaultNanoPowNodes();
-  await Node.deleteAllPow();
-  for (final node in nanoPowNodes) {
-    node.save();
-  }
-}
-
 Future<Node> getDefaultNodeFromFiles(WalletType type, {bool isPow = false}) async {
   final nodes = isPow ? await loadDefaultNanoPowNodes() : await loadDefaultNodes(type);
   try {
@@ -189,4 +186,69 @@ Future<Node> getDefaultNodeFromFiles(WalletType type, {bool isPow = false}) asyn
     // ideally the yamls would always have a default, but this is better than nothing
     return nodes.first;
   }
+}
+
+String _resetNodeKey(Node node) =>
+    '${node.typeRaw}|${node.isPow}|${node.uriRaw}|${node.path ?? ''}';
+
+/// Validates a built-in node list before a scoped reset replaces the stored
+/// list with it. Throws [StateError] without mutating anything when the list
+/// is empty, contains duplicates, or does not have exactly one default.
+void validateResetDefaults(List<Node> defaults) {
+  if (defaults.isEmpty) {
+    throw StateError('Cannot reset nodes: built-in node list is empty');
+  }
+  final seen = <String>{};
+  for (final node in defaults) {
+    if (!seen.add(_resetNodeKey(node))) {
+      throw StateError('Cannot reset nodes: duplicate built-in node ${node.uriRaw}');
+    }
+  }
+  final defaultCount = defaults.where((node) => node.isDefault).length;
+  if (defaultCount != 1) {
+    throw StateError(
+        'Cannot reset nodes: expected exactly one default node, found $defaultCount');
+  }
+}
+
+/// Merges [defaults] with the currently stored [existing] nodes for a scoped
+/// reset. A default that matches a stored node on
+/// (typeRaw, isPow, uriRaw, path) keeps that node's id, so the stored
+/// current-node preference keeps pointing at it, and keeps its SOCKS proxy.
+/// Saved usernames/passwords are deliberately not carried over; the reset
+/// dialog tells the user they will be cleared.
+List<Node> mergeResetDefaults({required List<Node> defaults, required List<Node> existing}) {
+  for (final node in defaults) {
+    final match = existing.where((item) => _resetNodeKey(item) == _resetNodeKey(node)).firstOrNull;
+    if (match != null) {
+      node.id = match.id;
+      node.socksProxyAddress = match.socksProxyAddress;
+    }
+    node.login = null;
+    node.password = null;
+  }
+  return defaults;
+}
+
+/// Replaces every stored node of one scope ([type] + [isPow]) with [merged]
+/// in a single transaction, so a failure mid-way leaves the previous list
+/// untouched. Nodes of other scopes are not affected. The ids assigned by
+/// the database are written back to the [merged] nodes.
+Future<void> resetScopeToDefault(
+    {required WalletType type, required bool isPow, required List<Node> merged}) async {
+  if (merged.isEmpty) {
+    throw StateError('Cannot reset nodes: no default nodes for $type (isPow: $isPow)');
+  }
+  await db!.transaction((txn) async {
+    await txn.delete(Node.tableName,
+        where: 'typeRaw = ? AND isPow = ?', whereArgs: [serializeToInt(type), isPow ? 1 : 0]);
+    for (final node in merged) {
+      final map = node.toMap();
+      if (map[Node.selfIdColumn] == 0) {
+        map[Node.selfIdColumn] = null;
+      }
+      node.id = await txn.insert(Node.tableName, map,
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  });
 }

@@ -782,6 +782,8 @@
   "node_new": "Nóòdù Tuntun",
   "node_port": "Pọ́ọ̀tì node",
   "node_reset_settings_title": "Tun àwọn àtòlẹ́sẹẹsẹ ṣe",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "Ṣe àyẹ̀wò kóòdù QR yìí láti ojú Scan láti gbé nódù yìí wọlé.",
   "node_test": "Ìdánwò",
   "nodes": "Àwọn nódù",

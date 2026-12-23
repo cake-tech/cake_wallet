@@ -782,6 +782,8 @@
   "node_new": "Nút mới",
   "node_port": "Cổng node",
   "node_reset_settings_title": "Đặt lại cài đặt",
+  "node_reset_scope_message": "Đặt lại các nút ${network}? Các nút ${network} tùy chỉnh sẽ bị xóa và danh sách tích hợp sẽ được khôi phục. Tên người dùng và mật khẩu nút đã lưu sẽ bị xóa. Cài đặt proxy SOCKS của các nút tích hợp sẽ được giữ lại.",
+  "node_reset_failed": "Không thể đặt lại các nút. Vui lòng thử lại.",
   "node_share_desc": "Quét mã QR này từ màn hình Quét để nhập node này.",
   "node_test": "Thử nghiệm",
   "nodes": "Các nút",

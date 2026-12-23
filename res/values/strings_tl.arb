@@ -781,6 +781,8 @@
   "node_new": "Bagong Node",
   "node_port": "Port ng node",
   "node_reset_settings_title": "I-reset ang mga setting",
+  "node_reset_scope_message": "I-reset ang mga node ng ${network}? Aalisin ang mga custom na node ng ${network} at ibabalik ang built-in na listahan. Buburahin ang mga naka-save na username at password ng node. Panatilihin ang mga setting ng SOCKS proxy ng mga built-in na node.",
+  "node_reset_failed": "Hindi ma-reset ang mga node. Pakisubukan muli.",
   "node_share_desc": "I-scan ang QR code na ito mula sa Scan screen upang i-import ang node na ito.",
   "node_test": "Pagsubok",
   "nodes": "Mga Node",

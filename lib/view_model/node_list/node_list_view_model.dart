@@ -14,6 +14,7 @@ import 'package:cake_wallet/entities/default_settings_migration.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
+import 'package:cake_wallet/view_model/node_list/node_reset.dart';
 
 part 'node_list_view_model.g.dart';
 
@@ -107,7 +108,15 @@ abstract class NodeListViewModelBase with Store {
   @observable
   bool isTestingNodeSpeed = false;
 
+  final NodeResetter _resetter = NodeResetter();
+  int _bindGeneration = 0;
+
+  bool get isResetting => _resetter.isResetting;
+
   Future<void> speedTestNodes() async {
+    if (isResetting) {
+      return;
+    }
     try {
       isTestingNodeSpeed = true;
       _nodeSpeeds.clear();
@@ -150,40 +159,122 @@ abstract class NodeListViewModelBase with Store {
     return null;
   }
 
-  Future<void> reset() async {
-    await resetToDefault();
-
-    final wallet = _appStore.wallet!;
-    final walletType = wallet.type;
-
-    Node node;
-    if (walletType == WalletType.bitcoin && wallet.isTestnet) {
-      node = (await getBitcoinTestnetDefaultElectrumServer())!;
-    } else if (isEVMCompatibleChain(walletType)) {
-      final chainId = evm!.getSelectedChainId(wallet);
-      if (chainId != null) {
-        final nodeWalletType = evm!.getWalletTypeByChainId(chainId);
-        if (nodeWalletType != null) {
-          node = (await Node.getDefaultForWalletType(nodeWalletType))!;
-        } else {
-          throw BadChainIdException(
-              'Cannot reset node for EVM wallet: wallet type not found for chainId: $chainId');
-        }
-      } else {
-        throw BadChainIdException('Cannot reset node for EVM wallet: chainId is null');
-      }
-    } else {
-      node = (await Node.getDefaultForWalletType(_appStore.wallet!.type))!;
+  /// The scope a reset would apply to right now, derived synchronously from
+  /// the visible wallet and chain, or null when there is no resettable
+  /// list (Banano/none regular nodes, unknown EVM chain, no wallet).
+  NodeResetScope? get _resetScope {
+    final wallet = _appStore.wallet;
+    if (wallet == null) {
+      return null;
     }
+    final walletType = wallet.type;
+    final isEvmWallet = !isPow && isEVMCompatibleChain(walletType);
+    WalletType? evmNodeWalletType;
+    if (isEvmWallet) {
+      final chainId = evm!.getSelectedChainId(wallet);
+      evmNodeWalletType = chainId == null ? null : evm!.getWalletTypeByChainId(chainId);
+    }
+    return resolveNodeResetScope(
+      walletType: walletType,
+      isPow: isPow,
+      isTestnet: wallet.isTestnet,
+      isEvmWallet: isEvmWallet,
+      evmNodeWalletType: evmNodeWalletType,
+    );
+  }
 
-    await setAsCurrent(node);
+  /// Whether the reset button should be shown at all. Without a scope the
+  /// button could only fail, so the page hides it instead.
+  bool get canResetNodes {
+    try {
+      return _resetScope != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  NodeResetScope _currentScope() {
+    final scope = _resetScope;
+    if (scope == null) {
+      throw BadChainIdException(
+          'Cannot reset nodes for ${_appStore.wallet?.type} (isPow: $isPow)');
+    }
+    return scope;
+  }
+
+  /// Human-readable name of the scope a reset would apply to, for the
+  /// confirmation dialog.
+  String get resetScopeLabel {
+    final scope = _currentScope();
+    final name = walletTypeToDisplayName(scope.type);
+    return scope.isPow ? '$name proof-of-work' : name;
+  }
+
+  /// Resets only the visible node list (current network, or proof-of-work
+  /// nodes) to the built-in defaults. Custom nodes in that scope are
+  /// removed; other networks are untouched.
+  Future<void> reset() async {
+    if (isResetting) {
+      return;
+    }
+    // Snapshot the scope synchronously, before any await, so switching
+    // chain or wallet while defaults load cannot retarget the reset.
+    final scope = _currentScope();
+    final current = isPow ? settingsStore.powNodes[scope.type] : settingsStore.nodes[scope.type];
+
+    final selected = await _resetter.reset(
+      scope: scope,
+      current: current,
+      scopeStillCurrent: () {
+        try {
+          return _currentScope() == scope;
+        } catch (_) {
+          return false;
+        }
+      },
+      loadDefaults: () => scope.isPow ? loadDefaultNanoPowNodes() : loadDefaultNodes(scope.type),
+      loadExisting: () => scope.isPow
+          ? Node.getAllForWalletTypePow(scope.type)
+          : Node.getAllForWalletType(scope.type),
+      replaceScope: (merged) =>
+          resetScopeToDefault(type: scope.type, isPow: scope.isPow, merged: merged),
+      setCurrent: (node) async {
+        try {
+          await settingsStore.setCurrentNode(node, scope.type, isPow: scope.isPow);
+        } catch (_) {
+          // The database already holds the reset list; keep the in-memory
+          // selection pointing at a node that exists there, then surface
+          // the failure. The orphaned preference is repaired on next start
+          // by checkCurrentNodes.
+          if (scope.isPow) {
+            settingsStore.powNodes[scope.type] = node;
+          } else {
+            settingsStore.nodes[scope.type] = node;
+          }
+          rethrow;
+        }
+      },
+      testnetNodeUri: scope.isTestnet ? publicBitcoinTestnetElectrumUri : null,
+    );
+
+    if (selected != null) {
+      await bindNodes();
+    }
   }
 
   @action
-  Future<void> delete(Node node) async => node.delete();
+  Future<void> delete(Node node) async {
+    if (isResetting) {
+      return;
+    }
+    await node.delete();
+  }
 
   @action
   Future<void> setAsCurrent(Node node) async {
+    if (isResetting) {
+      return;
+    }
     final wallet = _appStore.wallet!;
     final walletType = wallet.type;
 
@@ -209,28 +300,34 @@ abstract class NodeListViewModelBase with Store {
 
   @action
   Future<void> bindNodes() async {
-    nodes.clear();
+    final generation = ++_bindGeneration;
     final wallet = _appStore.wallet!;
     final walletType = wallet.type;
 
     // We filter nodes by the wallet type corresponding to current chainId for EVM wallets
+    final List<Node> fetched;
     if (isEVMCompatibleChain(walletType)) {
       final chainId = evm!.getSelectedChainId(wallet);
-      if (chainId != null) {
-        final nodeWalletType = evm!.getWalletTypeByChainId(chainId);
-        if (nodeWalletType != null) {
-          nodes.addAll(await Node.getAllForWalletType(nodeWalletType));
-
-          return;
-        }
+      final nodeWalletType = chainId == null ? null : evm!.getWalletTypeByChainId(chainId);
+      if (nodeWalletType == null) {
+        // If chainId is null or wallet type not found, show no nodes
+        fetched = [];
+      } else {
+        fetched = await Node.getAllForWalletType(nodeWalletType);
       }
-      // If chainId is null or wallet type not found, show no nodes
-      return;
+    } else {
+      // For non-EVM wallets, use the wallet type directly
+      fetched = isPow
+          ? await Node.getAllForWalletTypePow(walletType)
+          : await Node.getAllForWalletType(walletType);
     }
 
-    // For non-EVM wallets, use the wallet type directly
-    nodes.addAll(isPow
-        ? await Node.getAllForWalletTypePow(walletType)
-        : await Node.getAllForWalletType(walletType));
+    // A newer bind (wallet or chain switch, reset) supersedes this one;
+    // replace the list in one go so it is never seen empty or duplicated.
+    if (generation == _bindGeneration) {
+      nodes
+        ..clear()
+        ..addAll(fetched);
+    }
   }
 }

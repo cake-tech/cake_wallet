@@ -5,6 +5,7 @@ import 'package:cake_wallet/new-ui/widgets/modern_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/nodes/widgets/node_list_row.dart';
+import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
@@ -53,6 +54,17 @@ class _ManageNodesPageState extends State<ManageNodesPage> {
                       : Icon(Icons.refresh),
                   semanticLabel: S.of(context).test_node_speeds,
                   onPressed: () => widget.nodeListViewModel.speedTestNodes()),
+            ),
+            // No resettable list (e.g. Banano regular nodes): no button,
+            // instead of one that can only show the failure dialog.
+            Observer(
+              builder: (_) => widget.nodeListViewModel.canResetNodes
+                  ? ModernButton(
+                      size: 36,
+                      icon: Icon(Icons.restart_alt),
+                      semanticLabel: S.of(context).node_reset_settings_title,
+                      onPressed: () => _confirmReset(context))
+                  : SizedBox.shrink(),
             ),
             ModernButton(
                 size: 36,
@@ -158,6 +170,54 @@ class _ManageNodesPageState extends State<ManageNodesPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _confirmReset(BuildContext context) async {
+    final viewModel = widget.nodeListViewModel;
+    final String scopeLabel;
+    try {
+      scopeLabel = viewModel.resetScopeLabel;
+    } catch (_) {
+      await _showResetFailed(context);
+      return;
+    }
+
+    await showPopUp<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertWithTwoActions(
+          alertTitle: S.of(dialogContext).node_reset_settings_title,
+          alertContent: S.of(dialogContext).node_reset_scope_message(scopeLabel),
+          leftButtonText: S.of(dialogContext).cancel,
+          rightButtonText: S.of(dialogContext).reset,
+          actionLeftButton: () => Navigator.of(dialogContext).pop(),
+          actionRightButton: () async {
+            Navigator.of(dialogContext).pop();
+            try {
+              await viewModel.reset();
+            } catch (_) {
+              if (context.mounted) {
+                await _showResetFailed(context);
+              }
+            }
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _showResetFailed(BuildContext context) async {
+    await showPopUp<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertWithOneAction(
+          alertTitle: S.of(dialogContext).node_reset_settings_title,
+          alertContent: S.of(dialogContext).node_reset_failed,
+          buttonText: S.of(dialogContext).ok,
+          buttonAction: () => Navigator.of(dialogContext).pop(),
+        );
+      },
     );
   }
 }
