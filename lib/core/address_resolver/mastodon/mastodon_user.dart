@@ -5,12 +5,16 @@ class MastodonUser {
   String acct;
   String note;
 
+  /// Values of the name/value pairs shown on the profile, as HTML.
+  List<String> fieldValues;
+
   MastodonUser({
     required this.id,
     required this.username,
     required this.profileImageUrl,
     required this.acct,
     required this.note,
+    required this.fieldValues,
   });
 
   factory MastodonUser.fromJson(Map<String, dynamic> json) {
@@ -19,6 +23,10 @@ class MastodonUser {
         username: json['username'] as String? ?? '',
         acct: json['acct'] as String,
         note: json['note'] as String,
+        fieldValues: [
+          for (final field in json["fields"] as List<dynamic>? ?? [])
+            (field as Map<String, dynamic>)["value"] as String? ?? "",
+        ],
         profileImageUrl: json['avatar'] as String? ?? '');
   }
 }
