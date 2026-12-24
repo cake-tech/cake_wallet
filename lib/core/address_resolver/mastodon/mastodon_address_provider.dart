@@ -47,6 +47,14 @@ class MastodonAddressProvider extends AddressLookupProvider {
       );
       if (mastodonUser == null) return [];
 
+      // Read first, so that an address in the bio or a pinned post still takes precedence.
+      result.addAll(
+        AddressResolverUtils.extractAddressesFromText(
+          raw: mastodonUser.fieldValues.map(AddressResolverUtils.stripHtmlTags).join("\n"),
+          currencies: currencies,
+        ),
+      );
+
       final bio = AddressResolverUtils.stripHtmlTags(mastodonUser.note);
       result.addAll(
         AddressResolverUtils.extractAddressesFromText(
