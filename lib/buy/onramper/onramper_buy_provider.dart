@@ -341,9 +341,7 @@ class OnRamperBuyProvider extends BuyProvider {
       ...signatureParams,
     });
 
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       throw BuySellLaunchException('Could not launch URL ${uri.toString()}');
     }
   }
