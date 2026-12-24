@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:cake_wallet/nano/nano.dart";
 import "package:cw_core/amount/amount_sanitizer.dart";
 import "package:cw_core/amount/money.dart";
@@ -92,6 +94,16 @@ class PaymentRequest {
         if (splToken != null && splToken.isNotEmpty) {
           contractAddress = splToken;
         }
+      } else if (scheme == "zcash" && uri.queryParameters.containsKey("memo")) {
+        final memo = _decodeZcashMemo(uri.queryParameters["memo"]!);
+        if (memo == null) {
+          // Paying without the requested memo can lose the money, for example on an exchange
+          // deposit, so there is no recipient to pay.
+          return PaymentRequest("", "", "", scheme, null);
+        }
+        if (memo.isNotEmpty) {
+          note = memo;
+        }
       }
     }
 
@@ -183,6 +195,27 @@ class PaymentRequest {
     }
 
     return formatFixed(raw, token.decimals);
+  }
+
+  /// Decodes the `memo` of a Zcash payment link (ZIP-321): base64url without padding, at most 512
+  /// bytes. Returns null if it is malformed or isn't text.
+  static String? _decodeZcashMemo(String encoded) {
+    if (!RegExp(r"^[A-Za-z0-9_-]*$").hasMatch(encoded)) {
+      return null;
+    }
+
+    try {
+      final bytes = base64Url.decode(base64Url.normalize(encoded));
+      if (bytes.length > 512) {
+        return null;
+      }
+
+      // Trailing zeros are padding, and a lone 0xF6 means "no memo" (ZIP-302).
+      final memo = bytes.sublist(0, bytes.lastIndexWhere((byte) => byte != 0) + 1);
+      return memo.length == 1 && memo.first == 0xF6 ? "" : utf8.decode(memo);
+    } on FormatException {
+      return null;
+    }
   }
 
   /// Checks if the amount string is already in a usable format (e.g., "123.45") and doesn't need to be converted from raw format.
