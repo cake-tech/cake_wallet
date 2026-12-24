@@ -354,9 +354,7 @@ class DFXBuyProvider extends BuyProvider {
         'amount-in': amount.toString()
       });
 
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         throw const BuySellLaunchException('Could not launch URL');
       }
     } catch (e) {

@@ -328,9 +328,7 @@ class MoonPayProvider extends BuyProvider {
           amount: amount.toString(),
           params: params);
 
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         throw BuySellLaunchException('Could not launch URL');
       }
     } catch (e) {
