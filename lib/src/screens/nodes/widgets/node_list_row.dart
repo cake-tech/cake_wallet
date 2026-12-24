@@ -1,3 +1,4 @@
+import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/view_model/node_list/node_list_view_model.dart';
@@ -102,20 +103,24 @@ class NodeListRow extends StatelessWidget {
             width: 24,
             height: 24,
           ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () async {
-            final res = await Navigator.of(context).pushNamed(
-                isPow ? Routes.newPowNode : Routes.newNode,
-                arguments: {'editingNode': node, 'isSelected': isSelected});
-            await onEditComplete(res);
-          },
-          child: Padding(
-            padding: const EdgeInsets.only(right: 8.0, left: 12.0),
-            child: CakeImageWidget(
-              imageUrl: "assets/new-ui/3dots_vertical.svg",
-              colorFilter:
-                  ColorFilter.mode(Theme.of(context).colorScheme.onSurfaceVariant, BlendMode.srcIn),
+        Semantics(
+          button: true,
+          label: S.of(context).edit_node,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () async {
+              final res = await Navigator.of(context).pushNamed(
+                  isPow ? Routes.newPowNode : Routes.newNode,
+                  arguments: {'editingNode': node, 'isSelected': isSelected});
+              await onEditComplete(res);
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8.0, left: 12.0),
+              child: CakeImageWidget(
+                imageUrl: "assets/new-ui/3dots_vertical.svg",
+                colorFilter: ColorFilter.mode(
+                    Theme.of(context).colorScheme.onSurfaceVariant, BlendMode.srcIn),
+              ),
             ),
           ),
         )
