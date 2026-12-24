@@ -40,7 +40,11 @@ class ProxyWrapper {
     return CakeTor.instance!.started ? RequestNetwork.tor : RequestNetwork.clearnet;
   }
 
-  ioc.IOClient getHttpIOClient({int? portOverride, bool internal = false}) {
+  ioc.IOClient getHttpIOClient({
+    int? portOverride,
+    bool internal = false,
+    bool allowMitmMoneroBypassSSLCheck = false,
+  }) {
     if (!internal) {
       logger?.log(
         uri: null,
@@ -53,6 +57,9 @@ class ProxyWrapper {
     }
     // ignore: deprecated_member_use_from_same_package
     final httpClient = ProxyWrapper().getHttpClient(portOverride: portOverride, internal: true);
+    if (allowMitmMoneroBypassSSLCheck) {
+      httpClient.badCertificateCallback = (cert, host, port) => true;
+    }
     return ioc.IOClient(httpClient);
   }
 
