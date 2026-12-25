@@ -7,6 +7,7 @@ import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/nano_account_info_response.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
+import 'package:cw_nano/nano_account_history.dart';
 import 'package:cw_nano/nano_block_info_response.dart';
 import 'package:cw_core/n2_node.dart';
 import 'package:cw_nano/nano_balance.dart';
@@ -502,19 +503,21 @@ class NanoClient {
 
   Future<List<NanoTransactionModel>> fetchTransactions(String address) async {
     try {
-      final response = await ProxyWrapper().post(
-        clearnetUri: _node!.uri,
-        headers: getHeaders(_node!.uri.host),
-        body: jsonEncode({
-          "action": "account_history",
-          "account": address,
-          "count": "100",
-          // "raw": true,
-        }),
-      );
+      final transactions = await fetchFullAccountHistory((String? head) async {
+        final response = await ProxyWrapper().post(
+          clearnetUri: _node!.uri,
+          headers: getHeaders(_node!.uri.host),
+          body: jsonEncode({
+            "action": "account_history",
+            "account": address,
+            "count": "100",
+            if (head != null) "head": head,
+            // "raw": true,
+          }),
+        );
 
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final transactions = data["history"] is List ? data["history"] as List<dynamic> : [];
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      });
 
       // Map the transactions list to NanoTransactionModel using the factory
       // reversed so that the DateTime is correct when local_timestamp is absent
