@@ -1,18 +1,35 @@
 import "dart:async";
 
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_amount_modal.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mocktail/mocktail.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class _MockWalletAddressListViewModel extends Mock implements WalletAddressListViewModel {}
+
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+    : super(
+        const MoneySettingsState(
+          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+          displayMode: BalanceDisplayMode.fullBalance,
+        ),
+      );
+}
+
+final _defaultAmount = Money.parse("0.0001", CryptoCurrency.btcln);
 
 void main() {
   late bool registeredThemeStore;
@@ -34,21 +51,24 @@ void main() {
   setUp(() {
     viewModel = _MockWalletAddressListViewModel();
     when(() => viewModel.selectedCurrency).thenReturn(CryptoCurrency.btcln);
-    when(() => viewModel.displayAmount).thenReturn("");
+    when(() => viewModel.amount).thenReturn(null);
     when(() => viewModel.hasTokensList).thenReturn(false);
-    when(() => viewModel.selectedCurrencyDecimals).thenReturn(8);
-    when(() => viewModel.useSatoshi).thenReturn(false);
-    when(() => viewModel.selectedCurrencySymbol).thenReturn("BTC");
     when(() => viewModel.isLightning).thenReturn(true);
     when(() => viewModel.lightningMemo).thenReturn("");
   });
 
   Future<void> openModal(WidgetTester tester) async {
+    final moneySettings = _FakeMoneySettingsCubit();
+    addTearDown(moneySettings.close);
+    // Above MaterialApp so the bottom sheet's route can read it too.
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: localizationDelegates,
-        supportedLocales: S.delegate.supportedLocales,
-        home: const Scaffold(),
+      BlocProvider<MoneySettingsCubit>.value(
+        value: moneySettings,
+        child: MaterialApp(
+          localizationsDelegates: localizationDelegates,
+          supportedLocales: S.delegate.supportedLocales,
+          home: const Scaffold(),
+        ),
       ),
     );
     unawaited(
@@ -96,7 +116,7 @@ void main() {
     await tester.enterText(memoField(), "Dinner");
     await tapContinue(tester);
 
-    verify(() => viewModel.changeAmount("0.0001", memo: "Dinner")).called(1);
+    verify(() => viewModel.changeAmount(_defaultAmount, memo: "Dinner")).called(1);
   });
 
   testWidgets("the memo field starts empty and an empty memo is passed on", (tester) async {
@@ -106,7 +126,7 @@ void main() {
     await tester.enterText(amountField(), "0.0001");
     await tapContinue(tester);
 
-    verify(() => viewModel.changeAmount("0.0001", memo: "")).called(1);
+    verify(() => viewModel.changeAmount(_defaultAmount, memo: "")).called(1);
   });
 
   testWidgets("reopening shows the memo entered last time", (tester) async {
@@ -156,7 +176,7 @@ void main() {
       expect(memoText(tester), "a" * 125);
       await tapContinue(tester);
 
-      verify(() => viewModel.changeAmount("0.0001", memo: "a" * 120)).called(1);
+      verify(() => viewModel.changeAmount(_defaultAmount, memo: "a" * 120)).called(1);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
@@ -219,7 +239,9 @@ void main() {
     await tester.enterText(amountField(), "0.0001");
     await tapContinue(tester);
 
-    verify(() => viewModel.changeAmount("0.0001", memo: "")).called(1);
+    verify(
+      () => viewModel.changeAmount(Money.parse("0.0001", CryptoCurrency.btc), memo: ""),
+    ).called(1);
     verifyNever(() => viewModel.lightningMemo);
   });
 }

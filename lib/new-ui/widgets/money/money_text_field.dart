@@ -17,8 +17,8 @@ import "package:flutter_bloc/flutter_bloc.dart";
 /// while the field is unmounted.
 class MoneyEditingController extends TextEditingController {
   MoneyEditingController({required Currency currency, required this.settings, Money? amount})
-    : _currency = currency,
-      _amount = amount {
+      : _currency = currency,
+        _amount = amount {
     if (amount != null && amount.currency != currency) {
       throw ArgumentError.value(
         amount,
@@ -161,9 +161,9 @@ class MoneyTextField extends StatefulWidget {
     this.onEditingComplete,
     this.onSubmitted,
   }) : assert(
-         initialAmount == null || controller == null,
-         "Provide either initialAmount or controller, not both.",
-       );
+  initialAmount == null || controller == null,
+  "Provide either initialAmount or controller, not both.",
+  );
 
   /// The currency of the edited [Money] value.
   final Currency currency;
@@ -318,9 +318,9 @@ class MoneyTextField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
 
   static Widget _defaultContextMenuBuilder(
-    BuildContext context,
-    EditableTextState editableTextState,
-  ) => AdaptiveTextSelectionToolbar.editableText(editableTextState: editableTextState);
+      BuildContext context,
+      EditableTextState editableTextState,
+      ) => AdaptiveTextSelectionToolbar.editableText(editableTextState: editableTextState);
 
   @override
   State<MoneyTextField> createState() => _MoneyTextFieldState();
@@ -369,12 +369,12 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
 
   void _assertCurrencies() {
     assert(
-      widget.initialAmount == null || widget.initialAmount!.currency == widget.currency,
-      "initialAmount must use the same currency as the field.",
+    widget.initialAmount == null || widget.initialAmount!.currency == widget.currency,
+    "initialAmount must use the same currency as the field.",
     );
     assert(
-      widget.controller == null || widget.controller!.currency == widget.currency,
-      "The controller must use the same currency as the field.",
+    widget.controller == null || widget.controller!.currency == widget.currency,
+    "The controller must use the same currency as the field.",
     );
   }
 
@@ -383,8 +383,8 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
     final external = widget.controller;
     if (external != null) {
       assert(
-        identical(external.settings, settings),
-        "The controller must use the same MoneySettingsCubit as the field.",
+      identical(external.settings, settings),
+      "The controller must use the same MoneySettingsCubit as the field.",
       );
       _controller = external;
       _ownsController = false;
@@ -407,7 +407,7 @@ class _MoneyTextFieldState extends State<MoneyTextField> {
   @override
   Widget build(BuildContext context) => BlocBuilder<MoneySettingsCubit, MoneySettingsState>(
     buildWhen: (previous, current) =>
-        previous.useBaseUnit(widget.currency) != current.useBaseUnit(widget.currency),
+    previous.useBaseUnit(widget.currency) != current.useBaseUnit(widget.currency),
     builder: (context, state) {
       final maxDecimals = state.useBaseUnit(widget.currency) ? 0 : widget.currency.decimals;
 
