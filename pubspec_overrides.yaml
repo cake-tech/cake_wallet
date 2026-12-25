@@ -1149,7 +1149,7 @@ dependency_overrides:
   polyseed:
     git:
       url: https://github.com/cake-tech/polyseed_dart
-      ref: 1a8280ac2b6f01d202d8bff71527fe1ce498c4ed
+      ref: ef9270eaaf3f0d0484de9076038d7cc599d14003
   pool:
     git:
       url: https://github.com/dart-lang/tools
