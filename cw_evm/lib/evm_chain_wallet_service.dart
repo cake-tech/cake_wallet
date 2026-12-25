@@ -5,6 +5,7 @@ import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/imported_nft.dart";
+import "package:cw_core/nft_visibility.dart";
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_base.dart';
@@ -198,9 +199,16 @@ class EVMChainWalletService extends WalletService<
       for (final nft in ownNFTs) {
         await ImportedNFT.copyWith(nft, walletName: newName).save();
       }
+
+      final ownNFTVisibility = (await NFTVisibility.getAllForWallet(currentName))
+          .where((visibility) => _importedNFTChains.contains(visibility.chain));
+      for (final visibility in ownNFTVisibility) {
+        await NFTVisibility.copyWith(visibility, walletName: newName).save();
+      }
     } else {
       await Erc20Token.renameWallet(currentName, newName);
       await ImportedNFT.renameWallet(currentName, newName, chains: _importedNFTChains);
+      await NFTVisibility.renameWallet(currentName, newName, chains: _importedNFTChains);
     }
 
     final oldDir = Directory(p.join(await pathForWalletTypeDir(type: type), currentName));
@@ -357,6 +365,7 @@ class EVMChainWalletService extends WalletService<
     if (!nameStillUsed) {
       await Erc20Token.deleteAllForWallet(wallet);
       await ImportedNFT.deleteAllForWallet(wallet, chains: _importedNFTChains);
+      await NFTVisibility.deleteAllForWallet(wallet, chains: _importedNFTChains);
     }
   }
 

@@ -78,7 +78,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 18,
+    version: 19,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -216,12 +216,13 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
       if(oldVersion <= 15) {
         await migrateTradeTableToNewSchema(db);
       }
-      if (oldVersion <= 16) {
-        await _createPayjoinTables(db);
-      }
-
       if (oldVersion <= 17) {
         await _createCoinControlTables(db);
+      }
+
+      if (oldVersion <= 18) {
+        await _createPayjoinTables(db);
+        await _createNFTVisibilityTable(db);
       }
     },
     onCreate: (Database db, int version) async {
@@ -329,6 +330,7 @@ CREATE TABLE BalanceCardStyleSettings (
       await _createSplTokenTable(db);
       await _createTronTokenTable(db);
       await _createImportedNFTTable(db);
+      await _createNFTVisibilityTable(db);
       await _createWalletInfoAccountTable(db);
       await _createPayjoinTables(db);
     await _createCoinControlTables(db);
@@ -689,6 +691,18 @@ CREATE TABLE IF NOT EXISTS ImportedNFT (
   await db.execute("""
 CREATE UNIQUE INDEX IF NOT EXISTS idx_importednft_wallet_chain_identifier
 ON ImportedNFT (walletName, chain, identifier);
+""");
+}
+
+Future<void> _createNFTVisibilityTable(Database db) async {
+  await db.execute("""
+CREATE TABLE IF NOT EXISTS NFTVisibility (
+  walletName TEXT NOT NULL,
+  chain TEXT NOT NULL,
+  identifier TEXT NOT NULL,
+  hidden INTEGER NOT NULL,
+  PRIMARY KEY (walletName, chain, identifier)
+);
 """);
 }
 

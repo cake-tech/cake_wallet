@@ -116,7 +116,6 @@ class Routes {
   static const payjoinLogs = '/payjoin_logs';
   static const managePayjoinServers = '/manage_payjoin_servers';
   static const walletConnectConnectionsListing = '/wallet-connect-connections-listing';
-  static const nftDetailsPage = '/nft_details_page';
   static const importNFTPage = '/import_nft_page';
   static const nftSendPage = "/nft_send_page";
   static const backgroundSync = '/background_sync';
