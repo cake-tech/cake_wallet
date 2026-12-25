@@ -24,6 +24,7 @@ void main() {
               child: WalletInfoBar(
                 name: walletName,
                 hardwareWalletType: HardwareWalletType.ledger,
+                isMultiSigWallet: false,
               ),
             ),
           ),

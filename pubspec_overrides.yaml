@@ -85,6 +85,10 @@ dependency_overrides:
     git:
       url: https://github.com/cake-tech/bitbox-flutter.git
       ref: 57b78afb85bd2c30d3cdb9f7884f3878a62be442
+  bitbox_flutter:
+    git:
+      url: https://github.com/cake-tech/bitbox_flutter.git
+      ref: 0b7b3a48083745a8ed167145cb4e44d5fce716c2
   bitcoin_base:
     git:
       url: https://github.com/cake-tech/bitcoin_base

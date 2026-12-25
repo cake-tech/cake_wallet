@@ -613,7 +613,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       );
     }
 
-    final tx = (await super.createTransaction(credentials)) as PendingBitcoinTransaction;
+    final tx = await super.createTransaction(credentials);
 
     // Hardware and watch-only wallets can't sign the original or the proposal.
     final payjoinUri = hasPayjoinSupport ? credentials.payjoinUri : null;
@@ -624,7 +624,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       printV('Stripping self-addressed payjoin at createTransaction ($payjoinUri)');
       if (!tx.shouldCommitUR()) return tx;
     }
-    if (payjoinUri == null && !tx.shouldCommitUR()) return tx;
+    if (payjoinUri == null && !tx.shouldCommitUR() || tx is! PendingBitcoinTransaction) {
+      return tx;
+    }
 
     final transaction = await buildPsbt(
         utxos: tx.utxos,
