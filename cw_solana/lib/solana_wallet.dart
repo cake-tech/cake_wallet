@@ -12,6 +12,7 @@ import 'package:cw_core/pending_transaction.dart';
 import "package:cw_core/periodic_updates.dart";
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
+import "package:cw_core/transaction_dust.dart";
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/utils/print_verbose.dart';
@@ -93,6 +94,10 @@ abstract class SolanaWalletBase
 
   Future<void>? _currentRefresh;
 
+  Future<void>? _tokenRowsRefetch;
+
+  final Set<String> _refetchedSignatures = {};
+
   List<SPLToken> _splTokens = [];
 
   @override
@@ -153,7 +158,12 @@ abstract class SolanaWalletBase
     walletInfo.address = _solanaPublicKey.toAddress().address;
 
     await walletAddresses.init();
-    await transactionHistory.init();
+
+    if (!await transactionHistory.init()) {
+      await clearLastSyncedSignatures(walletInfo.name);
+    }
+
+    _removeSavedDustInTxHistory();
 
     await save();
   }
@@ -389,6 +399,11 @@ abstract class SolanaWalletBase
     } finally {
       historyFetchSchedule.onFetchFinished(isComplete: !_client.hasUnfinishedHistory);
     }
+
+    unawaited(
+      _tokenRowsRefetch ??=
+          _refetchTokenRowsWithoutMint().whenComplete(() => _tokenRowsRefetch = null),
+    );
   }
 
   static const _nativeSource = 'native';
@@ -397,8 +412,6 @@ abstract class SolanaWalletBase
       'solana_last_synced_signature_${walletInfo.name}_$source';
 
   Future<String?> _lastSyncedSignature(String source) async {
-    if (transactionHistory.transactions.isEmpty) return null;
-
     final prefs = await _sharedPrefs.future;
 
     return prefs.getString(_lastSyncedSignatureKey(source));
@@ -418,6 +431,17 @@ abstract class SolanaWalletBase
     final prefs = await _sharedPrefs.future;
 
     await prefs.remove(_lastSyncedSignatureKey(source));
+  }
+
+  static Future<void> clearLastSyncedSignatures(String walletName) async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs
+        .getKeys()
+        .where((key) => key.startsWith("solana_last_synced_signature_${walletName}_"));
+
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
   }
 
   void _seedTokenInfoCache() {
@@ -546,6 +570,10 @@ abstract class SolanaWalletBase
               onUpdate: updateTransactions,
             );
 
+            if (splTokenByMint(token.mintAddress)?.enabled != true) {
+              return;
+            }
+
             await _updateStateWhenSyncForTheSourceEnds(token.mintAddress, result);
           } catch (e) {
             printV('Error fetching spl token (${token.symbol}) transfers ${e.toString()}');
@@ -561,6 +589,10 @@ abstract class SolanaWalletBase
     final Map<String, SolanaTransactionInfo> result = {};
 
     for (var transactionModel in transactions) {
+      if (_isSpam(transactionModel)) {
+        continue;
+      }
+
       result[transactionModel.id] = SolanaTransactionInfo(
         id: transactionModel.id,
         to: transactionModel.to,
@@ -572,6 +604,7 @@ abstract class SolanaWalletBase
         amount: transactionModel.amount,
         isPending: false,
         fee: transactionModel.fee,
+        tokenMintAddress: transactionModel.tokenMintAddress,
       );
 
       final baseSignature = transactionModel.id.replaceFirst(_swapIdSuffixPattern, "");
@@ -581,6 +614,134 @@ abstract class SolanaWalletBase
     }
 
     transactionHistory.addMany(result);
+  }
+
+  bool _isSpam(SolanaTransactionModel transaction) {
+    if (transaction.isSignedByWallet) {
+      return false;
+    }
+
+    final mint = transaction.tokenMintAddress;
+
+    if (mint == null) {
+      return !transaction.isOutgoingTx && isNativeDust(transaction.amount);
+    }
+
+    final token = splTokenByMint(mint);
+
+    if (token == null || !token.enabled) {
+      return true;
+    }
+
+    return !transaction.isOutgoingTx && isStablecoinDust(token.title, transaction.amount);
+  }
+
+  void _removeSavedDustInTxHistory() {
+    transactionHistory.transactions.removeWhere((id, transaction) {
+      if (transaction.direction != TransactionDirection.incoming ||
+          transaction.tokenMintAddress != null ||
+          _swapIdSuffixPattern.hasMatch(id)) {
+        return false;
+      }
+
+      final amount = transaction.amount;
+
+      if (amount.currency.symbol == CryptoCurrency.sol.symbol) {
+        return isNativeDust(amount);
+      }
+
+      return isStablecoinDust(amount.currency.symbol, amount);
+    });
+  }
+
+  static const _maxRefetchesPerUpdate = 100;
+
+  static const _refetchesPerBatch = 10;
+
+  bool _isTokenRowWithoutMint(SolanaTransactionInfo transaction) =>
+      transaction.tokenMintAddress == null &&
+      transaction.amount.currency.symbol != CryptoCurrency.sol.symbol;
+
+  Future<void> _refetchTokenRowsWithoutMint() async {
+    try {
+      final signatures = transactionHistory.transactions.values
+          .where(_isTokenRowWithoutMint)
+          .map((transaction) => transaction.txHash)
+          .where((signature) => !_refetchedSignatures.contains(signature))
+          .toSet()
+          .take(_maxRefetchesPerUpdate)
+          .toList();
+
+      _refetchedSignatures.addAll(signatures);
+
+      final walletAddress = _solanaPublicKey.toAddress().address;
+      bool hasChanges = false;
+
+      for (int i = 0; i < signatures.length; i += _refetchesPerBatch) {
+        if (_client.isStopped) {
+          break;
+        }
+
+        if (i > 0) {
+          await Future.delayed(const Duration(milliseconds: 100));
+        }
+
+        final replaced = await Future.wait(
+          signatures.skip(i).take(_refetchesPerBatch).map((signature) async {
+            final result = await _client.fetchTransactionBySignature(
+              signature: signature,
+              walletAddress: walletAddress,
+            );
+
+            return result != null &&
+                await _replaceTokenRowsWithoutMint(signature, result.transactions);
+          }),
+        );
+
+        if (replaced.contains(true)) {
+          hasChanges = true;
+        }
+      }
+
+      if (hasChanges) {
+        await transactionHistory.save();
+      }
+    } catch (e) {
+      printV("Error refetching Solana token rows without a mint: $e");
+    }
+  }
+
+  Future<bool> _replaceTokenRowsWithoutMint(
+    String signature,
+    List<SolanaTransactionModel> parsed,
+  ) async {
+    final rowsWithoutMint = transactionHistory.transactions.values
+        .where(
+            (transaction) => transaction.txHash == signature && _isTokenRowWithoutMint(transaction))
+        .toList();
+
+    if (rowsWithoutMint.isEmpty) {
+      return false;
+    }
+
+    for (final transaction in parsed) {
+      final mint = transaction.tokenMintAddress;
+      final token = mint == null ? null : splTokenByMint(mint);
+
+      if (token != null && !token.enabled && !transaction.isSignedByWallet) {
+        await _clearLastSyncedSignature(token.mintAddress);
+      }
+    }
+
+    _addTransactions(parsed);
+
+    for (final row in rowsWithoutMint) {
+      if (identical(transactionHistory.transactions[row.id], row)) {
+        transactionHistory.transactions.remove(row.id);
+      }
+    }
+
+    return true;
   }
 
   Future<void> addTransactionsToTransactionHistory(
@@ -802,7 +963,7 @@ abstract class SolanaWalletBase
     return null;
   }
 
-  SPLToken? _findCachedToken(String mintAddress) {
+  SPLToken? splTokenByMint(String mintAddress) {
     for (final token in _splTokens) {
       if (token.mintAddress == mintAddress) return token;
     }
@@ -819,7 +980,7 @@ abstract class SolanaWalletBase
     final initialSPLTokens = DefaultSPLTokens().initialSPLTokens;
 
     for (var token in initialSPLTokens) {
-      final existingToken = _findCachedToken(token.mintAddress);
+      final existingToken = splTokenByMint(token.mintAddress);
 
       final newToken = SPLToken.copyWith(
         token,

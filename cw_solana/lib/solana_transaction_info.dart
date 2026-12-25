@@ -13,6 +13,7 @@ class SolanaTransactionInfo extends TransactionInfo {
     required this.amount,
     required this.isPending,
     required this.fee,
+    this.tokenMintAddress,
   });
 
   @override
@@ -35,6 +36,7 @@ class SolanaTransactionInfo extends TransactionInfo {
   final TransactionDirection direction;
   @override
   final DateTime date;
+  final String? tokenMintAddress;
 
   factory SolanaTransactionInfo.fromJson(Map<String, dynamic> data) {
     final symbol = data['tokenSymbol'] as String? ?? "SOL";
@@ -51,6 +53,7 @@ class SolanaTransactionInfo extends TransactionInfo {
       to: data['to'] as String?,
       from: data['from'] as String?,
       fee: Money.parse(data['txFee'] as String, CryptoCurrency.sol),
+      tokenMintAddress: data["tokenMintAddress"] as String?,
     );
   }
 
@@ -65,5 +68,6 @@ class SolanaTransactionInfo extends TransactionInfo {
         'to': to,
         'from': from,
         'txFee': fee.toString(),
+        "tokenMintAddress": tokenMintAddress,
       };
 }

@@ -52,6 +52,8 @@ class SolanaWalletClient {
   SolanaRPC? _provider;
   bool _isStopped = false;
 
+  bool get isStopped => _isStopped;
+
   final Map<String, bool> _jupiterVerificationCache = {};
 
   bool connect(Node node) {
@@ -330,7 +332,7 @@ class SolanaWalletClient {
 
           // We skip this transaction if this is the only instruction (this means that it's a create account transaction)
           if (instructions.length == 1) {
-            return null;
+            return [];
           }
 
           // We look for a token transfer instruction in the same transaction
@@ -346,7 +348,7 @@ class SolanaWalletClient {
 
           // If there's no token transfer instruction, it means this is just an ATA creation transaction
           if (!hasTokenTransfer) {
-            return null;
+            return [];
           }
 
           continue;
@@ -354,6 +356,8 @@ class SolanaWalletClient {
           continue;
         }
       }
+
+      return [];
     } catch (e, s) {
       printV("Error parsing transaction: $e\n$s");
     }
@@ -772,6 +776,8 @@ class SolanaWalletClient {
             : SPLTokenProgramConst.tokenProgramId.address,
         blockTimeInInt: blockTime?.toInt() ?? 0,
         fee: Money.fromInt(fee, CryptoCurrency.sol),
+        tokenMintAddress: outgoingMintAddress,
+        isSignedByWallet: _isSignedBy(message, walletAddress),
       ));
     }
 
@@ -790,6 +796,8 @@ class SolanaWalletClient {
             : SPLTokenProgramConst.tokenProgramId.address,
         blockTimeInInt: blockTime?.toInt() ?? 0,
         fee: Money.zero(CryptoCurrency.sol), // Fee only charged on outgoing side
+        tokenMintAddress: incomingMintAddress,
+        isSignedByWallet: _isSignedBy(message, walletAddress),
       ));
     }
 
@@ -868,6 +876,7 @@ class SolanaWalletClient {
       programId: SystemProgramConst.programId.address,
       blockTimeInInt: blockTime?.toInt() ?? 0,
       fee: Money.fromInt(fee, CryptoCurrency.sol),
+      isSignedByWallet: _isSignedBy(message, walletAddress),
     );
   }
 
@@ -974,7 +983,7 @@ class SolanaWalletClient {
     final sender = senderOwner ?? accountKeys[sourceAccountIndex].address;
     final receiver = receiverOwner ?? accountKeys[destinationAccountIndex].address;
 
-    if (splToken == null && mintAddress != null) {
+    if (mintAddress != null && splToken?.mintAddress != mintAddress) {
       splToken = await getTokenInfo(mintAddress);
     }
 
@@ -987,12 +996,19 @@ class SolanaWalletClient {
       programId: SPLTokenProgramConst.tokenProgramId.address,
       blockTimeInInt: blockTime?.toInt() ?? 0,
       fee: Money.fromInt(fee, CryptoCurrency.sol),
+      tokenMintAddress: mintAddress,
+      isSignedByWallet: _isSignedBy(message, walletAddress),
     );
   }
 
+  static bool _isSignedBy(VersionedMessage message, String walletAddress) => message.accountKeys
+      .take(message.header.numRequiredSignatures)
+      .any((key) => key.address == walletAddress);
+
   /// Fetches a specific transaction by signature and parses it
   /// It returns a TransactionFetchResult object containing both transactions and token mints
-  /// extracted from the transaction or null if the transaction is not found or cannot be parsed
+  /// extracted from the transaction, empty when nothing in it is the wallet's, or null if the
+  /// transaction is not found, the request fails or parsing throws
   Future<TransactionFetchResult?> fetchTransactionBySignature({
     required String signature,
     required String walletAddress,
