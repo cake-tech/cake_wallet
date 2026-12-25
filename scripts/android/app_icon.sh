@@ -26,13 +26,24 @@ case $APP_ANDROID_TYPE in
     	ANDROID_ICON=$CAKEWALLET_PATH
     	ANDROID_ICON_SET=$CAKEWALLET_ICON_SET_PATH
     	;;
+	*)
+		echo "Unknown APP_ANDROID_TYPE: $APP_ANDROID_TYPE" >&2
+		exit 1
+	;;
 esac
 
-rm $APP_LOGO_DEST_PATH
-rm $ANDROID_ICON_DEST_PATH
-cp -a $APP_LOGO $APP_LOGO_DEST_PATH
-cp -a $ANDROID_ICON $ANDROID_ICON_DEST_PATH
-cp -a $ANDROID_ICON_SET/. $ANDROID_ICON_SET_DEST_PATH/
+for dest in "$APP_LOGO_DEST_PATH" "$ANDROID_ICON_DEST_PATH"; do
+	if [ -d "$dest" ] && [ ! -L "$dest" ]; then
+		echo "$dest is a directory" >&2
+		exit 1
+	fi
+done
+
+rm -f "$APP_LOGO_DEST_PATH" || exit 1
+rm -f "$ANDROID_ICON_DEST_PATH" || exit 1
+cp -a "$APP_LOGO" "$APP_LOGO_DEST_PATH" || exit 1
+cp -a "$ANDROID_ICON" "$ANDROID_ICON_DEST_PATH" || exit 1
+cp -a "$ANDROID_ICON_SET/." "$ANDROID_ICON_SET_DEST_PATH/" || exit 1
 
 set +x
 if [[ $GITHUB_HUH == "yeah" ]]; then
