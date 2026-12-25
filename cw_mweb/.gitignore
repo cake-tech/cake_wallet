@@ -27,3 +27,5 @@ migrate_working_dir/
 .packages
 build/
 jniLibs/
+
+ffigen_sfos.yaml

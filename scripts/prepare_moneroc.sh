@@ -18,6 +18,8 @@ fi
 git fetch -a
 git checkout 33671871de3d51696b66ffb3bd94f744e26974f6
 git reset --hard
+sed -i.bak 's|codeberg.org/wownero|github.com/wownero-mirror|g' .gitmodules
+
 git submodule update --init --force --recursive
 
 for coin in monero wownero zano;

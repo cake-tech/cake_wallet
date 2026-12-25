@@ -7,6 +7,25 @@ String? _rootDirPath;
 
 const String _tailsData = '/live/persistence/TailsData_unlocked/Persistent';
 
+final bool isSailfish = _osReleaseId() == 'sailfishos';
+
+// Sailjail stores the app at ~/.local/share/<OrganizationName>/<ApplicationName>.
+// The desktop file uses the same two names. Inside the sandbox HOME is already
+// that directory; the background sync process is not sandboxed and must use
+// the absolute path.
+const String sailfishOrganization = 'com.cakewallet';
+const String sailfishApplication = 'cakewallet';
+
+String? _osReleaseId() {
+  try {
+    for (final line in File('/etc/os-release').readAsLinesSync()) {
+      if (!line.startsWith('ID=')) continue;
+      return line.substring(3).replaceAll('"', '').trim();
+    }
+  } catch (_) {}
+  return null;
+}
+
 bool get isNonAmnesticTails {
   try {
     final os = File("/etc/os-release").readAsLinesSync();
@@ -60,12 +79,74 @@ Future<void> linuxSymlinkSharedPreferences() async {
         oldDir.deleteSync(recursive: true);
       }
     }
+    if (isSailfish && oldLink.existsSync()) {
+      try {
+        if (oldLink.targetSync() != newPath) oldLink.deleteSync();
+      } catch (_) {
+        try {
+          oldLink.deleteSync();
+        } catch (_) {}
+      }
+    }
     if (!oldLink.existsSync()) {
       oldLink.create(newPath, recursive: true);
     }
     if (!newDir.existsSync()) {
       newDir.createSync(recursive: true);
     }
+  }
+}
+
+String? _sailfishRealHome() {
+  final home = Platform.environment['HOME'];
+  if (home == null || home.isEmpty) return null;
+  final marker = '/$sailfishOrganization/$sailfishApplication';
+  if (home.endsWith(marker)) {
+    return p.dirname(p.dirname(p.dirname(p.dirname(home))));
+  }
+  return home;
+}
+
+String? _sailfishAppDirPath() {
+  final home = Platform.environment['HOME'];
+  if (home == null || home.isEmpty) return null;
+  final marker = '/$sailfishOrganization/$sailfishApplication';
+  if (home.endsWith(marker)) return home;
+  return p.join(home, '.local', 'share', sailfishOrganization, sailfishApplication);
+}
+
+bool _dirHasEntries(Directory dir) {
+  try {
+    if (!dir.existsSync()) return false;
+    return dir.listSync(followLinks: false).isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
+// The Linux search keeps whichever older folder already exists. Sailfish has
+// one directory. Move the folder that search would have used, once.
+Future<void> _migrateSailfishTree(Directory target) async {
+  if (_dirHasEntries(target)) return;
+  final realHome = _sailfishRealHome();
+  if (realHome == null) return;
+  const oldRelatives = ['.config/cake_wallet', '.cake_wallet', 'cake_wallet'];
+  for (final relative in oldRelatives) {
+    final oldPath = p.join(realHome, relative);
+    if (Link(oldPath).existsSync()) continue;
+    final old = Directory(oldPath);
+    if (!_dirHasEntries(old)) continue;
+    try {
+      target.parent.createSync(recursive: true);
+      if (target.existsSync()) target.deleteSync(recursive: true);
+      old.renameSync(target.path);
+    } catch (_) {
+      try {
+        copyDirectory(old, target);
+        old.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+    return;
   }
 }
 
@@ -79,6 +160,14 @@ Future<Directory> getAppDir() async {
   } else {
     if (Platform.isWindows) {
       dir = await getApplicationSupportDirectory();
+    } else if (isSailfish) {
+      final sailfishPath = _sailfishAppDirPath();
+      if (sailfishPath == null) {
+        throw StateError('HOME is not set');
+      }
+      dir = Directory(sailfishPath);
+      await _migrateSailfishTree(dir);
+      await dir.create(recursive: true);
     } else if (Platform.isLinux) {
       String? appDirPath;
       try {
