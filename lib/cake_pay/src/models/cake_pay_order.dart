@@ -1,15 +1,5 @@
-enum CakePayPaymentMethod { BTC, BTC_LN, XMR, LTC, LTC_MWEB, ZEC }
-
-extension CakePayPaymentMethodLabel on CakePayPaymentMethod {
-  String get label => switch (this) {
-        CakePayPaymentMethod.BTC => 'Bitcoin',
-        CakePayPaymentMethod.BTC_LN => 'Lightning',
-        CakePayPaymentMethod.XMR => 'Monero',
-        CakePayPaymentMethod.LTC => 'Litecoin',
-        CakePayPaymentMethod.LTC_MWEB => 'MWEB',
-        CakePayPaymentMethod.ZEC => 'Zcash',
-      };
-}
+import "package:cake_wallet/cake_pay/src/models/cake_pay_stablecoin.dart";
+import "package:cw_core/crypto_currency.dart";
 
 class CakePayOrder {
   final String orderId;
@@ -53,18 +43,8 @@ class CakePayOrder {
         paymentData: PaymentData.fromMap(map['payment_data'] as Map<String, dynamic>));
   }
 
-  static CryptoPaymentData? getPaymentDataFor({CakePayPaymentMethod? method, CakePayOrder? order}) {
-    if (order == null || method == null) return null;
-
-    final data = switch (method) {
-      CakePayPaymentMethod.BTC => order.paymentData.btc,
-      CakePayPaymentMethod.XMR => order.paymentData.xmr,
-      CakePayPaymentMethod.LTC => order.paymentData.ltc,
-      CakePayPaymentMethod.LTC_MWEB => order.paymentData.ltc_mweb,
-      CakePayPaymentMethod.ZEC => order.paymentData.zec,
-      CakePayPaymentMethod.BTC_LN => order.paymentData.btc_ln,
-    };
-
+  CryptoPaymentData? getPaymentDataFor(CryptoCurrency currency) {
+    final data = paymentData.payments[currency];
     if (data == null) return null;
 
     final bip21 = data.paymentUrls?.bip21;
@@ -78,17 +58,6 @@ class CakePayOrder {
     }
 
     return data;
-  }
-
-  static String getCurrencyCodeFromPaymentMethod(CakePayPaymentMethod method) {
-    return switch (method) {
-      CakePayPaymentMethod.BTC => 'BTC',
-      CakePayPaymentMethod.BTC_LN => 'BTC',
-      CakePayPaymentMethod.XMR => 'XMR',
-      CakePayPaymentMethod.LTC => 'LTC',
-      CakePayPaymentMethod.LTC_MWEB => 'LTC',
-      CakePayPaymentMethod.ZEC => 'ZEC',
-    };
   }
 }
 
@@ -125,23 +94,26 @@ class OrderCard {
 }
 
 class PaymentData {
-  final CryptoPaymentData? btc;
-  final CryptoPaymentData? btc_ln;
-  final CryptoPaymentData? xmr;
-  final CryptoPaymentData? ltc;
-  final CryptoPaymentData? ltc_mweb;
-  final CryptoPaymentData? zec;
+  static const _paymentKeys = {
+    CryptoCurrency.btc: "BTC",
+    CryptoCurrency.btcln: "BTC_LN",
+    CryptoCurrency.xmr: "XMR",
+    CryptoCurrency.ltc: "LTC",
+    CryptoCurrency.ltcmweb: "LTC_MWEB",
+    CryptoCurrency.zec: "ZEC_CHAIN",
+  };
+
+  static Iterable<CryptoCurrency> get supportedCurrencies => _paymentKeys.keys;
+
+  final Map<CryptoCurrency, CryptoPaymentData> payments;
+  final List<StablecoinPaymentOption> stablecoins;
   final DateTime invoiceTime;
   final DateTime expirationTime;
   final int? commission;
 
   PaymentData({
-    required this.btc,
-    required this.btc_ln,
-    required this.xmr,
-    required this.ltc,
-    required this.ltc_mweb,
-    required this.zec,
+    required this.payments,
+    required this.stablecoins,
     required this.invoiceTime,
     required this.expirationTime,
     required this.commission,
@@ -149,21 +121,12 @@ class PaymentData {
 
   factory PaymentData.fromMap(Map<String, dynamic> map) {
     return PaymentData(
-      btc:
-          map['BTC'] != null ? CryptoPaymentData.fromMap(map['BTC'] as Map<String, dynamic>) : null,
-      btc_ln: map['BTC_LN'] != null
-          ? CryptoPaymentData.fromMap(map['BTC_LN'] as Map<String, dynamic>)
-          : null,
-      xmr:
-          map['XMR'] != null ? CryptoPaymentData.fromMap(map['XMR'] as Map<String, dynamic>) : null,
-      ltc:
-          map['LTC'] != null ? CryptoPaymentData.fromMap(map['LTC'] as Map<String, dynamic>) : null,
-      ltc_mweb: map['LTC_MWEB'] != null
-          ? CryptoPaymentData.fromMap(map['LTC_MWEB'] as Map<String, dynamic>)
-          : null,
-      zec: map['ZEC_CHAIN'] != null
-          ? CryptoPaymentData.fromMap(map['ZEC_CHAIN'] as Map<String, dynamic>)
-          : null,
+      payments: {
+        for (final entry in _paymentKeys.entries)
+          if (map[entry.value] != null)
+            entry.key: CryptoPaymentData.fromMap(map[entry.value] as Map<String, dynamic>),
+      },
+      stablecoins: StablecoinPaymentOption.listFromMap(map),
       invoiceTime: DateTime.fromMillisecondsSinceEpoch(map['invoice_time'] as int),
       expirationTime: DateTime.fromMillisecondsSinceEpoch(map['expiration_time'] as int),
       commission: map['commission'] as int?,
