@@ -147,6 +147,13 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
 
   Future<void> updateUnusedSubaddress(
       {required int accountIndex, required String defaultLabel}) async {
+    // Fill usedAddresses from the transaction history first, on every
+    // route: the account/tx-history reactions reach here without going
+    // through save(), so a reopened wallet whose latest subaddress already
+    // received funds would otherwise re-present it until the first save.
+    // (This replaces the old rounded-balance check that created the next
+    // subaddress on read.)
+    await updateUsedSubaddress();
     await subaddressList.updateWithAutoGenerate(
         accountIndex: accountIndex,
         defaultLabel: defaultLabel,
@@ -154,9 +161,6 @@ abstract class MoneroWalletAddressesBase extends WalletAddresses with Store {
     subaddress = (subaddressList.subaddresses.isEmpty)
         ? Subaddress(id: 0, address: address, label: defaultLabel, balance: '0', txCount: 0)
         : subaddressList.subaddresses.last;
-    if (num.tryParse(subaddress!.balance ?? '0') != 0) {
-      getAddress(accountIndex: accountIndex, addressIndex: (subaddress?.id ?? 0) + 1);
-    }
     address = subaddress!.address;
   }
 
