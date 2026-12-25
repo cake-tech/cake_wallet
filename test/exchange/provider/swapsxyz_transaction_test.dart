@@ -205,7 +205,6 @@ SwapsXyzTrade _trade(String token, {required String routerData, int value = 0}) 
   vmId: SwapsXyzVmId.evm,
   needToRegister: false,
   sourceTokenAddress: token,
-  sourceTokenDecimals: 6,
   sourceTokenAmountRaw: "$_required",
   requiresTokenApproval: true,
   fundingAddress: _router,

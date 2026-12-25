@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import "package:cake_wallet/evm/evm.dart";
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/exchange/provider/chainflip/chainflip_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/changenow/changenow_exchange_provider.dart';
@@ -8,6 +9,7 @@ import 'package:cake_wallet/exchange/provider/exolix/exolix_exchange_provider.da
 import "package:cake_wallet/exchange/provider/flashnet/flashnet_exchange_provider.dart";
 import 'package:cake_wallet/exchange/provider/jupiter/jupiter_exchange_provider.dart';
 import "package:cake_wallet/exchange/provider/near_intents/near_intents_exchange_provider.dart";
+import "package:cake_wallet/exchange/provider/oneinch/oneinch_exchange_provider.dart";
 import 'package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/swaptrade/swaptrade_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/stealthex/stealthex_exchange_provider.dart';
@@ -26,6 +28,7 @@ import 'package:cake_wallet/utils/date_formatter.dart';
 import 'package:cake_wallet/utils/show_bar.dart';
 import "package:cw_core/crypto_currency.dart";
 import 'package:cw_core/utils/print_verbose.dart';
+import "package:cw_core/wallet_type.dart";
 import 'package:flutter/services.dart';
 import 'package:mobx/mobx.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -76,6 +79,8 @@ abstract class TradeDetailsViewModelBase with Store {
         break;
       case .flashnet:
         _provider = FlashnetExchangeProvider();
+      case ExchangeProviderDescription.oneInch:
+        _provider = OneInchExchangeProvider(settingsStore: appStore.settingsStore);
       case ExchangeProviderDescription.xmrto:
       case ExchangeProviderDescription.morphToken:
       case ExchangeProviderDescription.sideShift:
@@ -112,8 +117,15 @@ abstract class TradeDetailsViewModelBase with Store {
             .flashnet => trade.providerId == null // (it's null on external swaps since they have no provider id)
                 ? null
                 : "https://orchestra.flashnet.xyz/explorer/${trade.providerId}",
+            .oneInch => trade.txId == null ? null : _evmTxUrl(trade.depositCurrency, trade.txId!),
             .xmrto || .morphToken || .all => null
       };
+
+  static String? _evmTxUrl(CryptoCurrency currency, String txId) {
+    final chainId = evm!.getChainIdByWalletType(cryptoCurrencyOrTokenToWalletType(currency)!);
+    final explorerUrl = evm!.getExplorerUrlForChainId(chainId);
+    return explorerUrl != null && explorerUrl.isNotEmpty ? "$explorerUrl/tx/$txId" : null;
+  }
 
   @observable
   Trade trade;

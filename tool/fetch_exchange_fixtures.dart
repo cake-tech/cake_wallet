@@ -708,6 +708,32 @@ List<Fixture> _flashnet() => [
     ];
 
 
+// ---------------------------------------------------------------------------
+// 1inch - https://api.1inch.com/swap/v6.1/{chainId}, bearer token. /swap only answers with
+// calldata for the wallet to sign, it creates nothing on 1inch's side
+// ---------------------------------------------------------------------------
+
+Map<String, String> _oneInchHeaders() =>
+    {"Authorization": 'Bearer ${_requireKey('oneInchApiKey', secrets.oneInchApiKey)}'};
+
+const _oneInchNativeToken = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+
+List<Fixture> _oneInch() => [
+      Fixture("oneinch", "quote", (_) => _get(
+          "https://api.1inch.com/swap/v6.1/1/quote"
+          "?src=$_oneInchNativeToken&dst=$_usdtErc20&amount=100000000000000000",
+          headers: _oneInchHeaders(),
+        )),
+      // disableEstimate, as the provider sends it: the estimate would reject this address for
+      // holding nothing
+      Fixture("oneinch", "swap", (_) => _get(
+          "https://api.1inch.com/swap/v6.1/1/swap"
+          "?src=$_oneInchNativeToken&dst=$_usdtErc20&amount=100000000000000000"
+          "&from=$_ethAddress&origin=$_ethAddress&receiver=$_ethAddress"
+          "&slippage=1&disableEstimate=true",
+          headers: _oneInchHeaders(),
+        )),
+    ];
 
 List<Fixture> _allFixtures() => [
       ..._chainflip(),
@@ -722,6 +748,7 @@ List<Fixture> _allFixtures() => [
       ..._nearIntents(),
       ..._swapsXyz(),
       ..._flashnet(),
+      ..._oneInch(),
     ];
 
 Options _parseArgs(List<String> args) {
