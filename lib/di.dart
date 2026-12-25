@@ -1401,15 +1401,20 @@ Future<void> setup({
   getIt.registerFactoryParam<FullscreenQRPage, QrViewData, void>(
       (QrViewData viewData, _) => FullscreenQRPage(qrViewData: viewData));
 
-  getIt.registerFactory(() => CakePayApi());
+  getIt.registerFactory(() => CakePayApi(getIt.get<SharedPreferences>()));
 
   getIt.registerFactory(() => AnyPayApi());
 
   getIt.registerFactory<CakePayService>(
       () => CakePayService(getIt.get<SecureStorage>(), getIt.get<CakePayApi>()));
 
-  getIt.registerFactory(() => CakePayCardsListViewModel(
-      cakePayService: getIt.get<CakePayService>(), settingsStore: getIt.get<SettingsStore>()));
+  getIt.registerFactory(
+    () => CakePayCardsListViewModel(
+      cakePayService: getIt.get<CakePayService>(),
+      settingsStore: getIt.get<SettingsStore>(),
+      sharedPreferences: getIt.get<SharedPreferences>(),
+    ),
+  );
 
   getIt.registerFactory(() => CakePayAuthViewModel(cakePayService: getIt.get<CakePayService>()));
 
