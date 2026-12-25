@@ -3,6 +3,8 @@ import 'package:cake_wallet/core/amount_parsing_proxy.dart';
 import 'package:cake_wallet/decred/decred.dart';
 import 'package:cake_wallet/dogecoin/dogecoin.dart';
 import 'package:cake_wallet/entities/priority_for_wallet_type.dart';
+import 'package:cake_wallet/entities/transaction_priority_localization.dart';
+import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/core/wallet_change_listener_view_model.dart';
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/monero/monero.dart';
@@ -162,20 +164,19 @@ abstract class FeesViewModelBase extends WalletChangeListenerViewModel with Stor
     return customBitcoinFeeRate < mediumRate;
   }
 
-  String displayFeeRate(dynamic priority, int? customValue) {
+  String displayFeeRate(S strings, dynamic priority, int? customValue) {
     final _priority = priority as TransactionPriority;
-
-    if (wallet.type == WalletType.bitcoin) {
-      final rate = bitcoin!.getFeeRate(wallet, _priority);
-      return bitcoin!.bitcoinTransactionPriorityWithLabel(_priority, rate, customRate: customValue);
-    }
 
     if (isElectrumWallet) {
       final rate = bitcoin!.getFeeRate(wallet, _priority);
-      return bitcoin!.bitcoinTransactionPriorityWithLabel(_priority, rate);
+      return localizedTransactionPriorityLabel(
+          strings,
+          _priority,
+          bitcoin!.bitcoinTransactionPriorityWithLabel(_priority, rate,
+              customRate: wallet.type == WalletType.bitcoin ? customValue : null));
     }
 
-    return priority.toString();
+    return localizedTransactionPriorityLabel(strings, _priority, _priority.toString());
   }
 
   TransactionPriority get bitcoinTransactionPriorityCustom =>

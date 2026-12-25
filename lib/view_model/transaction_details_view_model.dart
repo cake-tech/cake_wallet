@@ -590,7 +590,7 @@ abstract class TransactionDetailsViewModelBase with Store {
         selectedIdx: selectedItem,
         customItemIndex: customItemIndex ?? 0,
         displayItem: (dynamic priority, sliderValue) =>
-            sendViewModel.feesViewModel.displayFeeRate(priority, sliderValue.round()),
+            sendViewModel.feesViewModel.displayFeeRate(S.current, priority, sliderValue.round()),
         onSliderChanged: (newValue) => setNewFee(value: newValue, priority: transactionPriority!),
         onItemSelected: (dynamic item, sliderValue) {
           transactionPriority = item as TransactionPriority;

@@ -3,6 +3,8 @@ import "dart:io";
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
 import "package:cake_wallet/entities/priority_for_wallet_type.dart";
+import "package:cake_wallet/entities/transaction_priority_localization.dart";
+import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import 'package:cake_wallet/utils/network_image_cache.dart';
 import 'package:cake_wallet/utils/package_info.dart';
@@ -111,7 +113,13 @@ abstract class OtherSettingsViewModelBase with Store {
         WalletType.robinhood,
       ].contains(_wallet.type));
 
-  String getDisplayPriority(dynamic priority) {
+  String getDisplayPriority(S strings, dynamic priority) =>
+      _displayPriority(strings, priority);
+
+  String getDisplayBitcoinPriority(S strings, dynamic priority, int customValue) =>
+      _displayPriority(strings, priority, customRate: customValue);
+
+  String _displayPriority(S strings, dynamic priority, {int? customRate}) {
     final _priority = priority as TransactionPriority;
 
     if ([
@@ -121,26 +129,11 @@ abstract class OtherSettingsViewModelBase with Store {
       WalletType.dogecoin,
     ].contains(_wallet.type)) {
       final rate = bitcoin!.getFeeRate(_wallet, _priority);
-      return bitcoin!.bitcoinTransactionPriorityWithLabel(_priority, rate);
+      return localizedTransactionPriorityLabel(strings, _priority,
+          bitcoin!.bitcoinTransactionPriorityWithLabel(_priority, rate, customRate: customRate));
     }
 
-    return priority.toString();
-  }
-
-  String getDisplayBitcoinPriority(dynamic priority, int customValue) {
-    final _priority = priority as TransactionPriority;
-
-    if ([
-      WalletType.bitcoin,
-      WalletType.litecoin,
-      WalletType.bitcoinCash,
-      WalletType.dogecoin,
-    ].contains(_wallet.type)) {
-      final rate = bitcoin!.getFeeRate(_wallet, _priority);
-      return bitcoin!.bitcoinTransactionPriorityWithLabel(_priority, rate, customRate: customValue);
-    }
-
-    return priority.toString();
+    return localizedTransactionPriorityLabel(strings, _priority, _priority.toString());
   }
 
   void onDisplayPrioritySelected(TransactionPriority priority) =>

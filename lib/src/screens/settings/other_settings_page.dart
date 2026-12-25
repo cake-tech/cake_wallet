@@ -4,6 +4,7 @@ import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import 'package:cake_wallet/entities/priority_for_wallet_type.dart';
+import 'package:cake_wallet/entities/transaction_priority_localization.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/modal_page_wrapper.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
@@ -58,7 +59,10 @@ class OtherSettingsPage extends BasePage {
                         ? ListItemSelector(
                             keyValue: "fee_priority",
                             label: S.of(context).settings_fee_priority,
-                            options: [_otherSettingsViewModel.transactionPriority.title],
+                            options: [
+                              localizedTransactionPriorityTitle(
+                                  S.of(context), _otherSettingsViewModel.transactionPriority),
+                            ],
                             onTap: () async {
                               final items =
                                   priorityForWalletType(_otherSettingsViewModel.walletType);
@@ -76,7 +80,7 @@ class OtherSettingsPage extends BasePage {
                                         items: items,
                                         displayItem: (TransactionPriority item) =>
                                             _otherSettingsViewModel.getDisplayBitcoinPriority(
-                                                item, sliderValue.round()),
+                                                S.of(context), item, sliderValue.round()),
                                         selectedAtIndex: selectedAtIndex,
                                         customItemIndex:
                                             _otherSettingsViewModel.customPriorityItemIndex,
@@ -104,7 +108,10 @@ class OtherSettingsPage extends BasePage {
                         : ListItemSelector(
                             keyValue: "fee_priority",
                             label: S.of(context).settings_fee_priority,
-                            options: [_otherSettingsViewModel.transactionPriority.title],
+                            options: [
+                              localizedTransactionPriorityTitle(
+                                  S.of(context), _otherSettingsViewModel.transactionPriority),
+                            ],
                             onTap: () async {
                               final selectedAtIndex =
                                   priorityForWalletType(_otherSettingsViewModel.walletType).indexOf(
@@ -113,9 +120,11 @@ class OtherSettingsPage extends BasePage {
 
                               await showPopUp<void>(
                                 context: context,
-                                builder: (_) => Picker(
+                                builder: (context) => Picker(
                                   items: priorityForWalletType(_otherSettingsViewModel.walletType),
-                                  displayItem: _otherSettingsViewModel.getDisplayPriority,
+                                  displayItem: (TransactionPriority item) =>
+                                      _otherSettingsViewModel.getDisplayPriority(
+                                          S.of(context), item),
                                   selectedAtIndex: selectedAtIndex,
                                   mainAxisAlignment: MainAxisAlignment.start,
                                   onItemSelected: (TransactionPriority item) =>
