@@ -19,6 +19,7 @@ import 'package:cw_core/wallet_info.dart';
 import 'package:flutter/material.dart';
 import 'package:mobx/mobx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cake_wallet/entities/pin_code_required_duration.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/entities/secret_store_key.dart';
 import 'package:cake_wallet/entities/encrypt.dart';
@@ -34,7 +35,13 @@ class AuthService with Store {
     required this.appStore,
     required this.resetService,
     required this.walletList,
+    this.lastAuthWriteTimeout = const Duration(seconds: 2),
   });
+
+  /// Upper bound on waiting for the last-auth anchor write in
+  /// [saveLastAuthTime]. The in-memory mirror is already set synchronously,
+  /// so a hung secure-storage write must not hang the unlock UI with it.
+  final Duration lastAuthWriteTimeout;
 
   static const List<String> _alwaysAuthenticateRoutes = [
     Routes.showKeys,
@@ -57,6 +64,40 @@ class AuthService with Store {
   final AppStore appStore;
   final ResetService resetService;
   final List<WalletInfo> walletList;
+
+  /// In-process mirror of the last successful authentication, in milliseconds
+  /// since epoch. Set synchronously by [saveLastAuthTime] so a slow or failed
+  /// secure-storage write cannot make this process demand the PIN again on
+  /// the next resume; after a process restart the persisted value rules, and
+  /// a missing one fails closed.
+  ///
+  /// Static, not per instance: AuthService is registered as a factory, so
+  /// the instance that records a successful PIN entry is not the instance
+  /// Root later asks [requireAuth] on. A per-instance mirror would never be
+  /// seen by the reader, and a slow or failed anchor write would demand the
+  /// PIN again on the next resume despite the fresh authentication.
+  static int? _lastAuthMsCache;
+
+  /// Drops the in-memory last-auth anchor. Must run on every wipe route
+  /// (duress PIN, keychain-loss reset): the persisted anchor is deleted
+  /// with secure storage, and a surviving mirror would let a fresh setup
+  /// in this same process skip the PIN based on a pre-wipe authentication.
+  void invalidateLastAuthCache() {
+    _lastAuthMsCache = null;
+  }
+
+  Future<void> _wipeAfterDuressOrKeychainLoss() async {
+    // Clear before the wipe so even a failing wipe stays fail-closed.
+    invalidateLastAuthCache();
+    await _handleDuressLogin(
+      secureStorage,
+      sharedPreferences,
+      authenticationStore,
+      appStore,
+      resetService,
+      walletList,
+    );
+  }
 
   Future<void> setPassword(String password) async {
     final key = generateStoreKeyFor(key: SecretStoreKey.pinCodePassword);
@@ -116,8 +157,7 @@ class AuthService with Store {
     }
 
     if (decodedDuressPin == pin) {
-      await _handleDuressLogin(secureStorage, sharedPreferences, authenticationStore, appStore,
-          resetService, walletList);
+      await _wipeAfterDuressOrKeychainLoss();
 
       navigatorKey.currentState?.pushNamedAndRemoveUntil(
         Routes.welcome,
@@ -157,14 +197,7 @@ class AuthService with Store {
       return;
     }
 
-    await _handleDuressLogin(
-      secureStorage,
-      sharedPreferences,
-      authenticationStore,
-      appStore,
-      resetService,
-      walletList,
-    );
+    await _wipeAfterDuressOrKeychainLoss();
 
     unawaited(
       navigatorKey.currentState?.pushNamedAndRemoveUntil(
@@ -174,32 +207,64 @@ class AuthService with Store {
     );
   }
 
-  void saveLastAuthTime() {
-    int timestamp = DateTime.now().millisecondsSinceEpoch;
-    secureStorage.write(key: SecureKey.lastAuthTimeMilliseconds, value: timestamp.toString());
+  /// Records a successful authentication as the anchor for the PIN timeout.
+  /// The in-memory mirror is updated synchronously, before the write, and a
+  /// failed or hung write is logged instead of thrown or waited on forever:
+  /// callers awaiting this before reporting unlock success are bounded by
+  /// [lastAuthWriteTimeout], this process keeps the fresh anchor via the
+  /// mirror, and a later process without a persisted anchor asks for the
+  /// PIN (fail closed). A write that lands after the timeout writes the
+  /// same value, so it cannot move the anchor backwards.
+  Future<void> saveLastAuthTime() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastAuthMsCache = now;
+    try {
+      await secureStorage
+          .write(key: SecureKey.lastAuthTimeMilliseconds, value: now.toString())
+          .timeout(lastAuthWriteTimeout);
+    } catch (e) {
+      printV('saveLastAuthTime failed: ${e.runtimeType}');
+    }
   }
 
   Future<bool> requireAuth() async {
     try {
-      final timestamp =
-          int.tryParse(await secureStorage.read(key: SecureKey.lastAuthTimeMilliseconds) ?? '0');
-      final duration = _durationToRequireAuth(timestamp ?? 0);
-      final requiredPinInterval = settingsStore.pinTimeOutDuration;
-
-      return duration >= requiredPinInterval.value;
+      final stored = int.tryParse(
+        await secureStorage.read(key: SecureKey.lastAuthTimeMilliseconds) ?? '',
+      );
+      return isPinDue(
+        lastAuthMs: _lastAuthMsCache ?? stored,
+        interval: settingsStore.pinTimeOutDuration,
+        now: DateTime.now(),
+      );
     } catch (e) {
       // Without the last auth time we can't tell if the timeout passed, so ask for the PIN.
-      printV(e);
+      printV('requireAuth failed: ${e.runtimeType}');
       return true;
     }
   }
 
-  int _durationToRequireAuth(int timestamp) {
-    DateTime before = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    DateTime now = DateTime.now();
-    Duration timeDifference = now.difference(before);
-
-    return timeDifference.inMinutes;
+  /// Whether the PIN must be asked again, anchored at the last successful
+  /// PIN entry ([lastAuthMs]) as today. Pure and fail closed: an absent,
+  /// non-positive or future anchor (corrupt value, clock moved backwards)
+  /// always requires the PIN, and elapsed time is compared in milliseconds
+  /// without truncating to whole minutes.
+  static bool isPinDue({
+    required int? lastAuthMs,
+    required PinCodeRequiredDuration interval,
+    required DateTime now,
+  }) {
+    if (interval == PinCodeRequiredDuration.always) {
+      return true;
+    }
+    if (lastAuthMs == null || lastAuthMs <= 0) {
+      return true;
+    }
+    final elapsedMs = now.millisecondsSinceEpoch - lastAuthMs;
+    if (elapsedMs < 0) {
+      return true;
+    }
+    return elapsedMs >= interval.value * 60 * 1000;
   }
 
   Future<void> authenticateAction(BuildContext context,

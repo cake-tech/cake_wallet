@@ -755,10 +755,18 @@ abstract class SettingsStoreBase with Store {
     reaction((_) => totpSecretKey,
         (String totpKey) => secureStorage.write(key: SecureKey.totpSecretKey, value: totpKey));
 
-    reaction(
-        (_) => pinTimeOutDuration,
-        (PinCodeRequiredDuration pinCodeInterval) => secureStorage.write(
-            key: SecureKey.pinTimeOutDuration, value: pinCodeInterval.value.toString()));
+    reaction((_) => pinTimeOutDuration, (PinCodeRequiredDuration pinCodeInterval) {
+      // reload() may put the fail-closed fallback in memory for an unknown
+      // stored value; that fallback must not overwrite the stored value, so
+      // only an explicit later choice is persisted.
+      final fallback = _pinTimeoutFallbackNotToPersist;
+      _pinTimeoutFallbackNotToPersist = null;
+      if (pinCodeInterval == fallback) {
+        return;
+      }
+      unawaited(secureStorage.write(
+          key: SecureKey.pinTimeOutDuration, value: pinCodeInterval.value.toString()));
+    });
 
     reaction(
         (_) => customBitcoinFeeRate,
@@ -1170,6 +1178,12 @@ abstract class SettingsStoreBase with Store {
 
   final SecureStorage _secureStorage;
   final SharedPreferences _sharedPreferences;
+
+  /// Set by reload() when [pinTimeOutDuration] is about to become the
+  /// fail-closed fallback for an unknown stored value; the persistence
+  /// reaction consumes it instead of writing the fallback over the stored
+  /// value.
+  PinCodeRequiredDuration? _pinTimeoutFallbackNotToPersist;
 
   ObservableMap<WalletType, Node> nodes;
   ObservableMap<WalletType, Node> powNodes;
@@ -2226,9 +2240,19 @@ abstract class SettingsStoreBase with Store {
       key: SecureKey.pinTimeOutDuration,
     );
 
-    pinTimeOutDuration = timeOutDuration != null
-        ? PinCodeRequiredDuration.deserialize(raw: timeOutDuration)
-        : defaultPinCodeTimeOutDuration;
+    final parsedPinTimeOutDuration = timeOutDuration == null
+        ? null
+        : PinCodeRequiredDuration.tryDeserialize(raw: timeOutDuration);
+    final reloadedPinTimeOutDuration = parsedPinTimeOutDuration ??
+        (timeOutDuration == null
+            ? defaultPinCodeTimeOutDuration
+            : PinCodeRequiredDuration.always);
+    if (timeOutDuration != null &&
+        parsedPinTimeOutDuration == null &&
+        reloadedPinTimeOutDuration != pinTimeOutDuration) {
+      _pinTimeoutFallbackNotToPersist = reloadedPinTimeOutDuration;
+    }
+    pinTimeOutDuration = reloadedPinTimeOutDuration;
 
     allowBiometricalAuthentication = await SecureKey.getBool(
           secureStorage: _secureStorage,
