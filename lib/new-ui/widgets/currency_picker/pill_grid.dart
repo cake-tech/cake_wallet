@@ -1,5 +1,6 @@
 import "package:cake_wallet/generated/i18n.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
@@ -10,14 +11,12 @@ class PillGrid extends StatelessWidget {
     required this.items,
     required this.selected,
     required this.onTap,
-    required this.symbolResolver,
     this.onSeeAll,
   });
 
   final List<CryptoCurrency> items;
   final CryptoCurrency? selected;
   final ValueChanged<CryptoCurrency> onTap;
-  final String Function(CryptoCurrency c) symbolResolver;
   final VoidCallback? onSeeAll;
 
   @override
@@ -37,7 +36,7 @@ class PillGrid extends StatelessWidget {
                 child: _PillCard(
                   leading: TokenImageWidget(imageUrl: item.iconPath ?? "", size: 24),
                   isSelected: selected != null && selected == item,
-                  label: symbolResolver(item),
+                  label: CurrencySymbolText(item, overflow: TextOverflow.ellipsis),
                   onTap: () => onTap(item),
                 ),
               ),
@@ -52,8 +51,11 @@ class PillGrid extends StatelessWidget {
                     colorFilter: ColorFilter.mode(colors.primary, BlendMode.srcIn),
                   ),
                   isSelected: false,
-                  label: S.of(context).picker_see_all,
-                  textColor: colors.primary,
+                  label: Text(
+                    S.of(context).picker_see_all,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.primary),
+                  ),
                   onTap: onSeeAll,
                 ),
               ),
@@ -69,14 +71,12 @@ class _PillCard extends StatelessWidget {
     required this.isSelected,
     required this.label,
     required this.onTap,
-    this.textColor,
   });
 
   final Widget leading;
   final bool isSelected;
-  final String label;
+  final Widget label;
   final VoidCallback onTap;
-  final Color? textColor;
 
   @override
   Widget build(BuildContext context) {
@@ -97,14 +97,12 @@ class _PillCard extends StatelessWidget {
             leading,
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
+              child: DefaultTextStyle.merge(
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: textColor,
                       fontWeight: FontWeight.w500,
                       letterSpacing: -0.06,
                     ),
+                child: label,
               ),
             ),
             SizedBox(

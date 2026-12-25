@@ -1,13 +1,14 @@
-import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cw_core/currency.dart";
+import "package:flutter/material.dart";
 
 class ReceiveLargeAmountPreview extends StatelessWidget {
   const ReceiveLargeAmountPreview(
       {super.key, required this.amount, required this.currency, required this.largeQrMode});
 
   final String amount;
-  final String currency;
+  final Currency currency;
   final bool largeQrMode;
 
   @override
@@ -46,7 +47,7 @@ class ReceiveLargeAmountPreview extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                         color: Theme.of(context).colorScheme.onSurface),
                   ),
-                  Text(
+                  CurrencySymbolText(
                     currency,
                     style: TextStyle(
                         fontSize: 20,

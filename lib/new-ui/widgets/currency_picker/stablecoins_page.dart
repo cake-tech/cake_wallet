@@ -12,14 +12,12 @@ class StablecoinsPage extends StatefulWidget {
   const StablecoinsPage({
     required this.stablecoins,
     required this.selected,
-    required this.symbolResolver,
     required this.onStablecoinTap,
     super.key,
   });
 
   final List<CryptoCurrency> stablecoins;
   final CryptoCurrency? selected;
-  final String Function(CryptoCurrency) symbolResolver;
   final void Function(CryptoCurrency) onStablecoinTap;
 
   @override
@@ -100,10 +98,7 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
                                     currency: coin,
                                     assetName: stablecoinNameForCurrency(coin),
                                     isSelected: coin.title.toUpperCase() == selectedTitle,
-                                    trailing: SymbolTrailing(
-                                      currency: coin,
-                                      symbolResolver: widget.symbolResolver,
-                                    ),
+                                    trailing: SymbolTrailing(currency: coin),
                                     onTap: () => widget.onStablecoinTap(coin),
                                   ),
                               ],

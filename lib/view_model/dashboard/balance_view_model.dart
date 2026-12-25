@@ -2,21 +2,17 @@ import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
-import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/entities/sort_balance_types.dart';
-import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/solana/solana.dart';
 import 'package:cake_wallet/tron/tron.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
-import "package:cw_core/account_wallet.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import 'package:cw_core/amount/money.dart';
-import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cw_core/currency.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/transaction_history.dart';
@@ -39,35 +35,22 @@ part 'balance_view_model.g.dart';
 class BalanceRecord {
   const BalanceRecord({
     required this.raw,
-    required this.availableBalance,
-    required this.secondAvailableBalance,
     required this.asset,
     required this.secondAsset,
     required this.fiatCurrency,
-    required this.showFiatIsoCode,
-    required this.formattedAssetTitle,
-    this.languageCode,
     this.exchangeRate,
   });
 
   final Balance raw;
   final ExchangeRate? exchangeRate;
 
-  final String availableBalance;
-  final String secondAvailableBalance;
   final CryptoCurrency asset;
   final CryptoCurrency secondAsset;
   final FiatCurrency? fiatCurrency;
-  final bool showFiatIsoCode;
-  final String formattedAssetTitle;
-  final String? languageCode;
 
-  Money get combinedAvailableBalance =>
-      raw.available + (raw.secondAvailable ?? Money.zero(raw.available.currency));
+  Money get secondAvailableBalance => raw.secondAvailable ?? Money.zero(raw.available.currency);
 
-  String get fiatAvailableBalance => _asBalanceString(fiatAvailableBalanceRaw);
-
-  String get fiatSecondAvailableBalance => _asBalanceString(fiatSecondAvailableBalanceRaw);
+  Money get combinedAvailableBalance => raw.available + secondAvailableBalance;
 
   Money? get fiatAvailableBalanceRaw => exchangeRate?.convert(raw.available);
 
@@ -75,8 +58,7 @@ class BalanceRecord {
 
   Money? get fiatFrozenBalanceRaw => raw.frozen != null ? exchangeRate?.convert(raw.frozen!) : null;
 
-  Money? get fiatSecondAvailableBalanceRaw =>
-      raw.secondAvailable != null ? exchangeRate?.convert(raw.secondAvailable!) : null;
+  Money? get fiatSecondAvailableBalanceRaw => exchangeRate?.convert(secondAvailableBalance);
 
   Money? get fiatSecondAdditionalBalanceRaw =>
       raw.secondUnavailable != null ? exchangeRate?.convert(raw.secondUnavailable!) : null;
@@ -85,17 +67,6 @@ class BalanceRecord {
       ? (fiatAvailableBalanceRaw ?? Money.zero(fiatCurrency!)) +
             (fiatSecondAvailableBalanceRaw ?? Money.zero(fiatCurrency!))
       : null;
-
-  String _asBalanceString(Money? amount) {
-    final currency = fiatCurrency;
-    if (amount == null || currency == null) return "";
-
-    final doubleAmount = double.tryParse(amount.toString()) ?? 0;
-    final number = doubleAmount > 0 && doubleAmount < 0.01
-        ? "< ${"0.01".withLocalSeperator(languageCode)}"
-        : amount.toLocalStringWithPrecision(trimZeros: false, locale: languageCode);
-    return currency.formatFor(number, isoCode: showFiatIsoCode);
-  }
 }
 
 class BalanceViewModel = BalanceViewModelBase with _$BalanceViewModel;
@@ -104,7 +75,6 @@ abstract class BalanceViewModelBase with Store {
   BalanceViewModelBase(
       {required this.appStore, required this.settingsStore, required this.fiatConversionStore})
       : isReversing = false,
-        isShowCard = appStore.wallet?.walletInfo.isShowIntroCakePayCard ?? false,
         wallet = appStore.wallet! {
     reaction((_) => appStore.wallet, (wallet) {
       _onWalletChange(wallet);
@@ -157,34 +127,10 @@ abstract class BalanceViewModelBase with Store {
   bool get isEVMCompatible => isEVMCompatibleChain(wallet.type);
 
   @computed
-  bool get hasAccounts => wallet is AccountWallet && wallet.hasAccountsSupport;
-
-  @computed
   SortBalanceBy get sortBalanceBy => settingsStore.sortBalanceBy;
 
   @computed
   bool get pinNativeToken => settingsStore.pinNativeTokenAtTop;
-
-  @computed
-  String get asset {
-    if (isEVMCompatibleChain(wallet.type)) {
-      final currentChain = evm!.getCurrentChain(wallet);
-      if (currentChain != null) {
-        return currentChain.name;
-      }
-
-      return walletTypeToString(wallet.type);
-    }
-
-    final typeFormatted = walletTypeToString(wallet.type);
-
-    switch (wallet.type) {
-      case WalletType.haven:
-        return '$typeFormatted Assets';
-      default:
-        return typeFormatted;
-    }
-  }
 
   @computed
   BalanceDisplayMode get displayMode {
@@ -197,56 +143,6 @@ abstract class BalanceViewModelBase with Store {
     }
 
     return savedDisplayMode;
-  }
-
-  @computed
-  String get availableBalanceLabel {
-    if (displayMode == BalanceDisplayMode.hiddenBalance) {
-      return S.current.show_balance;
-    } else {
-      return S.current.xmr_available_balance;
-    }
-  }
-
-  @computed
-  String get additionalBalanceLabel {
-    switch (wallet.type) {
-      case WalletType.haven:
-      case WalletType.ethereum:
-      case WalletType.polygon:
-      case WalletType.base:
-      case WalletType.arbitrum:
-      case WalletType.bsc:
-      case WalletType.robinhood:
-      case WalletType.solana:
-      case WalletType.tron:
-        return S.current.xmr_full_balance;
-      case WalletType.nano:
-      case WalletType.banano:
-        return S.current.receivable_balance;
-      default:
-        return S.current.unconfirmed;
-    }
-  }
-
-  @computed
-  String get secondAvailableBalanceLabel {
-    switch (wallet.type) {
-      case WalletType.litecoin:
-        return S.current.mweb_confirmed;
-      default:
-        return S.current.confirmed;
-    }
-  }
-
-  @computed
-  String get secondAdditionalBalanceLabel {
-    switch (wallet.type) {
-      case WalletType.litecoin:
-        return S.current.mweb_unconfirmed;
-      default:
-        return S.current.unconfirmed;
-    }
   }
 
   Money additionalBalance(CryptoCurrency cryptoCurrency) {
@@ -278,14 +174,9 @@ abstract class BalanceViewModelBase with Store {
         BalanceRecord(
           raw: value,
           exchangeRate: exchangeRate,
-          availableBalance: _getFormattedCryptoAmount(value.available),
-          secondAvailableBalance: _getFormattedCryptoAmount(value.secondAvailable),
           asset: key,
           secondAsset: secondAsset,
           fiatCurrency: isFiatDisabled ? null : settingsStore.fiatCurrency,
-          showFiatIsoCode: settingsStore.showFiatIsoCode,
-          formattedAssetTitle: _formatterAsset(key),
-          languageCode: settingsStore.languageCode,
         ),
       );
     });
@@ -301,28 +192,6 @@ abstract class BalanceViewModelBase with Store {
     return isWalletTypeActivated && isNotZeroAmount;
   }
 
-  @computed
-  bool get hasSecondAdditionalBalance {
-    if (wallet.type == WalletType.litecoin && mwebEnabled) {
-      return (wallet.balance[CryptoCurrency.ltc]?.secondUnavailable ?? 0) != 0;
-    } else if (wallet.type == WalletType.bitcoin) {
-      return (wallet.balance[CryptoCurrency.btc]?.secondUnavailable ?? 0) != 0;
-    }
-    return false;
-  }
-
-  @computed
-  bool get hasSecondAvailableBalance {
-    switch (wallet.type) {
-      case WalletType.bitcoin:
-        return true;
-      case WalletType.litecoin:
-        return mwebEnabled;
-      default:
-        return false;
-    }
-  }
-
   bool _hasAdditionalBalanceForWalletType(WalletType type) => [
         WalletType.monero,
         WalletType.wownero,
@@ -330,14 +199,6 @@ abstract class BalanceViewModelBase with Store {
         WalletType.decred,
         WalletType.zcash
       ].contains(type);
-
-  String _getFormattedCryptoAmount(Money? amount) {
-    if (amount == null) return "";
-
-    return appStore.amountParsingProxy
-        .asDisplayString(amount)
-        .withLocalSeperator(settingsStore.languageCode);
-  }
 
   @computed
   List<BalanceRecord> get formattedBalances {
@@ -460,9 +321,6 @@ abstract class BalanceViewModelBase with Store {
     return balance;
   }
 
-  @observable
-  bool isShowCard;
-
   ReactionDisposer? _onCurrentWalletChangeReaction;
 
   @action
@@ -472,15 +330,6 @@ abstract class BalanceViewModelBase with Store {
 
     this.wallet = wallet;
     _onCurrentWalletChangeReaction?.reaction.dispose();
-    isShowCard = wallet.walletInfo.isShowIntroCakePayCard;
-  }
-
-  @action
-  Future<void> disableIntroCakePayCard() async {
-    const cardDisplayStatus = false;
-    wallet.walletInfo.showIntroCakePayCard = cardDisplayStatus;
-    await wallet.walletInfo.save();
-    isShowCard = cardDisplayStatus;
   }
 
   @action
@@ -512,16 +361,5 @@ abstract class BalanceViewModelBase with Store {
       Money.parse("1", base),
       Money.parse(priceString, fiatCurrency, strictParsing: false),
     );
-  }
-
-  String _formatterAsset(CryptoCurrency asset) {
-    final assetString = asset.toString();
-    if (wallet.type == WalletType.haven &&
-        asset != CryptoCurrency.xhv &&
-        assetString[0].toUpperCase() == 'X') {
-      return assetString.replaceFirst('X', 'x');
-    }
-
-    return appStore.amountParsingProxy.getCryptoSymbol(asset);
   }
 }

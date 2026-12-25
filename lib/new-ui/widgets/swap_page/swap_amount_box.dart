@@ -452,7 +452,6 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
           recentsSource: RecentsSource.trades,
           onSelected: (currency) =>
               widget.bloc.add(DepositCurrencyChanged(currency, selectSource: true)),
-          symbolResolver: (curr) => curr.symbol,
         );
         CurrencyPickerSheet.show(
           context: context,
@@ -479,7 +478,6 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
           currentNetwork: walletNetwork,
           recentsSource: RecentsSource.trades,
           onSelected: (currency) => widget.bloc.add(PayoutCurrencyChanged(currency)),
-          symbolResolver: (curr) => curr.symbol,
         ),
       );
     }
