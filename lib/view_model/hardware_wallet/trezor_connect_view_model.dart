@@ -506,6 +506,7 @@ abstract class TrezorConnectViewModelBase extends HardwareWalletViewModel with S
   Future<void> close() async {
     try {
       await _connectionChangeSubscription?.cancel();
+      await dropSession();
 
       _connectionChangeSubscription = null;
       isConnecting = false;

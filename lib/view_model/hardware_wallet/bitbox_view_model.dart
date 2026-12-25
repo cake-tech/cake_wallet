@@ -175,6 +175,15 @@ abstract class BitboxViewModelBase extends HardwareWalletViewModel with Store {
   }
 
   @override
+  Future<void> close() async {
+    try {
+      await disconnect();
+      isConnecting = false;
+      await stopScanning();
+    } catch (_) {}
+  }
+
+  @override
   bool isConnected(WalletType type) => _connection != null;
 
   @override

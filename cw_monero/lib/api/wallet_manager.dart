@@ -372,7 +372,7 @@ Future<void> loadWallet({required String path, required String password, int net
   /// 2: Trezor
   var deviceType = 0;
 
-  if (Platform.isAndroid || Platform.isIOS) {
+  if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
     deviceType = wmPtr.queryWalletDevice(
       keysFileName: "$path.keys",
       password: password,
@@ -393,11 +393,11 @@ Future<void> loadWallet({required String path, required String password, int net
     deviceType = 0;
   }
 
-    if (deviceType == 1) {
-      if (gLedger == null) {
-       throw HardwareWalletNotConnectedException("Tried to open a ledger wallet with no ledger connected");
+  if (deviceType == 1) {
+    if (gLedger == null) {
+      throw HardwareWalletNotConnectedException("Tried to open a ledger wallet with no ledger connected");
     }
-    enableLedgerExchange(gLedger!);
+    await enableLedgerExchange(gLedger!);
   }
 
   final addr = wmPtr.ffiAddress();
