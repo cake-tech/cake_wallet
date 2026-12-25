@@ -340,6 +340,18 @@ abstract class BitcoinWalletBase extends ElectrumWallet
   }
 
   @override
+  Future<void> resetSettings() async {
+    await super.resetSettings();
+    await walletAddresses.setAddressType(SegwitAddresType.p2wpkh);
+    if (silentPaymentsScanningActive) {
+      await setSilentPaymentsScanning(false);
+    }
+    useLightning = !isHardwareWallet && (seed?.isNotEmpty ?? false);
+    alwaysScan = false;
+    await save();
+  }
+
+  @override
   Future<void> close({bool shouldCleanup = false}) async {
     payjoinManager.cleanupSessions();
     await lightningWallet?.close();
