@@ -34,17 +34,21 @@ class BitcoinRestoreWalletFromSeedCredentials extends WalletCredentials {
     required DerivationType derivationType,
     required String derivationPath,
     String? passphrase,
+    int? height,
+    this.alwaysScan,
   }) : super(
             name: name,
             password: password,
             passphrase: passphrase,
             walletInfo: walletInfo,
+            height: height,
             derivationInfo: DerivationInfo(
               derivationType: derivationType,
               derivationPath: derivationPath,
             ));
 
   final String mnemonic;
+  final bool? alwaysScan;
 }
 
 class BitcoinRestoreWalletFromWIFCredentials extends WalletCredentials {

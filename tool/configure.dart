@@ -203,6 +203,8 @@ abstract class Bitcoin {
     required DerivationType derivationType,
     required String derivationPath,
     String? passphrase,
+    int? height,
+    bool? alwaysScan,
   });
   WalletCredentials createBitcoinRestoreWalletFromWIFCredentials({required String name, required String password, required String wif, WalletInfo? walletInfo});
   WalletCredentials createBitcoinWalletFromKeys({required String name, required String password, required String xpub, HardwareWalletType? hardwareWalletType});

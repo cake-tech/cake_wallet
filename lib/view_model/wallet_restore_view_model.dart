@@ -156,6 +156,17 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
               password: password,
               passphrase: passphrase ?? '');
         case WalletType.bitcoin:
+          return bitcoin!.createBitcoinRestoreWalletFromSeedCredentials(
+            name: name,
+            mnemonic: seed,
+            password: password,
+            passphrase: passphrase,
+            derivationType: derivationInfo!.derivationType!,
+            derivationPath: derivationInfo.derivationPath!,
+            height: silentPaymentsScanHeight,
+            alwaysScan: alwaysScanSilentPayments,
+          );
+
         case WalletType.litecoin:
           return bitcoin!.createBitcoinRestoreWalletFromSeedCredentials(
             name: name,
