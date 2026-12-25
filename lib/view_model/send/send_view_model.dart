@@ -15,24 +15,16 @@ import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/core/validator.dart';
 import 'package:cake_wallet/core/wallet_change_listener_view_model.dart';
 import 'package:cake_wallet/decred/decred.dart';
-import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
 import 'package:cake_wallet/entities/contact.dart';
 import 'package:cake_wallet/entities/contact_record.dart';
 import 'package:cake_wallet/entities/evm_transaction_error_fees_handler.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
+import "package:cake_wallet/entities/fiat_exchange_rate.dart";
 import 'package:cake_wallet/entities/preferences_key.dart';
-import 'package:cake_wallet/entities/template.dart';
 import 'package:cake_wallet/entities/transaction_description.dart';
 import 'package:cake_wallet/entities/wallet_contact.dart';
 import 'package:cake_wallet/evm/evm.dart';
-import 'package:cake_wallet/exchange/exchange_provider_description.dart';
-import 'package:cake_wallet/exchange/provider/exchange_provider.dart';
-import 'package:cake_wallet/exchange/provider/jupiter/jupiter_exchange_provider.dart';
-import 'package:cake_wallet/exchange/provider/near_intents/near_intents_exchange_provider.dart';
 import 'package:cake_wallet/solana/solana.dart';
-import 'package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart';
-import 'package:cake_wallet/exchange/trade.dart';
-import 'package:cake_wallet/exchange/trade_state.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/nano/nano.dart';
@@ -52,11 +44,9 @@ import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
 import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
-import 'package:cw_core/amount/amount_sanitizer.dart';
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/amount/money_local.dart";
 import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/currency_for_wallet_type.dart';
-import 'package:cw_core/erc20_token.dart';
 import 'package:cw_core/exceptions.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/lnurl.dart';
@@ -65,7 +55,6 @@ import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_info.dart';
-import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/coin_control/coin_control_wallet.dart';
 import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_coin_type.dart';
@@ -231,52 +220,41 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   }
 
   @computed
-  String get pendingTransactionFiatAmount {
-    if (pendingTransaction == null) return '0.00';
+  Money? get pendingTransactionFiatAmount {
+    if (pendingTransaction == null) {
+      return null;
+    }
 
     try {
       final selectedCurrency = selectedCryptoCurrency == CryptoCurrency.btcln
           ? CryptoCurrency.btc
           : selectedCryptoCurrency;
-      var currency = _fiatConversationStore.prices.keys
-          .firstWhere((k) => k.titleAndTagEqual(selectedCurrency));
+      final currency = _fiatConversationStore.prices.keys.firstWhere(
+            (k) => k.titleAndTagEqual(selectedCurrency),
+      );
 
-      final fiat = calculateFiatAmount(
-          price: _fiatConversationStore.prices[currency],
-          cryptoAmount: pendingTransaction!.amountFormatted);
-      return fiat;
+      final price = _fiatConversationStore.prices[currency]!;
+      final amount = pendingTransaction!.amount;
+      return fiatExchangeRate(amount.currency, price, fiatCurrency).convert(amount);
     } catch (_) {
-      return '0.00';
-    }
-  }
-
-  String calculateTransactionFiatAmount(String amountValue) {
-    try {
-      final fiat = calculateFiatAmount(
-          price: _fiatConversationStore.prices[_fiatConversationStore.prices.keys
-              .firstWhere((k) => k.titleAndTagEqual(selectedCryptoCurrency))],
-          cryptoAmount: amountValue);
-      return fiat;
-    } catch (_) {
-      return '0.00';
+      return null;
     }
   }
 
   @computed
-  String get pendingTransactionFeeFiatAmount {
+  Money? get pendingTransactionFeeFiatAmount {
+    if (pendingTransaction == null) {
+      return null;
+    }
+
     try {
-      if (pendingTransaction != null) {
-        final currency = pendingTransactionFeeCurrency(walletType);
-        final fiat = calculateFiatAmount(
-          price: _fiatConversationStore.prices[currency]!,
-          cryptoAmount: pendingTransaction!.feeFormattedValue,
-        );
-        return fiat;
-      } else {
-        return '0.00';
-      }
+      final currency = pendingTransactionFeeCurrency(walletType);
+
+      final price = _fiatConversationStore.prices[currency]!;
+      final fee = pendingTransaction!.fee;
+      return fiatExchangeRate(fee.currency, price, fiatCurrency).convert(fee);
     } catch (_) {
-      return '0.00';
+      return null;
     }
   }
 
@@ -302,16 +280,12 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   CryptoCurrency get currency =>
       selectedCryptoCurrency == CryptoCurrency.btcln ? CryptoCurrency.btcln : wallet.currency;
 
-  String get currencySymbol => _appStore.amountParsingProxy.getCryptoSymbol(currency);
-
   Validator<String> amountValidator(Output output) => AmountValidator(
         currency: wallet.currency,
         amountParsingProxy: _appStore.amountParsingProxy,
         minValue: isSendToSilentPayments(output)
-            ?
-            //  TODO: get from server
+            ? Money.parse("0.00001", wallet.currency) //  TODO: get from server
             // bitcoin!.silentPaymentsMinAmount
-            '0.00001'
             : null,
       );
 
@@ -349,35 +323,34 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   }
 
   @computed
-  String get balance {
-    if (walletType == WalletType.litecoin && coinTypeToSpendFrom == UnspentCoinType.mweb) {
-      return balanceViewModel.balances.values.first.secondAvailableBalance;
-    } else if (walletType == WalletType.litecoin &&
-        coinTypeToSpendFrom == UnspentCoinType.nonMweb) {
-      return balanceViewModel.balances.values.first.availableBalance;
-    } else if (isMwebAvailable && coinTypeToSpendFrom == UnspentCoinType.any) {
-      return balanceViewModel.balances.values.first.combinedAvailableBalance.toStringWithPrecision(
-        fractionalDigits: 8,
-      );
+  Money get balance {
+    if (walletType == WalletType.litecoin) {
+      final balance = balanceViewModel.balances.values.first;
+
+      if (coinTypeToSpendFrom == UnspentCoinType.mweb) {
+        return balance.raw.secondAvailable ?? Money.zero(balance.raw.available.currency);
+      } else if (coinTypeToSpendFrom == UnspentCoinType.nonMweb) {
+        return balance.raw.available;
+      } else if (isMwebAvailable && coinTypeToSpendFrom == UnspentCoinType.any) {
+        return balanceViewModel.balances.values.first.combinedAvailableBalance;
+      }
     }
 
     // Handle case where balance might not be available yet (e.g., during chain switch)
     final balanceForCurrency = wallet.balance[selectedCryptoCurrency];
-    if (balanceForCurrency == null) {
-      return _appStore.amountParsingProxy.asDisplayString(Money.zero(selectedCryptoCurrency));
-    }
-    return _appStore.amountParsingProxy
-        .asDisplayString(wallet.balance[selectedCryptoCurrency]!.available);
+    return balanceForCurrency?.available ?? Money.zero(selectedCryptoCurrency);
   }
 
   @computed
   Money get availableBalance {
-    if (walletType == WalletType.litecoin && coinTypeToSpendFrom == UnspentCoinType.mweb) {
+    if (walletType == WalletType.litecoin) {
       final balance = wallet.balance.values.first;
-      return balance.secondAvailable ?? Money.zero(balance.available.currency);
-    } else if (walletType == WalletType.litecoin &&
-        coinTypeToSpendFrom == UnspentCoinType.nonMweb) {
-      return wallet.balance.values.first.available;
+
+      if (coinTypeToSpendFrom == UnspentCoinType.mweb) {
+        return balance.secondAvailable ?? Money.zero(balance.available.currency);
+      } else if (coinTypeToSpendFrom == UnspentCoinType.nonMweb) {
+        return balance.available;
+      }
     }
 
     return wallet.balance[selectedCryptoCurrency]?.available ?? Money.zero(selectedCryptoCurrency);
@@ -387,7 +360,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   Future<void> applyCoinSelection(CoinSelection selection) async {
     coinSelection = selection;
     if(outputs.first.sendAll) {
-      outputs.first.setSendAll(await sendingBalance);
+      outputs.first.setSendAll(await updateSendAllAmount());
     }
   }
 
@@ -431,21 +404,24 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
               customFeeRate: feesViewModel.customBitcoinFeeRate,
             );
 
-  Future<String> get sendingBalance async =>
-      _appStore.amountParsingProxy.asDisplayString(await updateSendAllAmount());
-
   @computed
   bool get isFiatDisabled => balanceViewModel.isFiatDisabled;
+
+  String _formatFiat(Money amount) => amount.toLocalStringWithPrecision(
+        fractionalDigits: 2,
+        trimZeros: false,
+        locale: languageCode,
+      );
 
   @computed
   String get pendingTransactionFiatAmountFormatted => isFiatDisabled
       ? ''
-      : fiat.formatFor(pendingTransactionFiatAmount, isoCode: _settingsStore.showFiatIsoCode);
+      : fiat.formatFor(_formatFiat(pendingTransactionFiatAmount!), isoCode: _settingsStore.showFiatIsoCode);
 
   @computed
   String get pendingTransactionFeeFiatAmountFormatted => isFiatDisabled
       ? ''
-      : fiat.formatFor(pendingTransactionFeeFiatAmount, isoCode: _settingsStore.showFiatIsoCode);
+      : fiat.formatFor(_formatFiat(pendingTransactionFeeFiatAmount!), isoCode: _settingsStore.showFiatIsoCode);
 
   @computed
   bool get canSendWithoutSync => [...electrumWalletTypes, ...evmWalletTypes, WalletType.solana, WalletType.tron].contains(wallet.type);
@@ -544,10 +520,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @observable
   CryptoCurrency selectedCryptoCurrency;
-
-  @computed
-  String get selectedCryptoCurrencySymbol =>
-      amountParsingProxy.getCryptoSymbol(selectedCryptoCurrency);
 
   @computed
   bool get useBaseUnits => amountParsingProxy.useSatoshi(selectedCryptoCurrency);
@@ -736,7 +708,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       outputs.first.parsedAddress = ParsedAddress(
           parsedAddressByCurrencyMap: {currency: paymentRequest.address},
           handle: ocpRequest!.receiverName);
-      outputs.first.setCryptoAmount(paymentRequest.amount);
+      outputs.first.setCanonicalCryptoAmount(paymentRequest.amount);
       outputs.first.note = ocpRequest!.receiverName;
 
       return createTransaction();
@@ -1153,9 +1125,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         throw BadWalletTypeException('Unexpected wallet type: ${wallet.type} for send', wallet.type);
     }
   }
-
-  bool _isEqualCurrency(String currency) =>
-      wallet.balance.keys.any((e) => currency.toLowerCase() == e.title.toLowerCase());
 
   void onClose() => _settingsStore.fiatCurrency = fiatFromSettings;
 

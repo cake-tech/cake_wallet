@@ -5,8 +5,10 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_list_
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_row.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_search_field.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cake_wallet/reactions/wallet_utils.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/wallet_type.dart";
@@ -49,8 +51,14 @@ class _SingleNetworkCurrencyPickerState extends State<SingleNetworkCurrencyPicke
     Navigator.of(context).maybePop();
   }
 
-  double _fiatValueFor(CryptoCurrency c) =>
-      balanceForAsset(_args.balanceByAsset, c)?.fiatValue ?? 0;
+  Money? _fiatValueFor(CryptoCurrency c) => balanceForAsset(_args.balanceByAsset, c)?.fiatValue;
+
+  int _compareFiat(Money? a, Money? b) {
+    if (a == null || b == null) {
+      return (a == null ? 0 : 1) - (b == null ? 0 : 1);
+    }
+    return a.compareTo(b);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,8 +77,9 @@ class _SingleNetworkCurrencyPickerState extends State<SingleNetworkCurrencyPicke
     tokens.sort((a, b) {
       final av = _fiatValueFor(a);
       final bv = _fiatValueFor(b);
-      if (bv != av) {
-        return bv.compareTo(av);
+      final byFiat = _compareFiat(bv, av);
+      if (byFiat != 0) {
+        return byFiat;
       }
       return (insertOrder[a] ?? 0).compareTo(insertOrder[b] ?? 0);
     });
@@ -223,19 +232,23 @@ class _BalanceTrailing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final fiat = balance?.fiat;
+    final amountStyle = Theme.of(context).textTheme.bodySmall?.copyWith(letterSpacing: -0.06);
+    final amount = balance?.amount;
+    final fiatValue = balance?.fiatValue;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          balance?.amount ?? "—",
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(letterSpacing: -0.06),
-        ),
-        if (fiat != null && fiat.isNotEmpty) ...[
+        if (amount != null)
+          MoneyText(amount, style: amountStyle)
+        else
+          Text("—", style: amountStyle),
+        if (fiatValue != null) ...[
           const SizedBox(height: 4),
-          Text(
-            fiat,
+          MoneyText(
+            fiatValue,
+            trimZeros: false,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   letterSpacing: -0.06,
                   color: colors.onSurfaceVariant,
