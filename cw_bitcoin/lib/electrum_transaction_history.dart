@@ -16,29 +16,37 @@ class ElectrumTransactionHistory = ElectrumTransactionHistoryBase with _$Electru
 
 abstract class ElectrumTransactionHistoryBase
     extends TransactionHistoryBase<ElectrumTransactionInfo> with Store {
-  ElectrumTransactionHistoryBase(
-      {required this.walletInfo, required String password, required this.encryptionFileUtils})
-      : _password = password,
-        _height = 0 {
-    transactions = ObservableMap<String, ElectrumTransactionInfo>();
-  }
+  ElectrumTransactionHistoryBase({
+    required this.walletInfo,
+    required String password,
+    required this.encryptionFileUtils,
+  })  : _password = password,
+        _height = 0;
 
   final WalletInfo walletInfo;
   final EncryptionFileUtils encryptionFileUtils;
   String _password;
   int _height;
 
+  final Map<String, Set<String>> _keysById = {};
+
   Future<void> init() async {
     clear();
+    _keysById.clear();
     await _load();
   }
 
   @override
-  void addOne(ElectrumTransactionInfo transaction) => transactions[transaction.id] = transaction;
+  void addOne(ElectrumTransactionInfo transaction) => _update(transaction);
 
   @override
   void addMany(Map<String, ElectrumTransactionInfo> transactions) =>
       transactions.forEach((_, tx) => _update(tx));
+
+  Iterable<ElectrumTransactionInfo> entriesFor(String txId) => [
+        for (final key in _keysById[txId] ?? const <String>{})
+          if (transactions[key] case final tx? when tx.id == txId) tx,
+      ];
 
   @override
   Future<void> save() async {
@@ -93,5 +101,20 @@ abstract class ElectrumTransactionHistoryBase
     }
   }
 
-  void _update(ElectrumTransactionInfo transaction) => transactions[transaction.id] = transaction;
+  void _update(ElectrumTransactionInfo transaction) {
+    final key = keyFor(transaction);
+    if (key == transaction.id && entriesFor(transaction.id).any((tx) => tx.accountIndex != null)) {
+      return;
+    }
+    if (transaction.accountIndex != null) transactions.remove(transaction.id);
+    transactions[key] = transaction;
+    (_keysById[transaction.id] ??= {}).add(key);
+  }
+
+  String keyFor(ElectrumTransactionInfo transaction) => switch (transaction) {
+        _ when transaction.isReceivedSilentPayment => "${transaction.id}:sp",
+        _ when transaction.additionalInfo["isLightning"] == true => "${transaction.id}:ln",
+        ElectrumTransactionInfo(accountIndex: final account?) => "${transaction.id}:$account",
+        _ => transaction.id,
+      };
 }

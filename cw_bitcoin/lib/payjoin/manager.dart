@@ -1511,7 +1511,7 @@ class PayjoinManager {
         await PendingBitcoinTransaction(
           btcTx,
           _wallet.type,
-          accountIndex: _wallet.currentAccountIndex,
+          accountIndex: _wallet.hasAccountsSupport ? _wallet.currentAccountIndex : null,
           electrumClient: _wallet.electrumClient,
           amount: Money.zero(_wallet.currency),
           fee: Money.zero(_wallet.currency),

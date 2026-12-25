@@ -377,7 +377,8 @@ abstract class BitcoinWalletBase extends ElectrumWallet
     if (isLightningInitialized && lightningWallet != null) {
       lightningWallet!.setEventListener(
         onTransactionEvent: (tx) async {
-          if (transactionHistory.transactions[tx.id]?.isPending != tx.isPending) {
+          if (transactionHistory.transactions[transactionHistory.keyFor(tx)]?.isPending !=
+              tx.isPending) {
             transactionHistory.addOne(tx);
             await transactionHistory.save();
             await fetchBalances();
@@ -391,7 +392,8 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         },
         onUpdateDepositTransactionEvent: (txs) async {
           if (txs.isNotEmpty) {
-            txs.forEach((tx) => transactionHistory.transactions.remove(tx.id));
+            txs.forEach(
+                (tx) => transactionHistory.transactions.remove(transactionHistory.keyFor(tx)));
             await transactionHistory.save();
           }
         },
@@ -696,7 +698,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
     return PendingBitcoinTransaction(
       btcTx,
       type,
-      accountIndex: currentAccountIndex,
+      accountIndex: hasAccountsSupport ? currentAccountIndex : null,
       electrumClient: electrumClient,
       amount: Money.zero(currency),
       fee: Money.zero(currency),
@@ -787,7 +789,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       return PendingBitcoinTransaction(
         btcTx,
         type,
-        accountIndex: currentAccountIndex,
+        accountIndex: hasAccountsSupport ? currentAccountIndex : null,
         electrumClient: electrumClient,
         amount: Money.zero(currency),
         fee: Money.zero(currency),
