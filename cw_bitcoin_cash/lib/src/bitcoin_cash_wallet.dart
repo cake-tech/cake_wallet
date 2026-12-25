@@ -10,6 +10,7 @@ import "package:cw_bitcoin/electrum_wallet_snapshot.dart";
 import "package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart";
 import "package:cw_bitcoin/output_ordering.dart";
 import "package:cw_bitcoin/psbt/transaction_builder.dart";
+import "package:cw_bitcoin/raw_transaction.dart";
 import "package:cw_bitcoin_cash/src/bitcoin_cash_base.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/encryption_file_utils.dart";
@@ -247,7 +248,7 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
   }
 
   @override
-  Future<BtcTransaction> buildHardwareWalletTransaction({
+  Future<HardwareSignedTransaction> buildHardwareWalletTransaction({
     required List<BitcoinOutput> outputs,
     required BigInt fee,
     required BasedUtxoNetwork network,
@@ -302,7 +303,7 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
       publicKeys: publicKeys,
     );
 
-    return BtcTransaction.fromRaw(rawHex);
+    return HardwareSignedTransaction(tx: BtcTransaction.fromRaw(rawHex), rawHex: rawHex);
   }
 
   @override

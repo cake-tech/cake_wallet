@@ -27,6 +27,7 @@ import 'package:cw_bitcoin/output_ordering.dart';
 import 'package:cw_bitcoin/payjoin/manager.dart';
 import 'package:cw_bitcoin/payjoin/storage.dart';
 import 'package:cw_bitcoin/pending_bitcoin_transaction.dart';
+import 'package:cw_bitcoin/raw_transaction.dart';
 import 'package:cw_bitcoin/psbt/signer.dart';
 import 'package:cw_bitcoin/psbt/transaction_builder.dart';
 import 'package:cw_bitcoin/psbt/v0_deserialize.dart';
@@ -545,7 +546,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
   }
 
   @override
-  Future<BtcTransaction> buildHardwareWalletTransaction({
+  Future<HardwareSignedTransaction> buildHardwareWalletTransaction({
     required List<BitcoinOutput> outputs,
     required BigInt fee,
     required BasedUtxoNetwork network,
@@ -583,8 +584,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet
           .setAccountDerivationPath(derivationInfo.derivationPath!);
     }
 
-    final rawHex = await hardwareWalletService!.signTransaction(transaction: psbtStr);
-    return BtcTransaction.fromRaw(BytesUtils.toHexString(rawHex));
+    final raw = await hardwareWalletService!.signTransaction(transaction: psbtStr);
+    final rawHex = BytesUtils.toHexString(raw);
+    return HardwareSignedTransaction(tx: BtcTransaction.fromRaw(rawHex), rawHex: rawHex);
   }
 
   @override
@@ -688,12 +690,24 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         .toList();
   }
 
-  Future<void> commitPsbt(String finalizedPsbt) {
+  /// Broadcasts a finalized PSBT and returns the txid of the extracted
+  /// transaction, derived from its final bytes so nested-segwit and legacy
+  /// inputs (whose scriptSig is part of the stripped serialization) hash
+  /// correctly. Throws before broadcasting if the extracted bytes do not
+  /// parse as exactly one transaction.
+  Future<String> commitPsbt(String finalizedPsbt) async {
     final psbt = PsbtV2()..deserializeV0(base64.decode(finalizedPsbt));
 
-    final btcTx = BtcTransaction.fromRaw(BytesUtils.toHexString(psbt.extract()));
+    final rawHex = BytesUtils.toHexString(psbt.extract());
+    final txId = parseRawTransaction(rawHex)?.txId;
+    if (txId == null) {
+      throw const FormatException(
+        'Finalized PSBT did not extract to a parseable transaction',
+      );
+    }
+    final btcTx = BtcTransaction.fromRaw(rawHex);
 
-    return PendingBitcoinTransaction(
+    await PendingBitcoinTransaction(
       btcTx,
       type,
       accountIndex: currentAccountIndex,
@@ -703,8 +717,10 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       feeRate: "",
       network: network,
       hasChange: true,
+      hexOverride: rawHex,
       isViewOnly: false,
     ).commit();
+    return txId;
   }
 
   Future<String> signPsbt(String preProcessedPsbt, List<UtxoWithPrivateKey> utxos) async {
@@ -782,7 +798,8 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       final finalized = base64Encode(psbt.serialize());
       await commitPsbt(finalized);
     } else {
-      final btcTx = BtcTransaction.fromRaw(urCodes.first);
+      final rawHex = normalizeRawTxHex(urCodes.first);
+      final btcTx = BtcTransaction.fromRaw(rawHex);
 
       return PendingBitcoinTransaction(
         btcTx,
@@ -794,6 +811,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         feeRate: "",
         network: network,
         hasChange: true,
+        hexOverride: rawHex,
         isViewOnly: false,
       ).commit();
     }

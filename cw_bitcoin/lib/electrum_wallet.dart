@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
-import 'dart:math' show Random, max, min;
+import 'dart:math' show Random, max;
 
 import 'package:bitcoin_base/bitcoin_base.dart';
 import "package:cw_bitcoin/electrum_account.dart";
@@ -37,6 +37,7 @@ import 'package:cw_bitcoin/electrum_transaction_info.dart';
 import 'package:cw_bitcoin/electrum_wallet_addresses.dart';
 import 'package:cw_bitcoin/exceptions.dart';
 import 'package:cw_bitcoin/pending_bitcoin_transaction.dart';
+import 'package:cw_bitcoin/raw_transaction.dart';
 import 'package:cw_bitcoin/utils.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -1896,7 +1897,7 @@ abstract class ElectrumWalletBase
       }
 
       if (walletInfo.isHardwareWallet) {
-        final transaction = await buildHardwareWalletTransaction(
+        final signed = await buildHardwareWalletTransaction(
           utxos: estimatedTx.utxos,
           outputs: updatedOutputs,
           publicKeys: estimatedTx.publicKeys,
@@ -1911,7 +1912,7 @@ abstract class ElectrumWalletBase
         );
 
         return PendingBitcoinTransaction(
-          transaction,
+          signed.tx,
           type,
           accountIndex: currentAccountIndex,
           electrumClient: electrumClient,
@@ -1923,6 +1924,7 @@ abstract class ElectrumWalletBase
           isSendAll: estimatedTx.isSendAll,
           hasTaprootInputs: false,
           // ToDo: (Konsti) Support Taproot,
+          hexOverride: signed.rawHex,
           isViewOnly: false,
         )..addListener((transaction) async {
             transactionHistory.addOne(transaction);
@@ -2041,7 +2043,7 @@ abstract class ElectrumWalletBase
 
   HardwareWalletService? hardwareWalletService;
 
-  Future<BtcTransaction> buildHardwareWalletTransaction({
+  Future<HardwareSignedTransaction> buildHardwareWalletTransaction({
     required List<BitcoinOutput> outputs,
     required BigInt fee,
     required BasedUtxoNetwork network,
@@ -2413,7 +2415,7 @@ abstract class ElectrumWalletBase
   Future<String?> canReplaceByFee(ElectrumTransactionInfo tx) async {
     try {
       final bundle = await getTransactionExpanded(hash: tx.txHash);
-      if (_parseRawTransaction(bundle.hex)?.txId != tx.txHash) return null;
+      if (parseRawTransaction(bundle.hex)?.txId != tx.txHash) return null;
       _updateInputsAndOutputs(tx, bundle);
       if (bundle.confirmations > 0) return null;
       return bundle.originalTransaction.canReplaceByFee ? bundle.originalTransaction.toHex() : null;
@@ -2424,7 +2426,7 @@ abstract class ElectrumWalletBase
 
   Future<bool> isChangeSufficientForFee(String txId, int newFee) async {
     final bundle = await getTransactionExpanded(hash: txId);
-    if (_parseRawTransaction(bundle.hex)?.txId != txId) {
+    if (parseRawTransaction(bundle.hex)?.txId != txId) {
       throw RbfException("Transaction does not match $txId");
     }
     final outputs = bundle.originalTransaction.outputs;
@@ -2448,7 +2450,7 @@ abstract class ElectrumWalletBase
     for (int i = 0; i < bundle.originalTransaction.inputs.length; i++) {
       final input = bundle.originalTransaction.inputs[i];
       final inputTransaction = bundle.ins[i];
-      if (inputTransaction == null || _parseRawTransaction(bundle.insHex?[i])?.txId != input.txId) {
+      if (inputTransaction == null || parseRawTransaction(bundle.insHex?[i])?.txId != input.txId) {
         throw RbfException("Missing input transaction for fee calculation");
       }
       final vout = input.txIndex;
@@ -2467,7 +2469,7 @@ abstract class ElectrumWalletBase
   Future<PendingBitcoinTransaction> replaceByFee(String hash, int newFee) async {
     try {
       final bundle = await getTransactionExpanded(hash: hash);
-      if (_parseRawTransaction(bundle.hex)?.txId != hash) {
+      if (parseRawTransaction(bundle.hex)?.txId != hash) {
         throw RbfException("Transaction does not match $hash");
       }
 
@@ -2483,7 +2485,7 @@ abstract class ElectrumWalletBase
         final input = bundle.originalTransaction.inputs[i];
         final inputTransaction = bundle.ins[i];
         if (inputTransaction == null ||
-            _parseRawTransaction(bundle.insHex?[i])?.txId != input.txId) {
+            parseRawTransaction(bundle.insHex?[i])?.txId != input.txId) {
           throw RbfException("Missing input transaction for replace-by-fee");
         }
         final vout = input.txIndex;
@@ -5105,56 +5107,9 @@ class PublicKeyWithDerivationPath {
   final String publicKey;
 }
 
-({String txId, List<List<List<int>>> witnesses})? _parseRawTransaction(String? hex) {
-  try {
-    final raw = BytesUtils.fromHexString(hex!);
-    final isSegwit = raw[4] == 0 && raw[5] == 1;
-    var cursor = isSegwit ? 6 : 4;
-    final bodyStart = cursor;
-    int readVarint() {
-      final value = IntUtils.decodeVarint(raw.sublist(cursor, min(cursor + 9, raw.length)));
-      cursor += value.item2;
-      return value.item1;
-    }
-
-    final inputCount = readVarint();
-    for (var i = 0; i < inputCount; i++) {
-      cursor += 36;
-      final scriptLength = readVarint();
-      cursor += scriptLength + 4;
-    }
-    final outputCount = readVarint();
-    for (var i = 0; i < outputCount; i++) {
-      cursor += 8;
-      final scriptLength = readVarint();
-      cursor += scriptLength;
-    }
-    final body = raw.sublist(bodyStart, cursor);
-
-    final witnesses = <List<List<int>>>[];
-    for (var i = 0; isSegwit && i < inputCount; i++) {
-      final stack = <List<int>>[];
-      final itemCount = readVarint();
-      for (var j = 0; j < itemCount; j++) {
-        final length = readVarint();
-        stack.add(raw.sublist(cursor, cursor + length));
-        cursor += length;
-      }
-      witnesses.add(stack);
-    }
-    if (cursor + 4 != raw.length) return null;
-
-    final hash =
-        QuickCrypto.sha256DoubleHash([...raw.sublist(0, 4), ...body, ...raw.sublist(cursor)]);
-    return (txId: BytesUtils.toHexString(hash.reversed.toList()), witnesses: witnesses);
-  } catch (_) {
-    return null;
-  }
-}
-
 bool _isSignedByOwnKey(ElectrumTransactionBundle bundle, List<UtxoWithAddress> utxos) {
   final tx = bundle.originalTransaction;
-  final witnesses = _parseRawTransaction(bundle.hex)?.witnesses;
+  final witnesses = parseRawTransaction(bundle.hex)?.witnesses;
   if (witnesses == null) return false;
 
   final scriptPubKeys = utxos.map((utxo) => utxo.ownerDetails.address.toScriptPubKey()).toList();
