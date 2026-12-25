@@ -827,6 +827,8 @@
   "node_new": "Neuer Node",
   "node_port": "Node-Port",
   "node_reset_settings_title": "Einstellungen zurücksetzen",
+  "node_reset_scope_message": "${network}-Nodes zurücksetzen? Benutzerdefinierte ${network}-Nodes werden entfernt und die integrierte Liste wird wiederhergestellt. Gespeicherte Node-Benutzernamen und -Passwörter werden gelöscht. SOCKS-Proxy-Einstellungen integrierter Nodes bleiben erhalten.",
+  "node_reset_failed": "Die Nodes konnten nicht zurückgesetzt werden. Bitte erneut versuchen.",
   "node_share_desc": "Scannen Sie diesen QR-Code im Scan-Bildschirm, um diesen Node zu importieren.",
   "node_test": "Test",
   "nodes": "Nodes",

@@ -781,6 +781,8 @@
   "node_new": "โหนดใหม่",
   "node_port": "พอร์ตโหนด",
   "node_reset_settings_title": "รีเซ็ตการตั้งค่า",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "สแกน QR Code นี้จากหน้าจอสแกนเพื่อนำเข้าโหนดนี้",
   "node_test": "ทดสอบ",
   "nodes": "โหนด",

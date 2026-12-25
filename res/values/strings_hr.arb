@@ -781,6 +781,8 @@
   "node_new": "Novi čvor",
   "node_port": "Port čvora",
   "node_reset_settings_title": "Ponovno postavi postavke",
+  "node_reset_scope_message": "Resetirati čvorove ${network}? Prilagođeni čvorovi ${network} bit će uklonjeni, a ugrađeni popis vraćen. Spremljena korisnička imena i lozinke čvorova bit će obrisani. Postavke SOCKS proxyja ugrađenih čvorova bit će zadržane.",
+  "node_reset_failed": "Čvorove nije moguće resetirati. Pokušajte ponovno.",
   "node_share_desc": "Skenirajte ovaj QR kod sa zaslona Skeniraj da biste uvezli ovaj čvor.",
   "node_test": "Test",
   "nodes": "Čvorovi",

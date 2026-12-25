@@ -821,6 +821,8 @@
   "node_new": "புதிய நோட்",
   "node_port": "நோட் போர்ட்",
   "node_reset_settings_title": "அமைப்புகளை மீட்டமைக்கவும்",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "இந்த முனையை இறக்குமதி செய்ய ஸ்கேன் திரையிலிருந்து இந்த க்யூஆர் குறியீட்டை ஸ்கேன் செய்யவும்.",
   "node_test": "சோதனை",
   "nodes": "நோட்கள்",

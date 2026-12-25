@@ -821,6 +821,8 @@
   "node_new": "নতুন নোড",
   "node_port": "নোড পোর্ট",
   "node_reset_settings_title": "সেটিংস রিসেট করুন",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "এই নোডটি আমদানি করতে স্ক্যান স্ক্রিন থেকে এই কিউআর কোডটি স্ক্যান করুন।",
   "node_test": "পরীক্ষা",
   "nodes": "নোডসমূহ",

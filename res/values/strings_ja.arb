@@ -782,6 +782,8 @@
   "node_new": "新規ノード",
   "node_port": "ノードポート",
   "node_reset_settings_title": "設定をリセット",
+  "node_reset_scope_message": "${network} ノードをリセットしますか？カスタム ${network} ノードは削除され、組み込みリストが復元されます。保存されたノードのユーザー名とパスワードは消去されます。組み込みノードの SOCKS プロキシ設定は保持されます。",
+  "node_reset_failed": "ノードをリセットできませんでした。もう一度お試しください。",
   "node_share_desc": "このノードをインポートするには、スキャン画面でこのQRコードをスキャンしてください。",
   "node_test": "テスト",
   "nodes": "ノード",

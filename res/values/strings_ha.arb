@@ -781,6 +781,8 @@
   "node_new": "Sabon Node",
   "node_port": "Tashar node",
   "node_reset_settings_title": "Sake saiti",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "Duba wannan QR code daga allon Scan don shigo da wannan node.",
   "node_test": "Gwaji",
   "nodes": "Nododi",

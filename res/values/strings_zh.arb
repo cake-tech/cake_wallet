@@ -781,6 +781,8 @@
   "node_new": "新节点",
   "node_port": "节点端口",
   "node_reset_settings_title": "重置设置",
+  "node_reset_scope_message": "重置 ${network} 节点？自定义 ${network} 节点将被删除，并恢复内置列表。已保存的节点用户名和密码将被清除。内置节点的 SOCKS 代理设置将被保留。",
+  "node_reset_failed": "无法重置节点。请重试。",
   "node_share_desc": "在扫描页面扫描此二维码即可导入此节点。",
   "node_test": "测试",
   "nodes": "节点",

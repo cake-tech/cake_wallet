@@ -781,6 +781,8 @@
   "node_new": "Nowy węzeł",
   "node_port": "Port węzła",
   "node_reset_settings_title": "Resetuj ustawienia",
+  "node_reset_scope_message": "Zresetować węzły ${network}? Niestandardowe węzły ${network} zostaną usunięte, a wbudowana lista przywrócona. Zapisane nazwy użytkowników i hasła węzłów zostaną wyczyszczone. Ustawienia proxy SOCKS wbudowanych węzłów zostaną zachowane.",
+  "node_reset_failed": "Nie udało się zresetować węzłów. Spróbuj ponownie.",
   "node_share_desc": "Zeskanuj ten kod QR z ekranu Skanuj, aby zaimportować ten węzeł.",
   "node_test": "Test",
   "nodes": "Węzły",
