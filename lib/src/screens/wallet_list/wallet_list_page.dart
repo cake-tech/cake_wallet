@@ -7,6 +7,7 @@ import 'package:cake_wallet/entities/wallet_edit_page_arguments.dart';
 import 'package:cake_wallet/entities/wallet_list_order_types.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/monero/monero.dart';
+import "package:cake_wallet/new-ui/page_open_listener.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/auth/auth_page.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
@@ -37,7 +38,7 @@ import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 
-class WalletListPage extends BasePage {
+class WalletListPage extends BasePage implements PageOpenListener {
   WalletListPage({
     required this.walletListViewModel,
     required this.authService,
@@ -53,6 +54,11 @@ class WalletListPage extends BasePage {
 
   @override
   String get title => S.current.wallets;
+
+  @override
+  void onPageOpen() {
+    walletListViewModel.updateList();
+  }
 
   @override
   Widget body(BuildContext context) => Observer(builder: (_) {
@@ -383,10 +389,10 @@ class WalletListBodyState extends State<WalletListBody> {
                           color: Theme.of(context).colorScheme.onSecondaryContainer,
                         ),
                         key: ValueKey('wallet_list_page_restore_wallet_button_key'),
-                        onPressed: () {
+                        onPressed: () async {
                           if (widget
                               .walletListViewModel.shouldRequireTOTP2FAForCreatingNewWallets) {
-                            widget.authService.authenticateAction(
+                            await widget.authService.authenticateAction(
                               context,
                               route: Routes.restoreOptions,
                               arguments: false,
@@ -394,9 +400,10 @@ class WalletListBodyState extends State<WalletListBody> {
                                   .walletListViewModel.shouldRequireTOTP2FAForCreatingNewWallets,
                             );
                           } else {
-                            Navigator.of(context)
+                            await Navigator.of(context)
                                 .pushNamed(Routes.restoreOptions, arguments: false);
                           }
+                          await widget.walletListViewModel.updateList();
                         },
                         text: S.of(context).wallet_list_restore_wallet,
                         color: Theme.of(context).colorScheme.surfaceContainer,
