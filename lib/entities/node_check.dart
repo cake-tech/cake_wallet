@@ -57,7 +57,7 @@ Future<void> checkNodeForWalletType(SharedPreferences sharedPreferences,
       final newId = await newNode.save();
       await sharedPreferences.setInt(preferenceKey, newId);
     } catch (e) {
-      printV("Failed to save default node (type: $type, isPow: $isPow): $e");
+      printV("Failed to save default node (type: $type, isPow: $isPow): ${e.runtimeType}");
     }
     selectedNodes[type] = newNode;
   } else {

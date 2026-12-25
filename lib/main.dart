@@ -7,6 +7,7 @@ import 'package:cake_wallet/app_scroll_behavior.dart';
 import "package:cake_wallet/ci_build_overlay.dart";
 import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/background_sync.dart';
+import 'package:cake_wallet/core/background_sync_runner.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
 import 'package:cake_wallet/core/reset_service.dart';
 import 'package:cake_wallet/core/secure_storage.dart';
@@ -235,11 +236,18 @@ Future<void> initializeAppAtRoot({bool reInitializing = false}) async {
   await initializeAppConfigs();
 }
 
-Future<void> initializeAppConfigs({bool loadWallet = true}) async {
+Future<void> initializeAppConfigs({
+  bool loadWallet = true,
+  // Optional stage checkpoints, used by background sync so a silent death
+  // during startup still leaves the last stage reached in the log.
+  void Function(String stage)? onStage,
+}) async {
+  onStage?.call("db");
   setRootDirFromEnv();
   if (db == null) {
     await initDb();
   }
+  onStage?.call("hive");
   final appDir = await getAppDir();
   CakeHive.init(appDir.path);
 
@@ -287,12 +295,14 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     CakeHive.registerAdapter(MwebUtxoAdapter());
   }
 
+  onStage?.call("hiveMigrations");
   await performHiveMigration();
   await performErc20TokenHiveMigration();
   await performSplTokenHiveMigration();
   await performTronTokenHiveMigration();
   await performUnspentCoinsInfoHiveMigration();
 
+  onStage?.call("boxes");
   final secureStorage = secureStorageShared;
   final transactionDescriptionsBoxKey =
       await getEncryptionKey(secureStorage: secureStorage, forKey: TransactionDescription.boxKey);
@@ -302,6 +312,7 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
       TransactionDescription.boxName,
       encryptionKey: transactionDescriptionsBoxKey);
   await performTradeHiveMigration(secureStorage);
+  onStage?.call("nodeMigration");
   await performNodeHiveMigration();
   await validateBuiltinNodes();
 
@@ -329,6 +340,7 @@ Future<void> initializeAppConfigs({bool loadWallet = true}) async {
     anonpayInvoiceInfo: anonpayInvoiceInfo,
     havenSeedStore: havenSeedStore,
     initialMigrationVersion: 73,
+    onStage: onStage,
   );
 }
 
@@ -345,7 +357,9 @@ Future<void> initialSetup({
   required Box<AnonpayInvoiceInfo> anonpayInvoiceInfo,
   required Box<HavenSeedStore> havenSeedStore,
   required int initialMigrationVersion,
+  void Function(String stage)? onStage,
 }) async {
+  onStage?.call("settingsMigration");
   LanguageService.loadLocaleList();
   await GlobalMaterialLocalizations.delegate.load(const Locale("en"));
   await defaultSettingsMigration(
@@ -355,6 +369,7 @@ Future<void> initialSetup({
     contactSource: contactSource,
     havenSeedStore: havenSeedStore,
   );
+  onStage?.call("diSetup");
   await setup(
     contactSource: contactSource,
     ordersSource: ordersSource,
@@ -366,10 +381,12 @@ Future<void> initialSetup({
     secureStorage: secureStorage,
   );
   final settingsStore = getIt<SettingsStore>();
+  onStage?.call("checkNodes");
   await checkCurrentNodes(sharedPreferences, settingsStore);
 
   await getIt.get<ResetService>().resetAuthDataOnNewInstall(sharedPreferences);
 
+  onStage?.call("bootstrap");
   await bootstrapOffline();
   if (!settingsStore.currentBuiltinTor) {
     bootstrapOnline(navigatorKey, loadWallet: loadWallet);
@@ -545,26 +562,31 @@ class TopLevelErrorWidget extends StatelessWidget {
 @pragma('vm:entry-point')
 Future<void> backgroundSync() async {
   final daemon = FlutterDaemon();
-  try {
-    printV("Background sync triggered");
-    printV("- WidgetsFlutterBinding.ensureInitialized()");
-    WidgetsFlutterBinding.ensureInitialized();
-    printV("- DartPluginRegistrant.ensureInitialized()");
-    DartPluginRegistrant.ensureInitialized();
-    printV("- FlutterDaemon.markBackgroundSync()");
-    final val = await daemon.markBackgroundSync();
-    if (val) {
-      printV("Background sync already in progress");
-      return;
-    }
-    printV("Starting background sync");
-    final backgroundSync = BackgroundSync();
-    await initializeAppConfigs(loadWallet: false);
-    await backgroundSync.sync();
-    printV("Background sync completed");
-  } finally {
-    await daemon.finishBackgroundSync();
-  }
+  // finishBackgroundSync always runs (see runBackgroundSync): with
+  // flutter_daemon c5c8818 it only releases the lock this entrypoint owns
+  // and otherwise just signals this worker, so it is safe on every path.
+  // Failures are logged (stage + runtime type) inside runBackgroundSync and
+  // no longer propagate out of this entrypoint.
+  await runBackgroundSync(
+    mark: () async {
+      printV("Background sync triggered");
+      printV("Background sync stage=binding");
+      WidgetsFlutterBinding.ensureInitialized();
+      DartPluginRegistrant.ensureInitialized();
+      return daemon.markBackgroundSync();
+    },
+    body: () async {
+      printV("Background sync stage=initialize");
+      await initializeAppConfigs(
+        loadWallet: false,
+        onStage: (stage) => printV("Background sync stage=$stage"),
+      );
+      printV("Background sync stage=configsReady");
+      printV("Background sync stage=sync");
+      await BackgroundSync().sync();
+    },
+    finish: daemon.finishBackgroundSync,
+  );
 }
 
 class AppRouteObserver extends RouteObserver<PageRoute<dynamic>> {

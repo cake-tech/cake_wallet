@@ -89,7 +89,7 @@ class WalletLoadingService {
       return wallet;
     } catch (error, stack) {
       if (isBackground) {
-        printV("Background wallet load failed for $name ($type): ${error.runtimeType}");
+        printV("Background wallet load failed ($type): ${error.runtimeType}");
         rethrow;
       }
 
