@@ -860,6 +860,7 @@
   "percentageOf": "${amount} tutarının",
   "picker_chip_all": "Tüm",
   "picker_more_networks": "Daha Fazla Ağ",
+  "picker_native": "Yerel",
   "picker_no_matches": "Eşleşme yok",
   "picker_section_all_assets": "Tüm Varlıklar (A'dan Z'ye)",
   "picker_section_all_currencies": "Tüm Para Birimleri",

@@ -860,6 +860,7 @@
   "percentageOf": "de ${amount}",
   "picker_chip_all": "Tous",
   "picker_more_networks": "Plus de réseaux",
+  "picker_native": "Natif",
   "picker_no_matches": "Aucune correspondance",
   "picker_section_all_assets": "Tous les actifs (A-Z)",
   "picker_section_all_currencies": "Toutes les devises",

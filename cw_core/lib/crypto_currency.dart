@@ -191,6 +191,11 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     CryptoCurrency.rlusdXrp,
     CryptoCurrency.usddEth,
     CryptoCurrency.usdcXlm,
+    CryptoCurrency.opEth,
+    CryptoCurrency.scrollEth,
+    CryptoCurrency.lineaEth,
+    CryptoCurrency.zkSyncEth,
+    CryptoCurrency.starknetEth,
   ];
 
   static const havenCurrencies = [
@@ -1436,6 +1441,57 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     decimals: 7,
     groups: {CurrencyGroups.stablecoin},
     memoLabelType: MemoLabelType.memo,
+  );
+
+  static const opEth = CryptoCurrency(
+    title: "ETH",
+    tag: "OP",
+    fullName: "Ethereum",
+    raw: 151,
+    name: "opeth",
+    iconPath: "assets/new-ui/crypto_full_icons/ethereum.svg",
+    decimals: 18,
+    chainIconPath: "assets/new-ui/chain_badges/optimism.svg",
+  );
+  static const scrollEth = CryptoCurrency(
+    title: "ETH",
+    tag: "SCROLL",
+    fullName: "Ethereum",
+    raw: 152,
+    name: "scrolleth",
+    iconPath: "assets/new-ui/crypto_full_icons/ethereum.svg",
+    decimals: 18,
+    chainIconPath: "assets/new-ui/chain_badges/scroll.svg",
+  );
+  static const lineaEth = CryptoCurrency(
+    title: "ETH",
+    tag: "LINEA",
+    fullName: "Ethereum",
+    raw: 153,
+    name: "lineaeth",
+    iconPath: "assets/new-ui/crypto_full_icons/ethereum.svg",
+    decimals: 18,
+    chainIconPath: "assets/new-ui/chain_badges/linea.svg",
+  );
+  static const zkSyncEth = CryptoCurrency(
+    title: "ETH",
+    tag: "ZKSYNC",
+    fullName: "Ethereum",
+    raw: 154,
+    name: "zksynceth",
+    iconPath: "assets/new-ui/crypto_full_icons/ethereum.svg",
+    decimals: 18,
+    chainIconPath: "assets/new-ui/chain_badges/zksync.svg",
+  );
+  static const starknetEth = CryptoCurrency(
+    title: "ETH",
+    tag: "STARKNET",
+    fullName: "Ethereum",
+    raw: 155,
+    name: "starkneteth",
+    iconPath: "assets/new-ui/crypto_full_icons/ethereum.svg",
+    decimals: 18,
+    chainIconPath: "assets/new-ui/chain_badges/starknet.svg",
   );
 
   static final Map<int, CryptoCurrency> _rawCurrencyMap = [

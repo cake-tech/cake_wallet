@@ -862,6 +862,7 @@
   "percentageOf": "${amount} کا",
   "picker_chip_all": "تمام",
   "picker_more_networks": "مزید نیٹ ورکس",
+  "picker_native": "مقامی",
   "picker_no_matches": "کوئی میچ نہیں",
   "picker_section_all_assets": "تمام اثاثے (A-Z)",
   "picker_section_all_currencies": "تمام کرنسیاں",

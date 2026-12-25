@@ -14,15 +14,19 @@ const _externalChains = {
   "AVAXC": (name: "Avalanche", icon: "avax"),
   "CELO": (name: "Celo", icon: "celo"),
   "KAIA": (name: "Kaia", icon: "kaia"),
+  "LINEA": (name: "Linea", icon: "linea"),
   "MON": (name: "Monad", icon: "monad"),
   "NEAR": (name: "NEAR", icon: "near"),
-  "OP": (name: "OP", icon: "optimism"),
+  "OP": (name: "Optimism", icon: "optimism"),
   "PLASMA": (name: "Plasma", icon: "plasma"),
+  "SCROLL": (name: "Scroll", icon: "scroll"),
+  "STARKNET": (name: "Starknet", icon: "starknet"),
   "SUI": (name: "Sui", icon: "sui"),
   "TON": (name: "TON", icon: "ton"),
   "XLAYER": (name: "X Layer", icon: "xlayer"),
   "XLM": (name: "Stellar", icon: "stellar"),
   "XRP": (name: "XRP Ledger", icon: "xrp"),
+  "ZKSYNC": (name: "ZKsync Era", icon: "zksync"),
 };
 
 String chainNameForCurrency(CryptoCurrency c) {
@@ -33,6 +37,20 @@ String chainNameForCurrency(CryptoCurrency c) {
   return wt != null
       ? walletTypeToString(wt)
       : (_externalChains[c.network]?.name ?? c.tag ?? c.fullName ?? c.title);
+}
+
+String? chainBadgePathForCurrency(CryptoCurrency currency) {
+  if (currency.chainIconPath != null || currency.tag == null) {
+    return currency.chainIconPath;
+  }
+
+  final icon = _externalChains[currency.tag]?.icon;
+  if (icon == null) {
+    return CryptoCurrency.safeParseCurrencyFromString(currency.tag)?.chainIconPath;
+  }
+
+  final usesNetworkIcon = currency.iconPath == externalChainIconPath(currency);
+  return usesNetworkIcon ? null : "assets/new-ui/chain_badges/$icon.svg";
 }
 
 String? externalChainIconPath(CryptoCurrency c) {
@@ -59,10 +77,10 @@ bool hasBuiltInStablecoinSymbol(CryptoCurrency c) =>
 
 const _popularStablecoinSymbols = ["USDC", "USDT", "DAI", "USDS", "USDE"];
 const _euroStablecoinSymbols = ["DEURO", "EURC"];
-const _stablecoinNames = {"USDC": "USD Coin", "USDT": "Tether"};
+const _groupNames = {"USDC": "USD Coin", "USDC.E": "Bridged USDC", "USDT": "Tether"};
 
-String stablecoinNameForCurrency(CryptoCurrency c) =>
-    _stablecoinNames[c.title.toUpperCase()] ?? assetNameForCurrency(c);
+String groupedAssetName(CryptoCurrency c) =>
+    _groupNames[c.title.toUpperCase()] ?? assetNameForCurrency(c);
 
 ({List<CryptoCurrency> popular, List<CryptoCurrency> euro, List<CryptoCurrency> other})
     groupStablecoins(List<CryptoCurrency> stablecoins) {
@@ -176,6 +194,7 @@ class CurrencyPickerArgs {
     this.balanceByAsset,
     this.filterByNetwork,
     this.currentNetwork,
+    this.assetGroup,
     required this.onSelected,
     required this.symbolResolver,
     this.recentsSource = RecentsSource.none,
@@ -188,6 +207,7 @@ class CurrencyPickerArgs {
   final List<CryptoCurrency> items;
   final WalletType? filterByNetwork;
   final WalletType? currentNetwork;
+  final String? Function(CryptoCurrency)? assetGroup;
   final bool showStablesHeader;
   final void Function(CryptoCurrency) onSelected;
   final String Function(CryptoCurrency) symbolResolver;

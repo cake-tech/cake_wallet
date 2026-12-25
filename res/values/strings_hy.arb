@@ -860,6 +860,7 @@
   "percentageOf": "${amount}-ից",
   "picker_chip_all": "Բոլորը",
   "picker_more_networks": "Ավելի շատ ցանցեր",
+  "picker_native": "Բնիկ",
   "picker_no_matches": "Համընկնումներ չկան",
   "picker_section_all_assets": "Բոլոր ակտիվները (A-Z)",
   "picker_section_all_currencies": "Բոլոր արժույթները",

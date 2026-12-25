@@ -1,6 +1,7 @@
 import "package:cake_wallet/entities/qr_scanner.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/swap/currency_provider.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_address.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_source.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
@@ -91,6 +92,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
       }
 
       final amount = widget.isReceiverCard ? state.payoutAmount : state.depositAmount;
+      final chainBadgePath = chainBadgePathForCurrency(amount.currency);
       final hasSwapAll = state is SwapInputState && state.hasSwapAll && !widget.bloc.spendingBalance.isZero;
       final isDepositSwapAll = !widget.isReceiverCard && state.isSwapAll;
       final swapAllLabel = Text(
@@ -256,10 +258,10 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(amount.currency.symbol, textAlign: TextAlign.center),
-                                  if (amount.currency.chainIconPath != null) ...[
+                                  if (chainBadgePath != null) ...[
                                     const SizedBox(width: 4),
                                     CakeImageWidget(
-                                      imageUrl: amount.currency.chainIconPath,
+                                      imageUrl: chainBadgePath,
                                       width: 12,
                                       height: 12,
                                       colorFilter: ColorFilter.mode(
@@ -447,6 +449,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
       if (!widget.isReceiverCard) {
         final otherAssets = CurrencyPickerArgs(
           items: widget.bloc.currencyStore.depositCurrencies,
+          assetGroup: SwapCurrencyStore.assetGroup,
           selected: s.depositAmount.currency,
           currentNetwork: walletNetwork,
           recentsSource: RecentsSource.trades,
@@ -475,6 +478,7 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
         context: context,
         args: CurrencyPickerArgs(
           items: currencies,
+          assetGroup: SwapCurrencyStore.assetGroup,
           selected: s.payoutAmount.currency,
           currentNetwork: walletNetwork,
           recentsSource: RecentsSource.trades,
