@@ -7,6 +7,8 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_amount_page.dart";
 import "package:cake_wallet/new-ui/pages/send_page.dart";
+import "package:cake_wallet/new-ui/widgets/action_surface.dart";
+import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/screens/contact/contact_list_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
@@ -219,22 +221,21 @@ class ExtraActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: () => _openAction(context),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color: Theme.of(context).colorScheme.surfaceContainer,
-          ),
+        child: ActionSurface(
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 12,
               children: [
-                CakeImageWidget(
-                  imageUrl: action.iconPath,
-                  height: 36,
-                  colorFilter:
-                      ColorFilter.mode(Theme.of(context).colorScheme.primary, BlendMode.srcIn),
+                IconGradient(
+                  child: CakeImageWidget(
+                    imageUrl: action.iconPath,
+                    height: 36,
+                    colorFilter:
+                        ColorFilter.mode(Theme.of(context).colorScheme.primary, BlendMode.srcIn),
+                  ),
                 ),
                 Text(
                   action.name(dashboardViewModel),

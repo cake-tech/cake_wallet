@@ -7,6 +7,7 @@ import 'package:cake_wallet/entities/wallet_contact.dart';
 import 'package:cake_wallet/entities/wallet_list_order_types.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/page_open_listener.dart";
+import "package:cake_wallet/new-ui/widgets/pill_segmented_control.dart";
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/dashboard/widgets/filter_list_widget.dart';
@@ -138,34 +139,15 @@ class _ContactPageBodyState extends State<ContactPageBody> with SingleTickerProv
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.only(left: 24, right: 24, bottom: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TabBar(
-                  controller: _tabController,
-                  splashFactory: NoSplash.splashFactory,
-                  indicatorSize: TabBarIndicatorSize.label,
-                  isScrollable: true,
-                  labelStyle: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                  unselectedLabelStyle: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                  indicatorColor: Theme.of(context).colorScheme.primary,
-                  indicatorPadding: EdgeInsets.zero,
-                  labelPadding: EdgeInsets.only(right: 24),
-                  tabAlignment: TabAlignment.start,
-                  dividerColor: Colors.transparent,
-                  padding: EdgeInsets.zero,
-                  tabs: [
-                    Tab(text: S.of(context).wallets),
-                    Tab(text: S.of(context).contact_list_contacts),
-                  ],
+              padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+              child: ListenableBuilder(
+                listenable: _tabController,
+                builder: (context, _) => PillSegmentedControl<int>.tabs(
+                  items: const [0, 1],
+                  selectedItem: _tabController.index,
+                  labelFor: (index) =>
+                      index == 0 ? S.of(context).wallets : S.of(context).contact_list_contacts,
+                  onSelected: _tabController.animateTo,
                 ),
               ),
             ),
