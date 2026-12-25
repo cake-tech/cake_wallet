@@ -14,6 +14,7 @@ import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/solana_pr
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/spl_token_decoder.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/spl_token_resolver.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/solana/system_program_decoder.dart";
+import "package:cake_wallet/src/screens/wallet_connect/services/chain_service/solana/solana_transaction_list.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_request.dart";
 import "package:cake_wallet/src/screens/wallet_connect/decoders/wc_decoded_row.dart";
 import "package:cake_wallet/store/app_store.dart";
@@ -309,7 +310,7 @@ class SolanaRequestDecoder {
   });
 
   List<SolanaTransaction> transactionsFromParams(Map<String, dynamic> params) {
-    final entries = (params["transactions"] as List?)?.cast<String>() ?? const [];
+    final entries = readSolanaSignAllTransactions(params["transactions"]);
     final parsed = [
       for (final entry in entries) transactionFromParams({"transaction": entry}),
     ];
