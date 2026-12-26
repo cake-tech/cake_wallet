@@ -39,7 +39,7 @@ class SwapAmountFactory {
 
   bool get hasSwapAll =>
       isEVMCompatibleChain(_appStore.wallet!.type) ||
-          <WalletType>[.bitcoin, .monero, .litecoin, .bitcoinCash, .dogecoin].contains(
+          <WalletType>[.bitcoin, .monero, .litecoin, .bitcoinCash, .dogecoin, .pivx].contains(
               _appStore.wallet!.type);
 
   Future<Money> _getMaximumTransactionAmount(CryptoCurrency curr, CoinSelection coinSelection) async {
@@ -49,7 +49,10 @@ class SwapAmountFactory {
       return (_appStore.wallet! as CoinControlWallet).estimateSendAllAmount(
         priority: _appStore.settingsStore.getPriority(_appStore.wallet!.type)!,
         selection: coinSelection,
-        coinType: UnspentCoinType.nonMweb,
+        // pivx: same pool as the swap send, or "any" quotes a notes sweep.
+        coinType: _appStore.wallet!.type == WalletType.pivx
+            ? UnspentCoinType.transparent
+            : UnspentCoinType.nonMweb,
         customFeeRate: _appStore.settingsStore.customBitcoinFeeRate,
       );
     } else if (isEVMCompatibleChain(_appStore.wallet!.type)) {
