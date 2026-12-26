@@ -3,12 +3,9 @@ import "dart:math";
 import "dart:ui";
 
 import "package:cake_wallet/core/utilities.dart";
-import "package:cake_wallet/core/amount_parsing_proxy.dart";
-import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/src/screens/settings/widgets/account_creation_modal.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:mobx/mobx.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/account_education_page.dart";
@@ -65,15 +62,6 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
   ReactionDisposer? _accountsReaction;
 
   bool get _isMultiAccountsEnabled => widget.dashboardViewModel.isMultiAccountsEnabled;
-
-  String get _assetName => AmountParsingProxy(
-        widget.dashboardViewModel.settingsStore.displayAmountsInSatoshi,
-      ).getCryptoSymbol(widget.accountListViewModel.currency);
-
-  bool get _capitalizeAssetName =>
-      widget.dashboardViewModel.wallet.type != WalletType.bitcoin ||
-      widget.dashboardViewModel.settingsStore.displayAmountsInSatoshi !=
-          BitcoinAmountDisplayMode.satoshi;
 
   double get cardWidth => min(MediaQuery.sizeOf(context).width * 0.9, 768);
 
@@ -166,11 +154,9 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
             excludeAccountName: true,
             accountName: "${account.id + 1}. $accountLabel",
             accountBalance: account.balance,
-            fiatBalance:
-                widget.dashboardViewModel.balanceViewModel.accountFiatBalance(account) ?? "",
+            fiatBalance: widget.dashboardViewModel.balanceViewModel.accountFiatBalance(account),
             designSwitchDuration: Duration.zero,
-            assetName: _assetName,
-            capitalizeAssetName: _capitalizeAssetName,
+            asset: widget.accountListViewModel.currency,
             onCustomizeTapped: isFrontCard ? _openCardCustomizer : null,
             selected: isFrontCard,
             width: resolvedCardWidth,
@@ -387,8 +373,7 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
           accountIndex: _items[i].card.accountIndex,
           accountBalance: _items[i].card.accountBalance,
           fiatBalance: _items[i].card.fiatBalance,
-          assetName: _items[i].card.assetName,
-          capitalizeAssetName: _items[i].card.capitalizeAssetName,
+          asset: _items[i].card.asset,
           designSwitchDuration: _items[i].card.designSwitchDuration,
           onCustomizeTapped: (i == _items.length - 1) ? _openCardCustomizer : null,
           selected: i == _items.length - 1,

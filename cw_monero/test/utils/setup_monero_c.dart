@@ -2,6 +2,10 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 File getMoneroCBinary() {
+  if (Platform.isMacOS) {
+    return File("../macos/libmonero_wallet2_api_c.dylib");
+  }
+
   final baseDir = Directory('../scripts/monero_c/release');
 
   final versionDir = baseDir.listSync().whereType<Directory>().map((d) => d.path).firstWhere(
@@ -10,9 +14,6 @@ File getMoneroCBinary() {
 
   if (Platform.isWindows) {
     return File(p.join(versionDir, 'x86_64-w64-mingw32', 'libmonero_wallet2_api_c.dll'));
-  }
-  if (Platform.isMacOS) {
-    return File(p.join(versionDir, 'macos', 'libmonero_wallet2_api_c.dylib'));
   }
   return File(p.join(versionDir, 'x86_64-linux-gnu', 'libmonero_wallet2_api_c.so'));
 }
