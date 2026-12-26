@@ -9,6 +9,7 @@ import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/node.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
+import "package:cw_evm/contract/multicall3.dart";
 import 'package:cw_evm/evm_chain_transaction_model.dart';
 import 'package:cw_evm/evm_chain_transaction_priority.dart';
 import 'package:cw_evm/evm_erc20_balance.dart';
@@ -17,6 +18,7 @@ import 'package:cw_evm/.secrets.g.dart' as secrets;
 import 'package:cw_evm/utils/evm_chain_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hex/hex.dart' as hex;
+import "package:web3dart/json_rpc.dart" show RPCError;
 import 'package:web3dart/web3dart.dart';
 
 import '../contract/erc20.dart';
@@ -25,8 +27,11 @@ class EVMChainClient {
   late final client = ProxyWrapper().getHttpIOClient();
   Web3Client? _client;
   final int _chainId;
+  bool? _isMulticallDeployed;
 
   EVMChainClient({required int chainId}) : _chainId = chainId;
+
+  static const _maxEtherscanRows = 10000;
 
   //! Can be overridden by child classes
 
@@ -34,89 +39,143 @@ class EVMChainClient {
 
   Future<List<EVMChainTransactionModel>> fetchTransactions(String address,
       {String? contractAddress}) async {
-    try {
-      if (secrets.etherScanApiKey.isEmpty) {
-        printV('Etherscan API key is empty, cannot fetch transactions');
-        return [];
+    final rows = await _fetchAccountRows(
+      address,
+      action: contractAddress != null ? "tokentx" : "txlist",
+      contractAddress: contractAddress,
+    );
+
+    return _parseAccountRows(rows, address, isNativeTransfers: contractAddress == null);
+  }
+
+  Future<List<EVMChainTransactionModel>> fetchTokenTransactions(
+    String address,
+    List<String> contractAddresses,
+  ) async {
+    if (contractAddresses.isEmpty) {
+      return [];
+    }
+
+    final rows = await _fetchAccountRows(address, action: "tokentx");
+
+    if (rows.length >= _maxEtherscanRows) {
+      final transactions = <EVMChainTransactionModel>[];
+      for (final contractAddress in contractAddresses) {
+        transactions.addAll(await fetchTransactions(address, contractAddress: contractAddress));
       }
 
+      return transactions;
+    }
+
+    return [
+      for (final contractAddress in contractAddresses)
+        ..._parseAccountRows(
+          rows
+              .where(
+                (row) =>
+                    (row["contractAddress"] as String?)?.toLowerCase() ==
+                    contractAddress.toLowerCase(),
+              )
+              .toList(),
+          address,
+          isNativeTransfers: false,
+        ),
+    ];
+  }
+
+  Future<List<dynamic>> _fetchAccountRows(
+    String address, {
+    required String action,
+    String? contractAddress,
+  }) async {
+    if (secrets.etherScanApiKey.isEmpty) {
+      printV("Etherscan API key is empty, cannot fetch transactions");
+      return [];
+    }
+
+    final int statusCode;
+    final dynamic result;
+
+    try {
       /// when adding new chains, make sure they are supported by the same api through https://docs.etherscan.io/supported-chains
       final response = await client.get(Uri.https("api.etherscan.io", "/v2/api", {
         "chainid": "$chainId",
         "module": "account",
-        "action": contractAddress != null ? "tokentx" : "txlist",
+        "action": action,
         if (contractAddress != null) "contractaddress": contractAddress,
         "address": address,
         "apikey": secrets.etherScanApiKey,
       }));
 
-      final jsonResponse = json.decode(response.body) as Map<String, dynamic>;
-
-      if (jsonResponse['result'] is String) {
-        log(jsonResponse['result'] as String);
-        return [];
-      }
-
-      if (response.statusCode >= 200 && response.statusCode < 300 && jsonResponse['status'] != 0) {
-        final res = jsonResponse["result"] as List;
-        res.removeWhere((e) => e['value'] == '0');
-
-        // Filter out spam native transactions below 0.00001 ETH (10000000000000 wei)
-        if (contractAddress == null) {
-          final spamThresholdWei = BigInt.from(10000000000000);
-          res.removeWhere((e) {
-            try {
-              final value = BigInt.parse(e['value'] as String? ?? '0');
-              final isIncoming = e['to']?.toLowerCase() == address.toLowerCase() &&
-                  e['from']?.toLowerCase() != address.toLowerCase();
-              return isIncoming && value < spamThresholdWei;
-            } catch (_) {
-              return false;
-            }
-          });
-        }
-
-        // Merge split transfers (same hash + same token)
-        final Map<String, Map<String, dynamic>> mergedMap = {};
-        for (var tx in res) {
-          final hash = tx['hash'];
-          final key = '${hash}_${tx['contractAddress'] ?? ''}';
-
-          if (mergedMap.containsKey(key)) {
-            try {
-              final currentNet = getNetFlow(mergedMap[key]!, address);
-              final newNet = getNetFlow(tx as Map<String, dynamic>, address);
-              final totalNet = currentNet + newNet;
-
-              mergedMap[key]!['value'] = totalNet.abs().toString();
-              if (totalNet < BigInt.zero) {
-                mergedMap[key]!['from'] = address;
-              } else {
-                mergedMap[key]!['to'] = address;
-                mergedMap[key]!['from'] = '';
-              }
-            } catch (e) {
-              printV('Error merging transaction values: $e');
-            }
-          } else {
-            mergedMap[key] = Map<String, dynamic>.from(tx as Map<dynamic, dynamic>);
-          }
-        }
-
-        final mergedList = mergedMap.values.toList();
-
-        final symbol = EVMChainUtils.getFeeCurrency(chainId);
-
-        return mergedList
-            .map((e) => EVMChainTransactionModel.fromJson(e, symbol, chainId))
-            .toList();
-      }
-
-      return [];
+      statusCode = response.statusCode;
+      result = (json.decode(response.body) as Map<String, dynamic>)["result"];
     } catch (e) {
-      log(e.toString());
-      return [];
+      throw ServerResponseException("Etherscan $action request failed: ${e.runtimeType}");
     }
+
+    if (statusCode < 200 || statusCode >= 300 || result is! List) {
+      throw ServerResponseException(
+        "Etherscan $action failed: ${result is String ? result : statusCode}",
+      );
+    }
+
+    return result;
+  }
+
+  List<EVMChainTransactionModel> _parseAccountRows(
+    List<dynamic> rows,
+    String address, {
+    required bool isNativeTransfers,
+  }) {
+    rows.removeWhere((e) => e["value"] == "0");
+
+    // Filter out spam native transactions below 0.00001 ETH (10000000000000 wei)
+    if (isNativeTransfers) {
+      final spamThresholdWei = BigInt.from(10000000000000);
+      rows.removeWhere((e) {
+        try {
+          final value = BigInt.parse(e["value"] as String? ?? "0");
+          final isIncoming = e["to"]?.toLowerCase() == address.toLowerCase() &&
+              e["from"]?.toLowerCase() != address.toLowerCase();
+          return isIncoming && value < spamThresholdWei;
+        } catch (_) {
+          return false;
+        }
+      });
+    }
+
+    // Merge split transfers (same hash + same token)
+    final Map<String, Map<String, dynamic>> mergedMap = {};
+    for (final tx in rows) {
+      final hash = tx["hash"];
+      final key = "${hash}_${tx["contractAddress"] ?? ""}";
+
+      if (mergedMap.containsKey(key)) {
+        try {
+          final currentNet = getNetFlow(mergedMap[key]!, address);
+          final newNet = getNetFlow(tx as Map<String, dynamic>, address);
+          final totalNet = currentNet + newNet;
+
+          mergedMap[key]!["value"] = totalNet.abs().toString();
+          if (totalNet < BigInt.zero) {
+            mergedMap[key]!["from"] = address;
+          } else {
+            mergedMap[key]!["to"] = address;
+            mergedMap[key]!["from"] = "";
+          }
+        } catch (e) {
+          printV("Error merging transaction values: $e");
+        }
+      } else {
+        mergedMap[key] = Map<String, dynamic>.from(tx as Map<dynamic, dynamic>);
+      }
+    }
+
+    final mergedList = mergedMap.values.toList();
+
+    final symbol = EVMChainUtils.getFeeCurrency(chainId);
+
+    return mergedList.map((e) => EVMChainTransactionModel.fromJson(e, symbol, chainId)).toList();
   }
 
   BigInt getNetFlow(Map<String, dynamic> txData, String address) {
@@ -130,42 +189,12 @@ class EVMChainClient {
   }
 
   Future<List<EVMChainTransactionModel>> fetchInternalTransactions(String address) async {
-    try {
-      if (secrets.etherScanApiKey.isEmpty) {
-        printV('Etherscan API key is empty, cannot fetch internal transactions');
-        return [];
-      }
+    final rows = await _fetchAccountRows(address, action: "txlistinternal");
+    final symbol = EVMChainUtils.getFeeCurrency(chainId);
 
-      final response = await client.get(Uri.https("api.etherscan.io", "/v2/api", {
-        "chainid": "$chainId",
-        "module": "account",
-        "action": "txlistinternal",
-        "address": address,
-        "apikey": secrets.etherScanApiKey,
-      }));
-
-      final jsonResponse = json.decode(response.body) as Map<String, dynamic>;
-
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300 &&
-          jsonResponse['status'] != 0 &&
-          jsonResponse['result'] is List) {
-        final symbol = EVMChainUtils.getFeeCurrency(chainId);
-
-        return (jsonResponse['result'] as List)
-            .map((e) =>
-                EVMChainTransactionModel.fromJson(e as Map<String, dynamic>, symbol, chainId))
-            .toList();
-      }
-
-      printV(
-          'Etherscan API returned invalid response for internal transactions: status=${jsonResponse['status']}, statusCode=${response.statusCode}');
-      return [];
-    } catch (e, stackTrace) {
-      printV('Error fetching internal transactions: ${e.toString()}');
-      printV('Stack trace: ${stackTrace.toString()}');
-      return [];
-    }
+    return rows
+        .map((e) => EVMChainTransactionModel.fromJson(e as Map<String, dynamic>, symbol, chainId))
+        .toList();
   }
 
   Uint8List prepareSignedTransactionForSending(Uint8List signedTransaction) => signedTransaction;
@@ -537,6 +566,94 @@ class EVMChainClient {
       I/flutter ( 4474): Block Number: 17120242
       I/flutter ( 4474): Gas Used: 53000
     */
+  }
+
+  Future<Map<CryptoCurrency, EVMChainERC20Balance>> fetchBalances(
+    EthereumAddress address, {
+    required CryptoCurrency nativeCurrency,
+    required List<Erc20Token> tokens,
+  }) async {
+    final multicall = Multicall3(client: _client!);
+
+    try {
+      if (_isMulticallDeployed ??= await multicall.isDeployed()) {
+        return await _fetchBalancesInOneCall(
+          multicall,
+          address,
+          nativeCurrency: nativeCurrency,
+          tokens: tokens,
+        );
+      }
+    } on RPCError catch (e) {
+      // either of thing means the node is rate limiting us
+      if (e.errorCode == 429 || e.errorCode == -32005) {
+        rethrow;
+      }
+
+      printV("Could not read the balances in one call: $e");
+    }
+
+    return _fetchBalancesOneByOne(address, nativeCurrency: nativeCurrency, tokens: tokens);
+  }
+
+  Future<Map<CryptoCurrency, EVMChainERC20Balance>> _fetchBalancesInOneCall(
+    Multicall3 multicall,
+    EthereumAddress address, {
+    required CryptoCurrency nativeCurrency,
+    required List<Erc20Token> tokens,
+  }) async {
+    final balanceOfCall = ethereumContractAbi.functions
+        .firstWhere((function) => function.name == "balanceOf")
+        .encodeCall([address]);
+
+    final calls = {nativeCurrency: multicall.nativeBalanceCall(address)};
+
+    for (final token in tokens) {
+      try {
+        calls[token] = (EthereumAddress.fromHex(token.contractAddress), balanceOfCall);
+      } catch (e) {
+        printV("Skipping ${token.title}, invalid contract address: $e");
+      }
+    }
+
+    final amounts = await multicall.readAmounts(calls.values.toList());
+
+    final balances = <CryptoCurrency, EVMChainERC20Balance>{};
+    for (final (index, currency) in calls.keys.indexed) {
+      final amount = amounts[index];
+
+      if (amount != null) {
+        balances[currency] = EVMChainERC20Balance(Money(amount, currency));
+      }
+    }
+
+    return balances;
+  }
+
+  Future<Map<CryptoCurrency, EVMChainERC20Balance>> _fetchBalancesOneByOne(
+    EthereumAddress address, {
+    required CryptoCurrency nativeCurrency,
+    required List<Erc20Token> tokens,
+  }) async {
+    final balances = <CryptoCurrency, EVMChainERC20Balance>{};
+
+    try {
+      final nativeBalance = await getBalance(address);
+      balances[nativeCurrency] =
+          EVMChainERC20Balance(Money(nativeBalance.getInWei, nativeCurrency));
+    } catch (e) {
+      printV("Error fetching ${nativeCurrency.title} balance: ${e.runtimeType}");
+    }
+
+    for (final token in tokens) {
+      try {
+        balances[token] = await fetchERC20Balances(address, token);
+      } catch (e) {
+        printV("Error fetching ${token.title} balance: ${e.runtimeType}");
+      }
+    }
+
+    return balances;
   }
 
   Future<EVMChainERC20Balance> fetchERC20Balances(

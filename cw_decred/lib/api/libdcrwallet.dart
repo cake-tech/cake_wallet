@@ -352,7 +352,10 @@ class Libwallet {
       "config": config,
     };
     _commands.send((id, req));
-    await completer.future;
+    final res = await completer.future as PayloadResult;
+    if (res.err.isNotEmpty) {
+      throw DecredPayloadExecutionException(res.err);
+    }
   }
 
   Future<void> createWatchOnlyWallet(String config) async {

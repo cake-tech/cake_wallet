@@ -65,6 +65,7 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
         destinationAsset: _normalizeCurrency(to),
         sourceChain: _chainFor(from),
         destinationChain: _chainFor(to),
+        sourcePaymentMode: _sourcePaymentMode(from),
       ),
     );
 
@@ -108,6 +109,10 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   Future<ProviderRate> fetchRate(RateRequest request) async {
+    if (request is FixedRateRequest && _sourcePaymentMode(request.depositCurrency) != null) {
+      throw Exception("fixed rate unsupported for zec");
+    }
+
     final amount = request is FixedRateRequest ? _toWholeCents(request.amount) : request.amount;
 
     final respData = await _api.send(
@@ -118,6 +123,7 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
         destinationAsset: _normalizeCurrency(request.payoutCurrency),
         amount: amount.toStringWithPrecision(useBaseUnit: true),
         amountMode: request is FixedRateRequest ? .exactOut : .exactIn,
+        sourcePaymentMode: _sourcePaymentMode(request.depositCurrency),
         slippageBps: slippageBps,
         affiliateId: affiliateId,
       ),
@@ -162,6 +168,11 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   Future<Trade> createTrade({required TradeRequest request}) async {
+    final sourcePaymentMode = _sourcePaymentMode(request.depositCurrency);
+    if (request.isFixedRate && sourcePaymentMode != null) {
+      throw TradeNotCreatedException(description, description: "fixed rate unsupported for zec, how did you even get a quote?");
+    }
+
     final respData = await _api.send(
       FlashnetQuoteRequest(
         sourceChain: _chainFor(request.depositCurrency),
@@ -173,6 +184,11 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
         _toWholeCents(request.payoutAmount).toStringWithPrecision(useBaseUnit: true)
             : request.depositAmount.toStringWithPrecision(useBaseUnit: true),
         amountMode: request.isFixedRate ? .exactOut : .exactIn,
+        sourcePaymentMode: sourcePaymentMode,
+        destinationPaymentMode: _chainFor(request.payoutCurrency) == .zcash &&
+                _isUnifiedAddress(request.payoutAddress)
+            ? .shielded
+            : null,
         recipientAddress: request.payoutInvoice ?? request.payoutAddress,
         refundAddress: request.refundInvoice ?? request.refundAddress,
         affiliateId: affiliateId,
@@ -182,6 +198,13 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
       headers: {"X-Idempotency-Key": _idempotencyKey},
       mapError: (e) => TradeNotCreatedException(description, description: e.message),
     );
+
+    if (sourcePaymentMode != null && !_isUnifiedAddress(respData.depositAddress)) {
+      throw TradeNotCreatedException(
+        description,
+        description: "expected a shielded deposit address",
+      );
+    }
 
     return Trade(
       id: respData.quoteId,
@@ -211,6 +234,10 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   Future<Trade> registerTransaction(Trade trade, String txHash) async {
+    if (_isUnifiedAddress(trade.fundingAddress)) {
+      return trade.copyWith(state: TradeState.confirming, txId: txHash);
+    }
+
     final req = switch (_chainFor(trade.depositCurrency)) {
       FlashnetChain.bitcoin => FlashnetSubmitRequest(quoteId: trade.id, bitcoinTxid: txHash),
       FlashnetChain.spark => FlashnetSubmitRequest(quoteId: trade.id, sparkTxHash: txHash),
@@ -283,22 +310,36 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   Future<Trade> updateTrade(Trade trade) async {
+    final isShielded = _isUnifiedAddress(trade.fundingAddress);
     final respData = await _api.send(
-      FlashnetStatusRequest(quoteId: trade.id, readToken: trade.password),
+      FlashnetStatusRequest(
+        quoteId: trade.id,
+        readToken: trade.password,
+        includeShieldedFunding: isShielded ? true : null,
+      ),
       mapError: (e) => switch (e.statusCode) {
         404 || 403 => TradeNotFoundException(trade.id, provider: description, description: e.message),
         _ => null,
       },
     );
     final order = respData.order;
+    final fundingState = respData.fundingStatus?.toState;
+
+    if (order == null) {
+      return trade.copyWith(
+        state: fundingState,
+        isRefund: respData.fundingStatus == FlashnetFundingStatus.refunded,
+      );
+    }
 
     return trade.copyWith(
       providerId: order.id,
-      state: order.status,
-      isRefund: order.refundTxHash != null,
+      state: order.status == TradeState.failed ? fundingState ?? order.status : order.status,
+      isRefund: order.refundTxHash != null ||
+          respData.fundingStatus == FlashnetFundingStatus.refunded,
       txId: order.sourceTxHash,
       outputTransaction: order.destinationTxHash,
-      fundingAddress: order.depositAddress,
+      fundingAddress: isShielded ? null : order.depositAddress,
       payoutAddress: order.destinationAddress,
       depositAmount: order.amountIn == null
           ? null
@@ -309,6 +350,11 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
     );
   }
 
+
+  FlashnetPaymentMode? _sourcePaymentMode(CryptoCurrency from) =>
+      _chainFor(from) == .zcash ? .shielded : null;
+
+  bool _isUnifiedAddress(String address) => address.toLowerCase().startsWith("u1");
 
   String get _idempotencyKey {
     final rnd = Random.secure();

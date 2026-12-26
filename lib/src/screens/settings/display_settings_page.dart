@@ -4,6 +4,7 @@ import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart';
+import "package:cake_wallet/new-ui/widgets/picker.dart";
 import "package:cake_wallet/new-ui/widgets/pill_segmented_control.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/screens/settings/widgets/settings_theme_choice.dart';
@@ -58,11 +59,12 @@ class DisplaySettingsPage extends StatelessWidget {
                       ListItemSelector(
                         keyValue: "display_settings_fiat_currency",
                         label: S.of(context).settings_currency,
-                        options: [_displaySettingsViewModel.fiatCurrencyLabel],
+                        options: [_displaySettingsViewModel.fiatCurrency.label],
                         onTap: () => FiatCurrencyPickerSheet.show(
                           context: context,
                           selected: _displaySettingsViewModel.fiatCurrency,
                           onSelected: _displaySettingsViewModel.setFiatCurrency,
+                          header: _CurrencyFormatSelector(_displaySettingsViewModel),
                         ),
                       ),
                   ],
@@ -169,13 +171,6 @@ class DisplaySettingsPage extends StatelessWidget {
                         onChanged: _displaySettingsViewModel.setShouldShowCallScamWarning,
                       ),
                     ListItemToggle(
-                      keyValue: "display_settings_show_nfts_tab",
-                      label: S.of(context).show_nfts_tab,
-                      subtitle: S.of(context).on_networks_that_support_them,
-                      value: _displaySettingsViewModel.shouldShowNftsTab,
-                      onChanged: _displaySettingsViewModel.setShouldShowNftsTab,
-                    ),
-                    ListItemToggle(
                       keyValue: "display_settings_show_address_book_popup",
                       label: S.of(context).show_address_book_popup,
                       subtitle: S.of(context).after_successful_transaction,
@@ -273,6 +268,51 @@ class DisplaySettingsPage extends StatelessWidget {
       _displaySettingsViewModel.setBackgroundImage(pickedFile.path);
     }
   }
+}
+
+class _CurrencyFormatSelector extends StatelessWidget {
+  const _CurrencyFormatSelector(this.viewModel);
+
+  final DisplaySettingsViewModel viewModel;
+
+  String _formatName(BuildContext context, bool isoCode) {
+    final currency = viewModel.fiatCurrency;
+
+    return isoCode
+        ? "${S.of(context).iso_code} (${currency.title})"
+        : "${S.of(context).symbol} (${currency.isolatedSymbolSign})";
+  }
+
+  @override
+  Widget build(BuildContext context) => Observer(
+        builder: (_) => NewListSections(
+          sections: {
+            "currency_format": [
+              ListItemSelector(
+                keyValue: "display_settings_currency_format",
+                label: S.of(context).currency_format,
+                options: [_formatName(context, viewModel.showFiatIsoCode)],
+                onTap: () => _showFormatPicker(context),
+              ),
+            ],
+          },
+        ),
+      );
+
+  Future<void> _showFormatPicker(BuildContext context) => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (_) => NewPicker<bool>(
+          title: S.of(context).currency_format,
+          items: [
+            for (final isoCode in const [false, true])
+              PickerItem(title: _formatName(context, isoCode), value: isoCode),
+          ],
+          selectedIndex: viewModel.showFiatIsoCode ? 1 : 0,
+          onItemSelected: viewModel.setShowFiatIsoCode,
+          closeOnSelection: true,
+        ),
+      );
 }
 
 class _SettingsGroup extends StatelessWidget {

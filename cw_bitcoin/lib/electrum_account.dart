@@ -116,8 +116,9 @@ class ElectrumAccounts {
     });
   }
 
-  void setBalancesFromCoins(Iterable<BitcoinUnspent> coins) =>
-      setBalances(AccountBalanceCalculator.fromCoins(coins, currency: currency));
+  void setBalancesFromCoins(Iterable<BitcoinUnspent> coins, {Set<String> frozenIds = const {}}) =>
+      setBalances(
+          AccountBalanceCalculator.fromCoins(coins, currency: currency, frozenIds: frozenIds));
 
   void setBalancesFromTotals({
     Map<int, int> confirmed = const {},

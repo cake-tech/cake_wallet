@@ -1,5 +1,7 @@
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
+import "package:cake_wallet/entities/fiat_currency.dart";
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import 'package:cake_wallet/src/widgets/number_text_fild_widget.dart';
 import 'package:cake_wallet/typography.dart';
 import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dart';
@@ -20,7 +22,7 @@ class DenominationsAmountWidget extends StatefulWidget {
     required this.onQuantityChanged,
   });
 
-  final String fiatCurrency;
+  final FiatCurrency fiatCurrency;
   final List<Denomination> denominations;
   final FocusNode amountFieldFocus;
   final TextEditingController amountController;
@@ -54,6 +56,8 @@ class _DenominationsAmountWidgetState extends State<DenominationsAmountWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final isoCode = BaseUnit.settingsFor(context, widget.fiatCurrency).showFiatIsoCode;
+
     return Container(
       height: MediaQuery.of(context).size.height * 0.1,
       child: Row(
@@ -66,7 +70,7 @@ class _DenominationsAmountWidgetState extends State<DenominationsAmountWidget> {
               children: [
                 DropdownFilterList(
                   items: widget.denominations.map((e) => e.value.toString()).toList(),
-                  itemPrefix: widget.fiatCurrency,
+                  itemLabel: (value) => widget.fiatCurrency.formatFor(value, isoCode: isoCode),
                   selectedItem: _selected.$1,
                   onItemSelected: (value) {
                     setState(() => _selected = (
@@ -140,7 +144,10 @@ class _DenominationsAmountWidgetState extends State<DenominationsAmountWidget> {
               children: [
                 Observer(
                   builder: (_) => Text(
-                    '${widget.fiatCurrency} ${widget.cakePayBuyCardViewModel.totalAmount}',
+                    widget.fiatCurrency.formatFor(
+                      "${widget.cakePayBuyCardViewModel.totalAmount}",
+                      isoCode: isoCode,
+                    ),
                     maxLines: 1,
                     style: Theme.of(context).textTheme.titleMedium!,
                   ),
