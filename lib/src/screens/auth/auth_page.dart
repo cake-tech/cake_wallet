@@ -45,13 +45,17 @@ class AuthPage extends StatefulWidget {
 class AuthPagePinCodeStateImpl extends AuthPageState<AuthPage> {
   final _key = GlobalKey<ScaffoldState>();
   final _pinCodeKey = GlobalKey<PinCodeState>();
+
+  /// Rebuilding the route creates a new [AuthPage] with a new view model. Keep the first one, which
+  /// [_reaction] listens to and which counts the failed attempts.
+  late final AuthViewModel _authViewModel = widget.authViewModel;
   ReactionDisposer? _reaction;
   Flushbar<void>? _authBar;
   Flushbar<void>? _progressBar;
 
   @override
   void initState() {
-    _reaction ??= reaction((_) => widget.authViewModel.state, (ExecutionState state) {
+    _reaction ??= reaction((_) => _authViewModel.state, (ExecutionState state) {
       if (state is ExecutedSuccessfullyState) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           widget.onAuthenticationFinished(true, this);
@@ -93,16 +97,16 @@ class AuthPagePinCodeStateImpl extends AuthPageState<AuthPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Checked before the PIN pad or biometrics are used: neither can work when this device has
       // none of the Keychain secrets (e.g. it was set up from an iCloud backup).
-      if (widget.checkKeychainRestored && await widget.authViewModel.isKeychainNotRestored()) {
+      if (widget.checkKeychainRestored && await _authViewModel.isKeychainNotRestored()) {
         if (mounted) {
           await _showKeychainNotRestoredAlert();
         }
         return;
       }
 
-      if (widget.authViewModel.isBiometricalAuthenticationAllowed) {
+      if (_authViewModel.isBiometricalAuthenticationAllowed) {
         await Future<void>.delayed(Duration(milliseconds: 100));
-        await widget.authViewModel.biometricAuth();
+        await _authViewModel.biometricAuth();
       }
     });
 
@@ -119,7 +123,7 @@ class AuthPagePinCodeStateImpl extends AuthPageState<AuthPage> {
           actionLeftButton: () => Navigator.of(dialogContext).pop(),
           actionRightButton: () {
             Navigator.of(dialogContext).pop();
-            unawaited(widget.authViewModel.resetAfterKeychainLoss());
+            unawaited(_authViewModel.resetAfterKeychainLoss());
           },
         ),
       );
@@ -183,8 +187,8 @@ class AuthPagePinCodeStateImpl extends AuthPageState<AuthPage> {
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 border: null),
             resizeToAvoidBottomInset: false,
-            body: PinCode((pin, _) => widget.authViewModel.auth(password: pin), (_) => null,
-                widget.authViewModel.pinLength, false, _pinCodeKey)),
+            body: PinCode((pin, _) => _authViewModel.auth(password: pin), (_) => null,
+                _authViewModel.pinLength, false, _pinCodeKey)),
       ),
     );
   }
