@@ -883,7 +883,11 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     CoinSelection coinSelection,
   ) async {
     if (_registry.getProvider(trade.provider) case final TransactionCreationExchangeProvider p) {
-      if (await p.createTransaction(_appStore.wallet!, trade) case final transaction?) {
+      if (await p.createTransaction(
+        _appStore.wallet!,
+        trade,
+        coinSelection: coinSelection,
+      ) case final transaction?) {
         return transaction;
       }
     }

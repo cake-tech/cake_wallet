@@ -18,6 +18,7 @@ import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/utils/token_utilities.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -685,7 +686,11 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
       (s.startsWith("0x") && s.length >= 10) ? s.substring(0, 10) : "";
 
   @override
-  Future<PendingTransaction?> createTransaction(WalletBase wallet, Trade trade) async {
+  Future<PendingTransaction?> createTransaction(
+    WalletBase wallet,
+    Trade trade, {
+    CoinSelection coinSelection = const AllCoinSelection(),
+  }) async {
     trade as SwapsXyzTrade;
 
     final routerTo = trade.fundingAddress;
