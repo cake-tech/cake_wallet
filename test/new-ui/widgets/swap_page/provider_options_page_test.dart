@@ -11,6 +11,7 @@ import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_source.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/provider_options_page.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/trocador_providers_settings.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_item_checkbox_widget.dart";
+import "package:cake_wallet/src/widgets/new_list_row/list_item_selector_widget.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/view_model/settings/trocador_providers_view_model.dart";
 import "package:cw_core/amount/money.dart";
@@ -116,6 +117,7 @@ void main() {
       expect(other.subtitle, isNull);
       expect(other.onTap, isNull);
     }
+    expect(find.byType(ListItemSelectorWidget), findsNothing);
 
     final trocadorRow = find.byWidgetPredicate(
       (widget) => widget is ListItemCheckboxWidget && widget.label == "Trocador",

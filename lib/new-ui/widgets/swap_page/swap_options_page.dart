@@ -82,6 +82,14 @@ class SwapOptionsPage extends StatelessWidget {
                           onChanged: (val) {
                             bloc.add(FixedRateToggled());
                           }),
+                      if (state is SwapInputState)
+                        ListItemToggle(
+                            keyValue: "decentralized only",
+                            label: S.of(context).decentralized_only,
+                            value: state.forceDecentralizedProviders,
+                            onChanged: (val) {
+                              bloc.add(ForceDecentralizedExchangesToggled());
+                            }),
                       ListItemRegularRow(
                           keyValue: "refund",
                           label: S.of(context).set_refund_address,

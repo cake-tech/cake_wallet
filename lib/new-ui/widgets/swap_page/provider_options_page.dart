@@ -1,7 +1,6 @@
 import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart';
-import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/exchange/provider/exchange_provider.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -50,19 +49,6 @@ class ProviderOptionsPage extends StatelessWidget {
                         MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                     child: Column(
                       children: [
-                        NewListSections(sections: {
-                          "": [
-                            ListItemSelector(
-                                options: [
-                                  s.forceDecentralizedProviders
-                                      ? S.of(context).decentralized_only
-                                      : S.of(context).best_rate
-                                ],
-                                keyValue: "pref",
-                                label: S.of(context).preference,
-                                onTap: ()=>bloc.add(ForceDecentralizedExchangesToggled()))
-                          ]
-                        }),
                         SizedBox(height: 24),
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Text(
