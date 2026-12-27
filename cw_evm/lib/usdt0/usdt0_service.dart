@@ -133,6 +133,7 @@ class USDT0Service {
       token.contractAddress,
       amount,
       useBlinkProtection: useBlinkProtection,
+      fallbackGasLimit: 300000,
     );
   }
 
