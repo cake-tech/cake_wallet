@@ -2,6 +2,7 @@ import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
+import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/exchange/provider/exchange_provider.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
@@ -108,14 +109,24 @@ class ProviderOptionsPage extends StatelessWidget {
                                 null,
                             updateCheckboxValue: (key, val) {},
                             sections: {
-                              S.of(context).decentralized: decentralizedProviders.map((item) => ListItemCheckbox(
+                              S.of(context).decentralized: decentralizedProviders.map((item) {
+                                final settingsPageBuilder = providerSettingsPageBuilder(item);
+                                return ListItemCheckbox(
                                     iconPath: item.image,
                                     keyValue: item.title,
                                     label: item.title,
+                                    showArrow: settingsPageBuilder != null,
                                     value: s.enabledProviders.contains(item),
+                                    subtitle: settingsPageBuilder != null
+                                        ? S.of(context).manage_providers
+                                        : null,
+                                    onTap: settingsPageBuilder != null
+                                        ? () => _openSettingsPage(context, settingsPageBuilder)
+                                        : null,
                                     onChanged: (val) {
                                       bloc.add(ProviderToggled(item));
-                                    })).toList(),
+                                    });
+                              }).toList(),
                             }),
                         SizedBox(height: 24),
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -162,23 +173,24 @@ class ProviderOptionsPage extends StatelessWidget {
                                     null,
                                 updateCheckboxValue: (key, val) {},
                                 sections: {
-                                  S.of(context).centralized: centralizedProviders.map((item) => ListItemCheckbox(
+                                  S.of(context).centralized: centralizedProviders.map((item) {
+                                    final settingsPageBuilder = providerSettingsPageBuilder(item);
+                                    return ListItemCheckbox(
                                         iconPath: item.image,
                                         keyValue: item.title,
                                         label: item.title,
-                                        showArrow: item.title == "Trocador",
+                                        showArrow: settingsPageBuilder != null,
                                         value: s.enabledProviders.contains(item),
-                                        subtitle: item.title == "Trocador"
+                                        subtitle: settingsPageBuilder != null
                                             ? S.of(context).manage_providers
                                             : null,
-                                        onTap: item.title == "Trocador"
-                                            ? () {
-                                          _openTrocadorProvidersPage(context);
-                                        }
+                                        onTap: settingsPageBuilder != null
+                                            ? () => _openSettingsPage(context, settingsPageBuilder)
                                             : null,
                                         onChanged: (val) {
                                           bloc.add(ProviderToggled(item));
-                                        })).toList(),
+                                        });
+                                  }).toList(),
                                 }),
                             if (s.forceDecentralizedProviders)
                               Positioned.fill(
@@ -201,12 +213,18 @@ class ProviderOptionsPage extends StatelessWidget {
       },
     );
 
-  void _openTrocadorProvidersPage(BuildContext context) {
-    final vm = getIt.get<TrocadorProvidersViewModel>();
-    Navigator.of(context).push(CupertinoPageRoute(
-        builder: (context) => Material(
-                child: TrocadorProvidersSettings(
-              trocadorProvidersViewModel: vm,
-            ))));
+  void _openSettingsPage(BuildContext context, WidgetBuilder builder) {
+    // build the page once, a rebuild of the route must not create a new view model
+    final page = builder(context);
+    Navigator.of(context).push(CupertinoPageRoute(builder: (_) => page));
   }
 }
+
+/// Returns the settings page for providers that have one, or null otherwise.
+WidgetBuilder? providerSettingsPageBuilder(ExchangeProviderDescription provider) => switch (provider) {
+      ExchangeProviderDescription.trocador => (context) {
+          final vm = getIt.get<TrocadorProvidersViewModel>();
+          return Material(child: TrocadorProvidersSettings(trocadorProvidersViewModel: vm));
+        },
+      _ => null,
+    };
