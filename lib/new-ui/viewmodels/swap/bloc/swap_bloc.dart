@@ -636,7 +636,10 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
   void _onProviderToggled(ProviderToggled event, Emitter<SwapState> emit) {
     if (state case final SwapInputState s) {
       final newProviders = List<ExchangeProviderDescription>.from(s.enabledProviders);
-      bool loadRates = false;
+      final disablesForcedProvider =
+          s.forcedProvider == event.provider && newProviders.contains(event.provider);
+      // a manually picked provider can't stay picked once it's disabled
+      bool loadRates = disablesForcedProvider;
       if (newProviders.contains(event.provider)) {
         newProviders.remove(event.provider);
         // if the provider the user disabled was also the one with the best rate, we gotta find a different provider
@@ -650,7 +653,12 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         // we have to load rates always since the enabled provider might have a better rate
         loadRates = true;
       }
-      emit(s.copyWith(enabledProviders: newProviders));
+      emit(
+        s.copyWith(
+          enabledProviders: newProviders,
+          forcedProvider: () => disablesForcedProvider ? null : s.forcedProvider,
+        ),
+      );
       if (loadRates) {
         add(RatesLoadStarted());
       }
