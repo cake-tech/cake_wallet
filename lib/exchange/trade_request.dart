@@ -9,6 +9,7 @@ class TradeRequest {
     required this.depositAmount,
     required this.payoutAmount,
     required this.isFixedRate,
+    this.isExternalSend = false,
     this.refundInvoice,
     this.payoutInvoice,
     String? toAddressExtraId,
@@ -24,14 +25,25 @@ class TradeRequest {
   final Money payoutAmount;
   final String? toAddressExtraId;
   final bool isFixedRate;
+  final bool isExternalSend;
 
   CryptoCurrency get depositCurrency => depositAmount.currency as CryptoCurrency;
 
   CryptoCurrency get payoutCurrency => payoutAmount.currency as CryptoCurrency;
 
   RateRequest get rateRequest => isFixedRate
-      ? FixedRateRequest(depositCurrency: depositCurrency, payoutAmount: payoutAmount)
-      : FloatingRateRequest(depositAmount: depositAmount, payoutCurrency: payoutCurrency);
+      ? FixedRateRequest(
+          depositCurrency: depositCurrency,
+          payoutAmount: payoutAmount,
+          isExternalSend: isExternalSend,
+          refundAddress: isExternalSend ? refundAddress : null,
+        )
+      : FloatingRateRequest(
+          depositAmount: depositAmount,
+          payoutCurrency: payoutCurrency,
+          isExternalSend: isExternalSend,
+          refundAddress: isExternalSend ? refundAddress : null,
+        );
 
   Map<String, dynamic> toJson() => {
       "refundAddress": refundAddress,
@@ -42,5 +54,6 @@ class TradeRequest {
       "payoutAmount": payoutAmount.serialized,
       "toAddressExtraId": toAddressExtraId,
       "isFixedRate": isFixedRate,
+      "isExternalSend": isExternalSend,
     };
 }

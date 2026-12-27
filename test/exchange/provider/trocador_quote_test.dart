@@ -87,12 +87,13 @@ class _TrocadorMock extends MockProxyWrapper {
 TrocadorExchangeProvider _provider(_TrocadorMock mock) =>
     TrocadorExchangeProvider(proxyWrapper: mock, providerStates: {"Disabled": false});
 
-TradeRequest _request({bool isFixedRate = false}) => TradeRequest(
+TradeRequest _request({bool isFixedRate = false, bool isExternalSend = false}) => TradeRequest(
   refundAddress: "refund-address",
   payoutAddress: "payout-address",
   depositAmount: Money.parse("2", CryptoCurrency.btc),
   payoutAmount: Money.parse(isFixedRate ? "1" : "500", CryptoCurrency.xmr),
   isFixedRate: isFixedRate,
+  isExternalSend: isExternalSend,
 );
 
 void main() {
@@ -198,6 +199,23 @@ void main() {
 
       expect(mock.requestsTo("/new_rate"), hasLength(1));
       expect(mock.requestsTo("/new_trade").single.query["id"], "rate-id");
+    });
+
+    test("an external send reuses the quote as well", () async {
+      final mock = _TrocadorMock(rate: _swapRate, stored: _trade(amountFrom: "2", amountTo: "497"));
+      final provider = _provider(mock);
+
+      await provider.fetchRate(
+        FloatingRateRequest(
+          depositAmount: Money.parse("2", CryptoCurrency.btc),
+          payoutCurrency: CryptoCurrency.xmr,
+          isExternalSend: true,
+          refundAddress: "refund-address",
+        ),
+      );
+      await provider.createTrade(request: _request(isExternalSend: true));
+
+      expect(mock.requestsTo("/new_rate"), hasLength(1));
     });
 
     test("a quote is only traded once", () async {

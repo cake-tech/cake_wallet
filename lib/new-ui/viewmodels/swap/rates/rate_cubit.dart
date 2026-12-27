@@ -37,11 +37,11 @@ class RateCubit extends Cubit<RateState> {
 
     bool supportedForSwap(ExchangeProviderDescription provider) =>
         switch (_registry.getProvider(provider)) {
-          TransactionCreationExchangeProvider() when isExternalSend => false,
           TransactionRegistrationExchangeProvider()
               when isSwapAll && request.depositCurrency == CryptoCurrency.btcln =>
             false,
           final TransactionRegistrationExchangeProvider p when isExternalSend => p.supportsExternalSend,
+          TransactionCreationExchangeProvider() when isExternalSend => false,
           ExchangeProvider(supportsFixedRate: final s) => request is! FixedRateRequest || s,
         };
 

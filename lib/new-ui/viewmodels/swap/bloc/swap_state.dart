@@ -37,8 +37,18 @@ abstract class SwapStateWithInputs extends SwapState {
   List<ExchangeProviderDescription> get usableProviders;
 
   RateRequest get rateRequest => isFixedRate
-      ? FixedRateRequest(depositCurrency: depositAmount.currency, payoutAmount: payoutAmount.cryptoAmount)
-      : FloatingRateRequest(depositAmount: depositAmount.cryptoAmount, payoutCurrency: payoutAmount.currency);
+      ? FixedRateRequest(
+          depositCurrency: depositAmount.currency,
+          payoutAmount: payoutAmount.cryptoAmount,
+          isExternalSend: isExternalSend,
+          refundAddress: isExternalSend ? source.refundAddress : null,
+        )
+      : FloatingRateRequest(
+          depositAmount: depositAmount.cryptoAmount,
+          payoutCurrency: payoutAmount.currency,
+          isExternalSend: isExternalSend,
+          refundAddress: isExternalSend ? source.refundAddress : null,
+        );
 
   @override
   bool get canInitiateSwap => payoutAddress != null;
