@@ -6,12 +6,15 @@ import "package:json_annotation/json_annotation.dart";
 enum HttpMethod { get, post }
 
 abstract class ApiRequest<Res> {
-  const ApiRequest() : method = HttpMethod.get;
+  const ApiRequest() : method = HttpMethod.get, queryParameters = null;
 
-  const ApiRequest.post() : method = HttpMethod.post;
+  const ApiRequest.post({this.queryParameters}) : method = HttpMethod.post;
 
   @JsonKey(includeToJson: false, includeFromJson: false)
   final HttpMethod method;
+
+  @JsonKey(includeToJson: false, includeFromJson: false)
+  final Map<String, dynamic>? queryParameters;
 
   // no it can't be String get path because the json serializer would break lol
   String path();
@@ -43,17 +46,22 @@ class ProviderHttpException implements Exception {
 }
 
 class ProviderApi {
-  ProviderApi(this._proxy, {required this.authority, this.onionAuthority, this.useTorOnly = false, this.headers = const {}, this.errorMessage});
+  ProviderApi(this._proxy, {required this.authority, this.scheme = "https", this.onionAuthority, this.useTorOnly = false, this.headers = const {}, this.errorMessage});
 
   final ProxyWrapper _proxy;
   final String authority;
+  final String scheme;
   final String? onionAuthority;
   final bool useTorOnly;
   final Map<String, String> headers;
 
 
+  Uri _clearUri(String path, Map<String, dynamic>? queryParams) => scheme == "http"
+      ? Uri.http(authority, path, queryParams)
+      : Uri.https(authority, path, queryParams);
+
   Future<Uri> _getUri(String path, Map<String, dynamic>? queryParams) async {
-    if(onionAuthority == null || !CakeTor.instance!.started) return Uri.https(authority, path, queryParams);
+    if(onionAuthority == null || !CakeTor.instance!.started) return _clearUri(path, queryParams);
 
 
     final uri = Uri.http(onionAuthority!, path, queryParams);
@@ -66,7 +74,7 @@ class ProviderApi {
       await ProxyWrapper().get(clearnetUri: uri);
       return uri;
     } catch (e) {
-      return Uri.https(authority, path, queryParams);
+      return _clearUri(path, queryParams);
     }
   }
 
@@ -80,13 +88,15 @@ class ProviderApi {
     Map<String, String> headers = const {},
     Exception? Function(ProviderHttpException error)? mapError,
   }) async {
+    final queryParams =
+        request.queryParameters ?? (request.method == HttpMethod.get ? request.toJson() : null);
     final response = switch (request.method) {
       HttpMethod.get => await _proxy.get(
-        clearnetUri: await _getUri(request.path(), request.toJson()),
+        clearnetUri: await _getUri(request.path(), queryParams),
         headers: {...this.headers, ...headers},
       ),
       HttpMethod.post => await _proxy.post(
-        clearnetUri: await _getUri(request.path(), null),
+        clearnetUri: await _getUri(request.path(), queryParams),
         headers: {...this.headers, ...headers, "Content-Type": "application/json"},
         body: json.encode(request.toJson()),
       ),
