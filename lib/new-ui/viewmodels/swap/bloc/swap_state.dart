@@ -42,12 +42,14 @@ abstract class SwapStateWithInputs extends SwapState {
           payoutAmount: payoutAmount.cryptoAmount,
           isExternalSend: isExternalSend,
           refundAddress: isExternalSend ? source.refundAddress : null,
+          isSwapAll: isSwapAll,
         )
       : FloatingRateRequest(
           depositAmount: depositAmount.cryptoAmount,
           payoutCurrency: payoutAmount.currency,
           isExternalSend: isExternalSend,
           refundAddress: isExternalSend ? source.refundAddress : null,
+          isSwapAll: isSwapAll,
         );
 
   @override

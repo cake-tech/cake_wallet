@@ -139,6 +139,7 @@ void main() {
           "amount": twoBtc.serialized,
           "isFixedRate": false,
           "isExternalSend": false,
+          "isSwapAll": false,
         },
       );
     });
@@ -152,6 +153,7 @@ void main() {
           "amount": fiveHundredXmr.serialized,
           "isFixedRate": true,
           "isExternalSend": false,
+          "isSwapAll": false,
         },
       );
     });
@@ -325,6 +327,89 @@ void main() {
       expect(request.isExternalSend, isTrue);
       expect(request.rateRequest.isExternalSend, isTrue);
       expect(request.toJson()["isExternalSend"], isTrue);
+    });
+  });
+
+  group("isSwapAll", () {
+    test("isSameQuery includes the swap-all flag", () {
+      final normal = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+      );
+      final swapAll = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        isSwapAll: true,
+      );
+
+      expect(normal.isSameQuery(swapAll), isFalse);
+      expect(swapAll.isSameQuery(normal), isFalse);
+      expect(
+        swapAll.isSameQuery(
+          FloatingRateRequest(
+            depositAmount: Money.parse("0.5", CryptoCurrency.btc),
+            payoutCurrency: CryptoCurrency.xmr,
+            isSwapAll: true,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test("equality and hashCode include the swap-all flag", () {
+      final normal = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+      );
+      final swapAll = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        isSwapAll: true,
+      );
+      final swapAllAgain = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        isSwapAll: true,
+      );
+
+      expect(normal, isNot(swapAll));
+      expect(normal.hashCode, isNot(swapAll.hashCode));
+      expect(swapAll, swapAllAgain);
+      expect(swapAll.hashCode, swapAllAgain.hashCode);
+    });
+
+    test("toJson includes the swap-all flag", () {
+      expect(
+        FloatingRateRequest(
+          depositAmount: twoBtc,
+          payoutCurrency: CryptoCurrency.xmr,
+          isSwapAll: true,
+        ).toJson()["isSwapAll"],
+        isTrue,
+      );
+      expect(
+        FixedRateRequest(
+          depositCurrency: CryptoCurrency.btc,
+          payoutAmount: fiveHundredXmr,
+          isSwapAll: true,
+        ).toJson()["isSwapAll"],
+        isTrue,
+      );
+    });
+
+    test("TradeRequest carries isSwapAll into its rateRequest and JSON", () {
+      final request = TradeRequest(
+        refundAddress: "refund-address",
+        payoutAddress: "payout-address",
+        depositAmount: twoBtc,
+        payoutAmount: fiveHundredXmr,
+        isFixedRate: false,
+        isSwapAll: true,
+      );
+
+      expect(request.isSwapAll, isTrue);
+      expect(request.rateRequest.isSwapAll, isTrue);
+      expect(request.toJson()["isSwapAll"], isTrue);
     });
   });
 }

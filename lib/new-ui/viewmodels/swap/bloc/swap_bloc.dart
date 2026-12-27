@@ -787,6 +787,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         payoutAmount: s.payoutAmount.cryptoAmount,
         isFixedRate: s.isFixedRate,
         isExternalSend: s.isExternalSend,
+        isSwapAll: s.isSwapAll,
         toAddressExtraId: s.memo,
       );
 

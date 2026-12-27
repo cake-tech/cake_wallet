@@ -144,4 +144,29 @@ void main() {
       expect(state.rateRequest.refundAddress, "refund-address");
     }
   });
+
+  test("SwapStateWithInputs.rateRequest carries isSwapAll", () {
+    final state = SwapInputState(
+      hasSwapAll: true,
+      memo: "",
+      depositAmount: SwapAmount(
+        cryptoAmount: Money.parse("1", CryptoCurrency.btc),
+        fiatAmount: Money.zero(FiatCurrency.usd),
+        isSwapAll: true,
+      ),
+      payoutAmount: SwapAmount(
+        cryptoAmount: Money.parse("2", CryptoCurrency.xmr),
+        fiatAmount: Money.zero(FiatCurrency.usd),
+      ),
+      source: const ExternalSwapSource(""),
+      payoutAddress: null,
+      isFixedRate: false,
+      availableProviders: const [],
+      enabledProviders: const [],
+      forceDecentralizedProviders: false,
+      coinSelection: const AllCoinSelection(),
+    );
+
+    expect(state.rateRequest.isSwapAll, isTrue);
+  });
 }

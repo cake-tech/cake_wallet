@@ -2,10 +2,11 @@ import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 
 sealed class RateRequest {
-  const RateRequest({this.isExternalSend = false, this.refundAddress});
+  const RateRequest({this.isExternalSend = false, this.refundAddress, this.isSwapAll = false});
 
   final bool isExternalSend;
   final String? refundAddress;
+  final bool isSwapAll;
 
   CryptoCurrency get depositCurrency;
 
@@ -18,7 +19,8 @@ sealed class RateRequest {
       depositCurrency == other.depositCurrency &&
       payoutCurrency == other.payoutCurrency &&
       isExternalSend == other.isExternalSend &&
-      refundAddress == other.refundAddress;
+      refundAddress == other.refundAddress &&
+      isSwapAll == other.isSwapAll;
 
   @override
   bool operator ==(Object other) =>
@@ -32,6 +34,7 @@ sealed class RateRequest {
       amount,
       isExternalSend,
       refundAddress,
+      isSwapAll,
     );
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +44,7 @@ sealed class RateRequest {
     "isFixedRate": this is FixedRateRequest,
     "isExternalSend": isExternalSend,
     "refundAddress": ?refundAddress,
+    "isSwapAll": isSwapAll,
   };
 }
 
@@ -50,7 +54,8 @@ final class FloatingRateRequest extends RateRequest {
     required this.payoutCurrency,
     bool isExternalSend = false,
     String? refundAddress,
-  }) : super(isExternalSend: isExternalSend, refundAddress: refundAddress);
+    bool isSwapAll = false,
+  }) : super(isExternalSend: isExternalSend, refundAddress: refundAddress, isSwapAll: isSwapAll);
 
   final Money depositAmount;
 
@@ -70,7 +75,8 @@ final class FixedRateRequest extends RateRequest {
     required this.payoutAmount,
     bool isExternalSend = false,
     String? refundAddress,
-  }) : super(isExternalSend: isExternalSend, refundAddress: refundAddress);
+    bool isSwapAll = false,
+  }) : super(isExternalSend: isExternalSend, refundAddress: refundAddress, isSwapAll: isSwapAll);
 
   @override
   final CryptoCurrency depositCurrency;
