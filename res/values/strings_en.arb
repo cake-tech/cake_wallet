@@ -114,6 +114,8 @@
   "app_backup_custom_location_description": "Custom folder or external cloud provider",
   "app_backup_customize": "Customize backup",
   "app_backup_exit": "Exit",
+  "app_backup_exit_password_creation": "If you exit, your password will not be changed",
+  "app_backup_exit_password_creation_desc": "To apply the change: go back, write down your new password, press I've saved my Backup Password and go through verification to ensure it is correctly saved",
   "app_backup_exit_to_home": "Exit to Homescreen",
   "app_backup_failed": "The backup couldn't be created",
   "app_backup_file": "App Backup file",

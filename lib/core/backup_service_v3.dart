@@ -173,11 +173,8 @@ class IncompatibleBackupAppException extends InvalidBackupException {
 
 class BackupServiceV3 extends $BackupService {
   BackupServiceV3(super.secureStorage, super.transactionDescriptionBox, super.keyService,
-      super.sharedPreferences,
-      {this.unspentCoinsInfoBox, this.payjoinSessionBox});
+      super.sharedPreferences,);
 
-  final Box<UnspentCoinsInfo>? unspentCoinsInfoBox;
-  final Box<PayjoinSession>? payjoinSessionBox;
 
   static BackupVersion get currentVersion => BackupVersion.v4;
 
@@ -526,44 +523,6 @@ class BackupServiceV3 extends $BackupService {
       }
     }
 
-    final walletIds = wallets.map((info) => info.id).toSet();
-    await _addFilteredBox<UnspentCoinsInfo>(
-      zip,
-      tmpDir,
-      unspentCoinsInfoBox,
-      (coin) => walletIds.contains(coin.walletId),
-      (coin) => UnspentCoinsInfo(
-        walletId: coin.walletId,
-        hash: coin.hash,
-        isFrozen: coin.isFrozen,
-        isSending: coin.isSending,
-        noteRaw: coin.noteRaw,
-        address: coin.address,
-        vout: coin.vout,
-        value: coin.value,
-        keyImage: coin.keyImage,
-        isChange: coin.isChange,
-        accountIndex: coin.accountIndex,
-        isSilentPayment: coin.isSilentPayment,
-      ),
-    );
-    await _addFilteredBox<PayjoinSession>(
-      zip,
-      tmpDir,
-      payjoinSessionBox,
-      (session) => walletIds.contains(session.walletId),
-      (session) => PayjoinSession(
-        walletId: session.walletId,
-        receiver: session.receiver,
-        sender: session.sender,
-        pjUri: session.pjUri,
-        status: session.status,
-        inProgressSince: session.inProgressSince,
-        rawAmount: session.rawAmount,
-      )
-        ..txId = session.txId
-        ..error = session.error,
-    );
   }
 
   Future<void> _addFilteredBox<T>(ZipFileEncoder zip, Directory tmpDir, Box<T>? source,

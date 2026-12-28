@@ -19,6 +19,8 @@ const _deleteByWalletInfoIdTableNames = {
   "BalanceCardStyleSettings": "walletInfoId",
   "WalletInfoAccount": "walletInfoId",
   "WalletInfo": "walletInfoId",
+  "FrozenCoin": "walletInfoId",
+  "CoinNote": "walletInfoId",
 };
 
 const _deleteByDerivationInfoIdTableNames = {

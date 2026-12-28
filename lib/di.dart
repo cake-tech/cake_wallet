@@ -1311,8 +1311,7 @@ Future<void> setup({
       dashboardViewModel: getIt.get<DashboardViewModel>(),));
 
   getIt.registerFactory(() => BackupServiceV3(getIt.get<SecureStorage>(),
-      _transactionDescriptionBox, getIt.get<KeyService>(), getIt.get<SharedPreferences>(),
-      unspentCoinsInfoBox: _unspentCoinsInfoSource, payjoinSessionBox: _payjoinSessionSource));
+      _transactionDescriptionBox, getIt.get<KeyService>(), getIt.get<SharedPreferences>(),));
 
   getIt.registerLazySingleton(() => AppBackupPreferences(getIt.get<SharedPreferences>()));
 

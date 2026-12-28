@@ -123,7 +123,6 @@ class BackupPasswordField extends StatelessWidget {
         ),
         child: TextField(
           controller: controller,
-          autofocus: true,
           onChanged: onChanged,
           autocorrect: false,
           enableSuggestions: false,
