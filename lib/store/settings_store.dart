@@ -19,6 +19,7 @@ import 'package:cake_wallet/entities/default_settings_migration.dart';
 import 'package:cake_wallet/entities/exchange_api_mode.dart';
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import 'package:cake_wallet/entities/language_service.dart';
 import 'package:cake_wallet/entities/pin_code_required_duration.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
@@ -62,6 +63,7 @@ abstract class SettingsStoreBase with Store {
       required bool initialShouldShowChartsInDashboard,
       required bool initialShouldShowNftsTab,
       required bool initialShowTransactionNotesInHistory,
+      required FiatValueMode initialFiatValueMode,
       required bool initialShouldShowCallScamWarning,
       required bool initialShowFiatIsoCode,
       required bool initialShowAddressBookPopupEnabled,
@@ -211,6 +213,7 @@ abstract class SettingsStoreBase with Store {
         shouldShowChartsInDashboard = initialShouldShowChartsInDashboard,
         shouldShowNftsTab = initialShouldShowNftsTab,
         showTransactionNotesInHistory = initialShowTransactionNotesInHistory,
+        fiatValueMode = initialFiatValueMode,
         shouldShowCallScamWarning = initialShouldShowCallScamWarning,
         showFiatIsoCode = initialShowFiatIsoCode,
         showAddressBookPopupEnabled = initialShowAddressBookPopupEnabled,
@@ -480,6 +483,11 @@ abstract class SettingsStoreBase with Store {
     reaction(
       (_) => showTransactionNotesInHistory,
       (value) => sharedPreferences.setBool(PreferencesKey.showTransactionNotesInHistory, value),
+    );
+
+    reaction(
+      (_) => fiatValueMode,
+      (value) => sharedPreferences.setInt(PreferencesKey.fiatValueMode, value.index),
     );
 
     reaction(
@@ -881,6 +889,9 @@ abstract class SettingsStoreBase with Store {
 
   @observable
   bool showTransactionNotesInHistory;
+
+  @observable
+  FiatValueMode fiatValueMode;
 
   @observable
   bool shouldShowCallScamWarning;
@@ -1389,6 +1400,8 @@ abstract class SettingsStoreBase with Store {
     final shouldShowNftsTab = sharedPreferences.getBool(PreferencesKey.shouldShowNftsTab) ?? true;
     final showTransactionNotesInHistory =
         sharedPreferences.getBool(PreferencesKey.showTransactionNotesInHistory) ?? true;
+    final fiatValueMode =
+        FiatValueMode.values[sharedPreferences.getInt(PreferencesKey.fiatValueMode) ?? 0];
     final shouldShowCallScamWarning =
         sharedPreferences.getBool(PreferencesKey.shouldShowCallScamWarning) ?? true;
     final showFiatIsoCode = sharedPreferences.getBool(PreferencesKey.showFiatIsoCode) ?? false;
@@ -1744,6 +1757,7 @@ abstract class SettingsStoreBase with Store {
       initialShouldShowChartsInDashboard: shouldShowChartsInDashboard,
       initialShouldShowNftsTab: shouldShowNftsTab,
       initialShowTransactionNotesInHistory: showTransactionNotesInHistory,
+      initialFiatValueMode: fiatValueMode,
       initialShouldShowCallScamWarning: shouldShowCallScamWarning,
       initialShowFiatIsoCode: showFiatIsoCode,
       initialShowAddressBookPopupEnabled: showAddressBookPopupEnabled,
@@ -2004,6 +2018,8 @@ abstract class SettingsStoreBase with Store {
     showTransactionNotesInHistory =
         sharedPreferences.getBool(PreferencesKey.showTransactionNotesInHistory) ??
             showTransactionNotesInHistory;
+    fiatValueMode = FiatValueMode.values[
+        sharedPreferences.getInt(PreferencesKey.fiatValueMode) ?? fiatValueMode.index];
     shouldShowCallScamWarning =
         sharedPreferences.getBool(PreferencesKey.shouldShowCallScamWarning) ??
             shouldShowCallScamWarning;

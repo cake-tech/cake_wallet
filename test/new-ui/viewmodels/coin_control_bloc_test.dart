@@ -1,3 +1,4 @@
+import "package:cake_wallet/new-ui/model/charts/price_store.dart";
 import "package:cake_wallet/new-ui/viewmodels/coin_control/coin_control_bloc.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
@@ -224,7 +225,10 @@ void main() {
   }) =>
       CoinControlBloc(
         wallet: wallet,
-        fiatConversionStore: FiatConversionStore(_FakeSettingsStore()),
+        fiatConversionStore: FiatConversionStore(
+          _FakeSettingsStore(),
+          PriceStore(settingsStore: _FakeSettingsStore()),
+        ),
         constraint: constraint,
         initialSelection: initialSelection,
       );

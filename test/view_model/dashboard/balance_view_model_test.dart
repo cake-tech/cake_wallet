@@ -3,6 +3,7 @@ import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/fiat_api_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/new-ui/model/charts/price_store.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
@@ -69,7 +70,10 @@ void main() {
     viewModel = BalanceViewModel(
       appStore: appStore,
       settingsStore: settingsStore,
-      fiatConversionStore: FiatConversionStore(settingsStore)..prices[CryptoCurrency.xmr] = 150,
+      fiatConversionStore: FiatConversionStore(
+        settingsStore,
+        PriceStore(settingsStore: settingsStore),
+      )..prices[CryptoCurrency.xmr] = 150,
     );
   });
 

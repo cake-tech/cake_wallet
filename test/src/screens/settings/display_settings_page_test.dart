@@ -1,5 +1,6 @@
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import "package:cake_wallet/entities/sync_status_display_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
@@ -32,6 +33,7 @@ _MockDisplaySettingsViewModel _viewModel(String languageCode) {
   when(() => viewModel.showAddressBookPopup).thenReturn(true);
   when(() => viewModel.backgroundImage).thenReturn("");
   when(() => viewModel.showTransactionNotesInHistory).thenReturn(false);
+  when(() => viewModel.fiatValueMode).thenReturn(FiatValueMode.historical);
   when(() => viewModel.showNftsTabSetting).thenReturn(true);
   when(() => viewModel.shouldShowCallScamWarning).thenReturn(true);
   when(() => viewModel.showSyncStatusDisplaySetting).thenReturn(true);

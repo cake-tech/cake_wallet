@@ -1,5 +1,6 @@
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
+import "package:cake_wallet/entities/fiat_value_mode.dart";
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/reactions/wallet_connect.dart';
@@ -29,8 +30,6 @@ class TransactionListItem extends ActionListItem with Keyable {
   final TransactionInfo transaction;
   final BalanceViewModel balanceViewModel;
   final AppStore _appStore;
-
-  double get price => balanceViewModel.price;
 
   FiatCurrency get fiatCurrency => _appStore.settingsStore.fiatCurrency;
 
@@ -238,6 +237,10 @@ class TransactionListItem extends ActionListItem with Keyable {
   }
 
   String get formattedFiatAmount {
+    if (displayMode == BalanceDisplayMode.hiddenBalance) {
+      return "---";
+    }
+
     var amount = '';
     final amt = double.parse(displayAmount.toString());
 
@@ -251,50 +254,23 @@ class TransactionListItem extends ActionListItem with Keyable {
       case WalletType.nano:
       case WalletType.decred:
       case WalletType.zcash:
-        amount = calculateFiatAmountRaw(
-          cryptoAmount: amt,
-          price: price,
-        ).withLocalSeperator(_appStore.settingsStore.languageCode);
+        amount = _fiatAmount(amt, balanceViewModel.wallet.currency);
       case WalletType.ethereum:
       case WalletType.polygon:
       case WalletType.base:
       case WalletType.arbitrum:
       case WalletType.bsc:
       case WalletType.robinhood:
-        final asset = assetOfTransaction;
-        final price = balanceViewModel.fiatConversionStore.prices[asset];
-        amount = calculateFiatAmountRaw(
-          cryptoAmount: amt,
-          price: price,
-        ).withLocalSeperator(_appStore.settingsStore.languageCode);
+        amount = _fiatAmount(amt, assetOfTransaction);
         break;
       case WalletType.solana:
-        final asset = solana!.assetOfTransaction(balanceViewModel.wallet, transaction);
-        final price = balanceViewModel.fiatConversionStore.prices[asset];
-        amount = calculateFiatAmountRaw(
-          cryptoAmount: amt,
-          price: price,
-        ).withLocalSeperator(_appStore.settingsStore.languageCode);
+        amount = _fiatAmount(amt, solana!.assetOfTransaction(balanceViewModel.wallet, transaction));
         break;
       case WalletType.tron:
-        final asset = tron!.assetOfTransaction(balanceViewModel.wallet, transaction);
-        final price = balanceViewModel.fiatConversionStore.prices[asset];
-        amount = calculateFiatAmountRaw(
-          cryptoAmount: amt,
-          price: price,
-        ).withLocalSeperator(_appStore.settingsStore.languageCode);
+        amount = _fiatAmount(amt, tron!.assetOfTransaction(balanceViewModel.wallet, transaction));
         break;
       case WalletType.zano:
-        final asset = zano!.assetOfTransaction(balanceViewModel.wallet, transaction);
-        if (asset == null) {
-          amount = "0.00";
-          break;
-        }
-        final price = balanceViewModel.fiatConversionStore.prices[asset];
-        amount = calculateFiatAmountRaw(
-          cryptoAmount: amt,
-          price: price,
-        ).withLocalSeperator(_appStore.settingsStore.languageCode);
+        amount = _fiatAmount(amt, zano!.assetOfTransaction(balanceViewModel.wallet, transaction));
         break;
       case WalletType.none:
       case WalletType.banano:
@@ -302,13 +278,29 @@ class TransactionListItem extends ActionListItem with Keyable {
         break;
     }
 
+    if (amount.isEmpty) {
+      return "";
+    }
+
     transaction.changeFiatAmount(amount);
-    return displayMode == BalanceDisplayMode.hiddenBalance
-        ? '---'
-        : fiatCurrency.formatFor(
-            transaction.fiatAmount(),
-            isoCode: _appStore.settingsStore.showFiatIsoCode,
-          );
+    return fiatCurrency.formatFor(
+      transaction.fiatAmount(),
+      isoCode: _appStore.settingsStore.showFiatIsoCode,
+    );
+  }
+
+  String _fiatAmount(double cryptoAmount, CryptoCurrency? asset) {
+    final store = balanceViewModel.fiatConversionStore;
+    final isHistorical = _appStore.settingsStore.fiatValueMode == FiatValueMode.historical;
+    final price = isHistorical && asset != null
+        ? store.historicalPrice(asset, transaction.date)
+        : store.prices[asset];
+    if (balanceViewModel.isFiatDisabled || price == null || price <= 0) {
+      return "";
+    }
+
+    return calculateFiatAmountRaw(cryptoAmount: cryptoAmount, price: price)
+        .withLocalSeperator(_appStore.settingsStore.languageCode);
   }
 
   @override

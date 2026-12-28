@@ -10,10 +10,12 @@ class ListItemSelector extends ListItem {
     this.trailingText,
     this.optionImagePath,
     required this.onTap,
+    this.leadingEndWidget,
   });
 
   final String? trailingText;
   final String? optionImagePath;
   final VoidCallback onTap;
+  final Widget? leadingEndWidget;
   final List<String> options;
 }

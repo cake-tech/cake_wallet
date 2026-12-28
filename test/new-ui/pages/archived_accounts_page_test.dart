@@ -9,6 +9,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/view_model/wallet_account_list/account_edit_or_create_view_model.dart";
 import "package:cake_wallet/locales/locale.dart";
+import "package:cake_wallet/new-ui/model/charts/price_store.dart";
 import "package:cake_wallet/new-ui/pages/wallet_accounts_page.dart";
 import "package:cake_wallet/new-ui/pages/account_education_page.dart";
 import "package:cake_wallet/new-ui/pages/card_customizer.dart";
@@ -293,7 +294,10 @@ void main() {
         BalanceViewModel(
           appStore: appStore,
           settingsStore: settingsStore,
-          fiatConversionStore: FiatConversionStore(settingsStore)..prices[currency] = 20,
+          fiatConversionStore: FiatConversionStore(
+            settingsStore,
+            PriceStore(settingsStore: settingsStore),
+          )..prices[currency] = 20,
         ),
       );
       await tester.runAsync(() async {

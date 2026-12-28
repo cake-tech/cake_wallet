@@ -3,6 +3,7 @@ import "dart:convert";
 
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/model/charts/price_store.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import "package:cake_wallet/src/screens/wallet_connect/services/walletkit_service.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
@@ -71,7 +72,10 @@ void main() {
       keyService,
       appStore,
       await SharedPreferences.getInstance(),
-      FiatConversionStore(appStore.settingsStore),
+      FiatConversionStore(
+        appStore.settingsStore,
+        PriceStore(settingsStore: appStore.settingsStore),
+      ),
     )..create();
   });
 
