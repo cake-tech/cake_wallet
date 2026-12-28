@@ -170,6 +170,17 @@ void main() {
     expect(_hasFeeRow(viewModel), isFalse);
   });
 
+  test("only electrum wallets have an advanced info page", () {
+    for (final type in WalletType.values) {
+      final viewModel = _viewModel(
+        _Transaction(direction: TransactionDirection.outgoing, ownedInputs: 0, fee: 15),
+        type: type,
+      );
+
+      expect(viewModel.hasAdvancedInfo, electrumWalletTypes.contains(type), reason: "$type");
+    }
+  });
+
   test("coins without segwit show plain bytes", () {
     for (final (type, size, rate) in [
       (WalletType.bitcoin, "200 vB", "5.00 sat/vB"),

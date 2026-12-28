@@ -471,6 +471,10 @@ abstract class ElectrumWalletBase
     return result;
   }
 
+  Set<String> _ownAddressesOf(int? accountIndex) =>
+      (type == WalletType.bitcoin ? classificationAddressesSetByAccount[accountIndex] : null) ??
+      classificationAddressesSet;
+
   Iterable<BaseBitcoinAddressRecord> get _receivedSilentPaymentOutputs =>
       walletAddresses.silentAddresses.where((addr) => addr.type == SegwitAddresType.p2tr);
 
@@ -1921,6 +1925,8 @@ abstract class ElectrumWalletBase
           hasChange: estimatedTx.hasChange,
           isSendAll: estimatedTx.isSendAll,
           hasTaprootInputs: false,
+          utxos: estimatedTx.utxos,
+          ownAddresses: _ownAddressesOf,
           // ToDo: (Konsti) Support Taproot,
           isViewOnly: false,
         )..addListener((transaction) async {
@@ -2014,6 +2020,7 @@ abstract class ElectrumWalletBase
         isSendAll: estimatedTx.isSendAll,
         hasTaprootInputs: hasTaprootInputs,
         utxos: estimatedTx.utxos,
+        ownAddresses: _ownAddressesOf,
         derivedOutputs: updatedOutputs,
         publicKeys: estimatedTx.publicKeys,
         isViewOnly: keys.privateKey.isEmpty,
@@ -2701,6 +2708,8 @@ abstract class ElectrumWalletBase
         network: network,
         hasChange: changeOutputs.isNotEmpty,
         feeRate: newFee.toString(),
+        utxos: utxos,
+        ownAddresses: _ownAddressesOf,
         isViewOnly: keys.privateKey.isEmpty,
       )..addListener((transaction) async {
           transactionHistory.transactions.values.forEach((tx) {

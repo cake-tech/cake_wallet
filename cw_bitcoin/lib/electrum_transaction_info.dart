@@ -168,7 +168,10 @@ class ElectrumTransactionInfo extends TransactionInfo {
 
   factory ElectrumTransactionInfo.fromElectrumBundle(
       ElectrumTransactionBundle bundle, WalletType type, BasedUtxoNetwork network,
-      {required Set<String> addresses, int? height, DerivedTransactionAddresses? derived}) {
+      {required Set<String> addresses,
+      int? height,
+      DerivedTransactionAddresses? derived,
+      List<TxOutput>? spentOutputs}) {
     // Pass [derived] when rebuilding the same tx repeatedly (e.g. as its
     // parents resolve) to skip re-deriving every input's pubkey addresses.
     derived ??= DerivedTransactionAddresses.derive(bundle.originalTransaction, addresses, network);
@@ -201,7 +204,8 @@ class ElectrumTransactionInfo extends TransactionInfo {
         continue;
       }
 
-      final spentOutput = spentOutputAt(bundle.originalTransaction, bundle.ins, i);
+      final spentOutput =
+          spentOutputs?[i] ?? spentOutputAt(bundle.originalTransaction, bundle.ins, i);
 
       // Ownership is derivable directly from the input's own scriptSig/witness
       // data (no prevout needed), so it's known even when the parent tx is
