@@ -304,6 +304,7 @@ abstract class SolanaWalletBase
           : solCredentials.outputs.first.address,
       isSendAll: isSendAll,
       solBalance: solBalance,
+      memo: solCredentials.outputs.first.memo,
     );
   }
 

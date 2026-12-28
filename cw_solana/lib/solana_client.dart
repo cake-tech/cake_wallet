@@ -5,6 +5,7 @@ import "dart:typed_data";
 import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
+import 'package:cw_core/exceptions/cake_exception.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_core/solana_rpc_http_service.dart';
@@ -20,6 +21,21 @@ import 'package:on_chain/solana/src/instructions/associated_token_account/consta
 import 'package:on_chain/solana/src/models/pda/pda.dart';
 import 'package:on_chain/solana/src/rpc/models/models/confirmed_transaction_meta.dart';
 import '.secrets.g.dart' as secrets;
+
+/// The library's own memo instruction reads a memo like "1234" as hex and changes its bytes.
+class _MemoInstruction extends TransactionInstruction {
+  _MemoInstruction(this._bytes)
+      : super(
+          keys: const [],
+          programId: MemoProgramConst.programId,
+          layout: const MemoLayout(memo: ''),
+        );
+
+  final List<int> _bytes;
+
+  @override
+  List<int> get data => _bytes;
+}
 
 /// Result object containing both parsed transactions and token mints
 class TransactionFetchResult {
@@ -1519,6 +1535,7 @@ class SolanaWalletClient {
     String? tokenMint,
     bool closeSenderAccountWhenEmptied = false,
     List<String> references = const [],
+    String? memo,
   }) async {
     const commitment = Commitment.confirmed;
 
@@ -1530,8 +1547,12 @@ class SolanaWalletClient {
         commitment: commitment,
         isSendAll: isSendAll,
         solBalance: solBalance,
+        memo: memo,
       );
     } else {
+      if (memo?.isNotEmpty ?? false) {
+        throw const TransactionGenerationException("Solana token transfers can't carry a memo");
+      }
       return _signSPLTokenTransaction(
         tokenDecimals: inputAmount.currency.decimals,
         tokenMint: tokenMint,
@@ -1558,14 +1579,14 @@ class SolanaWalletClient {
     required String destinationAddress,
     required Money lamports,
     required Commitment commitment,
+    String? memo,
   }) async {
-    final instructions = [
-      SystemProgram.transfer(
-        from: publicKey.toAddress(),
-        layout: SystemTransferLayout(lamports: lamports.amount),
-        to: SolAddress(destinationAddress),
-      ),
-    ];
+    final instructions = _nativeTransferInstructions(
+      owner: publicKey.toAddress(),
+      destinationAddress: destinationAddress,
+      lamports: lamports,
+      memo: memo,
+    );
 
     final latestBlockhash = await _getLatestBlockhash(commitment);
 
@@ -1575,6 +1596,21 @@ class SolanaWalletClient {
       recentBlockhash: latestBlockhash,
     );
   }
+
+  List<TransactionInstruction> _nativeTransferInstructions({
+    required SolAddress owner,
+    required String destinationAddress,
+    required Money lamports,
+    String? memo,
+  }) =>
+      [
+        SystemProgram.transfer(
+          from: owner,
+          layout: SystemTransferLayout(lamports: lamports.amount),
+          to: SolAddress(destinationAddress),
+        ),
+        if (memo != null && memo.isNotEmpty) _MemoInstruction(utf8.encode(memo)),
+      ];
 
   Future<Money> _getFeeFromCompiledMessage(Message message, Commitment commitment) {
     final base64Message = base64Encode(message.serialize());
@@ -1607,12 +1643,14 @@ class SolanaWalletClient {
     required Commitment commitment,
     required bool isSendAll,
     required Money solBalance,
+    String? memo,
   }) async {
     final message = await _getMessageForNativeTransaction(
       publicKey: ownerPrivateKey.publicKey(),
       destinationAddress: destinationAddress,
       lamports: inputAmount,
       commitment: commitment,
+      memo: memo,
     );
 
     final latestBlockhash = await _getLatestBlockhash(commitment);
@@ -1641,11 +1679,12 @@ class SolanaWalletClient {
         throw SolanaTransactionWrongBalanceException(CryptoCurrency.sol);
       }
 
-      final transaction = _constructNativeTransaction(
+      final transaction = buildNativeTransaction(
         ownerPrivateKey: ownerPrivateKey,
         destinationAddress: destinationAddress,
         latestBlockhash: latestBlockhash,
         lamports: updatedLamports,
+        memo: memo,
       );
 
       serializedTransaction = await _signTransactionInternal(
@@ -1653,11 +1692,12 @@ class SolanaWalletClient {
         transaction: transaction,
       );
     } else {
-      final transaction = _constructNativeTransaction(
+      final transaction = buildNativeTransaction(
         ownerPrivateKey: ownerPrivateKey,
         destinationAddress: destinationAddress,
         latestBlockhash: latestBlockhash,
         lamports: inputAmount,
+        memo: memo,
       );
 
       serializedTransaction = await _signTransactionInternal(
@@ -1680,22 +1720,25 @@ class SolanaWalletClient {
     );
   }
 
-  SolanaTransaction _constructNativeTransaction({
+  /// Builds an unsigned native SOL transfer transaction offline.
+  SolanaTransaction buildNativeTransaction({
     required SolanaPrivateKey ownerPrivateKey,
     required String destinationAddress,
     required SolAddress latestBlockhash,
     required Money lamports,
+    String? memo,
   }) {
     final owner = ownerPrivateKey.publicKey().toAddress();
 
-    final transferInstruction = SystemProgram.transfer(
-      from: owner,
-      layout: SystemTransferLayout(lamports: lamports.amount),
-      to: SolAddress(destinationAddress),
+    final instructions = _nativeTransferInstructions(
+      owner: owner,
+      destinationAddress: destinationAddress,
+      lamports: lamports,
+      memo: memo,
     );
 
     return SolanaTransaction(
-      instructions: [transferInstruction],
+      instructions: instructions,
       recentBlockhash: latestBlockhash,
       payerKey: ownerPrivateKey.publicKey().toAddress(),
       type: TransactionType.v0,
