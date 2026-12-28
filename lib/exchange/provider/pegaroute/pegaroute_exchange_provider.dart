@@ -183,6 +183,10 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     "swapspace",
     "thorchain",
   };
+  static const _utxoMemoChains = {"BTC", "LTC", "BCH", "DOGE"};
+  static const _maxMemoBytes = 80;
+  static const _accountMemoMaxBytes = {"SOL": 250, "TRON": 250};
+  static final _hexBytesPattern = RegExp(r"^(0x|0X)?([0-9A-Fa-f]{2})+$");
 
   static final Uri _baseUri = parsePegarouteBaseUrl();
 
@@ -408,6 +412,25 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       throw _PegarouteException("Pegaroute execution shape is not supported");
     }
     final execution = trade.execution;
+    if (execution.family == "utxo" &&
+        execution.mode == "payment-with-memo" &&
+        execution.memo != null) {
+      return _buildUtxoMemoTransaction(wallet, trade, execution, coinSelection);
+    }
+    if (execution.mode == "deposit-transfer" &&
+        execution.memo != null &&
+        (execution.family == "solana" || execution.family == "tron")) {
+      final isSolana = execution.family == "solana";
+      return _buildAccountMemoTransaction(
+        wallet,
+        trade,
+        execution,
+        coinSelection,
+        chain: isSolana ? "SOL" : "TRON",
+        nativeSource: trade.depositCurrency ==
+            (isSolana ? CryptoCurrency.sol : CryptoCurrency.trx),
+      );
+    }
     if (execution.family == "evm" && execution.mode == "contract-call") {
       if (wallet.isHardwareWallet) {
         throw _PegarouteException("Pegaroute contract calls are not supported on hardware wallets");
@@ -440,11 +463,75 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     );
   }
 
+  Future<PendingTransaction> _buildUtxoMemoTransaction(
+    WalletBase wallet,
+    PegarouteTrade trade,
+    PegarouteSwapExecution execution,
+    CoinSelection coinSelection,
+  ) {
+    final chain = _utxoChain(trade.depositCurrency);
+    if (chain == null) {
+      throw _PegarouteException("Pegaroute execution has an unsupported memo");
+    }
+    _validateUtxoMemo(
+      execution.memo,
+      chain: chain,
+      hardwareWallet: wallet.isHardwareWallet,
+      depositCurrency: trade.depositCurrency,
+      payoutCurrency: trade.payoutCurrency,
+    );
+    final to = execution.to?.trim() ?? "";
+    if (to.isEmpty) {
+      throw _PegarouteException("Pegaroute execution has no recipient address");
+    }
+    if (chain == "LTC" && to.toLowerCase().startsWith("ltcmweb")) {
+      throw _PegarouteException("Pegaroute does not support Litecoin MWEB");
+    }
+    _validateRecipient(to, chain);
+    return _buildExactDepositTransaction(
+      wallet: wallet,
+      trade: trade,
+      coinSelection: coinSelection,
+      address: to,
+      memo: _memoForBuilder(execution.memo!),
+    );
+  }
+
+  Future<PendingTransaction> _buildAccountMemoTransaction(
+    WalletBase wallet,
+    PegarouteTrade trade,
+    PegarouteSwapExecution execution,
+    CoinSelection coinSelection, {
+    required String chain,
+    required bool nativeSource,
+  }) {
+    _validateAccountMemo(
+      execution.memo,
+      chain: chain,
+      hardwareWallet: wallet.isHardwareWallet || (isHardwareWallet?.call() ?? false),
+      nativeSource: nativeSource,
+    );
+    _requireAmount(execution.amount, trade.depositAmount);
+    final to = execution.to?.trim() ?? "";
+    if (to.isEmpty) {
+      throw _PegarouteException("Pegaroute execution has no recipient address");
+    }
+    _validateRecipient(to, chain);
+    return _buildExactDepositTransaction(
+      wallet: wallet,
+      trade: trade,
+      coinSelection: coinSelection,
+      address: to,
+      memo: execution.memo,
+    );
+  }
+
   Future<PendingTransaction> _buildExactDepositTransaction({
     required WalletBase wallet,
     required PegarouteTrade trade,
     required CoinSelection coinSelection,
     required String address,
+    String? memo,
   }) async {
     final service = transactionService ?? getIt.get<TransactionService>();
     final store = appStore ?? getIt.get<AppStore>();
@@ -452,7 +539,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     final output = Output(wallet, store, fiat, () => trade.depositCurrency)
       ..address = address
       ..sendAll = false
-      ..cryptoAmount = trade.depositAmount.toString();
+      ..cryptoAmount = trade.depositAmount.toString()
+      ..memo = memo ?? "";
     try {
       return await service.createTransaction(
         [output],
@@ -1045,6 +1133,9 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     }
 
     if (execution.memo != null &&
+        !isUtxo &&
+        !isSolana &&
+        !isTron &&
         !(isEvm && _isRouterDeposit(execution, selection, routeInput))) {
       throw _PegarouteException("Pegaroute execution has an unsupported memo");
     }
@@ -1115,6 +1206,15 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
         );
       }
       _requireAmount(execution.amount, routeInput);
+      if (execution.memo != null) {
+        _validateUtxoMemo(
+          execution.memo,
+          chain: chain,
+          hardwareWallet: hardwareWallet,
+          depositCurrency: request.depositCurrency,
+          payoutCurrency: request.payoutCurrency,
+        );
+      }
     } else if (isSolana || isTron) {
       final family = isSolana ? "solana" : "tron";
       if (execution.family != family || execution.mode != "deposit-transfer") {
@@ -1123,6 +1223,15 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
         );
       }
       _requireAmount(execution.amount, routeInput);
+      if ((isSolana || isTron) && execution.memo != null) {
+        _validateAccountMemo(
+          execution.memo,
+          chain: isSolana ? "SOL" : "TRON",
+          hardwareWallet: hardwareWallet,
+          nativeSource: selection.fromAsset.isNative &&
+              request.depositCurrency == (isSolana ? CryptoCurrency.sol : CryptoCurrency.trx),
+        );
+      }
     } else if (isXmr) {
       if (execution.family != "other" ||
           execution.mode != "deposit-transfer" ||
@@ -1135,6 +1244,77 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     }
 
     _validateRecipient(execution.to, chain);
+  }
+
+  static String? _utxoChain(CryptoCurrency currency) => switch (currency) {
+    CryptoCurrency.btc => "BTC",
+    CryptoCurrency.ltc => "LTC",
+    CryptoCurrency.bch => "BCH",
+    CryptoCurrency.doge => "DOGE",
+    _ => null,
+  };
+
+  static void _validateUtxoMemo(
+    String? memo, {
+    required String chain,
+    required bool hardwareWallet,
+    required CryptoCurrency depositCurrency,
+    required CryptoCurrency payoutCurrency,
+  }) {
+    if (memo == null) {
+      return;
+    }
+    if (!_utxoMemoChains.contains(chain)) {
+      throw _PegarouteException("Pegaroute execution has an unsupported memo");
+    }
+    if (memo.isEmpty) {
+      throw _PegarouteException("Pegaroute memo is empty");
+    }
+    if (utf8.encode(memo).length > _maxMemoBytes) {
+      throw _PegarouteException("Pegaroute memo exceeds $_maxMemoBytes UTF-8 bytes");
+    }
+    // The hardware PSBT path carries no OP_RETURN; memo routes stay disabled until tested per device.
+    if (hardwareWallet) {
+      throw _PegarouteException("Pegaroute memo deposits are not supported on hardware wallets");
+    }
+    if (chain == "LTC" &&
+        (depositCurrency == CryptoCurrency.ltcmweb || payoutCurrency == CryptoCurrency.ltcmweb)) {
+      throw _PegarouteException("Pegaroute does not support Litecoin MWEB");
+    }
+  }
+
+  static void _validateAccountMemo(
+    String? memo, {
+    required String chain,
+    required bool hardwareWallet,
+    required bool nativeSource,
+  }) {
+    if (memo == null) {
+      return;
+    }
+    final nativeSymbol = chain == "TRON" ? "TRX" : "SOL";
+    if (chain != "TRON" && !nativeSource) {
+      throw _PegarouteException("Pegaroute memo deposits require native $nativeSymbol");
+    }
+    if (memo.isEmpty) {
+      throw _PegarouteException("Pegaroute memo is empty");
+    }
+    final maxBytes = _accountMemoMaxBytes[chain]!;
+    if (utf8.encode(memo).length > maxBytes) {
+      throw _PegarouteException("Pegaroute memo exceeds $maxBytes UTF-8 bytes");
+    }
+    if (hardwareWallet) {
+      throw _PegarouteException("Pegaroute memo deposits are not supported on hardware wallets");
+    }
+  }
+
+  static String _memoForBuilder(String memo) {
+    if (!_hexBytesPattern.hasMatch(memo)) {
+      return memo;
+    }
+    // bitcoin_base StringUtils.toBytes decodes even-length hex strings before writing
+    // OP_RETURN data, so hex-encode hex-looking memos to keep the original UTF-8 bytes.
+    return utf8.encode(memo).map((byte) => byte.toRadixString(16).padLeft(2, "0")).join();
   }
 
   void _requireAmount(PegarouteTokenAmount? amount, Money routeInput) {
