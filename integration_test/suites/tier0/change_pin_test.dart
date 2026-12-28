@@ -11,6 +11,7 @@ import "../../flows/onboarding_flows.dart";
 import "../../robots/home_page_robot.dart";
 import "../../robots/new_dashboard_robot.dart";
 import "../../robots/new_settings_page_robot.dart";
+import "../../robots/recovery_page_robot.dart";
 import "../../robots/security_backup_page_robot.dart";
 import "../../robots/setup_pin_code_robot.dart";
 import "../../robots/show_keys_disclaimer_page_robot.dart";
@@ -30,6 +31,7 @@ void main() {
     final setupPinRobot = SetupPinCodeRobot(tester);
     final walletKeysRobot = WalletKeysAndSeedPageRobot(tester);
     final disclaimerRobot = ShowKeysDisclaimerPageRobot(tester);
+    final recoveryRobot = RecoveryPageRobot(tester);
 
     final newPin = [1, 2, 3, 4];
 
@@ -61,10 +63,13 @@ void main() {
     await securityRobot.goBack();
     await settingsRobot.isDisplayed();
 
-    await settingsRobot.openRow(Routes.showKeysDisclaimer);
+    await settingsRobot.openRow(Routes.recovery);
+    await authFlows.authenticateWithPin(pin: newPin);
+
+    await recoveryRobot.isDisplayed();
+    await recoveryRobot.openManualBackup();
     await disclaimerRobot.isDisplayed();
     await disclaimerRobot.tapShowKeys();
-    await authFlows.authenticateWithPin(pin: newPin);
 
     await walletKeysRobot.isDisplayed();
 

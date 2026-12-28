@@ -164,10 +164,10 @@ void main() {
     expect(
       items.map((item) => item.route),
       [
+        Routes.recovery,
         Routes.connectionSync,
         Routes.displaySettingsPage,
         Routes.securityBackupPage,
-        Routes.backup,
       ],
     );
   });
@@ -205,7 +205,7 @@ void main() {
     expect(find.text(english.connections), findsOneWidget);
     expect(find.text(english.display), findsOneWidget);
     expect(find.text(english.security), findsOneWidget);
-    expect(find.text(english.backup), findsOneWidget);
+    expect(find.text(english.backup), findsNothing);
     expect(find.text(english.accounts), findsNothing);
     expect(find.text(english.nodes), findsNothing);
   });

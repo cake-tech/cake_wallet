@@ -62,7 +62,7 @@ run_wave() {
 # Seed missing subpackage pubspec.lock from root so pub reuses locked git SHAs
 # instead of re-fetching ~195 git repos per subpackage; keep pub get serial so
 # concurrent runs never race on PUB_CACHE git locks.
-for cwcoin in cw_{mweb,core,evm,monero,bitcoin,nano,bitcoin_cash,solana,tron,wownero,zano,decred,dogecoin,zcash}; do
+for cwcoin in cw_{mweb,core,evm,monero,bitcoin,nano,bitcoin_cash,solana,tron,wownero,zano,decred,dogecoin,zcash,keychain}; do
     if [[ ! -f "$cwcoin/pubspec.lock" && -f pubspec.lock ]]; then
         cp pubspec.lock "$cwcoin/pubspec.lock"
     fi
@@ -72,7 +72,7 @@ done
 # Run build_runner in topological waves (cw_core first; cw_bitcoin_cash & cw_dogecoin depend on cw_bitcoin).
 run_wave cw_core
 run_wave cw_{evm,monero,bitcoin,nano,solana,tron,wownero,zano,decred,zcash}
-run_wave cw_{bitcoin_cash,dogecoin}
+run_wave cw_{bitcoin_cash,dogecoin,keychain}
 
 pub_get
 build_models
