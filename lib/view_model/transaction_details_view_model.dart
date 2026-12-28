@@ -22,6 +22,7 @@ import "package:cake_wallet/tron/tron.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/zano/zano.dart";
 import "package:collection/collection.dart";
+import "package:cw_core/coin_control/coin_control_wallet.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -729,8 +730,7 @@ abstract class TransactionDetailsViewModelBase with Store {
     final currency = transactionAsset;
     Set<String>? unspentKeys;
     if (ownedOutputs.isNotEmpty) {
-      final unspents = bitcoin!.getUnspents(wallet);
-      unspentKeys = unspents.map((u) => "${u.hash}:${u.vout}").toSet();
+      unspentKeys = (wallet as CoinControlWallet).unspents.map((u) => u.id).toSet();
     }
 
     // Per-address transaction count comes from the wallet's own address

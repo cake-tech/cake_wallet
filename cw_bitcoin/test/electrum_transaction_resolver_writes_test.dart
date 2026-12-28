@@ -72,6 +72,7 @@ class _FakeWallet extends _Unstubbed implements ElectrumWalletBase {
   Future<bool> applyTransactionMetadata(
     ElectrumTransactionInfo info, {
     required String txId,
+    String? txHex,
   }) async =>
       false;
 

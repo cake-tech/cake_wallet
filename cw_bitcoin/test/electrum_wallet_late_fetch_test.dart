@@ -15,11 +15,9 @@ import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/encryption_file_utils.dart";
 import "package:cw_core/transaction_direction.dart";
-import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:hive/hive.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
@@ -28,11 +26,6 @@ final _master = Bip32Slip10Secp256k1.fromSeed(List<int>.generate(64, (i) => i));
 final _receiveHd = _master.derivePath("m/84'/0'/0'/0") as Bip32Slip10Secp256k1;
 
 class _NoPayjoin implements PayjoinManager {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-class _NoUnspentsBox implements Box<UnspentCoinsInfo> {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
@@ -114,7 +107,6 @@ class _Wallet extends ElectrumWallet {
             derivationType: DerivationType.bip39,
             derivationPath: "m/84'/0'/0'",
           ),
-          unspentCoinsInfo: _NoUnspentsBox(),
           network: BitcoinNetwork.mainnet,
           encryptionFileUtils: encryptionFileUtilsFor(false),
           seedBytes: Uint8List.fromList(List<int>.generate(64, (i) => i)),
