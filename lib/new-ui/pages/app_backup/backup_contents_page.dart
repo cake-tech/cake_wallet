@@ -12,6 +12,7 @@ import "package:cw_core/currency_for_wallet_type.dart";
 import "package:flutter/cupertino.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 
 class BackupContentsPage extends StatelessWidget {
   const BackupContentsPage({this.forSetup = true, super.key});
@@ -66,6 +67,7 @@ class _BackupContentsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
+        controller: ModalScrollController.of(context),
         padding: const EdgeInsets.symmetric(vertical: 24),
         children: [
           Center(
