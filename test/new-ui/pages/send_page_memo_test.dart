@@ -39,7 +39,6 @@ import "package:cake_wallet/view_model/link_view_model.dart";
 import "package:cake_wallet/view_model/send/fees_view_model.dart";
 import "package:cake_wallet/view_model/send/output.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
-import "package:cake_wallet/view_model/unspent_coins/unspent_coins_list_view_model.dart";
 import "package:cake_wallet/view_model/wallet_switcher_view_model.dart";
 import "package:cake_wallet/zcash/zcash.dart";
 import "package:cw_core/amount/money.dart";
@@ -85,8 +84,6 @@ class _MockBalanceViewModel extends Mock implements BalanceViewModel {}
 class _MockContactListViewModel extends Mock implements ContactListViewModel {}
 
 class _MockDescriptionBox extends Mock implements Box<TransactionDescription> {}
-
-class _MockUnspentCoinsListViewModel extends Mock implements UnspentCoinsListViewModel {}
 
 class _MockFeesViewModel extends Mock implements FeesViewModel {}
 
@@ -293,7 +290,6 @@ class _SendPage {
   final fiatStore = _MockFiatConversionStore();
   final balanceViewModel = _MockBalanceViewModel();
   final contacts = _MockContactListViewModel();
-  final unspentCoins = _MockUnspentCoinsListViewModel();
   final fees = _MockFeesViewModel();
   final anyPay = _MockAnyPayService();
   final link = _MockLinkViewModel();
@@ -347,7 +343,7 @@ class _SendPage {
     when(() => wallet.isHardwareWallet).thenReturn(!isSoftwareWallet);
     when(() => wallet.isSoftwareWallet).thenReturn(isSoftwareWallet);
     when(() => wallet.hasCoinControl).thenReturn(false);
-    when(() => wallet.calculateEstimatedFee(any(), any())).thenReturn(0);
+    when(() => wallet.calculateEstimatedFee(any(), any())).thenAnswer((_) async => 0);
     when(() => wallet.createTransaction(any())).thenAnswer((_) async {
       memosWhenBuilt = viewModel.outputs.map((output) => output.memo).toList();
       final error = prepareError;
@@ -364,7 +360,6 @@ class _SendPage {
     when(() => balanceViewModel.isFiatDisabled).thenReturn(false);
     when(() => contacts.contacts).thenReturn(ObservableList<ContactRecord>());
     when(() => contacts.walletContacts).thenReturn(<WalletContact>[]);
-    when(unspentCoins.initialSetup).thenAnswer((_) async {});
     when(() => fees.hasFees).thenReturn(false);
     when(() => fees.customBitcoinFeeRate).thenReturn(1);
 
@@ -397,7 +392,6 @@ class _SendPage {
       contacts,
       _MockDescriptionBox(),
       null,
-      unspentCoins,
       fees,
       coinTypeToSpendFrom: coinType,
     );

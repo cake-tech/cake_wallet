@@ -183,7 +183,9 @@ RUN curl https://sh.rustup.rs -sSf | bash -s -- -y --default-toolchain ${RUST_VE
     for target in aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-unknown-linux-gnu; \
     do \
     rustup target add --toolchain ${RUST_VERSION} $target; \
-    done
+    done && \
+    HOST="$(rustc -vV | awk '/^host:/{print $2}')" && \
+    ln -sfn "${RUST_VERSION}-${HOST}" "${HOME}/.rustup/toolchains/stable-${HOST}"
 
 # Download and install Flutter
 ENV HOME=${HOME}

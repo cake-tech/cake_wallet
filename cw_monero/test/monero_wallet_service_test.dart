@@ -1,13 +1,11 @@
 import 'dart:io';
 
 import 'package:cw_core/db/sqlite.dart';
-import 'package:cw_core/unspent_coins_info.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_monero/monero_wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -24,12 +22,8 @@ Future<void> main() async {
       PathProviderPlatform.instance = MockPathProviderPlatform();
       databaseFactory = databaseFactoryFfi;
       await initDb(pathOverride: './test/data/db');
-      Hive.init('./test/data/db');
 
-      final Box<UnspentCoinsInfo> unspentCoinsInfoSource =
-          await Hive.openBox('testUnspentCoinsInfo');
-
-      walletService = MoneroWalletService(unspentCoinsInfoSource);
+      walletService = MoneroWalletService();
       moneroCBinary = getMoneroCBinary().copySync(moneroCBinaryName);
     });
 
