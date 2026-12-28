@@ -257,6 +257,8 @@
   "compatible_networks": "互換性のあるネットワーク",
   "compatible_services": "対応サービス",
   "compatible_services_desc": "スキャンツールを使用して、Cake Walletで対応している以下の種類のQRコードを読み取れます：",
+  "confidentiality": "機密性",
+  "confidentiality_private": "プライベート",
   "configure": "設定",
   "confirm": "確認",
   "confirm_delete_template": "この操作により、このテンプレートは削除されます。続行しますか？",

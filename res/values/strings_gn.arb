@@ -257,6 +257,8 @@
   "compatible_networks": "Redes Ojogueraháva",
   "compatible_services": "Servicio-kuéra Ojokupytýva",
   "compatible_services_desc": "Eipuru pe Scan tembiporu emoñe'ẽ hag̃ua ko'ã QR código Cake Wallet oipytyvõva:",
+  "confidentiality": "Ñemigua",
+  "confidentiality_private": "Ñemigua",
   "configure": "Configurar",
   "confirm": "Moneĩ",
   "confirm_delete_template": "Ko tembiapo omboguepáta ko plantilla. ¿Reipotápa reku’ejey hag̃ua?",

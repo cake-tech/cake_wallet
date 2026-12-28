@@ -20,7 +20,13 @@ class TradeCreator {
 
   Future<Trade?> createTrade(List<ProviderRate> rates, TradeRequest req) async {
     for (final rate in rates) {
+      if (_appStore.settingsStore.confidentialMode != req.confidentialMode) {
+        return null;
+      }
       final provider = _registry.getProvider(rate.provider);
+      if (!provider.supportsConfidentialMode(req.confidentialMode)) {
+        continue;
+      }
 
       try {
         final trade = await provider.createTrade(request: req);

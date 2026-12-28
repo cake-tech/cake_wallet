@@ -289,6 +289,8 @@
   "compatible_networks": "అనుకూల నెట్వర్క్లు",
   "compatible_services": "అనుకూల సేవలు",
   "compatible_services_desc": "Cake Walletలో మద్దతు ఉన్న కింది రకాల క్యూఆర్ కోడ్లను చదవడానికి స్కాన్ సాధనాన్ని ఉపయోగించండి:",
+  "confidentiality": "గోప్యత",
+  "confidentiality_private": "ప్రైవేట్",
   "configure": "కాన్ఫిగర్ చేయండి",
   "confirm": "నిర్ధారించండి",
   "confirm_delete_template": "ఈ చర్య ఈ టెంప్లేట్ను తొలగిస్తుంది. మీరు కొనసాగించాలనుకుంటున్నారా?",

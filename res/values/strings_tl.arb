@@ -257,6 +257,8 @@
   "compatible_networks": "Mga Katugmang Network",
   "compatible_services": "Mga Katugmang Serbisyo",
   "compatible_services_desc": "Gamitin ang Scan tool upang basahin ang mga sumusunod na uri ng QR code na sinusuportahan sa Cake Wallet:",
+  "confidentiality": "Pagiging kumpidensyal",
+  "confidentiality_private": "Pribado",
   "configure": "I-configure",
   "confirm": "Kumpirmahin",
   "confirm_delete_template": "Ide-delete ng aksyong ito ang template na ito. Gusto mo bang magpatuloy?",

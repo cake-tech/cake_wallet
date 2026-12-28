@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -11,6 +12,7 @@ class TradeRequest {
     required this.isFixedRate,
     this.isExternalSend = false,
     this.isSwapAll = false,
+    this.confidentialMode = ConfidentialMode.standard,
     this.refundInvoice,
     this.payoutInvoice,
     String? toAddressExtraId,
@@ -28,6 +30,7 @@ class TradeRequest {
   final bool isFixedRate;
   final bool isExternalSend;
   final bool isSwapAll;
+  final ConfidentialMode confidentialMode;
 
   CryptoCurrency get depositCurrency => depositAmount.currency as CryptoCurrency;
 
@@ -40,6 +43,7 @@ class TradeRequest {
           isExternalSend: isExternalSend,
           refundAddress: isExternalSend ? refundAddress : null,
           isSwapAll: isSwapAll,
+          confidentialMode: confidentialMode,
         )
       : FloatingRateRequest(
           depositAmount: depositAmount,
@@ -47,6 +51,7 @@ class TradeRequest {
           isExternalSend: isExternalSend,
           refundAddress: isExternalSend ? refundAddress : null,
           isSwapAll: isSwapAll,
+          confidentialMode: confidentialMode,
         );
 
   Map<String, dynamic> toJson() => {
@@ -60,5 +65,6 @@ class TradeRequest {
       "isFixedRate": isFixedRate,
       "isExternalSend": isExternalSend,
       "isSwapAll": isSwapAll,
+      if (confidentialMode != ConfidentialMode.standard) "confidentialMode": confidentialMode.name,
     };
 }

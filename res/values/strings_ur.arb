@@ -257,6 +257,8 @@
   "compatible_networks": "ہم آہنگ نیٹ ورکس",
   "compatible_services": "موافق سروسز",
   "compatible_services_desc": "Cake Wallet پر معاون درج ذیل اقسام کے QR کوڈز پڑھنے کے لیے Scan ٹول استعمال کریں:",
+  "confidentiality": "رازداری",
+  "confidentiality_private": "نجی",
   "configure": "ترتیب دیں",
   "confirm": "تصدیق کریں",
   "confirm_delete_template": "یہ عمل اس ٹیمپلیٹ کو حذف کر دے گا۔ کیا آپ جاری رکھنا چاہتے ہیں؟",

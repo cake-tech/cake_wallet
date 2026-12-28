@@ -8,6 +8,7 @@ import "package:cake_wallet/core/address_validator.dart";
 import "package:cake_wallet/core/trade_monitor.dart";
 import "package:cake_wallet/core/utilities.dart";
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/exchange_provider.dart";
@@ -96,6 +97,10 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       _onForceDecentralizedExchangesToggled,
       transformer: sequential(),
     );
+    on<ConfidentialModeChanged>(
+      _onConfidentialModeChanged,
+      transformer: sequential(),
+    );
     on<SwapInitiated>(_onSwapInitiated, transformer: droppable());
     on<SendConfirmed>(_onSendConfirmed, transformer: droppable());
     on<MemoChanged>(_onMemoChanged, transformer: restartable());
@@ -149,14 +154,18 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Future<void> _reloadRates() async {
     if (state case final SwapStateWithInputs s when s is! SwapStateWithTrade) {
+      if (s.confidentialMode != _appStore.settingsStore.confidentialMode) {
+        return;
+      }
       await rateCubit.fetchRates(s.usableProviders, s.rateRequest, isExternalSend: s.isExternalSend, isSwapAll: s.isSwapAll);
     }
   }
 
   ExchangeRate? _bestRate(SwapInputState s) => switch (rateCubit.state) {
     final RatesLoaded rs
-        when {rs.request.depositCurrency, rs.request.payoutCurrency}
-            .containsAll({s.depositAmount.currency, s.payoutAmount.currency}) =>
+        when rs.request.confidentialMode == s.confidentialMode &&
+            {rs.request.depositCurrency, rs.request.payoutCurrency}
+                .containsAll({s.depositAmount.currency, s.payoutAmount.currency}) =>
       rs.rates.max.rate,
     _ => null,
   };
@@ -174,6 +183,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   bool _sameInputs(SwapInputState now, SwapInputState before) =>
       _samePair(now, before) &&
+      now.confidentialMode == before.confidentialMode &&
       now.isFixedRate == before.isFixedRate &&
       (now.isFixedRate
           ? now.payoutAmount.cryptoAmount == before.payoutAmount.cryptoAmount
@@ -209,6 +219,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         enabledProviders: _registry.enabledProviders,
         forceDecentralizedProviders: _appStore.settingsStore.forceDecentralizedExchanges,
         coinSelection: const AllCoinSelection(),
+        confidentialMode: _appStore.settingsStore.confidentialMode,
       ),
     );
 
@@ -446,6 +457,9 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
   Future<void> _onRatesLoadStarted(RatesLoadStarted event, Emitter<SwapState> emit) async {
     do {
+      if (state case final SwapInputState s) {
+        _syncSwapInputStateWithSetting(s, emit);
+      }
       await _reloadRates();
     } while (!_ratesAreCurrent());
 
@@ -628,10 +642,21 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     Emitter<SwapState> emit,
   ) async {
     if (state case final SwapInputState s) {
-      emit(s.copyWith(forcedProvider: () => event.provider));
+      final forced = _forcedProviderForMode(event.provider, s.confidentialMode);
+      emit(s.copyWith(forcedProvider: () => forced));
       add(RatesLoadStarted());
     }
   }
+
+  bool _supportsConfidentialMode(ExchangeProviderDescription provider, ConfidentialMode mode) =>
+      _registry.getProvider(provider).supportsConfidentialMode(mode);
+
+  ExchangeProviderDescription? _forcedProviderForMode(
+    ExchangeProviderDescription? forcedProvider,
+    ConfidentialMode mode,
+  ) => forcedProvider != null && !_supportsConfidentialMode(forcedProvider, mode)
+      ? null
+      : forcedProvider;
 
   void _onProviderToggled(ProviderToggled event, Emitter<SwapState> emit) {
     if (state case final SwapInputState s) {
@@ -726,6 +751,30 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
     }
   }
 
+  void _syncSwapInputStateWithSetting(SwapInputState s, Emitter<SwapState> emit) {
+    final mode = _appStore.settingsStore.confidentialMode;
+    final forcedProvider = _forcedProviderForMode(s.forcedProvider, mode);
+    if (s.confidentialMode == mode && s.forcedProvider == forcedProvider) {
+      return;
+    }
+    emit(s.copyWith(confidentialMode: mode, forcedProvider: () => forcedProvider));
+    rateCubit.clear();
+  }
+
+  void _onConfidentialModeChanged(
+    ConfidentialModeChanged event,
+    Emitter<SwapState> emit,
+  ) {
+    unawaited(_appStore.settingsStore.setConfidentialMode(event.mode));
+    final current = state;
+    if (current is SwapInputState) {
+      _syncSwapInputStateWithSetting(current, emit);
+      add(RatesLoadStarted());
+    } else if (current is SwapStateWithInputs && current is! SwapStateWithTrade) {
+      rateCubit.clear();
+    }
+  }
+
   Future<void> _onDefaultFeeSelected(DefaultFeeSelected event, Emitter<SwapState> emit) async {
     _feesHelper.setDefaultTransactionPriority();
   }
@@ -752,6 +801,15 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         _ => SwapInitiationError(inputs: inputs, error: e),
       });
     }
+  }
+
+  bool _modeMatches(TradeRequest request) =>
+      _appStore.settingsStore.confidentialMode == request.confidentialMode;
+
+  void _emitCreationError(Emitter<SwapState> emit, SwapStateCreating creatingState) {
+    final current = state;
+    final failed = current is SwapStateCreating ? current : creatingState;
+    emit(failed.toError(Exception(S.current.none_of_selected_providers_can_exchange)));
   }
 
   Future<void> _createSwap(Emitter<SwapState> emit) async {
@@ -788,8 +846,20 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
         isFixedRate: s.isFixedRate,
         isExternalSend: s.isExternalSend,
         isSwapAll: s.isSwapAll,
+        confidentialMode: s.confidentialMode,
         toAddressExtraId: s.memo,
       );
+
+      if (!_modeMatches(req)) {
+        final currentInputs = state is SwapInputState ? state as SwapInputState : s;
+        emit(
+          SwapInitiationError(
+            inputs: currentInputs,
+            error: Exception(S.current.none_of_selected_providers_can_exchange),
+          ),
+        );
+        return;
+      }
 
       final creatingState = SwapStateCreating(
         source: s.source,
@@ -805,12 +875,16 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       final trade = await _creator.createTrade(rates, req);
 
       if (trade == null) {
-        emit(creatingState.toError(Exception(S.current.none_of_selected_providers_can_exchange)));
+        _emitCreationError(emit, creatingState);
         return;
       }
 
       // the refund address has been handed to the provider; retire it so the next swap gets a fresh one
       await _hideSwapAddress(trade, s.source, refundAddress);
+      if (!_modeMatches(req)) {
+        _emitCreationError(emit, creatingState);
+        return;
+      }
 
       if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider ||
           (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)

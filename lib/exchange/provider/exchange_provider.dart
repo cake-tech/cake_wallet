@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/limits.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
@@ -23,6 +24,8 @@ abstract class ExchangeProvider {
   bool get supportsFixedRate;
 
   bool get supportsOnionAddress => false;
+
+  bool supportsConfidentialMode(ConfidentialMode mode) => mode == ConfidentialMode.standard;
 
   @override
   String toString() => title;

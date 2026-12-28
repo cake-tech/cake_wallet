@@ -106,6 +106,12 @@ final class DefaultFeeSelected extends SwapEvent {}
 
 final class ForceDecentralizedExchangesToggled extends SwapEvent {}
 
+final class ConfidentialModeChanged extends SwapEvent {
+  const ConfidentialModeChanged(this.mode);
+
+  final ConfidentialMode mode;
+}
+
 final class SwapInitiated extends SwapEvent {}
 
 final class SendConfirmed extends SwapEvent {}

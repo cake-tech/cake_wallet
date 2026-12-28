@@ -18,6 +18,9 @@ final class SwapStateNotLoaded extends SwapState {
 abstract class SwapStateWithInputs extends SwapState {
   const SwapStateWithInputs();
 
+  // Trade states never load rates; only input, creating, and error states carry a mode.
+  ConfidentialMode get confidentialMode => ConfidentialMode.standard;
+
   SwapAmount get depositAmount;
 
   SwapAmount get payoutAmount;
@@ -43,6 +46,7 @@ abstract class SwapStateWithInputs extends SwapState {
           isExternalSend: isExternalSend,
           refundAddress: isExternalSend ? source.refundAddress : null,
           isSwapAll: isSwapAll,
+          confidentialMode: confidentialMode,
         )
       : FloatingRateRequest(
           depositAmount: depositAmount.cryptoAmount,
@@ -50,6 +54,7 @@ abstract class SwapStateWithInputs extends SwapState {
           isExternalSend: isExternalSend,
           refundAddress: isExternalSend ? source.refundAddress : null,
           isSwapAll: isSwapAll,
+          confidentialMode: confidentialMode,
         );
 
   @override
@@ -68,6 +73,7 @@ final class SwapInputState extends SwapStateWithInputs {
     required this.enabledProviders,
     required this.forceDecentralizedProviders,
     required this.coinSelection,
+    this.confidentialMode = ConfidentialMode.standard,
     this.forcedProvider,
   });
 
@@ -83,6 +89,8 @@ final class SwapInputState extends SwapStateWithInputs {
   final bool isFixedRate;
   @override
   final String memo;
+  @override
+  final ConfidentialMode confidentialMode;
 
   final bool hasSwapAll;
 
@@ -116,6 +124,7 @@ final class SwapInputState extends SwapStateWithInputs {
     ExchangeProviderDescription? Function()? forcedProvider,
     bool? forceDecentralizedProviders,
     CoinSelection? coinSelection,
+    ConfidentialMode? confidentialMode,
   }) => SwapInputState(
     memo: memo ?? this.memo,
     depositAmount: depositAmount ?? this.depositAmount,
@@ -129,6 +138,7 @@ final class SwapInputState extends SwapStateWithInputs {
     forcedProvider: forcedProvider != null ? forcedProvider.call() : this.forcedProvider,
     forceDecentralizedProviders: forceDecentralizedProviders ?? this.forceDecentralizedProviders,
     coinSelection: coinSelection ?? this.coinSelection,
+    confidentialMode: confidentialMode ?? this.confidentialMode,
   );
 }
 
@@ -160,6 +170,9 @@ final class SwapStateCreating extends SwapStateWithInputs {
 
   @override
   bool get isFixedRate => request.isFixedRate;
+
+  @override
+  ConfidentialMode get confidentialMode => request.confidentialMode;
 
   @override
   String get memo => request.toAddressExtraId ?? "";
@@ -231,6 +244,9 @@ final class SwapInitiationError extends SwapStateWithInputs implements SwapFailu
 
   @override
   bool get isFixedRate => inputs.isFixedRate;
+
+  @override
+  ConfidentialMode get confidentialMode => inputs.confidentialMode;
 
   @override
   String get memo => inputs.memo;

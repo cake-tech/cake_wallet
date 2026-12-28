@@ -1,4 +1,5 @@
 import "package:bloc/bloc.dart";
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/exchange_provider.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
@@ -19,6 +20,15 @@ class RateCubit extends Cubit<RateState> {
         super(const RatesNotLoaded(null));
 
   final ExchangeProviderRegistry _registry;
+  ConfidentialMode? _currentMode;
+
+  void clear() {
+    _currentMode = null;
+    emit(const RatesNotLoaded(null));
+  }
+
+  bool supportsConfidentialMode(ExchangeProviderDescription provider, ConfidentialMode mode) =>
+      _registry.getProvider(provider).supportsConfidentialMode(mode);
 
   Future<void> fetchRates(
       List<ExchangeProviderDescription> providers,
@@ -26,6 +36,7 @@ class RateCubit extends Cubit<RateState> {
         required bool isExternalSend,
         bool isSwapAll = false,
       }) async {
+    _currentMode = request.confidentialMode;
     if(request.amount.isZero) {
       emit(RatesNotLoaded(request));
       return;
@@ -35,15 +46,20 @@ class RateCubit extends Cubit<RateState> {
       emit(RatesLoading(request));
     }
 
-    bool supportedForSwap(ExchangeProviderDescription provider) =>
-        switch (_registry.getProvider(provider)) {
-          TransactionRegistrationExchangeProvider()
-              when isSwapAll && request.depositCurrency == CryptoCurrency.btcln =>
-            false,
-          final TransactionRegistrationExchangeProvider p when isExternalSend => p.supportsExternalSend,
-          TransactionCreationExchangeProvider() when isExternalSend => false,
-          ExchangeProvider(supportsFixedRate: final s) => request is! FixedRateRequest || s,
-        };
+    bool supportedForSwap(ExchangeProviderDescription provider) {
+      final candidate = _registry.getProvider(provider);
+      if (!candidate.supportsConfidentialMode(request.confidentialMode)) {
+        return false;
+      }
+      return switch (candidate) {
+        TransactionRegistrationExchangeProvider()
+            when isSwapAll && request.depositCurrency == CryptoCurrency.btcln =>
+          false,
+        final TransactionRegistrationExchangeProvider p when isExternalSend => p.supportsExternalSend,
+        TransactionCreationExchangeProvider() when isExternalSend => false,
+        ExchangeProvider(supportsFixedRate: final s) => request is! FixedRateRequest || s,
+      };
+    }
 
     final futures = providers
         .where(supportedForSwap)
@@ -74,6 +90,9 @@ class RateCubit extends Cubit<RateState> {
         });
 
     final results = await Future.wait(futures);
+    if (request.confidentialMode != _currentMode) {
+      return;
+    }
 
     final List<ProviderRate> rates = results.whereType<ProviderRate>().toList();
 

@@ -257,6 +257,8 @@
   "compatible_networks": "လိုက်ဖက်သောကွန်ရက်များ",
   "compatible_services": "တွဲဖက်အသုံးပြုနိုင်သော ဝန်ဆောင်မှုများ",
   "compatible_services_desc": "Cake Wallet တွင် ပံ့ပိုးထားသော အောက်ပါ QR ကုဒ်အမျိုးအစားများကို ဖတ်ရန် Scan tool ကို အသုံးပြုပါ:",
+  "confidentiality": "လျှို့ဝှက်မှု",
+  "confidentiality_private": "သီးသန့်",
   "configure": "ပြင်ဆင်ရန်",
   "confirm": "အတည်ပြု",
   "confirm_delete_template": "ဤလုပ်ဆောင်ချက်သည် ဤတမ်းပလိတ်ကို ဖျက်ပစ်မည်ဖြစ်သည်။ ဆက်လက်လုပ်ဆောင်လိုပါသလား။",

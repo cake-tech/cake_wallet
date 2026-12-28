@@ -289,6 +289,8 @@
   "compatible_networks": "सुसंगत नेटवर्क",
   "compatible_services": "सुसंगत सेवा",
   "compatible_services_desc": "Cake Wallet वर समर्थित खालील प्रकारचे क्यूआर कोड वाचण्यासाठी स्कॅन साधन वापरा:",
+  "confidentiality": "गोपनीयता",
+  "confidentiality_private": "खाजगी",
   "configure": "कॉन्फिगर करा",
   "confirm": "पुष्टी करा",
   "confirm_delete_template": "ही क्रिया हा टेम्पलेट हटवेल। तुम्हाला सुरू ठेवायचे आहे का?",

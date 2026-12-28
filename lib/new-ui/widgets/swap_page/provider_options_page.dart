@@ -1,5 +1,6 @@
 import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/di.dart';
+import 'package:cake_wallet/entities/confidential_mode.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart';
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/exchange/provider/exchange_provider.dart';
@@ -27,12 +28,18 @@ class ProviderOptionsPage extends StatelessWidget {
       bloc: bloc,
       builder: (context, state) {
         if(state case final SwapInputState s) {
+          bool supportsMode(ExchangeProviderDescription provider) =>
+              bloc.rateCubit.supportsConfidentialMode(provider, s.confidentialMode);
           final decentralizedProviders = s.availableProviders
-              .where((provider) => !provider.isCentralized)
+              .where((provider) => !provider.isCentralized && supportsMode(provider))
               .toList();
-          final centralizedProviders =s.availableProviders
-              .where((provider) => provider.isCentralized)
+          final centralizedProviders = s.availableProviders
+              .where((provider) => provider.isCentralized && supportsMode(provider))
               .toList();
+          final showDecentralized = s.confidentialMode == ConfidentialMode.standard ||
+              decentralizedProviders.isNotEmpty;
+          final showCentralized = s.confidentialMode == ConfidentialMode.standard ||
+              centralizedProviders.isNotEmpty;
           return Column(
             children: [
               ModalTopBar(
@@ -49,7 +56,9 @@ class ProviderOptionsPage extends StatelessWidget {
                         MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                     child: Column(
                       children: [
-                        SizedBox(height: 24),
+                        if (showDecentralized || showCentralized)
+                          SizedBox(height: 24),
+                        if (showDecentralized)
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Text(
                             S.of(context).decentralized,
@@ -87,7 +96,9 @@ class ProviderOptionsPage extends StatelessWidget {
                             ],
                           )
                         ]),
-                        SizedBox(height: 12),
+                        if (showDecentralized)
+                          SizedBox(height: 12),
+                        if (showDecentralized)
                         NewListSections(
                             getCheckboxValue: (key) =>
                             s.enabledProviders
@@ -114,7 +125,9 @@ class ProviderOptionsPage extends StatelessWidget {
                                     });
                               }).toList(),
                             }),
-                        SizedBox(height: 24),
+                        if (showDecentralized && showCentralized)
+                          SizedBox(height: 24),
+                        if (showCentralized)
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Text(S.of(context).centralized,
                               style: TextStyle(
@@ -149,7 +162,9 @@ class ProviderOptionsPage extends StatelessWidget {
                             ],
                           )
                         ]),
-                        SizedBox(height: 12),
+                        if (showCentralized)
+                          SizedBox(height: 12),
+                        if (showCentralized)
                         Stack(
                           children: [
                             NewListSections(

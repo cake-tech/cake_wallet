@@ -257,6 +257,8 @@
   "compatible_networks": "Compatibele netwerken",
   "compatible_services": "Compatibele services",
   "compatible_services_desc": "Gebruik de Scan-tool om de volgende soorten QR-codes te lezen die door Cake Wallet worden ondersteund:",
+  "confidentiality": "Vertrouwelijkheid",
+  "confidentiality_private": "Privé",
   "configure": "Configureren",
   "confirm": "Bevestigen",
   "confirm_delete_template": "Met deze actie wordt deze sjabloon verwijderd. Wil je doorgaan?",

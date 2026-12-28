@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
 import "package:cw_core/amount/money.dart";
@@ -410,6 +411,113 @@ void main() {
       expect(request.isSwapAll, isTrue);
       expect(request.rateRequest.isSwapAll, isTrue);
       expect(request.toJson()["isSwapAll"], isTrue);
+    });
+  });
+
+  group("confidentialMode", () {
+    test("isSameQuery includes the confidential mode", () {
+      final standard = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+      );
+      final private = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+      final zk = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        confidentialMode: ConfidentialMode.zk,
+      );
+
+      expect(standard.confidentialMode, ConfidentialMode.standard);
+      expect(standard.isSameQuery(private), isFalse);
+      expect(private.isSameQuery(standard), isFalse);
+      expect(private.isSameQuery(zk), isFalse);
+      expect(
+        private.isSameQuery(
+          FloatingRateRequest(
+            depositAmount: Money.parse("0.5", CryptoCurrency.btc),
+            payoutCurrency: CryptoCurrency.xmr,
+            confidentialMode: ConfidentialMode.private,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test("equality and hashCode include the confidential mode", () {
+      final standard = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+      );
+      final private = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+      final privateAgain = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+
+      expect(standard, isNot(private));
+      expect(standard.hashCode, isNot(private.hashCode));
+      expect(private, privateAgain);
+      expect(private.hashCode, privateAgain.hashCode);
+    });
+
+    test("standard JSON logging is unchanged and a private mode is included", () {
+      final standard = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+      );
+      final private = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+
+      expect(standard.toJson().containsKey("confidentialMode"), isFalse);
+      expect(
+        private.toJson(),
+        {
+          "depositCurrency": CryptoCurrency.btc.serialized,
+          "payoutCurrency": CryptoCurrency.xmr.serialized,
+          "amount": twoBtc.serialized,
+          "isFixedRate": false,
+          "isExternalSend": false,
+          "isSwapAll": false,
+          "confidentialMode": "private",
+        },
+      );
+    });
+
+    test("TradeRequest carries the confidential mode into its rateRequest and JSON", () {
+      final request = TradeRequest(
+        refundAddress: "refund-address",
+        payoutAddress: "payout-address",
+        depositAmount: twoBtc,
+        payoutAmount: fiveHundredXmr,
+        isFixedRate: false,
+        confidentialMode: ConfidentialMode.zk,
+      );
+
+      expect(request.confidentialMode, ConfidentialMode.zk);
+      expect(request.rateRequest.confidentialMode, ConfidentialMode.zk);
+      expect(request.toJson()["confidentialMode"], "zk");
+      expect(
+        TradeRequest(
+          refundAddress: "refund-address",
+          payoutAddress: "payout-address",
+          depositAmount: twoBtc,
+          payoutAmount: fiveHundredXmr,
+          isFixedRate: false,
+        ).toJson().containsKey("confidentialMode"),
+        isFalse,
+      );
     });
   });
 }

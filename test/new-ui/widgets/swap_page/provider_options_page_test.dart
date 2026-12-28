@@ -1,11 +1,13 @@
 import "dart:async";
 
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/swap/rates/rate_cubit.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_amount.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_source.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/provider_options_page.dart";
@@ -23,6 +25,12 @@ import "package:mocktail/mocktail.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 class _MockSwapBloc extends Mock implements SwapBloc {}
+
+class _FakeRateCubit extends Fake implements RateCubit {
+  @override
+  bool supportsConfidentialMode(ExchangeProviderDescription provider, ConfidentialMode mode) =>
+      mode == ConfidentialMode.standard;
+}
 
 class _FakeTrocadorProvidersViewModel extends Fake implements TrocadorProvidersViewModel {
   @override
@@ -90,6 +98,7 @@ void main() {
     addTearDown(states.close);
     final bloc = _MockSwapBloc();
     when(() => bloc.state).thenReturn(_inputState());
+    when(() => bloc.rateCubit).thenReturn(_FakeRateCubit());
     when(() => bloc.stream).thenAnswer((_) => states.stream);
 
     Widget app() => MaterialApp(

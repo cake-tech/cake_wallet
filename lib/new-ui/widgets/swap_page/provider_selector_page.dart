@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
@@ -23,11 +24,16 @@ class ProviderSelectorPage extends StatelessWidget {
           bloc: bloc,
           builder: (context, state) {
             if (state case final SwapInputState s) {
+              bool supportsMode(ExchangeProviderDescription provider) =>
+                  bloc.rateCubit.supportsConfidentialMode(provider, s.confidentialMode);
               final decentralizedProviders =
-                  s.enabledProviders.where((item) => !item.isCentralized);
-              final centralizedProviders = s.enabledProviders.where((item) => item.isCentralized);
+                  s.enabledProviders.where((item) => !item.isCentralized && supportsMode(item));
+              final centralizedProviders =
+                  s.enabledProviders.where((item) => item.isCentralized && supportsMode(item));
               final ExchangeProviderDescription? bestRateProvider;
-              if (rateState case final RatesLoaded rs) {
+              if (rateState case final RatesLoaded rs
+                  when rs.request.confidentialMode == s.confidentialMode &&
+                      supportsMode(rs.rates.max.provider)) {
                 bestRateProvider = rs.rates.max.provider;
               } else {
                 bestRateProvider = null;
@@ -80,20 +86,24 @@ class ProviderSelectorPage extends StatelessWidget {
                                       },
                                     ),
                                   ],
-                                S.of(context).decentralized: decentralizedProviders
-                                    .map(
-                                      (item) => ListItemRegularRow(
-                                        iconPath: item.image,
-                                        keyValue: item.title,
-                                        label: item.title,
-                                        onTap: () {
-                                          bloc.add(ForcedProviderSelected(item));
-                                          Navigator.of(context).pop();
-                                        },
-                                      ),
-                                    )
-                                    .toList(),
-                                if (!s.forceDecentralizedProviders)
+                                if (s.confidentialMode == ConfidentialMode.standard ||
+                                    decentralizedProviders.isNotEmpty)
+                                  S.of(context).decentralized: decentralizedProviders
+                                      .map(
+                                        (item) => ListItemRegularRow(
+                                          iconPath: item.image,
+                                          keyValue: item.title,
+                                          label: item.title,
+                                          onTap: () {
+                                            bloc.add(ForcedProviderSelected(item));
+                                            Navigator.of(context).pop();
+                                          },
+                                        ),
+                                      )
+                                      .toList(),
+                                if (!s.forceDecentralizedProviders &&
+                                    (s.confidentialMode == ConfidentialMode.standard ||
+                                        centralizedProviders.isNotEmpty))
                                   S.of(context).centralized: centralizedProviders
                                       .map(
                                         (item) => ListItemRegularRow(

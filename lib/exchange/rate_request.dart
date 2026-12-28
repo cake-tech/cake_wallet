@@ -1,12 +1,19 @@
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 
 sealed class RateRequest {
-  const RateRequest({this.isExternalSend = false, this.refundAddress, this.isSwapAll = false});
+  const RateRequest({
+    this.isExternalSend = false,
+    this.refundAddress,
+    this.isSwapAll = false,
+    this.confidentialMode = ConfidentialMode.standard,
+  });
 
   final bool isExternalSend;
   final String? refundAddress;
   final bool isSwapAll;
+  final ConfidentialMode confidentialMode;
 
   CryptoCurrency get depositCurrency;
 
@@ -20,7 +27,8 @@ sealed class RateRequest {
       payoutCurrency == other.payoutCurrency &&
       isExternalSend == other.isExternalSend &&
       refundAddress == other.refundAddress &&
-      isSwapAll == other.isSwapAll;
+      isSwapAll == other.isSwapAll &&
+      confidentialMode == other.confidentialMode;
 
   @override
   bool operator ==(Object other) =>
@@ -35,6 +43,7 @@ sealed class RateRequest {
       isExternalSend,
       refundAddress,
       isSwapAll,
+      confidentialMode,
     );
 
   Map<String, dynamic> toJson() => {
@@ -45,6 +54,7 @@ sealed class RateRequest {
     "isExternalSend": isExternalSend,
     "refundAddress": ?refundAddress,
     "isSwapAll": isSwapAll,
+    if (confidentialMode != ConfidentialMode.standard) "confidentialMode": confidentialMode.name,
   };
 }
 
@@ -55,7 +65,13 @@ final class FloatingRateRequest extends RateRequest {
     bool isExternalSend = false,
     String? refundAddress,
     bool isSwapAll = false,
-  }) : super(isExternalSend: isExternalSend, refundAddress: refundAddress, isSwapAll: isSwapAll);
+    ConfidentialMode confidentialMode = ConfidentialMode.standard,
+  }) : super(
+          isExternalSend: isExternalSend,
+          refundAddress: refundAddress,
+          isSwapAll: isSwapAll,
+          confidentialMode: confidentialMode,
+        );
 
   final Money depositAmount;
 
@@ -76,7 +92,13 @@ final class FixedRateRequest extends RateRequest {
     bool isExternalSend = false,
     String? refundAddress,
     bool isSwapAll = false,
-  }) : super(isExternalSend: isExternalSend, refundAddress: refundAddress, isSwapAll: isSwapAll);
+    ConfidentialMode confidentialMode = ConfidentialMode.standard,
+  }) : super(
+          isExternalSend: isExternalSend,
+          refundAddress: refundAddress,
+          isSwapAll: isSwapAll,
+          confidentialMode: confidentialMode,
+        );
 
   @override
   final CryptoCurrency depositCurrency;

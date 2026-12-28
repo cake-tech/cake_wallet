@@ -257,6 +257,8 @@
   "compatible_networks": "Kompatibilne mreže",
   "compatible_services": "Kompatibilne usluge",
   "compatible_services_desc": "Upotrijebite alat Skeniraj za čitanje sljedećih vrsta QR kodova podržanih u Cake Walletu:",
+  "confidentiality": "Povjerljivost",
+  "confidentiality_private": "Privatno",
   "configure": "Konfiguriraj",
   "confirm": "Potvrdi",
   "confirm_delete_template": "Ovom radnjom izbrisat ćete ovaj predložak. Želite li nastaviti?",

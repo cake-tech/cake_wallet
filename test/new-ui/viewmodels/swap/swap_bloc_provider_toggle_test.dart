@@ -1,7 +1,9 @@
 import "package:cake_wallet/core/address_resolver/address_resolver_service.dart";
 import "package:cake_wallet/core/trade_monitor.dart";
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
+import "package:cake_wallet/exchange/provider/exchange_provider.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cake_wallet/new-ui/services/transaction_service.dart";
 import "package:cake_wallet/new-ui/services/wallet_switch_service.dart";
@@ -49,6 +51,11 @@ class _MockWallet extends Mock implements WalletBase {}
 
 class _MockWalletInfo extends Mock implements WalletInfo {}
 
+class _StandardProvider extends Fake implements ExchangeProvider {
+  @override
+  bool supportsConfidentialMode(ConfidentialMode mode) => mode == ConfidentialMode.standard;
+}
+
 class _RecordingRateCubit extends RateCubit {
   _RecordingRateCubit({required super.registry});
 
@@ -70,6 +77,10 @@ const _picked = ExchangeProviderDescription.changeNow;
 const _other = ExchangeProviderDescription.swapsXyz;
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(ExchangeProviderDescription.changeNow);
+  });
+
   late _RecordingRateCubit rates;
   late SwapBloc bloc;
 
@@ -78,6 +89,7 @@ void main() {
     when(() => registry.allProviders).thenReturn([_picked, _other]);
     when(() => registry.enabledProviders).thenReturn([_picked, _other]);
     when(() => registry.updateProviders(any())).thenAnswer((_) async {});
+    when(() => registry.getProvider(any())).thenReturn(_StandardProvider());
 
     final wallet = _MockWallet();
     when(() => wallet.currency).thenReturn(CryptoCurrency.btc);
@@ -85,6 +97,7 @@ void main() {
     final settings = _MockSettingsStore();
     when(() => settings.fiatCurrency).thenReturn(FiatCurrency.usd);
     when(() => settings.forceDecentralizedExchanges).thenReturn(false);
+    when(() => settings.confidentialMode).thenReturn(ConfidentialMode.standard);
     final appStore = _MockAppStore();
     when(() => appStore.wallet).thenReturn(wallet);
     when(() => appStore.settingsStore).thenReturn(settings);
