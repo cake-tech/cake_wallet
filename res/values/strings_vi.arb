@@ -241,6 +241,7 @@
   "clear_image_cache": "Xóa bộ nhớ đệm hình ảnh",
   "clear_image_cache_confirmation": "Bạn có chắc chắn muốn xóa bộ nhớ đệm hình ảnh không?",
   "clearnet_link": "Liên kết clearnet",
+  "clipboard_clears_in_seconds": "Sẽ bị xóa sau ${seconds} giây",
   "close": "Đóng",
   "coin_control": "Kiểm soát coin (tùy chọn)",
   "coin_control_desc": "Lọc các đầu ra cho giao dịch này. Những thay đổi bạn thực hiện ở đây sẽ chỉ áp dụng cho giao dịch hiện tại.",

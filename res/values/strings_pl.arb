@@ -241,6 +241,7 @@
   "clear_image_cache": "Wyczyść pamięć podręczną obrazów",
   "clear_image_cache_confirmation": "Czy na pewno chcesz wyczyścić pamięć podręczną obrazów?",
   "clearnet_link": "Link do Clearnetu",
+  "clipboard_clears_in_seconds": "Zostanie usunięte za ${seconds} sekund",
   "close": "Zamknij",
   "coin_control": "Kontrola monet (opcjonalna)",
   "coin_control_desc": "Filtruj wyjścia dla tej transakcji. Zmiany, które tu wprowadzisz, będą dotyczyć tylko bieżącej transakcji.",

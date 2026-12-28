@@ -241,6 +241,7 @@
   "clear_image_cache": "Vider le cache des images",
   "clear_image_cache_confirmation": "Êtes-vous sûr de vouloir vider le cache des images ?",
   "clearnet_link": "Lien Clearnet",
+  "clipboard_clears_in_seconds": "Sera effacé dans ${seconds} secondes",
   "close": "Fermer",
   "coin_control": "Contrôle des pièces (optionnel)",
   "coin_control_desc": "Filtrer les sorties pour cette transaction. Les modifications que vous apportez ici ne s’appliqueront qu’à la transaction en cours.",

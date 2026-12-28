@@ -241,6 +241,7 @@
   "clear_image_cache": "Pa ibi ipamọ awọn aworan",
   "clear_image_cache_confirmation": "Ṣe o da ọ loju pe o fẹ pa ibi ipamọ awọn aworan rẹ?",
   "clearnet_link": "Ọ̀nà asopọ Clearnet",
+  "clipboard_clears_in_seconds": "Yóò parẹ́ lẹ́yìn ìṣẹ́jú-aaya ${seconds}",
   "close": "Pa",
   "coin_control": "Ìṣàkóso ẹyọ (àṣàyàn)",
   "coin_control_desc": "Àlẹmọ àwọn àbájáde (outputs) fún ìdúnàdúrà yìí. Àwọn àtúnṣe tí o ṣe níbí yóò kan ìdúnàdúrà lọ́wọ́lọ́wọ́ nìkan.",

@@ -8,10 +8,8 @@ import 'package:cake_wallet/src/widgets/seedphrase_grid_widget.dart';
 import 'package:cake_wallet/src/widgets/text_info_box.dart';
 import 'package:cake_wallet/src/widgets/warning_box_widget.dart';
 import 'package:cake_wallet/utils/clipboard_util.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cake_wallet/view_model/wallet_keys_view_model.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -397,10 +395,13 @@ class _WalletKeysPageBodyState extends State<WalletKeysPageBody>
     );
   }
 
-  Future<void> _onCopy(String title, String text, BuildContext context) async {
-    await ClipboardUtil.setSensitiveDataToClipboard(ClipboardData(text: text));
-    showBar<void>(context, S.of(context).copied_key_to_clipboard(title));
-  }
+  Future<void> _onCopy(String title, String text, BuildContext context) =>
+      ClipboardUtil.copyToClipboard(
+        context,
+        text,
+        message: S.of(context).copied_key_to_clipboard(title),
+        isSensitive: true,
+      );
 
   Future<void> _showQR(BuildContext context) async {
     final url = await widget.walletKeysViewModel.getUrl(false);

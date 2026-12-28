@@ -241,6 +241,7 @@
   "clear_image_cache": "清除图片缓存",
   "clear_image_cache_confirmation": "确定要清除图片缓存吗？",
   "clearnet_link": "明网链接",
+  "clipboard_clears_in_seconds": "将在 ${seconds} 秒后清除",
   "close": "关闭",
   "coin_control": "币种控制（可选）",
   "coin_control_desc": "筛选此交易的输出。您在此处所做的更改仅会影响当前交易。",

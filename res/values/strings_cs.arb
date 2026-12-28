@@ -241,6 +241,7 @@
   "clear_image_cache": "Vymazat mezipaměť obrázků",
   "clear_image_cache_confirmation": "Opravdu chcete vymazat mezipaměť obrázků?",
   "clearnet_link": "Clearnet odkaz",
+  "clipboard_clears_in_seconds": "Vymaže se za ${seconds} sekund",
   "close": "Zavřít",
   "coin_control": "Kontrola mincí (nepovinné)",
   "coin_control_desc": "Filtrujte výstupy pro tuto transakci. Změny, které zde provedete, se projeví pouze u aktuální transakce.",

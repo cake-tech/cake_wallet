@@ -6,10 +6,8 @@ import 'package:cake_wallet/src/widgets/standard_list.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/utils/clipboard_util.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cake_wallet/view_model/set_up_2fa_viewmodel.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart' as qr;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -99,11 +97,11 @@ class Setup2FAQRPage extends BasePage {
                 width: 32,
                 height: 32,
                 child: InkWell(
-                  onTap: () {
-                    ClipboardUtil.setSensitiveDataToClipboard(
-                        ClipboardData(text: '${setup2FAViewModel.totpSecretKey}'));
-                    showBar<void>(context, S.of(context).copied_to_clipboard);
-                  },
+                  onTap: () => ClipboardUtil.copyToClipboard(
+                    context,
+                    setup2FAViewModel.totpSecretKey,
+                    isSensitive: true,
+                  ),
                   child: Container(
                     child: copyImage,
                   ),
@@ -149,11 +147,11 @@ class Setup2FAQRPage extends BasePage {
                 width: 32,
                 height: 32,
                 child: InkWell(
-                  onTap: () {
-                    ClipboardUtil.setSensitiveDataToClipboard(
-                        ClipboardData(text: '${setup2FAViewModel.totpVersionOneLink}'));
-                    showBar<void>(context, S.of(context).copied_to_clipboard);
-                  },
+                  onTap: () => ClipboardUtil.copyToClipboard(
+                    context,
+                    setup2FAViewModel.totpVersionOneLink,
+                    isSensitive: true,
+                  ),
                   child: Container(
                     child: copyImage,
                   ),

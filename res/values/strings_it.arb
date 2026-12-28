@@ -241,6 +241,7 @@
   "clear_image_cache": "Svuota cache immagini",
   "clear_image_cache_confirmation": "Sei sicuro di voler svuotare la cache delle immagini?",
   "clearnet_link": "Link clearnet",
+  "clipboard_clears_in_seconds": "Verrà cancellato tra ${seconds} secondi",
   "close": "Chiudi",
   "coin_control": "Controllo delle monete (opzionale)",
   "coin_control_desc": "Filtra gli output per questa transazione. Le modifiche apportate qui avranno effetto solo sulla transazione corrente.",

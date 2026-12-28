@@ -241,6 +241,7 @@
   "clear_image_cache": "Borrar caché de imágenes",
   "clear_image_cache_confirmation": "¿Seguro que quieres borrar la caché de imágenes?",
   "clearnet_link": "Enlace de Clearnet",
+  "clipboard_clears_in_seconds": "Se borrará en ${seconds} segundos",
   "close": "Cerrar",
   "coin_control": "Control de monedas (opcional)",
   "coin_control_desc": "Filtra las salidas de esta transacción. Los cambios que realices aquí solo se reflejarán en la transacción actual.",

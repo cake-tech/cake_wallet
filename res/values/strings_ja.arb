@@ -241,6 +241,7 @@
   "clear_image_cache": "画像キャッシュをクリア",
   "clear_image_cache_confirmation": "画像キャッシュをクリアしてもよろしいですか？",
   "clearnet_link": "クリアネットリンク",
+  "clipboard_clears_in_seconds": "${seconds}秒後に消去されます",
   "close": "閉じる",
   "coin_control": "コインコントロール（任意）",
   "coin_control_desc": "このトランザクションの出力を絞り込みます。ここで行った変更は、現在のトランザクションにのみ反映されます。",

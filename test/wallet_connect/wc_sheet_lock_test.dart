@@ -24,11 +24,13 @@ import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/authentication_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
+import "package:cake_wallet/utils/clipboard_util.dart";
 import "package:cake_wallet/view_model/auth_view_model.dart";
 import "package:cake_wallet/view_model/link_view_model.dart";
 import "package:cake_wallet/view_model/set_up_2fa_viewmodel.dart";
 import "package:cake_wallet/view_model/wallet_unlock_view_model.dart";
 import "package:flutter/material.dart";
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mobx/mobx.dart" show Observable, runInAction;
 import "package:mocktail/mocktail.dart";
@@ -349,4 +351,37 @@ void main() {
     expect(find.byType(WCSigningRequestSheet), findsOneWidget);
     expect(answers, isEmpty);
   });
+
+  testWidgets(
+    "opening the unlock page clears a sensitive copy",
+    (tester) async {
+      var clipboard = "";
+      tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == "Clipboard.setData") {
+            clipboard = (call.arguments as Map)["text"] as String;
+          }
+          return call.method == "Clipboard.getData" ? {"text": clipboard} : null;
+        })
+        ..setMockMethodCallHandler(const MethodChannel("com.cake_wallet/native_utils"), (
+          call,
+        ) async {
+          if (call.method == "copyConcealed") {
+            clipboard = call.arguments as String;
+          }
+          return call.method == "isMinimizedOrHidden" ? false : null;
+        });
+      await pumpUnlockedApp(tester);
+      await ClipboardUtil.setSensitiveDataToClipboard(const ClipboardData(text: "recovery phrase"));
+
+      await background(tester);
+      expect(clipboard, "recovery phrase");
+
+      isPinDue = true;
+      await reopen(tester);
+      expect(unlockPage, findsOneWidget);
+      expect(clipboard, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 }

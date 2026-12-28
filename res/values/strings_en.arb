@@ -279,6 +279,7 @@
   "clear_image_cache": "Clear image cache",
   "clear_image_cache_confirmation": "Are you sure you want to clean the image cache?",
   "clearnet_link": "Clearnet link",
+  "clipboard_clears_in_seconds": "It will be cleared in ${seconds} seconds",
   "close": "Close",
   "coin_control": "Coin Control (optional)",
   "coin_control_desc": "Filter outputs for this transaction. The changes you make here will only reflect on the current transaction.",

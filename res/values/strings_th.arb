@@ -241,6 +241,7 @@
   "clear_image_cache": "ล้างแคชรูปภาพ",
   "clear_image_cache_confirmation": "คุณแน่ใจหรือไม่ว่าต้องการล้างแคชรูปภาพ?",
   "clearnet_link": "ลิงก์ Clearnet",
+  "clipboard_clears_in_seconds": "จะถูกล้างใน ${seconds} วินาที",
   "close": "ปิด",
   "coin_control": "การควบคุมเหรียญ (ไม่บังคับ)",
   "coin_control_desc": "กรองเอาต์พุตสำหรับธุรกรรมนี้ การเปลี่ยนแปลงที่คุณทำที่นี่จะมีผลกับธุรกรรมปัจจุบันเท่านั้น",

@@ -241,6 +241,7 @@
   "clear_image_cache": "تصویری کیش صاف کریں",
   "clear_image_cache_confirmation": "کیا آپ واقعی تصویری کیش صاف کرنا چاہتے ہیں؟",
   "clearnet_link": "کلیرنیٹ لنک",
+  "clipboard_clears_in_seconds": "یہ ${seconds} سیکنڈ بعد صاف ہو جائے گا",
   "close": "بند کریں",
   "coin_control": "کوائن کنٹرول (اختیاری)",
   "coin_control_desc": "اس لین دین کے لیے آؤٹ پٹس فلٹر کریں۔ آپ یہاں جو تبدیلیاں کریں گے وہ صرف موجودہ لین دین پر ہی لاگو ہوں گی۔",

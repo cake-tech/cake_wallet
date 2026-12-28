@@ -275,6 +275,7 @@
   "clear_image_cache": "इमेज कैश साफ़ करें",
   "clear_image_cache_confirmation": "क्या आप वाकई इमेज कैश साफ़ करना चाहते हैं?",
   "clearnet_link": "क्लियरनेट लिंक",
+  "clipboard_clears_in_seconds": "यह ${seconds} सेकंड बाद साफ़ हो जाएगा",
   "close": "बंद करें",
   "coin_control": "कॉइन नियंत्रण (वैकल्पिक)",
   "coin_control_desc": "इस लेनदेन के लिए आउटपुट फ़िल्टर करें। यहां किए गए बदलाव केवल वर्तमान लेनदेन में ही दिखाई देंगे।",

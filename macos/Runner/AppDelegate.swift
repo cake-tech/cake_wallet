@@ -47,6 +47,14 @@ class AppDelegate: FlutterAppDelegate {
                 showFilePanel(panel, on: self?.mainFlutterWindow, result: result)
             case "pickFile":
                 showFilePanel(NSOpenPanel(), on: self?.mainFlutterWindow, result: result)
+            case "copyConcealed":
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setString(call.arguments as? String ?? "", forType: .string)
+                pasteboard.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+                result(nil)
+            case "isMinimizedOrHidden":
+                result(NSApp.isHidden || self?.mainFlutterWindow?.isMiniaturized == true)
             default:
                 result(FlutterMethodNotImplemented)
             }
