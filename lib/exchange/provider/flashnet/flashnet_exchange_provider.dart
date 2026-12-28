@@ -324,8 +324,7 @@ class FlashnetExchangeProvider extends LimitsCacheExchangeProvider
     );
     final order = respData.order;
     final isExpired = respData.fundingStatus == FlashnetFundingStatus.recoveryRequired &&
-        (respData.fundingDetails?.expiredUnpaid ?? false) &&
-        (trade.txId ?? "").isEmpty;
+        (respData.fundingDetails?.expiredUnpaid ?? false);
     final fundingState = isExpired ? TradeState.expired : respData.fundingStatus?.toState;
 
     if (order == null) {
