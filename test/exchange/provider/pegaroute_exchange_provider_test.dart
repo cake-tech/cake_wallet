@@ -9,6 +9,7 @@ import "package:cake_wallet/exchange/trade_request.dart";
 import "package:cake_wallet/exchange/trade_state.dart";
 import "package:cake_wallet/exchange/utils/provider_api.dart";
 import "package:cake_wallet/store/app_store.dart";
+import "package:cake_wallet/store/settings_store.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -19,6 +20,8 @@ import "package:flutter_test/flutter_test.dart";
 
 import "mock_proxy_wrapper.dart";
 import "mocks/pegaroute_mock.dart";
+
+class _FakeSettingsStore extends Fake implements SettingsStore {}
 
 class _FakeWalletAddresses extends Fake implements WalletAddresses {
   _FakeWalletAddresses(this._address);
@@ -45,6 +48,9 @@ class _FakeAppStore extends Fake implements AppStore {
 
   @override
   final WalletBase? wallet;
+
+  @override
+  final SettingsStore settingsStore = _FakeSettingsStore();
 }
 
 PegarouteExchangeProvider _provider(

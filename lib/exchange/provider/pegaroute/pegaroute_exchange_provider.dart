@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:convert";
 
 import "package:cake_wallet/.secrets.g.dart" as secrets;
+import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
@@ -18,17 +19,22 @@ import "package:cake_wallet/new-ui/services/transaction_service.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/exchange_limits.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
 import "package:cake_wallet/reactions/wallet_connect.dart";
+import "package:cake_wallet/solana/solana.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/view_model/send/output.dart";
+import "package:collection/collection.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/coin_control/coin_control_wallet.dart";
 import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/pending_transaction.dart";
+import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/unspent_coin_type.dart";
+import "package:cw_core/unspent_transaction_output.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:meta/meta.dart";
@@ -116,6 +122,18 @@ class _SelectedQuote {
   final String? refundAddress;
   final Money? limitMin;
   final Money? limitMax;
+}
+
+class _QuoteRequestBranch {
+  const _QuoteRequestBranch({
+    required this.providers,
+    required this.senderAddress,
+    required this.refundAddress,
+  });
+
+  final List<String> providers;
+  final String? senderAddress;
+  final String? refundAddress;
 }
 
 class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
@@ -259,9 +277,14 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     );
   }
 
-  WalletBase? _currentWallet() {
+  ({WalletBase wallet, SettingsStore? settings})? _walletContext() {
     try {
-      return (appStore ?? getIt.get<AppStore>()).wallet;
+      final store = appStore ?? getIt.get<AppStore>();
+      final wallet = store.wallet;
+      if (wallet == null) {
+        return null;
+      }
+      return (wallet: wallet, settings: settingsStore ?? store.settingsStore);
     } catch (_) {
       return null;
     }
@@ -269,19 +292,27 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
 
   String? _walletSenderAddress(CryptoCurrency depositCurrency) {
     try {
-      final wallet = _currentWallet();
-      if (wallet == null) {
+      final context = _walletContext();
+      if (context == null) {
         return null;
       }
-      final walletChain = _mapper.chainKeyFor(wallet.currency);
+      final walletChain = _mapper.chainKeyFor(context.wallet.currency);
       if (walletChain == null || walletChain != _mapper.chainKeyFor(depositCurrency)) {
         return null;
       }
-      final address = wallet.walletAddresses.addressForExchange.trim();
+      final address = context.wallet.walletAddresses.addressForExchange.trim();
       if (address.isEmpty || !_isValidAddress(address, walletChain)) {
         return null;
       }
       return address;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  TransactionPriority? _priorityFor(WalletBase wallet, SettingsStore? settings) {
+    try {
+      return settings?.getPriority(wallet.type, chainId: wallet.chainId);
     } catch (_) {
       return null;
     }
@@ -322,6 +353,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       to: request.payoutCurrency,
       amount: request.depositAmount.toString(),
       senderAddress: _walletSenderAddress(request.depositCurrency),
+      allowFundedBtcSender: true,
       allowLimitRequote: true,
     );
     _quotes[request] = selection;
@@ -412,6 +444,12 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       throw _PegarouteException("Pegaroute execution shape is not supported");
     }
     final execution = trade.execution;
+    if (execution.family == "solana" && execution.mode == "serialized-tx") {
+      return _buildSolanaSerializedTransaction(wallet, trade, execution);
+    }
+    if (execution.family == "utxo" && execution.mode == "serialized-tx") {
+      return _buildBtcSerializedTransaction(wallet, trade, execution, coinSelection);
+    }
     if (execution.family == "utxo" &&
         execution.mode == "payment-with-memo" &&
         execution.memo != null) {
@@ -461,6 +499,76 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       coinSelection: coinSelection,
       address: to,
     );
+  }
+
+  Future<PendingTransaction> _buildSolanaSerializedTransaction(
+    WalletBase wallet,
+    PegarouteTrade trade,
+    PegarouteSwapExecution execution,
+  ) async {
+    if (wallet.isHardwareWallet || (isHardwareWallet?.call() ?? false)) {
+      throw _PegarouteException(
+        "Pegaroute Solana serialized transactions are not supported on hardware wallets",
+      );
+    }
+    final serialized = execution.serializedTransaction;
+    if (serialized == null || serialized.isEmpty) {
+      throw _PegarouteException("Pegaroute Solana transaction is empty");
+    }
+    final List<int> bytes;
+    try {
+      bytes = base64.decode(serialized);
+    } on FormatException {
+      throw _PegarouteException("Pegaroute Solana transaction is not valid base64");
+    }
+    final destinationAddress = (execution.to?.trim().isNotEmpty ?? false)
+        ? execution.to!.trim()
+        : trade.payoutAddress;
+    try {
+      return await solana!.signAndPrepareSerializedTransaction(
+        wallet,
+        bytes,
+        amount: trade.depositAmount,
+        destinationAddress: destinationAddress,
+      );
+    } on _PegarouteException {
+      rethrow;
+    } catch (_) {
+      throw _PegarouteException(_refreshQuoteMessage);
+    }
+  }
+
+  Future<PendingTransaction> _buildBtcSerializedTransaction(
+    WalletBase wallet,
+    PegarouteTrade trade,
+    PegarouteSwapExecution execution,
+    CoinSelection coinSelection,
+  ) async {
+    if (wallet.isHardwareWallet || (isHardwareWallet?.call() ?? false)) {
+      throw _PegarouteException(
+        "Pegaroute Bitcoin PSBT transactions are not supported on hardware wallets",
+      );
+    }
+    final serialized = execution.serializedTransaction;
+    if (serialized == null || serialized.isEmpty) {
+      throw _PegarouteException("Pegaroute Bitcoin transaction is empty");
+    }
+    final to = execution.to?.trim() ?? "";
+    final expectedAddress = to.isEmpty ? null : to;
+    try {
+      return await bitcoin!.signAndPrepareExternalPsbt(
+        wallet,
+        serialized,
+        expectedAmount: trade.depositAmount,
+        expectedAddress: expectedAddress,
+        coinSelection: coinSelection,
+      );
+    } on _PegarouteException {
+      rethrow;
+    } catch (error) {
+      printV("Pegaroute Bitcoin PSBT rejected: $error");
+      throw _PegarouteException(_refreshQuoteMessage);
+    }
   }
 
   Future<PendingTransaction> _buildUtxoMemoTransaction(
@@ -683,7 +791,124 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       refundAddress: customRefundAddress,
       destinationAddress: request.payoutAddress.trim().isEmpty ? null : request.payoutAddress,
       destinationMemo: request.toAddressExtraId,
+      allowFundedBtcSender: true,
     );
+  }
+
+  static final _squidP2wpkhSenderPattern = RegExp(r"^(bc|bcrt)1q[0-9a-z]{38}$");
+  static final _squidP2trSenderPattern = RegExp(r"^(bc|bcrt)1p[0-9a-z]{58}$");
+
+  static bool _isSupportedSquidBtcSenderAddress(String address) =>
+      _squidP2wpkhSenderPattern.hasMatch(address) || _squidP2trSenderPattern.hasMatch(address);
+
+  Future<({bool applicable, String? address})> _fundedBtcSender(String amount) async {
+    final context = _walletContext();
+    if (context == null) {
+      return (applicable: false, address: null);
+    }
+    final wallet = context.wallet;
+    if (wallet.currency != CryptoCurrency.btc || wallet is! CoinControlWallet) {
+      return (applicable: false, address: null);
+    }
+    final target = Money.tryParse(amount, CryptoCurrency.btc);
+    if (target == null || target.amount <= BigInt.zero) {
+      return (applicable: false, address: null);
+    }
+    try {
+      final priority =
+          _priorityFor(wallet, context.settings) ?? bitcoin?.getMediumTransactionPriority();
+      if (priority == null) {
+        printV("Pegaroute funded Bitcoin sender lookup failed: fee priority unavailable");
+        return (applicable: true, address: null);
+      }
+      final spendable = await wallet.spendableCoins(coinType: UnspentCoinType.any);
+      final frozen = await wallet.frozenIds();
+      final frozenAddresses = <String>{
+        for (final coin in wallet.unspents)
+          if (frozen.contains(coin.id)) coin.address,
+      };
+      final coinsByAddress = <String, List<Unspent>>{};
+      for (final coin in spendable) {
+        if (coin.isSilentPayment || frozenAddresses.contains(coin.address)) {
+          continue;
+        }
+        if (!_isSupportedSquidBtcSenderAddress(coin.address)) {
+          continue;
+        }
+        coinsByAddress.putIfAbsent(coin.address, () => []).add(coin);
+      }
+      if (coinsByAddress.isEmpty) {
+        return (applicable: true, address: null);
+      }
+      final customFeeRate = context.settings?.customBitcoinFeeRate;
+      final confirmed = await _bestFundedBtcSender(
+        coinsByAddress,
+        wallet: wallet,
+        priority: priority,
+        customFeeRate: customFeeRate,
+        target: target,
+        confirmedOnly: true,
+      );
+      if (confirmed != null) {
+        return (applicable: true, address: confirmed);
+      }
+      final all = await _bestFundedBtcSender(
+        coinsByAddress,
+        wallet: wallet,
+        priority: priority,
+        customFeeRate: customFeeRate,
+        target: target,
+        confirmedOnly: false,
+      );
+      return (applicable: true, address: all);
+    } catch (error) {
+      printV("Pegaroute funded Bitcoin sender lookup failed: $error");
+      return (applicable: true, address: null);
+    }
+  }
+
+  Future<String?> _bestFundedBtcSender(
+    Map<String, List<Unspent>> coinsByAddress, {
+    required CoinControlWallet wallet,
+    required TransactionPriority priority,
+    required int? customFeeRate,
+    required Money target,
+    required bool confirmedOnly,
+  }) async {
+    String? bestAddress;
+    Money? bestAmount;
+    for (final entry in coinsByAddress.entries) {
+      final coins = confirmedOnly
+          ? entry.value.where((coin) => (coin.confirmations ?? 0) > 0).toList()
+          : entry.value;
+      if (coins.isEmpty) {
+        continue;
+      }
+      final estimate = await wallet.estimateSendAllAmount(
+        priority: priority,
+        selection: SpecificCoinSelection(coins.map((coin) => coin.id)),
+        coinType: UnspentCoinType.any,
+        customFeeRate: customFeeRate,
+      );
+      final currency = estimate.currency;
+      if (currency is! CryptoCurrency ||
+          currency.decimals != CryptoCurrency.btc.decimals ||
+          !currency.isSameAsset(CryptoCurrency.btc)) {
+        continue;
+      }
+      if (estimate.amount < target.amount) {
+        continue;
+      }
+      final isBetter = bestAmount == null ||
+          estimate.amount > bestAmount.amount ||
+          (estimate.amount == bestAmount.amount &&
+              (bestAddress == null || entry.key.compareTo(bestAddress) < 0));
+      if (isBetter) {
+        bestAddress = entry.key;
+        bestAmount = estimate;
+      }
+    }
+    return bestAddress;
   }
 
   Future<_SelectedQuote> _fetchQuote({
@@ -694,6 +919,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     String? refundAddress,
     String? destinationAddress,
     String? destinationMemo,
+    bool allowFundedBtcSender = false,
     bool allowLimitRequote = false,
   }) async {
     if (from == CryptoCurrency.ltcmweb || to == CryptoCurrency.ltcmweb) {
@@ -707,7 +933,58 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     final fromAsset = await _resolveAsset(from, chains);
     final toAsset = await _resolveAsset(to, chains);
 
-    Future<PegarouteQuoteResponse> requestQuote(String quoteAmount) async {
+    Future<List<_QuoteRequestBranch>> buildBranches(String quoteAmount) async {
+      final allProviders = candidateProviders.toList()..sort();
+      final others = allProviders.where((provider) => provider != "squid").toList();
+      final single = _QuoteRequestBranch(
+        providers: allProviders,
+        senderAddress: senderAddress,
+        refundAddress: refundAddress,
+      );
+      final otherBranch = _QuoteRequestBranch(
+        providers: others,
+        senderAddress: senderAddress,
+        refundAddress: refundAddress,
+      );
+      if (!allowFundedBtcSender ||
+          from != CryptoCurrency.btc ||
+          !candidateProviders.contains("squid") ||
+          (refundAddress != null && refundAddress.trim().isNotEmpty)) {
+        return [single];
+      }
+      final funded = await _fundedBtcSender(quoteAmount);
+      if (!funded.applicable) {
+        return [single];
+      }
+      final fundedAddress = funded.address;
+      if (fundedAddress == null) {
+        if (others.isEmpty) {
+          throw _PegarouteException(
+            "Squid needs one Bitcoin address that holds the full amount plus the network fee",
+          );
+        }
+        return [otherBranch];
+      }
+      if (fundedAddress == senderAddress) {
+        return [single];
+      }
+      // Squid checks the balance of the one sender address and rejects a separate
+      // refund address, while the other providers refund to the sender.
+      final squidBranch = _QuoteRequestBranch(
+        providers: const ["squid"],
+        senderAddress: fundedAddress,
+        refundAddress: null,
+      );
+      if (others.isEmpty) {
+        return [squidBranch];
+      }
+      return [squidBranch, otherBranch];
+    }
+
+    Future<PegarouteQuoteResponse> sendQuoteBranch(
+      _QuoteRequestBranch branch,
+      String quoteAmount,
+    ) async {
       try {
         return await _send(
           PegarouteQuoteRequest(
@@ -717,10 +994,10 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
             toToken: toAsset.token,
             amount: quoteAmount,
             destinationAddress: destinationAddress,
-            senderAddress: senderAddress,
-            refundAddress: refundAddress,
+            senderAddress: branch.senderAddress,
+            refundAddress: branch.refundAddress,
             destinationMemo: destinationMemo,
-            providers: candidateProviders.toList(),
+            providers: branch.providers,
             userIp: _userIp,
           ),
         );
@@ -733,12 +1010,82 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       }
     }
 
-    List<PegarouteQuoteRoute> candidatesFor(PegarouteQuoteResponse response) =>
-        response.routes.where((route) => _isCandidateProvider(route.provider)).toList();
+    Future<
+      List<({PegarouteQuoteResponse response, String? senderAddress, String? refundAddress})>
+    > requestQuoteBatch(String quoteAmount) async {
+      final branches = await buildBranches(quoteAmount);
+      Future<({
+        _QuoteRequestBranch branch,
+        PegarouteQuoteResponse? response,
+        Object? error,
+        StackTrace? stackTrace,
+      })> sendBranchAttempt(_QuoteRequestBranch branch) async {
+        try {
+          final response = await sendQuoteBranch(branch, quoteAmount);
+          return (branch: branch, response: response, error: null, stackTrace: null);
+        } catch (error, stackTrace) {
+          return (branch: branch, response: null, error: error, stackTrace: stackTrace);
+        }
+      }
 
-    final response = await requestQuote(amount);
-    final warnings = response.warnings;
-    final candidates = candidatesFor(response);
+      final attempts = await Future.wait(branches.map(sendBranchAttempt));
+      final results = <({
+        PegarouteQuoteResponse response,
+        String? senderAddress,
+        String? refundAddress,
+      })>[];
+      for (final attempt in attempts) {
+        final response = attempt.response;
+        if (response != null) {
+          results.add(
+            (
+              response: response,
+              senderAddress: attempt.branch.senderAddress,
+              refundAddress: attempt.branch.refundAddress,
+            ),
+          );
+        }
+      }
+      if (results.isEmpty) {
+        final firstFailure = attempts.firstWhere((attempt) => attempt.error != null);
+        Error.throwWithStackTrace(
+          firstFailure.error!,
+          firstFailure.stackTrace ?? StackTrace.current,
+        );
+      }
+      return results;
+    }
+
+    List<
+      ({
+        PegarouteQuoteRoute route,
+        String quoteId,
+        String? senderAddress,
+        String? refundAddress,
+      })
+    >
+    candidatesFor(
+      List<({
+        PegarouteQuoteResponse response,
+        String? senderAddress,
+        String? refundAddress,
+      })>
+      results,
+    ) => [
+      for (final result in results)
+        for (final route in result.response.routes)
+          if (_isCandidateProvider(route.provider))
+            (
+              route: route,
+              quoteId: result.response.quoteId,
+              senderAddress: result.senderAddress,
+              refundAddress: result.refundAddress,
+            ),
+    ];
+
+    final results = await requestQuoteBatch(amount);
+    final warnings = [for (final result in results) ...result.response.warnings];
+    final candidates = candidatesFor(results);
     if (candidates.isEmpty) {
       if (allowLimitRequote) {
         final limit = _limitFromWarnings(
@@ -749,14 +1096,11 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
         if (limit != null) {
           final requoteAmount = limit.min ?? limit.max!;
           try {
-            final requote = await requestQuote(requoteAmount.toString());
+            final requote = await requestQuoteBatch(requoteAmount.toString());
             final requoteCandidates = candidatesFor(requote);
             if (requoteCandidates.isNotEmpty) {
               return _selectQuote(
-                quoteId: requote.quoteId,
-                routes: requoteCandidates,
-                senderAddress: senderAddress,
-                refundAddress: refundAddress,
+                candidates: requoteCandidates,
                 chains: chains,
                 from: from,
                 to: to,
@@ -780,10 +1124,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     }
 
     return _selectQuote(
-      quoteId: response.quoteId,
-      routes: candidates,
-      senderAddress: senderAddress,
-      refundAddress: refundAddress,
+      candidates: candidates,
       chains: chains,
       from: from,
       to: to,
@@ -794,10 +1135,12 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
   }
 
   _SelectedQuote _selectQuote({
-    required String quoteId,
-    required List<PegarouteQuoteRoute> routes,
-    required String? senderAddress,
-    required String? refundAddress,
+    required List<({
+      PegarouteQuoteRoute route,
+      String quoteId,
+      String? senderAddress,
+      String? refundAddress,
+    })> candidates,
     required List<PegarouteChain> chains,
     required CryptoCurrency from,
     required CryptoCurrency to,
@@ -807,15 +1150,17 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     Money? limitMin,
     Money? limitMax,
   }) {
+    final routes = candidates.map((candidate) => candidate.route).toList();
     final route = _bestRoute(routes, to);
+    final selected = candidates.firstWhere((candidate) => identical(candidate.route, route));
     final sourceChainId = chains
         .where((chain) => chain.id.toUpperCase() == fromAsset.chain.toUpperCase())
         .firstOrNull
         ?.chainId;
     return _SelectedQuote(
-      quoteId: quoteId,
-      senderAddress: senderAddress,
-      refundAddress: refundAddress,
+      quoteId: selected.quoteId,
+      senderAddress: selected.senderAddress,
+      refundAddress: selected.refundAddress,
       route: route,
       fromAsset: fromAsset,
       toAsset: toAsset,
@@ -1138,6 +1483,52 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
         !isTron &&
         !(isEvm && _isRouterDeposit(execution, selection, routeInput))) {
       throw _PegarouteException("Pegaroute execution has an unsupported memo");
+    }
+
+    if (chain == "BTC" &&
+        execution.family == "utxo" &&
+        execution.mode == "serialized-tx") {
+      if (hardwareWallet) {
+        throw _PegarouteException(
+          "Pegaroute Bitcoin PSBT transactions are not supported on hardware wallets",
+        );
+      }
+      if (execution.memo != null) {
+        throw _PegarouteException("Pegaroute Bitcoin PSBT transactions do not support a memo");
+      }
+      final serialized = execution.serializedTransaction;
+      if (serialized == null || serialized.isEmpty) {
+        throw _PegarouteException("Pegaroute Bitcoin transaction is empty");
+      }
+      if (execution.amount != null) {
+        _requireAmount(execution.amount, routeInput);
+      }
+      if (execution.to != null) {
+        _validateRecipient(execution.to, chain);
+      }
+      return;
+    }
+
+    if (isSolana && execution.family == "solana" && execution.mode == "serialized-tx") {
+      if (hardwareWallet) {
+        throw _PegarouteException(
+          "Pegaroute Solana serialized transactions are not supported on hardware wallets",
+        );
+      }
+      if (execution.memo != null) {
+        throw _PegarouteException("Pegaroute Solana serialized transactions do not support a memo");
+      }
+      final serialized = execution.serializedTransaction;
+      if (serialized == null || serialized.isEmpty) {
+        throw _PegarouteException("Pegaroute Solana transaction is empty");
+      }
+      if (execution.amount != null) {
+        _requireAmount(execution.amount, routeInput);
+      }
+      if (execution.to != null) {
+        _validateRecipient(execution.to, chain);
+      }
+      return;
     }
 
     if (isEvm) {
