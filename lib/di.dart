@@ -516,7 +516,11 @@ Future<void> setup({
       fiatConversionStore: getIt.get<FiatConversionStore>()));
 
   getIt.registerLazySingleton<ExchangeProviderRegistry>(() =>
-      ExchangeProviderRegistry(sharedPreferences: getIt.get<SharedPreferences>(), settingsStore: getIt.get<SettingsStore>()));
+      ExchangeProviderRegistry(
+        sharedPreferences: getIt.get<SharedPreferences>(),
+        settingsStore: getIt.get<SettingsStore>(),
+        isHardwareWallet: () => getIt.get<AppStore>().wallet?.isHardwareWallet ?? false,
+      ));
 
   getIt.registerFactory<RateCubit>(() =>
       RateCubit(registry: getIt.get<ExchangeProviderRegistry>()));

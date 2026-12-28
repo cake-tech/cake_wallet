@@ -22,12 +22,15 @@ import "package:shared_preferences/shared_preferences.dart";
 
 class ExchangeProviderRegistry {
   ExchangeProviderRegistry(
-      {required SharedPreferences sharedPreferences, required SettingsStore settingsStore})
+      {required SharedPreferences sharedPreferences, required SettingsStore settingsStore,
+      bool Function()? isHardwareWallet})
       : _sharedPreferences = sharedPreferences,
-        _settingsStore = settingsStore;
+        _settingsStore = settingsStore,
+        _isHardwareWallet = isHardwareWallet;
 
   final SettingsStore _settingsStore;
   final SharedPreferences _sharedPreferences;
+  final bool Function()? _isHardwareWallet;
 
   late final Map<ExchangeProviderDescription, ExchangeProvider> _providers = {
     ExchangeProviderDescription.changeNow: ChangeNowExchangeProvider(settingsStore: _settingsStore),
@@ -48,10 +51,14 @@ class ExchangeProviderRegistry {
     ExchangeProviderDescription.pegaroute: PegarouteExchangeProvider(
       description: ExchangeProviderDescription.pegaroute,
       routeProviders: PegarouteExchangeProvider.decentralisedRouteProviders,
+      settingsStore: _settingsStore,
+      isHardwareWallet: _isHardwareWallet,
     ),
     ExchangeProviderDescription.pegarouteCex: PegarouteExchangeProvider(
       description: ExchangeProviderDescription.pegarouteCex,
       routeProviders: PegarouteExchangeProvider.cexRouteProviders,
+      settingsStore: _settingsStore,
+      isHardwareWallet: _isHardwareWallet,
     ),
   };
 

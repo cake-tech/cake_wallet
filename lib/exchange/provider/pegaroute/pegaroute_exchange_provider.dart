@@ -1,7 +1,9 @@
 import "dart:async";
+import "dart:convert";
 
 import "package:cake_wallet/.secrets.g.dart" as secrets;
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_api_schema.dart";
@@ -10,12 +12,15 @@ import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cake_wallet/exchange/trade.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
 import "package:cake_wallet/exchange/trade_state.dart";
+import "package:cake_wallet/exchange/utils/evm_approval.dart";
 import "package:cake_wallet/exchange/utils/provider_api.dart";
 import "package:cake_wallet/new-ui/services/transaction_service.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/exchange_limits.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
+import "package:cake_wallet/reactions/wallet_connect.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
+import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/view_model/send/output.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
@@ -84,6 +89,7 @@ class PegarouteTrade extends RoutableTrade {
 
   final PegarouteSwapExecution execution;
   final String? errorMessage;
+  String? signature;
 }
 
 class _SelectedQuote {
@@ -118,6 +124,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     required ExchangeProviderDescription description,
     required Set<String> routeProviders,
     Set<String>? enabledRouteProviders,
+    this.settingsStore,
+    this.isHardwareWallet,
     this.transactionService,
     this.appStore,
     this.fiatConversionStore,
@@ -188,6 +196,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
   /// The route providers that may be used, a subset of [routeProviders].
   Set<String> enabledRouteProviders;
 
+  final SettingsStore? settingsStore;
+  final bool Function()? isHardwareWallet;
   final TransactionService? transactionService;
   final AppStore? appStore;
   final FiatConversionStore? fiatConversionStore;
@@ -398,6 +408,23 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       throw _PegarouteException("Pegaroute execution shape is not supported");
     }
     final execution = trade.execution;
+    if (execution.family == "evm" && execution.mode == "contract-call") {
+      if (wallet.isHardwareWallet) {
+        throw _PegarouteException("Pegaroute contract calls are not supported on hardware wallets");
+      }
+      final signature = execution.signature;
+      if (signature != null) {
+        var signed = await wallet.signMessage(signature.message);
+        if (!signed.startsWith("0x")) {
+          signed = "0x$signed";
+        }
+        if (!RegExp(r"^0x[0-9a-fA-F]{130}$").hasMatch(signed)) {
+          throw _PegarouteException("Pegaroute signature is not a valid 65-byte hex signature");
+        }
+        trade.signature = signed;
+      }
+      return _buildEvmContractCall(wallet, trade);
+    }
     if (!_isPlainDeposit(execution)) {
       throw _PegarouteException("Pegaroute execution shape is not supported");
     }
@@ -439,14 +466,56 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     }
   }
 
+  Future<PendingTransaction> _buildEvmContractCall(WalletBase wallet, PegarouteTrade trade) async {
+    final execution = trade.execution;
+    final store = settingsStore;
+    final priority = store?.getPriority(wallet.type, chainId: wallet.chainId);
+    final useBlinkProtection = store != null && canSupportBlinkProtection(wallet.chainId)
+        ? store.useBlinkProtection
+        : false;
+
+    // Cake estimates the gas itself and adds a margin, so execution.gasLimit is not used.
+    Future<PendingTransaction> buildSwap() =>
+        evm!.createRawCallDataTransaction(
+          wallet,
+          execution.to!,
+          execution.data!,
+          Money(execution.value?.baseUnits ?? BigInt.zero, wallet.currency),
+          priority,
+          useBlinkProtection: useBlinkProtection,
+        );
+
+    final approval = execution.approval;
+    try {
+      if (approval == null) {
+        return await buildSwap();
+      }
+      return await buildApproveThenSwap(
+        wallet: wallet,
+        spender: approval.spender,
+        tokenContract: approval.tokenAddress,
+        requiredAmount: approval.amount.baseUnits,
+        sourceTokenDecimals: trade.depositCurrency.decimals,
+        priority: priority,
+        useBlinkProtection: useBlinkProtection,
+        buildSwap: buildSwap,
+      );
+    } on _PegarouteException {
+      rethrow;
+    } catch (_) {
+      throw _PegarouteException(_refreshQuoteMessage);
+    }
+  }
+
   @override
   Future<Trade> registerTransaction(Trade trade, String txHash) async {
     _requireApiKey();
     var attempt = 0;
     while (true) {
       try {
+        final signature = trade is PegarouteTrade ? trade.signature : null;
         final response = await _send(
-          PegarouteTxHashRequest(id: trade.id, txHash: txHash),
+          PegarouteTxHashRequest(id: trade.id, txHash: txHash, signature: signature),
         );
         final state = response.recorded
             ? TradeState.confirming
@@ -929,6 +998,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       selection: selection,
       execution: execution,
       routeInput: routeInput,
+      hardwareWallet: isHardwareWallet?.call() ?? false,
     );
 
     final payout = _parseRouteAmount(response.route.expectedOutput, request.payoutCurrency) ??
@@ -961,6 +1031,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     required _SelectedQuote selection,
     required PegarouteSwapExecution execution,
     required Money routeInput,
+    required bool hardwareWallet,
   }) {
     final chain = selection.fromAsset.chain.toUpperCase();
     final isEvm = selection.sourceEvmChainId != null;
@@ -973,7 +1044,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       throw _PegarouteException("Unsupported Pegaroute source chain: $chain");
     }
 
-    if (execution.memo != null) {
+    if (execution.memo != null &&
+        !(isEvm && _isRouterDeposit(execution, selection, routeInput))) {
       throw _PegarouteException("Pegaroute execution has an unsupported memo");
     }
 
@@ -984,25 +1056,57 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       if (execution.chainId != selection.sourceEvmChainId) {
         throw _PegarouteException("Pegaroute execution chainId does not match the source chain");
       }
-      if (execution.data != null ||
-          execution.approval != null ||
-          execution.signature != null) {
-        throw _PegarouteException("Pegaroute EVM contract calls are not supported");
-      }
-      if (selection.fromAsset.isNative) {
-        if (execution.mode != "native-transfer" ||
-            execution.value == null ||
-            execution.transferAmount != null) {
-          throw _PegarouteException("Unexpected Pegaroute execution mode: ${execution.mode}");
+      if (execution.mode == "contract-call") {
+        if (hardwareWallet) {
+          throw _PegarouteException(
+            "Pegaroute contract calls are not supported on hardware wallets",
+          );
         }
-        _requireAmount(execution.value, routeInput);
+        if (execution.data == null || execution.data!.isEmpty || execution.data == "0x") {
+          throw _PegarouteException("Pegaroute EVM contract call has no calldata");
+        }
+        if (execution.transferAmount != null) {
+          throw _PegarouteException("Pegaroute EVM contract call has an unexpected transfer amount");
+        }
+        final signature = execution.signature;
+        if (signature != null &&
+            (signature.method != "personal_sign" || signature.message.isEmpty)) {
+          throw _PegarouteException("Pegaroute EVM contract call has an invalid signature request");
+        }
+        if (selection.fromAsset.isNative) {
+          if (execution.approval != null || execution.value == null) {
+            throw _PegarouteException("Pegaroute native contract call has an invalid amount");
+          }
+          _requireAmount(execution.value, routeInput);
+        } else {
+          final approval = execution.approval;
+          if (approval != null) {
+            _validateApproval(approval, selection, routeInput);
+          } else if (!_isDirectTokenTransfer(execution, selection, routeInput)) {
+            throw _PegarouteException("Pegaroute token contract call has no approval");
+          }
+        }
       } else {
-        if (execution.mode != "erc20-transfer" ||
-            execution.transferAmount == null ||
-            execution.value != null) {
-          throw _PegarouteException("Unexpected Pegaroute execution mode: ${execution.mode}");
+        if (execution.data != null ||
+            execution.approval != null ||
+            execution.signature != null) {
+          throw _PegarouteException("Pegaroute EVM contract call fields are not valid here");
         }
-        _requireAmount(execution.transferAmount, routeInput);
+        if (selection.fromAsset.isNative) {
+          if (execution.mode != "native-transfer" ||
+              execution.value == null ||
+              execution.transferAmount != null) {
+            throw _PegarouteException("Unexpected Pegaroute execution mode: ${execution.mode}");
+          }
+          _requireAmount(execution.value, routeInput);
+        } else {
+          if (execution.mode != "erc20-transfer" ||
+              execution.transferAmount == null ||
+              execution.value != null) {
+            throw _PegarouteException("Unexpected Pegaroute execution mode: ${execution.mode}");
+          }
+          _requireAmount(execution.transferAmount, routeInput);
+        }
       }
     } else if (isUtxo) {
       if (execution.family != "utxo" || execution.mode != "payment-with-memo") {
@@ -1038,6 +1142,93 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       throw _PegarouteException("Pegaroute execution amount does not match the quoted route input");
     }
   }
+
+  static final _erc20TransferData = RegExp(
+    r"^0xa9059cbb0{24}([0-9a-f]{40})([0-9a-f]{64})(?:[0-9a-f]{2}){0,32}$",
+    caseSensitive: false,
+  );
+
+  /// A direct ERC-20 transfer of the exact route input needs no approval. Squid uses it for deposit
+  /// addresses and appends an order reference of up to 32 bytes.
+  static bool _isDirectTokenTransfer(
+    PegarouteSwapExecution execution,
+    _SelectedQuote selection,
+    Money routeInput,
+  ) {
+    final tokenContract = _tokenContract(selection);
+    final transfer = _erc20TransferData.firstMatch(execution.data ?? "");
+    return transfer != null &&
+        tokenContract != null &&
+        execution.to?.toLowerCase() == tokenContract &&
+        (execution.value?.baseUnits ?? BigInt.zero) == BigInt.zero &&
+        !_isZeroAddress("0x${transfer.group(1)}") &&
+        transfer.group(1)!.toLowerCase() != tokenContract.substring(2) &&
+        BigInt.parse(transfer.group(2)!, radix: 16) == routeInput.amount;
+  }
+
+  /// THORChain and Maya EVM deposits call `depositWithExpiry(vault, asset, amount, memo, expiry)` on
+  /// their router. The memo is already in the calldata, so it needs no separate handling as long as
+  /// it is the same one, for the exact route input.
+  static bool _isRouterDeposit(
+    PegarouteSwapExecution execution,
+    _SelectedQuote selection,
+    Money routeInput,
+  ) {
+    final memo = execution.memo;
+    if (execution.mode != "contract-call" || memo == null || memo.isEmpty) {
+      return false;
+    }
+    final asset = selection.fromAsset.isNative ? "0x${"0" * 40}" : _tokenContract(selection);
+    final approval = execution.approval;
+    if (asset == null ||
+        (approval != null && approval.spender.toLowerCase() != execution.to?.toLowerCase())) {
+      return false;
+    }
+
+    String word(BigInt value) => value.toRadixString(16).padLeft(64, "0");
+    final memoBytes = utf8.encode(memo);
+    final memoHex = memoBytes.map((byte) => byte.toRadixString(16).padLeft(2, "0")).join();
+    final paddedMemo = memoHex.padRight((memoHex.length + 63) ~/ 64 * 64, "0");
+    final deposit = RegExp(
+      "^0x44bc937b0{24}([0-9a-f]{40})"
+      "${asset.substring(2).padLeft(64, "0")}"
+      "${word(routeInput.amount)}"
+      "${word(BigInt.from(160))}"
+      "[0-9a-f]{64}"
+      "${word(BigInt.from(memoBytes.length))}$paddedMemo\$",
+      caseSensitive: false,
+    ).firstMatch(execution.data ?? "");
+    return deposit != null && !_isZeroAddress("0x${deposit.group(1)}");
+  }
+
+  static String? _tokenContract(_SelectedQuote selection) {
+    final tokenId = selection.fromAsset.token;
+    final separator = tokenId.lastIndexOf("-");
+    return separator < 0 ? null : tokenId.substring(separator + 1).toLowerCase();
+  }
+
+  void _validateApproval(
+    PegarouteEvmApproval approval,
+    _SelectedQuote selection,
+    Money routeInput,
+  ) {
+    if (!_isEvmAddress(approval.spender) || _isZeroAddress(approval.spender)) {
+      throw _PegarouteException("Pegaroute approval has an invalid spender");
+    }
+    if (!_isEvmAddress(approval.tokenAddress) || _isZeroAddress(approval.tokenAddress)) {
+      throw _PegarouteException("Pegaroute approval has an invalid token address");
+    }
+    final tokenContract = _tokenContract(selection);
+    if (tokenContract == null || tokenContract != approval.tokenAddress.toLowerCase()) {
+      throw _PegarouteException("Pegaroute approval token does not match the route input");
+    }
+    _requireAmount(approval.amount, routeInput);
+  }
+
+  static bool _isEvmAddress(String address) => RegExp(r"^0x[0-9a-fA-F]{40}$").hasMatch(address);
+
+  static bool _isZeroAddress(String address) =>
+      address.toLowerCase() == "0x${"0" * 40}";
 
   static bool _isValidAddress(String address, String chain) {
     if (chain == "LTC" && address.toLowerCase().startsWith("ltcmweb")) {
