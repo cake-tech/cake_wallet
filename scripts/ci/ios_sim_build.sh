@@ -72,7 +72,14 @@ rm -f scripts/ios/.build_decred_sim.sh
   dart run ffigen --config ffigen_config.yaml
   mv ffigen_config.yaml.ci.bak ffigen_config.yaml )
 
-# 5. Configure the app the way the app's CI does: reown sources, per-coin API
+# 5. scanqr: the iOS target copies simple.xcframework from
+#    scripts/scanqr_c_gozxing/build. `make apple` already emits the
+#    ios-arm64-simulator slice. mwebd --install puts Go on the machine.
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/go/bin"
+./scripts/ios/build_scanqr.sh
+test -d scripts/scanqr_c_gozxing/build/simple.xcframework/ios-arm64-simulator
+
+# 6. Configure the app the way the app's CI does: reown sources, per-coin API
 #    keys (13 client-side keys when set in env; no MAIN_SECRETS_FILE),
 #    pubspec + per-coin configuration, generated code, localization, graphics.
 ./scripts/prepare_reown.sh
@@ -148,7 +155,7 @@ dart run tool/generate_localization.dart
 ./compile_graphics.sh
 dart run vector_graphics_compiler --input-dir assets >/dev/null
 
-# 6. CocoaPods: homebrew's pod is broken (brew ruby 4.0 vs cellar gems) —
+# 7. CocoaPods: homebrew's pod is broken (brew ruby 4.0 vs cellar gems) —
 #    install into the user gem dir like P0-e did.
 if ! command -v pod >/dev/null 2>&1 || ! pod --version >/dev/null 2>&1; then
   gem install --user-install cocoapods
@@ -156,6 +163,6 @@ fi
 export PATH="$PATH:$(ruby -e 'print Gem.user_dir' 2>/dev/null)/bin"
 cd ios && pod install && cd ..
 
-# 7. The simulator build itself.
+# 8. The simulator build itself.
 flutter build ios --simulator --debug
 echo "simulator app: build/ios/iphonesimulator/Runner.app"
