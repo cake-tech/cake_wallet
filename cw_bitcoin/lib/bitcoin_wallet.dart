@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import "package:cw_bitcoin/electrum_transaction_history.dart";
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/utils/bip39_seed.dart';
 import "package:cw_core/account_wallet.dart";
 import 'package:bitcoin_base/bitcoin_base.dart';
@@ -27,6 +28,7 @@ import 'package:cw_bitcoin/output_ordering.dart';
 import 'package:cw_bitcoin/payjoin/manager.dart';
 import 'package:cw_bitcoin/payjoin/storage.dart';
 import 'package:cw_bitcoin/pending_bitcoin_transaction.dart';
+import 'package:cw_bitcoin/prepare_external_psbt.dart';
 import 'package:cw_bitcoin/psbt/signer.dart';
 import 'package:cw_bitcoin/psbt/transaction_builder.dart';
 import 'package:cw_bitcoin/psbt/v0_deserialize.dart';
@@ -46,6 +48,7 @@ import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/utils/zpub.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_keys_file.dart';
+import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:ledger_bitcoin/psbt.dart';
@@ -686,6 +689,68 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         .where((e) => !frozen.contains(e.id) && (!confirmedOnly || (e.confirmations ?? 0) > 0))
         .map((unspent) => UtxoWithPrivateKey.fromUnspent(unspent, this))
         .toList();
+  }
+
+  Future<PendingTransaction> signAndPrepareExternalPsbt(
+    String psbt, {
+    String? expectedAddress,
+    required Money expectedAmount,
+    CoinSelection coinSelection = const AllCoinSelection(),
+  }) async {
+    if (walletInfo.isHardwareWallet || isHardwareWallet) {
+      throw const TransactionGenerationException(
+        "External PSBT signing is not supported on hardware wallets",
+      );
+    }
+    if (type != WalletType.bitcoin || network != BitcoinNetwork.mainnet || isTestnet) {
+      throw const TransactionGenerationException(
+        "External PSBT signing requires a Bitcoin mainnet wallet",
+      );
+    }
+    if (expectedAmount.currency != CryptoCurrency.btc) {
+      throw const TransactionGenerationException(
+        "External PSBT expected amount must be in BTC",
+      );
+    }
+    if (keys.privateKey.isEmpty) {
+      throw const TransactionGenerationException(
+        "External PSBT signing requires a wallet private key",
+      );
+    }
+
+    // a coin that the user left out in coin control is treated like a foreign one
+    final selectedCoins = unspentCoins.where(coinSelection.allows).map((coin) => coin.id).toSet();
+    final prepared = prepareExternalPsbt(
+      psbtHex: psbt,
+      walletUtxos: (await getUtxoWithPrivateKeys())
+          .where((e) => selectedCoins.contains("${e.utxo.txHash}:${e.utxo.vout}"))
+          .toList(),
+      ownAddresses: walletAddresses.allAddresses.map((record) => record.address).toSet(),
+      network: network,
+      expectedAddress: expectedAddress,
+      expectedAmount: expectedAmount.amount,
+    );
+
+    return PendingBitcoinTransaction(
+      prepared.transaction,
+      type,
+      accountIndex: currentAccountIndex,
+      electrumClient: electrumClient,
+      amount: expectedAmount,
+      fee: Money(prepared.fee, CryptoCurrency.btc),
+      feeRate: prepared.feeRateSatVb.toString(),
+      network: network,
+      hasChange: prepared.hasChange,
+      hasTaprootInputs: prepared.hasTaprootInputs,
+      utxos: prepared.utxos,
+      isViewOnly: false,
+    )..addListener((transaction) async {
+        transactionHistory.addOne(transaction);
+        final spentCoins = {for (final e in prepared.utxos) "${e.utxo.txHash}:${e.utxo.vout}"};
+        unspentCoins.removeWhere((coin) => spentCoins.contains(coin.id));
+        await updateAllUnspents();
+        await updateBalance();
+      });
   }
 
   Future<void> commitPsbt(String finalizedPsbt) {
