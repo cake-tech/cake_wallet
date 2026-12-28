@@ -157,6 +157,30 @@ extension StatusToState on FlashnetFundingStatus {
   };
 }
 
+enum FlashnetRecoveryCode {
+  @JsonValue("allocation_reorg")
+  allocationReorg,
+  @JsonValue("excess_payment")
+  excessPayment,
+  @JsonValue("late_payment")
+  latePayment,
+  @JsonValue("funding_expired")
+  fundingExpired,
+  @JsonValue("too_many_notes")
+  tooManyNotes,
+  @JsonValue("mixed_pools")
+  mixedPools,
+  @JsonValue("provider_failed")
+  providerFailed,
+  @JsonValue("provider_released")
+  providerReleased,
+  @JsonValue("reconciliation_required")
+  reconciliationRequired,
+  @JsonValue("additional_payment")
+  additionalPayment,
+  unknown,
+}
+
 enum FlashnetOperationType {
   @JsonValue("order")
   order,
@@ -1496,11 +1520,40 @@ class FlashnetOperationRecord {
 }
 
 @JsonSerializable(createToJson: false)
+class FlashnetRecoveryReason {
+  const FlashnetRecoveryReason({required this.code});
+
+  factory FlashnetRecoveryReason.fromJson(Map<String, dynamic> json) =>
+      _$FlashnetRecoveryReasonFromJson(json);
+
+  @JsonKey(name: "code", unknownEnumValue: FlashnetRecoveryCode.unknown)
+  final FlashnetRecoveryCode code;
+}
+
+@JsonSerializable(createToJson: false)
+class FlashnetFundingDetails {
+  const FlashnetFundingDetails({required this.amountReceived, this.recoveryReason});
+
+  factory FlashnetFundingDetails.fromJson(Map<String, dynamic> json) =>
+      _$FlashnetFundingDetailsFromJson(json);
+
+  /// zatoshis
+  @JsonKey(name: "amountReceived")
+  final String amountReceived;
+  @JsonKey(name: "recoveryReason")
+  final FlashnetRecoveryReason? recoveryReason;
+
+  /// funding_expired on its own doesn't rule out a partial payment
+  bool get expiredUnpaid => recoveryReason?.code == .fundingExpired && amountReceived == "0";
+}
+
+@JsonSerializable(createToJson: false)
 class FlashnetStatusResponse {
   const FlashnetStatusResponse({
     required this.stages,
     this.order,
     this.fundingStatus,
+    this.fundingDetails,
   });
 
   factory FlashnetStatusResponse.fromJson(Map<String, dynamic> json) =>
@@ -1514,4 +1567,6 @@ class FlashnetStatusResponse {
 
   @JsonKey(name: "fundingStatus", unknownEnumValue: FlashnetFundingStatus.unknown)
   final FlashnetFundingStatus? fundingStatus;
+  @JsonKey(name: "fundingDetails")
+  final FlashnetFundingDetails? fundingDetails;
 }
