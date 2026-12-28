@@ -730,7 +730,8 @@ abstract class TransactionDetailsViewModelBase with Store {
     final currency = transactionAsset;
     Set<String>? unspentKeys;
     if (ownedOutputs.isNotEmpty) {
-      unspentKeys = (wallet as CoinControlWallet).unspents.map((u) => u.id).toSet();
+      final unspents = (wallet as CoinControlWallet).unspents;
+      unspentKeys = unspents.map((u) => "${u.hash}:${u.vout}").toSet();
     }
 
     // Per-address transaction count comes from the wallet's own address
