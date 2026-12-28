@@ -16,14 +16,12 @@ import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/encryption_file_utils.dart";
 import "package:cw_core/node.dart";
 import "package:cw_core/sync_status.dart";
-import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
 import "package:cw_core/utils/tor/disabled.dart";
 import "package:cw_core/utils/tor/socks.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:hive/hive.dart";
 import "package:mobx/mobx.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
@@ -34,11 +32,6 @@ final _changeHd = _master.derivePath("m/84'/0'/0'/1") as Bip32Slip10Secp256k1;
 const _addressCount = 3;
 
 class _NoPayjoin implements PayjoinManager {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-class _NoUnspentsBox implements Box<UnspentCoinsInfo> {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
@@ -76,28 +69,41 @@ class _Addresses extends BitcoinWalletAddresses {
 }
 
 /// Electrum server stand-in: answers requests with a null result (a block height for
-/// blockchain.headers.subscribe, so a sync gets past its first step), leaves batch requests
-/// unanswered, and counts address subscriptions.
+/// blockchain.headers.subscribe, so a sync gets past its first step, and a zero balance, which
+/// a sync needs to finish), leaves batch requests unanswered (or, with [dropOnBatch], closes the
+/// connection on one, as electrs does), and counts address subscriptions and batch requests.
 class _FakeNode {
-  _FakeNode._(this._server);
+  _FakeNode._(this._server, this.dropOnBatch);
 
   final ServerSocket _server;
+  final bool dropOnBatch;
   int subscribes = 0;
+  int batches = 0;
 
-  static Future<_FakeNode> start({int port = 0}) async {
-    final node = _FakeNode._(await ServerSocket.bind(InternetAddress.loopbackIPv4, port));
+  static Future<_FakeNode> start({int port = 0, bool dropOnBatch = false}) async {
+    final node = _FakeNode._(
+      await ServerSocket.bind(InternetAddress.loopbackIPv4, port),
+      dropOnBatch,
+    );
     node._server.listen((c) {
       c.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).listen(
         (line) {
           final request = json.decode(line);
           if (request is! Map) {
+            node.batches++;
+            if (node.dropOnBatch) {
+              c.destroy();
+            }
             return;
           }
           if (request["method"] == "blockchain.scripthash.subscribe") {
             node.subscribes++;
           }
-          final result =
-              request["method"] == "blockchain.headers.subscribe" ? '{"height":800000}' : "null";
+          final result = switch (request["method"]) {
+            "blockchain.headers.subscribe" => '{"height":800000}',
+            "blockchain.scripthash.get_balance" => '{"confirmed":0,"unconfirmed":0}',
+            _ => "null",
+          };
           c.write('{"jsonrpc":"2.0","result":$result,"id":${json.encode(request['id'])}}\n');
         },
         onDone: () => c.destroy(),
@@ -179,7 +185,6 @@ ElectrumWallet _wallet() {
       derivationType: DerivationType.bip39,
       derivationPath: "m/84'/0'/0'",
     ),
-    unspentCoinsInfo: _NoUnspentsBox(),
     network: BitcoinNetwork.mainnet,
     encryptionFileUtils: encryptionFileUtilsFor(false),
     seedBytes: Uint8List.fromList(List<int>.generate(64, (i) => i)),
@@ -207,6 +212,13 @@ void main() {
       "CREATE TABLE walletInfoAddress "
       "(walletInfoAddressId INTEGER PRIMARY KEY, walletInfoId INTEGER, type INTEGER, "
       "address TEXT)",
+    );
+    await db!.execute(
+      "CREATE TABLE FrozenCoin ("
+      "walletInfoId INTEGER NOT NULL, "
+      "id TEXT NOT NULL, "
+      "frozen INTEGER NOT NULL DEFAULT 0, "
+      "PRIMARY KEY (walletInfoId, id))",
     );
   });
 
@@ -379,12 +391,13 @@ void main() {
       unawaited(wallet.startSync());
       await Future.delayed(const Duration(milliseconds: 200));
       await wallet.close();
-      // The sync still running against the closed client fails on its own.
+      // close() drops the client callback, so the in-flight sync can leave
+      // status at Synchronizing. The closed wallet still must not reconnect.
       await _waitFor(
-        () => wallet.syncStatus is NotConnectedSyncStatus,
+        () => !wallet.electrumClient.isConnected,
         const Duration(seconds: 20),
       );
-      expect(wallet.syncStatus, isA<NotConnectedSyncStatus>());
+      expect(wallet.electrumClient.isConnected, isFalse);
       await Future.delayed(const Duration(seconds: 7)); // past the 5 s retry
 
       expect(wallet.electrumClient.isConnected, isFalse);
@@ -417,5 +430,36 @@ void main() {
       await b.close();
     },
     timeout: const Timeout(Duration(seconds: 30)),
+  );
+
+  test(
+    "a node that drops the connection on the batch check is reconnected, not shown as synced",
+    () async {
+      final node = await _FakeNode.start(dropOnBatch: true);
+      final wallet = _wallet();
+      final syncedWhileDisconnected = <bool>[];
+      // The app starts a sync on every Connected status (on_wallet_sync_status_change.dart).
+      final dispose = reaction((_) => wallet.syncStatus, (status) {
+        if (status is ConnectedSyncStatus) {
+          unawaited(wallet.startSync());
+        }
+        if (status is SyncedSyncStatus) {
+          syncedWhileDisconnected.add(!wallet.electrumClient.isConnected);
+        }
+      });
+
+      await wallet.connectToNode(node: _node(node.port));
+      await _waitFor(
+        () => wallet.syncStatus is SyncedSyncStatus && wallet.electrumClient.isConnected,
+        const Duration(seconds: 30),
+      );
+
+      dispose();
+      expect(syncedWhileDisconnected, [false]);
+      expect(node.batches, 1);
+      await wallet.close();
+      await node.close();
+    },
+    timeout: const Timeout(Duration(seconds: 45)),
   );
 }

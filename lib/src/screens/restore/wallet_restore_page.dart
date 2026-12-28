@@ -139,7 +139,7 @@ class WalletRestorePage extends BasePage {
                         return LoadingPrimaryButton(
                           key: ValueKey('wallet_restore_seed_or_key_restore_button_key'),
                           onPressed: () async {
-                            if (walletRestoreViewModel.hasPassphrase) {
+                            if (walletRestoreViewModel.usePassphrase) {
                               await showModalBottomSheet<void>(
                                 context: context,
                                 isDismissible: false,
@@ -165,7 +165,7 @@ class WalletRestorePage extends BasePage {
                               await _confirmForm(context);
                             }
                           },
-                          text: walletRestoreViewModel.hasPassphrase
+                          text: walletRestoreViewModel.usePassphrase
                               ? S.of(context).add_passphrase
                               : S.of(context).restore_recover,
                           color: Theme.of(context).colorScheme.primary,

@@ -1,5 +1,6 @@
 import "package:cake_wallet/buy/sell_buy_states.dart";
 import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
@@ -81,6 +82,12 @@ class _BuySellRedirectingPageState extends State<BuySellRedirectingPage> {
                             ],
                           );
                         }
+                        final fiat = widget.buySellViewModel.fiatCurrency;
+                        final fiatAmount = fiat.formatFor(
+                          widget.buySellViewModel.fiatAmount,
+                          isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode,
+                        );
+
                         return Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           spacing: 24,
@@ -100,7 +107,7 @@ class _BuySellRedirectingPageState extends State<BuySellRedirectingPage> {
                                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
                                 ),
                                 Text(
-                                  "${widget.buySellViewModel.fiatAmount} ${widget.buySellViewModel.fiatCurrency} → ${widget.buySellViewModel.amountForQuote(widget.buySellViewModel.selectedQuote!)?.toStringWithSymbol(fractionalDigits: 8)}",
+                                  "$fiatAmount → ${widget.buySellViewModel.amountForQuote(widget.buySellViewModel.selectedQuote!)?.toStringWithSymbol(fractionalDigits: 8)}",
                                 ),
                               ],
                             ),

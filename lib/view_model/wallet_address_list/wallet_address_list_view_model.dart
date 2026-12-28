@@ -187,12 +187,12 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     await wallet.walletInfo.save();
   }
 
-  // payjoinEndpoint getter is broken, but uri works
   bool get hasPayjoin =>
       wallet.type == WalletType.bitcoin &&
       !isLightning &&
       !isSilentPayments &&
-      uri.toString().contains("payjo.in");
+      _appStore.settingsStore.usePayjoin &&
+      payjoinEndpoint.isNotEmpty;
 
   AmountParsingProxy get amountParsingProxy => _appStore.amountParsingProxy;
 
@@ -209,9 +209,12 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   WalletAddressListItem get address =>
       WalletAddressListItem(address: wallet.walletAddresses.address, isPrimary: false);
 
+  final _hasSpendableCoins = Observable(false);
+
   @computed
-  String get payjoinEndpoint =>
-      wallet.type == WalletType.bitcoin ? bitcoin!.getPayjoinEndpoint(wallet) : "";
+  String get payjoinEndpoint => wallet.type == WalletType.bitcoin && _hasSpendableCoins.value
+      ? bitcoin!.getPayjoinEndpoint(wallet)
+      : "";
 
   @computed
   bool get isPayjoinUnavailable => payjoinEndpoint.isEmpty;
@@ -251,7 +254,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     return wallet.walletAddresses.getPaymentUri(_amount);
   }
 
-  bool get isPayjoinAvailable => !isPayjoinUnavailable && !isSilentPayments && !isLightning;
+  bool get isPayjoinAvailable => _appStore.settingsStore.usePayjoin && !isPayjoinUnavailable && !isSilentPayments && !isLightning;
 
   @computed
   ObservableList<ListItem> get items => ObservableList<ListItem>()
@@ -682,6 +685,16 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
   void _init() {
     _baseItems = [];
+
+    runInAction(() => _hasSpendableCoins.value = false);
+    if (wallet.type == WalletType.bitcoin) {
+      final current = wallet;
+      bitcoin!.isPayjoinAvailable(current).then((value) {
+        if (wallet == current) {
+          runInAction(() => _hasSpendableCoins.value = value);
+        }
+      }).ignore();
+    }
 
     if (wallet.walletAddresses.hiddenAddresses.isNotEmpty) {
       _baseItems.add(WalletAddressHiddenListHeader());

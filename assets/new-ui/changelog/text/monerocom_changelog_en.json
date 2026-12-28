@@ -1,26 +1,10 @@
 [
   {
-    "title": "More Actions",
-    "description": "Buying, selling, gift cards and Contacts are now under the new + button"
-  },
-  {
-    "title": "Faster Swaps",
-    "description": "Rates now load faster when you swap, so you spend less time waiting"
-  },
-  {
-    "title": "Notes in Transaction History",
-    "description": "Your transaction notes now show right in your history list"
-  },
-  {
-    "title": "Hardware Wallet Fixes",
-    "description": "Trezor can now sync key images for larger wallets, and a banner tells you when your hardware wallet balance needs a resync"
-  },
-  {
-    "title": "New Languages",
-    "description": "Use Monero.com in Bengali, Marathi, Tamil and Telugu, plus an improved Hindi translation"
+    "title": "Tor Fix",
+    "description": "Monero no longer connects through Tor after you turn Tor off"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "An option to turn off the phone call warning, Monero buy quotes in more countries, better screen reader support and more"
+    "description": "A clearer display of very small crypto amounts, bigger buttons on the PIN screen in small windows, a fix for the CSV export dialog on Android and more"
   }
 ]

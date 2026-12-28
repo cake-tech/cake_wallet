@@ -37,7 +37,6 @@ class ZcashTaddressRotation {
   static const int _sweepThreshold = 30000;
   static const int minSpendableNote = 5000;
   static const int _lookahead = 5;
-  // Matches transparentLimit in ZcashWalletBase._oneshotSync.
   static const int _transparentSyncLimit = 100;
 
   static zkool_account.Seed seedForOffset(final zkool_account.Seed seed) {
@@ -140,10 +139,7 @@ class ZcashTaddressRotation {
     );
   }
 
-  static Future<void> _resyncRotationPool(
-    final int rotationAccountId,
-    final int transparentLimit,
-  ) async {
+  static Future<void> _resyncRotationPool(final int rotationAccountId) async {
     await ZcashWalletBase.runWithCoin(
       accountId: rotationAccountId,
       func: (final coin) async {
@@ -153,8 +149,6 @@ class ZcashTaddressRotation {
         final sync = zkool_sync.synchronize(
           accounts: [rotationAccountId],
           currentHeight: height,
-          actionsPerSync: 10000,
-          transparentLimit: transparentLimit,
           checkpointAge: 200,
           c: coin,
           fast: false,
@@ -203,7 +197,7 @@ class ZcashTaddressRotation {
     slots = await _transparentSlots(rotationAccountId);
     final limit = slots.isEmpty ? _transparentSyncLimit : slots.last.dindex + 1;
     printV("rotation pool resync account $rotationAccountId limit $limit");
-    await _resyncRotationPool(rotationAccountId, limit);
+    await _resyncRotationPool(rotationAccountId);
     return true;
   }
 

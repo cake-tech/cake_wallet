@@ -1,5 +1,5 @@
 name: QA Encrypt and Upload Trace
-description: PGP-encrypt redacted QA trace artifacts and upload them
+description: Thin shim delegating PGP trace encryption to cake-qa/scripts/ci/encrypt-trace.sh and uploading the artifact
 
 inputs:
   pgp_keys:
@@ -9,7 +9,7 @@ inputs:
   trace_entries:
     description: "Space-separated entries inside cake-qa/.e2e to bundle"
     required: false
-    default: "report.json junit.xml results artifacts"
+    default: "report.json junit.xml results artifacts infra-retry"
   output_filename:
     description: "Output filename inside RUNNER_TEMP"
     required: false
@@ -33,29 +33,11 @@ runs:
         OUT_FILE: ${{ inputs.output_filename }}
         INSTALL_GPG_MACOS: ${{ inputs.install_gpg_macos }}
       run: |
-        set -euo pipefail
-        [ -n "$QA_ARTIFACT_PGP_KEYS" ] || exit 0
-        [ -d cake-qa/.e2e ] || exit 0
-        cd cake-qa/.e2e
-        FILES=()
-        for entry in $TRACE_ENTRIES; do
-          if [ -e "$entry" ]; then FILES+=("$entry"); fi
-        done
-        [ "${#FILES[@]}" -gt 0 ] || exit 0
-        if [ "$INSTALL_GPG_MACOS" = "true" ]; then
-          command -v gpg >/dev/null 2>&1 || brew install gnupg >/dev/null
+        if [ ! -f cake-qa/scripts/ci/encrypt-trace.sh ]; then
+          echo "::error::cake-qa/scripts/ci/encrypt-trace.sh not found (ensure cake-qa checkout succeeded and qa_ref includes scripts/ci/)"
+          exit 1
         fi
-        export GNUPGHOME
-        GNUPGHOME=$(mktemp -d)
-        chmod 700 "$GNUPGHOME"
-        trap 'rm -rf "$GNUPGHOME"' EXIT
-        printf '%s\n' "$QA_ARTIFACT_PGP_KEYS" | gpg --batch --import
-        RECIPIENTS=()
-        while IFS= read -r fpr; do
-          [ -n "$fpr" ] && RECIPIENTS+=(-r "$fpr")
-        done < <(gpg --batch --list-keys --with-colons | awk -F: '$1=="pub" && $2!="e" && $2!="r"{p=1;next} $1=="fpr" && p{print $10; p=0} $1!="fpr"{p=0}')
-        [ "${#RECIPIENTS[@]}" -gt 0 ] || { echo "::error::no PGP recipient keys imported"; exit 1; }
-        tar czf - "${FILES[@]}" | gpg --batch --yes --trust-model always --encrypt "${RECIPIENTS[@]}" --output "$RUNNER_TEMP/$OUT_FILE"
+        bash cake-qa/scripts/ci/encrypt-trace.sh
 
     - name: Upload the encrypted trace
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

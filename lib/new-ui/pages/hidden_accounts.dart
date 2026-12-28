@@ -434,8 +434,9 @@ class _AccountBalanceTrailing extends StatelessWidget {
                     ),
                     if (fiatBalance != null) ...[
                       const SizedBox(height: 2),
-                      Text(
+                      MoneyText(
                         fiatBalance,
+                        trimZeros: false,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
