@@ -216,20 +216,28 @@ class PriceStore {
     final lastPrice = DateTime.utc(year + 1).subtract(historicalPricePrecision);
     final end = lastPrice.isBefore(now) ? lastPrice : now;
 
-    if (download) {
-      if (!await _download(fiat, crypto, start, end, historicalPricePrecision)) {
-        _loadingYears.remove(key);
+    final Map<int, double> yearPrices;
+    try {
+      if (download && !await _download(fiat, crypto, start, end, historicalPricePrecision)) {
         return;
       }
-      _yearsDownloadedAt[key] = now;
+
+      final prices = await PriceData.get(fiat, crypto, start, end);
+      yearPrices = {
+        for (final price in prices)
+          price.time.secondsSinceEpoch: double.parse(price.quote.toString()),
+      };
+    } catch (e) {
+      printV("failed to load historical prices for ${crypto.apiString}: $e");
+      return;
+    } finally {
+      _loadingYears.remove(key);
     }
 
-    final prices = await PriceData.get(fiat, crypto, start, end);
-    _loadingYears.remove(key);
-    _years[key] = {
-      for (final price in prices)
-        price.time.secondsSinceEpoch: double.parse(price.quote.toString()),
-    };
+    if (download) {
+      _yearsDownloadedAt[key] = now;
+    }
+    _years[key] = yearPrices;
   }
 
   Future<bool> _download(

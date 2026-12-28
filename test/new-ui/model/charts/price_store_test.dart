@@ -265,9 +265,10 @@ Future<void> main() async {
     expect(api.requests, hasLength(1));
   });
 
-  test("asks again after a failed request", () async {
+  test("retries after an HTTP error and a malformed price response", () async {
     final api = _PriceApi([
       _Response(500),
+      _Response(200, '{"results":{"invalid":62500}}'),
       _Response.prices({DateTime.utc(2024, 3, 5, 12): 62500}),
     ]);
 
@@ -278,7 +279,7 @@ Future<void> main() async {
     );
 
     expect(price, 62500);
-    expect(api.requests, hasLength(2));
+    expect(api.requests, hasLength(3));
   });
 
   test("downloads the price of a transaction made since the year was last saved", () async {
