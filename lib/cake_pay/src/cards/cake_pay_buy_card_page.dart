@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
-import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/cake_pay_alert_modal.dart';
+import "package:cake_wallet/cake_pay/src/widgets/cake_pay_payment_method_sheet.dart";
 import 'package:cake_wallet/cake_pay/src/widgets/denominations_amount_widget.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/enter_amount_widget.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/image_placeholder.dart';
@@ -35,6 +35,7 @@ import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dar
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
+import "package:cw_core/crypto_currency.dart";
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
@@ -305,8 +306,9 @@ class CakePayBuyCardPage extends BasePage {
             SizedBox(height: 8),
             Observer(builder: (_) {
               Widget _buildPaymentMethodWidget(
-                  List<CakePayPaymentMethod> methods, CakePayPaymentMethod selected) {
-                return Row(
+                List<CryptoCurrency> methods,
+                CryptoCurrency selected,
+              ) => Row(
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(left: 24, right: 8),
@@ -332,14 +334,17 @@ class CakePayBuyCardPage extends BasePage {
                               .map((m) => Padding(
                                     padding:
                                         const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    child: Text(m.label),
+                                    child: Text(switch (m) {
+                                      CryptoCurrency.btcln => "Lightning",
+                                      CryptoCurrency.ltcmweb => "MWEB",
+                                      _ => m.fullName ?? m.title,
+                                    }),
                                   ))
                               .toList(),
                         ),
                       ),
                   ],
                 );
-              }
 
               final methods = cakePayBuyCardViewModel.availableMethods;
               final selected = cakePayBuyCardViewModel.selectedPaymentMethod ??
@@ -395,10 +400,9 @@ class CakePayBuyCardPage extends BasePage {
                           //Request dummy node to get the focus out of the text fields
                           FocusScope.of(context).requestFocus(FocusNode());
 
-                          cakePayBuyCardViewModel.isSimulatingFlow = true;
                           isIOSUnavailable(card)
                               ? alertIOSAvailability(context, card)
-                              : confirmPurchaseFirst(context);
+                              : confirmPurchaseFirst(context, simulate: true);
                         },
                         text: '(Dev) Simulate Purchasing Gift Card',
                         isDisabled: !_sendViewModel.isReadyForSend ||
@@ -419,7 +423,7 @@ class CakePayBuyCardPage extends BasePage {
 
                         isIOSUnavailable(card)
                             ? alertIOSAvailability(context, card)
-                            : confirmPurchaseFirst(context);
+                            : confirmPurchaseFirst(context, simulate: false);
                       },
                       text: S.of(context).purchase_gift_card,
                       isDisabled: !_sendViewModel.isReadyForSend ||
@@ -483,7 +487,6 @@ class CakePayBuyCardPage extends BasePage {
   }
 
   Future<void> alertIOSAvailability(BuildContext context, CakePayCard card) async {
-    cakePayBuyCardViewModel.isSimulatingFlow = false;
     return await showPopUp<void>(
         context: context,
         builder: (BuildContext context) {
@@ -498,14 +501,18 @@ class CakePayBuyCardPage extends BasePage {
         });
   }
 
-  Future<void> confirmPurchaseFirst(BuildContext context) async {
-    bool isLogged = await cakePayBuyCardViewModel.isUserLogged;
-    if (!isLogged) {
-      cakePayBuyCardViewModel.isSimulatingFlow = false;
-      Navigator.of(context).pushNamed(Routes.cakePayWelcomePage);
-    } else {
-      cakePayBuyCardViewModel.isPurchasing = true;
-      await _showconfirmPurchaseFirstAlert(context);
+  Future<void> confirmPurchaseFirst(BuildContext context, {required bool simulate}) async {
+    if (!cakePayBuyCardViewModel.tryStartPurchase(simulate: simulate)) return;
+
+    try {
+      bool isLogged = await cakePayBuyCardViewModel.isUserLogged;
+      if (!isLogged) {
+        Navigator.of(context).pushNamed(Routes.cakePayWelcomePage);
+      } else {
+        await _showconfirmPurchaseFirstAlert(context);
+      }
+    } finally {
+      cakePayBuyCardViewModel.isPurchasing = false;
     }
   }
 
@@ -520,8 +527,6 @@ class CakePayBuyCardPage extends BasePage {
           leftButtonText: S.of(context).cancel,
           rightButtonText: S.of(context).confirm,
           actionLeftButton: () {
-            cakePayBuyCardViewModel.isPurchasing = false;
-            cakePayBuyCardViewModel.isSimulatingFlow = false;
             Navigator.of(context).pop();
           },
           actionRightButton: (confirmsNoVpn, confirmsVoidedRefund, confirmsTermsAgreed) {
@@ -539,9 +544,6 @@ class CakePayBuyCardPage extends BasePage {
         cakePayBuyCardViewModel.confirmsVoidedRefund &&
         cakePayBuyCardViewModel.confirmsTermsAgreed) {
       await purchaseCard(context);
-    } else {
-      cakePayBuyCardViewModel.isPurchasing = false;
-      cakePayBuyCardViewModel.isSimulatingFlow = false;
     }
   }
 
@@ -550,23 +552,39 @@ class CakePayBuyCardPage extends BasePage {
       final isLogged = await cakePayBuyCardViewModel.isUserLogged;
 
       if (!isLogged) {
-        cakePayBuyCardViewModel.isSimulatingFlow = false;
-
         if (context.mounted) {
           Navigator.of(context).pushNamed(Routes.cakePayWelcomePage);
         }
         return;
       }
 
-      await cakePayBuyCardViewModel.createOrder();
-    } on CakePayUnauthorizedException {
-      cakePayBuyCardViewModel.isSimulatingFlow = false;
+      final methods = await cakePayBuyCardViewModel.createOrder();
+      if (methods.isEmpty || !context.mounted) {
+        return;
+      }
 
+      if (cakePayBuyCardViewModel.isStablecoinWallet) {
+        final method = methods.length == 1
+            ? methods.single
+            : await showModalBottomSheet<CryptoCurrency>(
+                context: context,
+                useSafeArea: true,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => CakePayPaymentMethodSheet(methods: methods),
+              );
+        if (method == null || !context.mounted) {
+          return;
+        }
+        cakePayBuyCardViewModel.chooseMethod(method);
+      }
+
+      await cakePayBuyCardViewModel.preparePayment();
+    } on CakePayUnauthorizedException {
       if (context.mounted) {
         Navigator.of(context).pushNamed(Routes.cakePayWelcomePage);
       }
     } catch (error) {
-      cakePayBuyCardViewModel.isSimulatingFlow = false;
       _sendViewModel.state = FailureState(
         _sendViewModel.translateErrorMessage(
           error,
@@ -574,8 +592,6 @@ class CakePayBuyCardPage extends BasePage {
           _sendViewModel.wallet.currency,
         ),
       );
-    } finally {
-      cakePayBuyCardViewModel.isPurchasing = false;
     }
   }
 
@@ -661,6 +677,11 @@ class CakePayBuyCardPage extends BasePage {
         });
 
         WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (_sendViewModel.state is! ExecutedSuccessfullyState) {
+            disposer?.call();
+            return;
+          }
+
           if (context.mounted) {
             final order = cakePayBuyCardViewModel.order;
 
@@ -724,7 +745,6 @@ class CakePayBuyCardPage extends BasePage {
             );
 
             confirmBottomSheetContext = null;
-            cakePayBuyCardViewModel.isSimulatingFlow = false;
             _handleDispose(disposer);
             if (result == null) _sendViewModel.dismissTransaction();
           }
