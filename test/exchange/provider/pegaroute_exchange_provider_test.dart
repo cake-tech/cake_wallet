@@ -906,6 +906,32 @@ void main() {
       );
     });
 
+    test("rejects a fixed-rate route whose inputAmount exceeds the source decimals", () async {
+      final mock = PegarouteMockProxyWrapper(
+        onRoute: (request) => request.path == "/quote"
+            ? MockResponse(
+                _quote(
+                  provider: "swapspace",
+                  inputAmount: "0.000000001",
+                  expectedOutput: "10",
+                ),
+              )
+            : null,
+      );
+
+      await expectLater(
+        _provider(mock, description: ExchangeProviderDescription.pegarouteCex).fetchRate(
+          FixedRateRequest(
+            depositCurrency: CryptoCurrency.btc,
+            payoutAmount: Money.parse("10", CryptoCurrency.eth),
+          ),
+        ),
+        throwsA(
+          predicate((e) => e.toString().contains("Pegaroute returned no usable route")),
+        ),
+      );
+    });
+
   });
 
   group("wallet sender address", () {
@@ -978,6 +1004,31 @@ void main() {
       );
 
       final quote = mock.requestsTo("/quote").single;
+      expect(quote.query.containsKey("senderAddress"), isFalse);
+      expect(quote.query.containsKey("destinationAddress"), isFalse);
+    });
+
+    test("external sends still use DEPOSIT without sender", () async {
+      final mock = PegarouteMockProxyWrapper();
+      final appStore = _FakeAppStore(
+        _FakeWallet(
+          currency: CryptoCurrency.btc,
+          exchangeAddress: btcWallet,
+        ),
+      );
+
+      await _provider(mock, appStore: appStore).fetchRate(
+        FloatingRateRequest(
+          depositAmount: Money.parse("2", CryptoCurrency.btc),
+          payoutCurrency: CryptoCurrency.eth,
+          isExternalSend: true,
+          refundAddress: "refund-address",
+        ),
+      );
+
+      final quote = mock.requestsTo("/quote").single;
+      expect(quote.query["fundingType"], "DEPOSIT");
+      expect(quote.query["refundAddress"], "refund-address");
       expect(quote.query.containsKey("senderAddress"), isFalse);
       expect(quote.query.containsKey("destinationAddress"), isFalse);
     });

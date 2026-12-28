@@ -118,6 +118,9 @@ class _FakeBtcWallet extends _FakeWallet implements CoinControlWallet {
     this.feeSats = 1000,
     this.spendableError,
     this.frozenError,
+    this.refreshedUnspents,
+    this.refreshError,
+    int? balanceSats,
   }) : _unspents = unspents,
        _frozenIds = frozenIds,
        super(
@@ -125,18 +128,23 @@ class _FakeBtcWallet extends _FakeWallet implements CoinControlWallet {
          balance: ObservableMap.of({
            _btc: _FakeBalance(
              Money.fromInt(
-               unspents.fold<int>(0, (sum, coin) => sum + coin.value),
+               balanceSats ?? unspents.fold<int>(0, (sum, coin) => sum + coin.value),
                _btc,
              ),
            ),
          }),
        );
 
-  final List<Unspent> _unspents;
+  List<Unspent> _unspents;
   final Set<String> _frozenIds;
   final int feeSats;
   final Error? spendableError;
   final Error? frozenError;
+
+  /// What the server lists; the wallet may still hold an older list until it refreshes.
+  final List<Unspent>? refreshedUnspents;
+  final Error? refreshError;
+  int refreshCount = 0;
 
   @override
   List<Unspent> get unspents => _unspents;
@@ -176,7 +184,13 @@ class _FakeBtcWallet extends _FakeWallet implements CoinControlWallet {
   }
 
   @override
-  Future<void> refreshUnspents() async {}
+  Future<void> refreshUnspents() async {
+    refreshCount++;
+    if (refreshError != null) {
+      throw refreshError!;
+    }
+    _unspents = refreshedUnspents ?? _unspents;
+  }
 
   @override
   Future<void> setFrozen(String coinId, bool frozen) async {}
@@ -238,9 +252,13 @@ PegarouteExchangeProvider _provider(
 
 FloatingRateRequest _floating({
   String amount = "0.001",
+  bool isExternalSend = false,
+  String? refundAddress,
 }) => FloatingRateRequest(
   depositAmount: Money.parse(amount, _btc),
   payoutCurrency: _eth,
+  isExternalSend: isExternalSend,
+  refundAddress: refundAddress,
 );
 
 TradeRequest _trade({String refundAddress = "", String amount = "0.001"}) => TradeRequest(
@@ -880,6 +898,27 @@ void main() {
     expect(quote.query.containsKey("refundAddress"), isFalse);
   });
 
+  test("external sends keep one DEPOSIT request", () async {
+    final mock = PegarouteMockProxyWrapper(
+      onRoute: (request) => request.path == "/quote"
+          ? MockResponse(_quote(provider: "instaswap", quoteId: "quote-all"))
+          : null,
+    );
+    final wallet = _FakeBtcWallet(
+      exchangeAddress: _fresh,
+      unspents: [_coin(_older, "older-1", 300000)],
+    );
+    final provider = _provider(mock, appStore: _FakeAppStore(wallet));
+
+    await provider.fetchRate(_floating(isExternalSend: true, refundAddress: _customRefund));
+
+    final quote = mock.requestsTo("/quote").single;
+    expect(_queryProviders(quote), {"instaswap", "squid"});
+    expect(quote.query["fundingType"], "DEPOSIT");
+    expect(quote.query["refundAddress"], _customRefund);
+    expect(quote.query.containsKey("senderAddress"), isFalse);
+  });
+
   test("non-BTC sources keep one request with the current sender", () async {
     for (final currency in [
       CryptoCurrency.ltc,
@@ -921,6 +960,55 @@ void main() {
     }
   });
 
+  test("fixed rate keeps one request", () async {
+    final mock = PegarouteMockProxyWrapper(
+      onRoute: (request) {
+        if (request.method == "GET" && request.path == "/quote") {
+          return MockResponse(
+            jsonEncode({
+              "quoteId": "quote-fixed",
+              "expiresAt": "2030-01-01T00:00:00.000Z",
+              "routes": [
+                {
+                  "provider": "swapspace",
+                  "providerType": "api-provider",
+                  "expectedOutput": "20",
+                  "estimatedTimeSeconds": 120,
+                  "inputAmount": "0.5",
+                  "minAmount": "0.0001",
+                  "memo": null,
+                  "inboundAddress": pegarouteDepositAddress,
+                },
+              ],
+              "warnings": [],
+            }),
+          );
+        }
+        return null;
+      },
+    );
+    final wallet = _FakeBtcWallet(
+      exchangeAddress: _fresh,
+      unspents: [_coin(_older, "older-1", 300000)],
+    );
+    final provider = _provider(
+      mock,
+      appStore: _FakeAppStore(wallet),
+      routeProviders: {"swapspace"},
+    );
+
+    await provider.fetchRate(
+      FixedRateRequest(
+        depositCurrency: _btc,
+        payoutAmount: Money.parse("20", _eth),
+      ),
+    );
+
+    final quote = mock.requestsTo("/quote").single;
+    expect(_queryProviders(quote), {"swapspace"});
+    expect(quote.query["senderAddress"], _fresh);
+    expect(quote.query["swapDirection"], "EXACT_OUTPUT");
+  });
   test("spendableCoins failure leaves Squid out and quotes other providers", () async {
     final mock = PegarouteMockProxyWrapper(
       onRoute: (request) => request.path == "/quote"
@@ -1093,5 +1181,95 @@ void main() {
       ),
     );
     expect(mock.requestsTo("/quote"), hasLength(2));
+  });
+
+  group("coin list that still has a spent coin", () {
+    PegarouteMockProxyWrapper mockFor(String provider) => PegarouteMockProxyWrapper(
+      onRoute: (request) {
+        if (request.method == "GET" && request.path == "/quote") {
+          return MockResponse(
+            _quote(provider: provider, quoteId: "quote-1", inputAmount: "0.00135758"),
+          );
+        }
+        if (request.method == "POST" && request.path == "/swap") {
+          return MockResponse(_swap(provider: provider, inputAmount: "0.00135758"));
+        }
+        return null;
+      },
+    );
+
+    // values of the real case: the spent coin plus the change exceed the balance
+    _FakeBtcWallet staleWallet({Error? refreshError}) => _FakeBtcWallet(
+      exchangeAddress: _fresh,
+      unspents: [_coin(_older, "spent", 171460), _coin(_other, "change", 136862)],
+      refreshedUnspents: [_coin(_other, "change", 136862)],
+      refreshError: refreshError,
+      balanceSats: 136862,
+      feeSats: 300,
+    );
+
+    test("does not block a swap the wallet can fund", () async {
+      final mock = mockFor("instaswap");
+      final wallet = staleWallet();
+      final provider = _provider(
+        mock,
+        appStore: _FakeAppStore(wallet),
+        routeProviders: {"instaswap"},
+      );
+
+      await provider.createTrade(request: _trade(refundAddress: _fresh, amount: "0.00135758"));
+
+      expect(mock.requestsTo("/swap"), hasLength(1));
+      expect(wallet.refreshCount, 1);
+    });
+
+    test("does not reuse a Squid quote for the address of the spent coin", () async {
+      final mock = mockFor("squid");
+      final wallet = staleWallet();
+      final provider = _provider(
+        mock,
+        appStore: _FakeAppStore(wallet),
+        routeProviders: {"squid"},
+      );
+
+      await provider.fetchRate(_floating(amount: "0.00135758"));
+      expect(wallet.refreshCount, 0);
+      expect(mock.requestsTo("/quote").single.query["senderAddress"], _older);
+      await provider.createTrade(request: _trade(refundAddress: _fresh, amount: "0.00135758"));
+
+      expect(mock.requestsTo("/quote").last.query["senderAddress"], _other);
+      final swap = jsonDecode(mock.requestsTo("/swap").single.body!) as Map<String, dynamic>;
+      expect(swap["senderAddress"], _other);
+    });
+
+    test("still refuses an amount above the real balance", () async {
+      final mock = mockFor("instaswap");
+      final provider = _provider(
+        mock,
+        appStore: _FakeAppStore(staleWallet()),
+        routeProviders: {"instaswap"},
+      );
+
+      await expectLater(
+        provider.createTrade(request: _trade(refundAddress: _fresh, amount: "0.002")),
+        throwsA(anything),
+      );
+      expect(mock.requestsTo("/swap"), isEmpty);
+    });
+
+    test("creates no swap when the refresh fails", () async {
+      final mock = mockFor("instaswap");
+      final provider = _provider(
+        mock,
+        appStore: _FakeAppStore(staleWallet(refreshError: StateError("offline"))),
+        routeProviders: {"instaswap"},
+      );
+
+      await expectLater(
+        provider.createTrade(request: _trade(refundAddress: _fresh, amount: "0.00135758")),
+        throwsStateError,
+      );
+      expect(mock.requestsTo("/swap"), isEmpty);
+    });
   });
 }

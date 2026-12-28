@@ -282,6 +282,35 @@ void main() {
     expect(mock.requestsTo("/quote"), hasLength(1));
   });
 
+  test("fixed rate does not re-quote at the minimum and keeps the server message", () async {
+    final mock = PegarouteMockProxyWrapper(
+      onRoute: (candidate) => candidate.path == "/quote"
+          ? MockResponse(
+              _errorBody(
+                code: "AMOUNT_TOO_LOW",
+                message: "Amount below minimum: 21.5355 DOGE",
+                userMessage: _minimumUserMessage,
+                provider: "swapspace",
+                details: const {"minAmount": "21.5355", "token": "DOGE"},
+              ),
+              statusCode: 400,
+            )
+          : null,
+    );
+
+    final message = await _fetchErrorMessage(
+      _cexProvider(mock),
+      FixedRateRequest(
+        depositCurrency: CryptoCurrency.doge,
+        payoutAmount: Money.parse("10", CryptoCurrency.bch),
+      ),
+    );
+
+    expect(message, contains(_minimumUserMessage));
+    expect(mock.requestsTo("/quote"), hasLength(1));
+    expect(mock.requestsTo("/quote").single.query["swapDirection"], "EXACT_OUTPUT");
+  });
+
   test("createTrade with promoted AMOUNT_TOO_LOW does not re-quote or POST /swap", () async {
     final mock = PegarouteMockProxyWrapper(
       onRoute: (candidate) {

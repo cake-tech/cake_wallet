@@ -122,7 +122,7 @@ enum ExchangeProviderDescription implements EnumerableItem<int> {
     title: "Pegaroute",
     raw: 18,
     image: "assets/new-ui/trade_providers/pegaroute.svg",
-    supportsSwapAll: false,
+    supportsSwapAll: true,
     supportsMemoOrDestinationTag: true,
     isCentralized: false,
   ),
@@ -130,7 +130,7 @@ enum ExchangeProviderDescription implements EnumerableItem<int> {
     title: "Pegaroute CEX",
     raw: 19,
     image: "assets/new-ui/trade_providers/pegaroute.svg",
-    supportsSwapAll: false,
+    supportsSwapAll: true,
     supportsMemoOrDestinationTag: true,
     isCentralized: true,
   );

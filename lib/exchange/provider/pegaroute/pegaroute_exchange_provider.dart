@@ -9,6 +9,7 @@ import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_api_schema.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_currency_mapper.dart";
+import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_max_amount.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cake_wallet/exchange/trade.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
@@ -91,10 +92,12 @@ class PegarouteTrade extends RoutableTrade {
     super.memo,
     super.txId,
     super.isRefund,
+    this.isExternalSend = false,
   }) : super();
 
   final PegarouteSwapExecution execution;
   final String? errorMessage;
+  final bool isExternalSend;
   String? signature;
 }
 
@@ -180,6 +183,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     "INVALID_AMOUNT",
     "AMOUNT_PRECISION_EXCEEDED",
     "DESTINATION_MEMO_UNSUPPORTED",
+    "SWAP_DIRECTION_UNSUPPORTED",
+    "FUNDING_TYPE_UNSUPPORTED",
     "USER_IP_REQUIRED",
     "MEMO_TOO_LONG",
     "CHAIN_DISABLED",
@@ -193,6 +198,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
 
   static const _catalogTtl = Duration(minutes: 10);
 
+  static const _fixedRateRouteProviders = {"openocean", "thorchain", "maya", "swapspace"};
   static const _catalogRouteProviders = {
     "instaswap",
     "maya",
@@ -238,10 +244,10 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
   ExchangeProviderDescription get description => _description;
 
   @override
-  bool get supportsFixedRate => false;
+  bool get supportsFixedRate => true;
 
   @override
-  bool get supportsExternalSend => false;
+  bool get supportsExternalSend => true;
 
   @override
   bool get saveBeforeRegister => true;
@@ -270,6 +276,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       from: from,
       to: to,
       amount: "1",
+      swapDirection: isFixedRateMode ? "EXACT_OUTPUT" : null,
     );
     final min = selection.route.minAmount;
     return ExchangeLimits(
@@ -310,6 +317,25 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     }
   }
 
+  Money? _availableBalance(WalletBase wallet, CryptoCurrency currency) {
+    try {
+      for (final entry in wallet.balance.entries) {
+        if (!currency.isSameAsset(entry.key) || entry.key.decimals != currency.decimals) {
+          continue;
+        }
+        final available = entry.value.available;
+        final availableCurrency = available.currency;
+        if (availableCurrency is! CryptoCurrency ||
+            availableCurrency.decimals != currency.decimals ||
+            !availableCurrency.isSameAsset(currency)) {
+          return null;
+        }
+        return available;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   TransactionPriority? _priorityFor(WalletBase wallet, SettingsStore? settings) {
     try {
       return settings?.getPriority(wallet.type, chainId: wallet.chainId);
@@ -343,23 +369,144 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     return Money(units, currency);
   }
 
+  Future<Money> _effectiveAmount(Money requested) async {
+    final context = _walletContext();
+    if (context == null) {
+      return requested;
+    }
+    final currency = requested.currency;
+    if (currency is! CryptoCurrency) {
+      return requested;
+    }
+    final balance = _availableBalance(context.wallet, currency);
+    if (balance == null) {
+      return requested;
+    }
+    final conservativeFeeBound = balance.amount * BigInt.from(5) ~/ BigInt.from(100);
+    if (requested.amount + conservativeFeeBound <= balance.amount) {
+      return requested;
+    }
+    try {
+      final max = await pegarouteMaxAmount(
+        context.wallet,
+        balance,
+        _priorityFor(context.wallet, context.settings),
+        customFeeRate: context.settings?.customBitcoinFeeRate,
+      );
+      return requested > max ? max : requested;
+    } on StateError catch (e) {
+      throw _PegarouteException("${e.message}. $_refreshQuoteMessage");
+    }
+  }
+
+  String _fixedUnfundableMessage(CryptoCurrency currency) =>
+      "Pegaroute route requires more ${currency.title} than this wallet can fund. "
+      "Refresh the quote and try again.";
+
+  /// A Bitcoin-family wallet can still list a coin it already spent: its per-address updates only add
+  /// coins. Refresh the list before relying on it. Returns whether it changed.
+  Future<bool> _refreshSourceCoins(CryptoCurrency currency) async {
+    final wallet = _walletContext()?.wallet;
+    if (wallet is! CoinControlWallet ||
+        pegarouteMaxFamily(currency) != PegarouteMaxFamily.utxoNative ||
+        !currency.isSameAsset(wallet.currency)) {
+      return false;
+    }
+    final before = {for (final coin in wallet.unspents) coin.id};
+    await wallet.refreshUnspents();
+    final after = {for (final coin in wallet.unspents) coin.id};
+    return before.length != after.length || !before.containsAll(after);
+  }
+
+  Future<void> _requireInputFundable(Money input) async {
+    final context = _walletContext();
+    if (context == null) {
+      return;
+    }
+    final currency = input.currency;
+    if (currency is! CryptoCurrency) {
+      return;
+    }
+    final balance = _availableBalance(context.wallet, currency);
+    if (balance == null) {
+      return;
+    }
+    final family = pegarouteMaxFamily(currency);
+    if (family == PegarouteMaxFamily.token) {
+      if (input.amount > balance.amount) {
+        throw _PegarouteException(_fixedUnfundableMessage(currency));
+      }
+      return;
+    }
+    if (family == PegarouteMaxFamily.none) {
+      if (input.amount >= balance.amount) {
+        throw _PegarouteException(_fixedUnfundableMessage(currency));
+      }
+      final priority = _priorityFor(context.wallet, context.settings);
+      if (priority == null) {
+        return;
+      }
+      try {
+        final fee = await context.wallet.calculateEstimatedFee(priority, input.amount.toInt());
+        if (fee > 0 && input.amount + BigInt.from(fee) > balance.amount) {
+          throw _PegarouteException(_fixedUnfundableMessage(currency));
+        }
+      } on _PegarouteException {
+        rethrow;
+      } catch (_) {}
+      return;
+    }
+    try {
+      final max = await pegarouteMaxAmount(
+        context.wallet,
+        balance,
+        _priorityFor(context.wallet, context.settings),
+        customFeeRate: context.settings?.customBitcoinFeeRate,
+      );
+      if (input.amount > max.amount) {
+        throw _PegarouteException(_fixedUnfundableMessage(currency));
+      }
+    } on StateError catch (e) {
+      throw _PegarouteException("${e.message}. ${_fixedUnfundableMessage(currency)}");
+    }
+  }
+
   @override
   Future<ProviderRate> fetchRate(RateRequest request) async {
-    if (request is! FloatingRateRequest) {
-      throw _PegarouteException("Pegaroute fixed rates are not supported");
+    final isFixedRate = request is FixedRateRequest;
+    final isExternalSend = request.isExternalSend;
+    final refundAddress = request.refundAddress?.trim() ?? "";
+    if (isExternalSend && refundAddress.isEmpty) {
+      throw _PegarouteException("Pegaroute DEPOSIT requires a refund address");
+    }
+
+    final String amount;
+    if (isFixedRate) {
+      amount = request.payoutAmount.toString();
+    } else {
+      final floating = request as FloatingRateRequest;
+      final effective = request.isSwapAll && !isExternalSend
+          ? await _effectiveAmount(floating.depositAmount)
+          : floating.depositAmount;
+      amount = effective.toString();
     }
     final selection = await _fetchQuote(
       from: request.depositCurrency,
       to: request.payoutCurrency,
-      amount: request.depositAmount.toString(),
-      senderAddress: _walletSenderAddress(request.depositCurrency),
-      allowFundedBtcSender: true,
-      allowLimitRequote: true,
+      amount: amount,
+      swapDirection: isFixedRate ? "EXACT_OUTPUT" : null,
+      senderAddress: isExternalSend ? null : _walletSenderAddress(request.depositCurrency),
+      refundAddress: isExternalSend ? refundAddress : null,
+      fundingType: isExternalSend ? "DEPOSIT" : "WALLET",
+      allowFundedBtcSender: !isExternalSend,
+      allowLimitRequote: !isFixedRate,
     );
     _quotes[request] = selection;
 
     final input = Money.tryParse(selection.route.inputAmount, request.depositCurrency);
-    final output = _parseRouteAmount(selection.route.expectedOutput, request.payoutCurrency);
+    final output = isFixedRate
+        ? request.payoutAmount
+        : _parseRouteAmount(selection.route.expectedOutput, request.payoutCurrency);
     if (input == null || input.amount <= BigInt.zero || output == null) {
       throw _PegarouteException("Pegaroute returned an invalid quote amount");
     }
@@ -384,27 +531,55 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   Future<Trade> createTrade({required TradeRequest request}) async {
-    if (request.isFixedRate || request.isExternalSend) {
-      throw _PegarouteException("Pegaroute fixed rates and external sends are not supported");
+    final isFixedRate = request.isFixedRate;
+    final isExternalSend = request.isExternalSend;
+    final refundAddress = request.refundAddress.trim();
+    if (isExternalSend && refundAddress.isEmpty) {
+      throw _PegarouteException("Pegaroute DEPOSIT requires a refund address");
     }
 
-    final amount = request.depositAmount.toString();
-    final refundAddress = request.refundAddress.trim();
-    final resolvedSender = _walletSenderAddress(request.depositCurrency);
-    final senderAddress = resolvedSender ?? request.refundAddress;
-    final customRefundAddress =
-        resolvedSender != null && refundAddress.isNotEmpty && refundAddress != resolvedSender
-            ? refundAddress
-            : null;
-    _SelectedQuote? selection = _quotes.remove(request.rateRequest);
+    final coinsChanged = !isExternalSend && await _refreshSourceCoins(request.depositCurrency);
+    final String amount;
+    if (isFixedRate) {
+      amount = request.payoutAmount.toString();
+    } else if (request.isSwapAll && !isExternalSend) {
+      amount = (await _effectiveAmount(request.depositAmount)).toString();
+    } else {
+      if (!isExternalSend) {
+        await _requireInputFundable(request.depositAmount);
+      }
+      amount = request.depositAmount.toString();
+    }
+    final resolvedSender = isExternalSend ? null : _walletSenderAddress(request.depositCurrency);
+    final senderAddress = isExternalSend ? null : (resolvedSender ?? request.refundAddress);
+    final customRefundAddress = !isExternalSend &&
+            resolvedSender != null &&
+            refundAddress.isNotEmpty &&
+            refundAddress != resolvedSender
+        ? refundAddress
+        : null;
+    final rateRequest = request.rateRequest;
+    _SelectedQuote? selection = _quotes.remove(rateRequest);
     if (customRefundAddress != null ||
+        coinsChanged ||
         (selection != null && selection.requestedAmount != amount)) {
       selection = null;
     }
     var retried = false;
 
     while (true) {
-      selection ??= await _fetchQuoteForTrade(request);
+      selection ??= await _fetchQuoteForTrade(
+        request,
+        amount: amount,
+        swapDirection: isFixedRate ? "EXACT_OUTPUT" : null,
+      );
+      if (isFixedRate && !isExternalSend) {
+        final routeInput = Money.tryParse(selection.route.inputAmount, request.depositCurrency);
+        if (routeInput == null || routeInput.amount <= BigInt.zero) {
+          throw _PegarouteException("Pegaroute returned an invalid route input amount");
+        }
+        await _requireInputFundable(routeInput);
+      }
       try {
         final response = await _send(
           PegarouteSwapRequest(
@@ -416,6 +591,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
             destinationAddress: request.payoutAddress,
             senderAddress: selection.senderAddress ?? senderAddress,
             refundAddress: selection.refundAddress,
+            fundingType: isExternalSend ? "DEPOSIT" : "WALLET",
+            swapDirection: isFixedRate ? "EXACT_OUTPUT" : null,
             quoteId: selection.quoteId,
             routeProvider: selection.route.provider,
             destinationMemo: request.toAddressExtraId,
@@ -442,6 +619,9 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
   }) async {
     if (trade is! PegarouteTrade) {
       throw _PegarouteException("Pegaroute execution shape is not supported");
+    }
+    if (trade.isExternalSend) {
+      throw _PegarouteException("Pegaroute external sends do not create transactions");
     }
     final execution = trade.execution;
     if (execution.family == "solana" && execution.mode == "serialized-tx") {
@@ -705,6 +885,9 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
 
   @override
   Future<Trade> registerTransaction(Trade trade, String txHash) async {
+    if (trade is PegarouteTrade && trade.isExternalSend) {
+      throw _PegarouteException("Pegaroute external sends are not registered");
+    }
     _requireApiKey();
     var attempt = 0;
     while (true) {
@@ -763,6 +946,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
         memo: trade.memo,
         txId: status.input?.txHash ?? trade.txId,
         isRefund: _isRefund(status, state),
+        isExternalSend: trade.isExternalSend,
       );
     }
 
@@ -775,23 +959,38 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     );
   }
 
-  Future<_SelectedQuote> _fetchQuoteForTrade(TradeRequest request) {
+  Future<_SelectedQuote> _fetchQuoteForTrade(
+    TradeRequest request, {
+    String? amount,
+    String? swapDirection,
+  }) {
+    final isExternalSend = request.isExternalSend;
     final refundAddress = request.refundAddress.trim();
-    final resolvedSender = _walletSenderAddress(request.depositCurrency);
-    final senderAddress = resolvedSender ?? (refundAddress.isEmpty ? null : request.refundAddress);
-    final customRefundAddress =
-        resolvedSender != null && refundAddress.isNotEmpty && refundAddress != resolvedSender
-            ? refundAddress
-            : null;
+    if (isExternalSend && refundAddress.isEmpty) {
+      throw _PegarouteException("Pegaroute DEPOSIT requires a refund address");
+    }
+    final resolvedSender = isExternalSend ? null : _walletSenderAddress(request.depositCurrency);
+    final senderAddress = isExternalSend
+        ? null
+        : (resolvedSender ??
+            (request.refundAddress.trim().isEmpty ? null : request.refundAddress));
+    final customRefundAddress = !isExternalSend &&
+            resolvedSender != null &&
+            refundAddress.isNotEmpty &&
+            refundAddress != resolvedSender
+        ? refundAddress
+        : null;
     return _fetchQuote(
       from: request.depositCurrency,
       to: request.payoutCurrency,
-      amount: request.depositAmount.toString(),
+      amount: amount ?? (request.isFixedRate ? request.payoutAmount.toString() : request.depositAmount.toString()),
+      swapDirection: swapDirection ?? (request.isFixedRate ? "EXACT_OUTPUT" : null),
       senderAddress: senderAddress,
-      refundAddress: customRefundAddress,
+      refundAddress: isExternalSend ? refundAddress : customRefundAddress,
+      fundingType: isExternalSend ? "DEPOSIT" : "WALLET",
       destinationAddress: request.payoutAddress.trim().isEmpty ? null : request.payoutAddress,
       destinationMemo: request.toAddressExtraId,
-      allowFundedBtcSender: true,
+      allowFundedBtcSender: !isExternalSend,
     );
   }
 
@@ -915,8 +1114,10 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     required CryptoCurrency from,
     required CryptoCurrency to,
     required String amount,
+    String? swapDirection,
     String? senderAddress,
     String? refundAddress,
+    String fundingType = "WALLET",
     String? destinationAddress,
     String? destinationMemo,
     bool allowFundedBtcSender = false,
@@ -925,7 +1126,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     if (from == CryptoCurrency.ltcmweb || to == CryptoCurrency.ltcmweb) {
       throw _PegarouteException("Pegaroute does not support Litecoin MWEB");
     }
-    final candidateProviders = _candidateProviders();
+    final isFixedRate = swapDirection == "EXACT_OUTPUT";
+    final candidateProviders = _candidateProviders(isFixedRate: isFixedRate);
     if (candidateProviders.isEmpty) {
       throw _PegarouteException("No Pegaroute route for ${from.title} to ${to.title}");
     }
@@ -947,6 +1149,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
         refundAddress: refundAddress,
       );
       if (!allowFundedBtcSender ||
+          isFixedRate ||
+          fundingType != "WALLET" ||
           from != CryptoCurrency.btc ||
           !candidateProviders.contains("squid") ||
           (refundAddress != null && refundAddress.trim().isNotEmpty)) {
@@ -996,6 +1200,8 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
             destinationAddress: destinationAddress,
             senderAddress: branch.senderAddress,
             refundAddress: branch.refundAddress,
+            fundingType: fundingType,
+            swapDirection: swapDirection,
             destinationMemo: destinationMemo,
             providers: branch.providers,
             userIp: _userIp,
@@ -1074,7 +1280,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     ) => [
       for (final result in results)
         for (final route in result.response.routes)
-          if (_isCandidateProvider(route.provider))
+          if (_isCandidateProvider(route.provider, isFixedRate: isFixedRate))
             (
               route: route,
               quoteId: result.response.quoteId,
@@ -1087,7 +1293,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     final warnings = [for (final result in results) ...result.response.warnings];
     final candidates = candidatesFor(results);
     if (candidates.isEmpty) {
-      if (allowLimitRequote) {
+      if (allowLimitRequote && !isFixedRate) {
         final limit = _limitFromWarnings(
           warnings,
           sourceAsset: fromAsset,
@@ -1106,6 +1312,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
                 to: to,
                 fromAsset: fromAsset,
                 toAsset: toAsset,
+                isFixedRate: false,
                 requestedAmount: requoteAmount.toString(),
                 limitMin: limit.min,
                 limitMax: limit.max,
@@ -1116,9 +1323,17 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
           }
         }
       }
-      final warningMessage = _noRouteWarningMessage(warnings);
-      if (warningMessage != null) {
-        throw _PegarouteException(warningMessage);
+      final onlyRequestWarnings =
+          warnings.isNotEmpty &&
+          warnings.every((warning) =>
+              warning.code == "FUNDING_TYPE_UNSUPPORTED" ||
+              warning.code == "SWAP_DIRECTION_UNSUPPORTED");
+      if (!onlyRequestWarnings) {
+        final warningMessage =
+            _noRouteWarningMessage(warnings, isFixedRate: isFixedRate);
+        if (warningMessage != null) {
+          throw _PegarouteException(warningMessage);
+        }
       }
       throw _PegarouteException("No Pegaroute route for ${from.title} to ${to.title}");
     }
@@ -1130,6 +1345,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       to: to,
       fromAsset: fromAsset,
       toAsset: toAsset,
+      isFixedRate: isFixedRate,
       requestedAmount: amount,
     );
   }
@@ -1146,12 +1362,15 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     required CryptoCurrency to,
     required PegarouteAsset fromAsset,
     required PegarouteAsset toAsset,
+    required bool isFixedRate,
     required String requestedAmount,
     Money? limitMin,
     Money? limitMax,
   }) {
     final routes = candidates.map((candidate) => candidate.route).toList();
-    final route = _bestRoute(routes, to);
+    final route = isFixedRate
+        ? _bestFixedRoute(routes, from, to)
+        : _bestRoute(routes, to);
     final selected = candidates.firstWhere((candidate) => identical(candidate.route, route));
     final sourceChainId = chains
         .where((chain) => chain.id.toUpperCase() == fromAsset.chain.toUpperCase())
@@ -1179,7 +1398,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     Money? smallestMin;
     Money? largestMax;
     for (final warning in warnings) {
-      if (!_isCandidateProvider(warning.provider)) {
+      if (!_isCandidateProvider(warning.provider, isFixedRate: false)) {
         continue;
       }
       final details = warning.details;
@@ -1213,22 +1432,24 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     return null;
   }
 
-  Set<String> _candidateProviders() => routeProviders
+  Set<String> _candidateProviders({required bool isFixedRate}) => routeProviders
       .where((provider) =>
           _catalogRouteProviders.contains(provider) &&
-          enabledRouteProviders.contains(provider))
+          enabledRouteProviders.contains(provider) &&
+          (!isFixedRate || _fixedRateRouteProviders.contains(provider)))
       .toSet();
 
-  bool _isCandidateProvider(String provider) =>
-      _candidateProviders().contains(provider.toLowerCase());
+  bool _isCandidateProvider(String provider, {required bool isFixedRate}) =>
+      _candidateProviders(isFixedRate: isFixedRate).contains(provider.toLowerCase());
 
   String? _noRouteWarningMessage(
-    List<PegarouteRouteWarning> warnings,
-  ) {
+    List<PegarouteRouteWarning> warnings, {
+    required bool isFixedRate,
+  }) {
     for (final code in _noRoutePrecedence) {
       for (final warning in warnings) {
         if (warning.code != code ||
-            !_isCandidateProvider(warning.provider)) {
+            !_isCandidateProvider(warning.provider, isFixedRate: isFixedRate)) {
           continue;
         }
         final message = warning.userMessage.trim().isEmpty
@@ -1252,6 +1473,38 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       }
       if (bestOutput == null || output > bestOutput) {
         best = route;
+        bestOutput = output;
+      }
+    }
+    if (best == null) {
+      throw _PegarouteException("Pegaroute returned no usable route");
+    }
+    return best;
+  }
+
+  PegarouteQuoteRoute _bestFixedRoute(
+    List<PegarouteQuoteRoute> routes,
+    CryptoCurrency deposit,
+    CryptoCurrency payout,
+  ) {
+    PegarouteQuoteRoute? best;
+    Money? bestInput;
+    Money? bestOutput;
+    for (final route in routes) {
+      final input = Money.tryParse(route.inputAmount, deposit);
+      final output = _parseRouteAmount(route.expectedOutput, payout);
+      if (input == null || output == null || input.amount <= BigInt.zero) {
+        continue;
+      }
+      final isBetter = best == null ||
+          input < bestInput! ||
+          (input == bestInput && output > (bestOutput ?? Money.zero(payout))) ||
+          (input == bestInput &&
+              output == bestOutput &&
+              route.estimatedTimeSeconds < best.estimatedTimeSeconds);
+      if (isBetter) {
+        best = route;
+        bestInput = input;
         bestOutput = output;
       }
     }
@@ -1421,7 +1674,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     if (routeInput == null || routeInput.amount <= BigInt.zero) {
       throw _PegarouteException("Pegaroute returned an invalid route input amount");
     }
-    if (routeInput > request.depositAmount) {
+    if (!request.isFixedRate && routeInput > request.depositAmount) {
       throw _PegarouteException("Pegaroute route input exceeds the requested amount");
     }
 
@@ -1434,8 +1687,10 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       hardwareWallet: isHardwareWallet?.call() ?? false,
     );
 
-    final payout = _parseRouteAmount(response.route.expectedOutput, request.payoutCurrency) ??
-        _parseRouteAmount(selection.route.expectedOutput, request.payoutCurrency);
+    final Money? payout = request.isFixedRate
+        ? request.payoutAmount
+        : _parseRouteAmount(response.route.expectedOutput, request.payoutCurrency) ??
+            _parseRouteAmount(selection.route.expectedOutput, request.payoutCurrency);
     if (payout == null) {
       throw _PegarouteException("Pegaroute returned an invalid payout amount");
     }
@@ -1453,9 +1708,11 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       depositAmount: routeInput,
       payoutAmount: payout,
       toAddressExtraId: request.toAddressExtraId,
+      extraId: request.isExternalSend ? execution.memo : null,
       memo: execution.memo,
       routerData: "",
       routerValue: "",
+      isExternalSend: request.isExternalSend,
     );
   }
 
@@ -1481,8 +1738,19 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
         !isUtxo &&
         !isSolana &&
         !isTron &&
+        !(request.isExternalSend && execution.mode == "deposit-transfer") &&
         !(isEvm && _isRouterDeposit(execution, selection, routeInput))) {
       throw _PegarouteException("Pegaroute execution has an unsupported memo");
+    }
+
+    if (request.isExternalSend &&
+        (execution.mode == "serialized-tx" ||
+            execution.mode == "contract-call" ||
+            execution.approval != null ||
+            execution.signature != null)) {
+      throw _PegarouteException(
+        "Pegaroute external sends only accept deposit transfer routes",
+      );
     }
 
     if (chain == "BTC" &&
@@ -1598,6 +1866,11 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       }
       _requireAmount(execution.amount, routeInput);
       if (execution.memo != null) {
+        if (request.isExternalSend) {
+          throw _PegarouteException(
+            "Pegaroute external sends do not support UTXO memos",
+          );
+        }
         _validateUtxoMemo(
           execution.memo,
           chain: chain,
@@ -1615,13 +1888,19 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       }
       _requireAmount(execution.amount, routeInput);
       if ((isSolana || isTron) && execution.memo != null) {
-        _validateAccountMemo(
-          execution.memo,
-          chain: isSolana ? "SOL" : "TRON",
-          hardwareWallet: hardwareWallet,
-          nativeSource: selection.fromAsset.isNative &&
-              request.depositCurrency == (isSolana ? CryptoCurrency.sol : CryptoCurrency.trx),
-        );
+        if (request.isExternalSend) {
+          if (execution.memo!.isEmpty) {
+            throw _PegarouteException("Pegaroute memo is empty");
+          }
+        } else {
+          _validateAccountMemo(
+            execution.memo,
+            chain: isSolana ? "SOL" : "TRON",
+            hardwareWallet: hardwareWallet,
+            nativeSource: selection.fromAsset.isNative &&
+                request.depositCurrency == (isSolana ? CryptoCurrency.sol : CryptoCurrency.trx),
+          );
+        }
       }
     } else if (isXmr) {
       if (execution.family != "other" ||
