@@ -15,6 +15,8 @@ class CWBitcoin extends Bitcoin {
     required DerivationType derivationType,
     required String derivationPath,
     String? passphrase,
+    int? height,
+    bool? alwaysScan,
   }) =>
       BitcoinRestoreWalletFromSeedCredentials(
         name: name,
@@ -23,6 +25,8 @@ class CWBitcoin extends Bitcoin {
         derivationType: derivationType,
         derivationPath: derivationPath,
         passphrase: passphrase,
+        height: height,
+        alwaysScan: alwaysScan,
       );
 
   @override

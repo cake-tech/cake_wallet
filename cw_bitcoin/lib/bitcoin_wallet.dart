@@ -198,6 +198,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
     Map<String, int>? initialRegularAddressIndex,
     Map<String, int>? initialChangeAddressIndex,
     int initialSilentAddressIndex = 0,
+    bool? alwaysScan,
   }) async {
     late Uint8List seedBytes;
 
@@ -230,6 +231,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       addressPageType: addressPageType,
       networkParam: network,
       useLightning: true,
+      alwaysScan: alwaysScan,
     );
   }
 
@@ -313,7 +315,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       for (final account in await walletInfo.getAccounts()) account.accountIndex: account.label,
     };
 
-    return BitcoinWallet(
+    final wallet = BitcoinWallet(
       mnemonic: mnemonic,
       xpub: keysData.xPub != null ? convertZpubToXpub(keysData.xPub!) : null,
       password: password,
@@ -337,6 +339,10 @@ abstract class BitcoinWalletBase extends ElectrumWallet
       cachedLightningAddress: snp?.cachedLightningAddress,
       accountLabels: accountLabels,
     );
+
+    wallet.birthdayPending = snp?.birthdayPending ?? false;
+
+    return wallet;
   }
 
   @override

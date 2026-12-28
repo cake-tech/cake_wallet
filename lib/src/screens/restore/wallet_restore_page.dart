@@ -121,11 +121,20 @@ class WalletRestorePage extends BasePage {
                           Routes.advancedPrivacySettings,
                           arguments: {
                             'isFromRestore': true,
+                            'isSeedRestore': walletRestoreViewModel.mode == WalletRestoreMode.seed,
                             'type': walletRestoreViewModel.type,
                             'useTestnet': walletRestoreViewModel.useTestnet,
                             'toggleTestnet': walletRestoreViewModel.toggleUseTestnet,
                             'zcashNetwork': walletRestoreViewModel.zcashNetwork,
                             'setZcashNetwork': walletRestoreViewModel.setZcashNetwork,
+                            'alwaysScanSilentPayments':
+                                walletRestoreViewModel.alwaysScanSilentPayments,
+                            'toggleAlwaysScanSilentPayments':
+                                walletRestoreViewModel.toggleAlwaysScanSilentPayments,
+                            'silentPaymentsScanHeight':
+                                walletRestoreViewModel.silentPaymentsScanHeight,
+                            'setSilentPaymentsScanHeight':
+                                walletRestoreViewModel.setSilentPaymentsScanHeight,
                           },
                         );
                       },
