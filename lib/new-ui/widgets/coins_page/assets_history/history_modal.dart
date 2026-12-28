@@ -36,7 +36,7 @@ class HistoryModal extends StatelessWidget {
             ),
             trailingSemanticLabel: S.of(context).export_csv,
             onTrailingPressed: () =>
-                getIt.get<CsvExportService>().exportToCsv(dashboardViewModel.items, context),
+                getIt.get<CsvExportService>().exportToCsv(() => dashboardViewModel.items, context),
           ),
           Expanded(
               child: Stack(

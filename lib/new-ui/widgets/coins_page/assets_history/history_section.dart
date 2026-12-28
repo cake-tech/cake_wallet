@@ -1,3 +1,4 @@
+import 'package:cake_wallet/entities/payjoin_transaction_info.dart';
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount_raw.dart';
@@ -110,7 +111,7 @@ class HistorySection extends StatelessWidget {
                             final transaction = item.transaction;
                             final transactionType =
                                 dashboardViewModel.getTransactionType(transaction);
-                            final isPayjoin = transaction.additionalInfo['isPayjoin'] == true;
+                            final isPayjoin = transaction.isConfirmedPayjoin;
 
                             if (item.hasTokens && item.assetOfTransaction == null) {
                               return Container();
@@ -121,6 +122,7 @@ class HistorySection extends StatelessWidget {
                             final showAmountSign =
                                 item.displayMode != BalanceDisplayMode.hiddenBalance &&
                                 transaction.isReplaced != true &&
+                                !item.isAmountPending &&
                                 !transaction.amount.isZero;
 
                             CryptoCurrency? asset;
@@ -155,6 +157,7 @@ class HistorySection extends StatelessWidget {
                                 roundedTop: roundedTop,
                                 bottomSeparator: !roundedBottom,
                                 direction: item.displayDirection,
+                                isDirectionKnown: !item.isAmountPending,
                                 pending: item.transaction.isPending,
                                 asset: asset,
                                 badgeIconPath: isPayjoin ? 'assets/new-ui/payjoin.svg' : null,

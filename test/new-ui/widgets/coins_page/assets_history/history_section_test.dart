@@ -3,6 +3,7 @@ import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_section.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
@@ -142,6 +143,24 @@ void main() {
     expect(amountColor(tester, "-0.3 XMR"), isNot(green));
     expect(amountColor(tester, "0 XMR"), isNot(green));
     expect(find.text("0.5 XMR"), findsOneWidget);
+  });
+
+  testWidgets("shows no direction while the amount is still loading", (tester) async {
+    final loading = _FakeTransactionInfo("loading", TransactionDirection.incoming, "0.124")
+      ..additionalInfo["isWalletDisplayAmountExact"] = false;
+    await pumpHistory(tester, [loading]);
+
+    expect(find.text(S.current.transaction), findsOneWidget);
+    expect(find.textContaining("+"), findsNothing);
+    final green = themeStore.currentTheme.customColors.receivedAmountColor;
+    expect(
+      tester.widgetList<Text>(find.text(S.current.loading_three_dots)).map((t) => t.style?.color),
+      everyElement(isNot(green)),
+    );
+    expect(
+      tester.widget<CakeImageWidget>(find.byType(CakeImageWidget)).imageUrl,
+      "assets/new-ui/history.svg",
+    );
   });
 
   testWidgets("leaves hidden amounts unsigned", (tester) async {

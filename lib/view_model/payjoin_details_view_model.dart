@@ -60,17 +60,6 @@ abstract class PayjoinDetailsViewModelBase with Store {
     if (transactionInfo != null && _transactionDetailsViewModel == null) {
       _transactionDetailsViewModel =
           getIt.get<TransactionDetailsViewModel>(param1: [transactionInfo, false]);
-      final hasRecipient = _transactionDetailsViewModel!.items.any((i) => i is AddressListItem);
-      if (!hasRecipient && session.recipientAddress != null) {
-        _transactionDetailsViewModel!.items.insert(
-          _recipientInsertIndex(_transactionDetailsViewModel!.items),
-          AddressListItem(
-            title: S.current.transaction_details_recipient_address,
-            value: session.recipientAddress!,
-            key: const ValueKey("standard_list_item_transaction_details_recipient_address_key"),
-          ),
-        );
-      }
     }
 
     _updateItems();
@@ -102,7 +91,7 @@ abstract class PayjoinDetailsViewModelBase with Store {
     ]);
 
     if (_transactionDetailsViewModel != null) {
-      items.addAll(_transactionDetailsViewModel!.items);
+      items.addAll(_transactionItems(_transactionDetailsViewModel!, session));
     }
 
     if (session.txId?.isNotEmpty == true) {
@@ -118,6 +107,40 @@ abstract class PayjoinDetailsViewModelBase with Store {
         key: ValueKey("block_explorer_list_item_wallet_type_key"),
       ));
     }
+  }
+
+  // This sheet has no Advanced Info button, so it shows those rows too.
+  List<TransactionDetailsListItem> _transactionItems(
+    TransactionDetailsViewModel viewModel,
+    PayjoinSession session,
+  ) {
+    const feeKey = ValueKey("standard_list_item_transaction_details_fee_key");
+    const advancedFeeKey = ValueKey("standard_list_item_transaction_details_advanced_fee_key");
+    final mainItems = viewModel.items;
+    final hasFeeRow = mainItems.any((item) => item.key == feeKey);
+    final transactionItems = [
+      ...mainItems,
+      ...viewModel.advancedItems.where((item) => !hasFeeRow || item.key != advancedFeeKey),
+    ];
+
+    final hasRecipient = transactionItems.any((item) => item is AddressListItem);
+    if (!hasRecipient && session.recipientAddress != null) {
+      transactionItems.insert(
+        _recipientInsertIndex(transactionItems),
+        AddressListItem(
+          title: S.current.transaction_details_recipient_address,
+          value: session.recipientAddress!,
+          key: const ValueKey("standard_list_item_transaction_details_recipient_address_key"),
+        ),
+      );
+    }
+
+    return transactionItems;
+  }
+
+  void dispose() {
+    listener.cancel();
+    _transactionDetailsViewModel?.dispose();
   }
 
   @action

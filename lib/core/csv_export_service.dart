@@ -16,6 +16,7 @@ import 'package:cake_wallet/view_model/dashboard/trade_list_item.dart';
 import 'package:cake_wallet/view_model/dashboard/transaction_list_item.dart';
 import 'package:collection/collection.dart';
 import 'package:cw_core/transaction_direction.dart';
+import "package:cw_core/transaction_info.dart";
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
@@ -98,6 +99,11 @@ class CsvExportService {
 
   String _transactionRow(TransactionListItem item, String primaryAddress) {
     final tx = item.transaction;
+    // A blank amount would break the file, so exportToCsv leaves pending rows out.
+    if (tx.isAmountPending) {
+      throw StateError("Transaction ${tx.id} is still pending; its amount is not final");
+    }
+
     final type = tx.direction == TransactionDirection.incoming ? 'incoming' : 'outgoing';
     final status = tx.isPending ? 'pending' : 'confirmed';
 
@@ -246,16 +252,94 @@ class CsvExportService {
     return "'$field";
   }
 
+  // History lists transactions by date, so the ids would mean nothing to the user.
+  String _summarizeDates(List<DateTime> dates, String localeName) {
+    const maxShown = 3;
+    final format = DateFormat("d MMMM yyyy, HH:mm", localeName);
+    final shown = dates.take(maxShown).map(format.format);
+    final hiddenCount = dates.length - maxShown;
+    return [...shown, if (hiddenCount > 0) "+$hiddenCount"].join("\n");
+  }
+
   String _isoDate(DateTime dt) => dt.toUtc().toIso8601String();
 
-  Future<void> exportToCsv(List<ActionListItem> items, BuildContext context) async {
-    final dataItems =
-        items.whereType<ActionListItem>().where((e) => e is! DateSectionItem).toList();
+  Future<bool> _confirmIncompleteExport(BuildContext context, List<DateTime> dates) async {
+    final localeName = Localizations.localeOf(context).toString();
+    final isConfirmed = await showPopUp<bool>(
+      context: context,
+      builder: (dialogContext) => AlertWithTwoActions(
+        alertTitle: S.current.export_csv,
+        alertContent:
+            "${S.current.csv_pending_transactions}\n\n${_summarizeDates(dates, localeName)}",
+        leftButtonText: S.current.cancel,
+        rightButtonText: S.current.continue_text,
+        actionLeftButton: () => Navigator.of(dialogContext).pop(false),
+        actionRightButton: () => Navigator.of(dialogContext).pop(true),
+      ),
+    );
+    return isConfirmed ?? false;
+  }
 
-    if (dataItems.isEmpty) {
+  /// The items to export, or null if the user cancelled.
+  @visibleForTesting
+  Future<List<ActionListItem>?> confirmExportableItems(
+    List<ActionListItem> Function() readItems,
+    BuildContext context,
+  ) async {
+    final confirmedIds = <String>{};
+
+    while (context.mounted) {
+      // Payments keep loading while the question is open, so the list is read again after it.
+      final items = readItems();
+      final unconfirmed = items
+          .whereType<TransactionListItem>()
+          .where((item) => item.transaction.resolutionState != TransactionResolutionState.settled)
+          .where((item) => !confirmedIds.contains(item.transaction.id))
+          .toList();
+
+      if (unconfirmed.isEmpty) {
+        return items
+            .where((item) => item is! TransactionListItem || !item.transaction.isAmountPending)
+            .toList();
+      }
+
+      final dates = unconfirmed.map((item) => item.date).toList();
+      if (!await _confirmIncompleteExport(context, dates)) {
+        return null;
+      }
+
+      confirmedIds.addAll(unconfirmed.map((item) => item.transaction.id));
+    }
+
+    return null;
+  }
+
+  Future<void> exportToCsv(
+    List<ActionListItem> Function() readItems,
+    BuildContext context,
+  ) async {
+    if (readItems().every((item) => item is DateSectionItem)) {
       await showBar<void>(context, S.current.csv_nothing_to_export);
       return;
     }
+
+    final exportableItems = await confirmExportableItems(readItems, context);
+    if (exportableItems == null) {
+      return;
+    }
+
+    if (exportableItems.every((item) => item is DateSectionItem)) {
+      if (context.mounted) {
+        await showBar<void>(
+          context,
+          S.current.csv_nothing_to_export,
+          duration: const Duration(seconds: 3),
+        );
+      }
+      return;
+    }
+
+    if (!context.mounted) return;
 
     final now = DateTime.now();
     final fileName = 'cake_wallet_export_${DateFormat('yyyyMMdd_HHmmss').format(now)}.csv';
@@ -263,11 +347,12 @@ class CsvExportService {
     late File csvFile;
 
     final exportFuture = Future(() async {
-      final content = buildCsvContent(items);
+      final content = buildCsvContent(exportableItems);
       csvFile = await _writeTempFile(fileName, content);
     });
 
     showPersistentActionOverlay(context, exportFuture, text: S.current.generating_csv);
+
     await exportFuture;
 
     if (!context.mounted) return;

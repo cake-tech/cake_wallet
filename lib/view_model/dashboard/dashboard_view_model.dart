@@ -8,6 +8,7 @@ import 'package:cake_wallet/core/key_service.dart';
 import "package:cake_wallet/view_model/wallet_account_list/wallet_account_label.dart";
 import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
+import 'package:cw_core/amount/money.dart';
 import 'package:cake_wallet/view_model/dashboard/date_section_item.dart';
 import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance_card_layout.dart";
@@ -153,27 +154,8 @@ abstract class DashboardViewModelBase with Store {
     });
 
     _transactionDisposer?.reaction.dispose();
-    _transactionDisposer = reaction((_) {
-      final length = appStore.wallet!.transactionHistory.transactions.length;
-      if (length == 0) {
-        return 0;
-      }
-      int confirmations = 1;
-      if (![WalletType.solana, WalletType.tron].contains(wallet.type)) {
-        try {
-          confirmations =
-              appStore.wallet!.transactionHistory.transactions.values.first.confirmations +
-                  appStore.wallet!.transactionHistory.transactions.values.last.confirmations +
-                  1;
-        } catch (_) {}
-      } else {
-        final pendingCount = appStore.wallet!.transactionHistory.transactions.values
-            .where((item) => item.isPending)
-            .length;
-        confirmations = pendingCount + 1;
-      }
-      return length * confirmations;
-    }, _transactionDisposerCallback, delay: 300);
+    _transactionDisposer =
+        reaction((_) => _transactionsWatchValue(), _transactionDisposerCallback, delay: 300);
 
     if (hasSilentPayments) {
       silentPaymentsScanningActive = bitcoin!.getScanningActive(wallet);
@@ -319,8 +301,13 @@ abstract class DashboardViewModelBase with Store {
     _historyKeyIndex = 0;
 
     final filteredTransactions = _currentAccountTransactions(wallet);
-    filteredTransactions.sort((a, b) => a.date.compareTo(b.date));
-
+    filteredTransactions.sort((a, b) {
+      final dateCompare = a.date.compareTo(b.date);
+      if (dateCompare != 0) {
+        return dateCompare;
+      }
+      return a.id.compareTo(b.id);
+    });
 
     transactions.addAll(
       filteredTransactions.map(
@@ -469,6 +456,37 @@ abstract class DashboardViewModelBase with Store {
         : cardDesigns[designIndex == -1 ? 0 : designIndex];
   }
 
+  int _transactionsWatchValue() {
+    final history = appStore.wallet!.transactionHistory;
+    final txs = history.transactions.values;
+    final length = txs.length;
+    if (length == 0) {
+      return 0;
+    }
+
+    if ([WalletType.solana, WalletType.tron].contains(wallet.type)) {
+      final pendingCount = txs.where((item) => item.isPending).length;
+      return length * (pendingCount + 1);
+    }
+
+    return Object.hash(
+      length,
+      Object.hashAll(
+        txs.map(
+          (tx) => Object.hash(
+            tx.id,
+            tx.confirmations,
+            tx.isPending,
+            tx.fee,
+            tx.amount.amount,
+            tx.direction,
+            history.revisionOfStoredObject(tx),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _transactionDisposerCallback(int _) async {
     // Simple check to prevent the callback from being called multiple times in the same frame
     if (_isTransactionDisposerCallbackRunning) return;
@@ -476,26 +494,49 @@ abstract class DashboardViewModelBase with Store {
     await Future.delayed(Duration.zero);
 
     try {
+      final history = appStore.wallet!.transactionHistory;
       final relevantTxs = _currentAccountTransactions(wallet);
 
       // TODO(malik) update this in a saner way during the vm refactor
-      String _txIdentityString(String txHash, TransactionDirection direction) =>
-          "${txHash}_$direction";
       String _txIdentityStringConfirmations(
-              String txHash, TransactionDirection direction, int confirmations, bool isPending) =>
-          "${txHash}_${direction}_${confirmations}_$isPending";
+        String txHash,
+        TransactionDirection direction,
+        int confirmations,
+        bool isPending,
+        Money? fee,
+        Money amount,
+        int revision,
+      ) =>
+          "${txHash}_${direction}_${confirmations}_${isPending}_${fee}_${amount}_$revision";
 
       final existingKeys = transactions
-          .map((item) => _txIdentityStringConfirmations(
+          .map(
+            (item) => _txIdentityStringConfirmations(
               item.transaction.txHash,
               item.transaction.direction,
               item.transaction.confirmations,
-              item.transaction.isPending))
+              item.transaction.isPending,
+              item.transaction.fee,
+              item.transaction.amount,
+              history.revisionOfStoredObject(item.transaction),
+            ),
+          )
           .toSet();
 
       final newTransactions = relevantTxs
-          .where((tx) => !existingKeys.contains(_txIdentityStringConfirmations(
-              tx.txHash, tx.direction, tx.confirmations, tx.isPending)))
+          .where(
+            (tx) => !existingKeys.contains(
+              _txIdentityStringConfirmations(
+                tx.txHash,
+                tx.direction,
+                tx.confirmations,
+                tx.isPending,
+                tx.fee,
+                tx.amount,
+                history.revisionOfStoredObject(tx),
+              ),
+            ),
+          )
           .map((tx) => TransactionListItem(
                 transaction: tx,
                 balanceViewModel: balanceViewModel,
@@ -504,20 +545,11 @@ abstract class DashboardViewModelBase with Store {
               ))
           .toList();
 
-      final newKeys = newTransactions
-          .map((item) => _txIdentityString(item.transaction.txHash, item.transaction.direction))
-          .toSet();
+      final newIds = newTransactions.map((item) => item.transaction.id).toSet();
 
-      transactions.removeWhere((item) {
-        if (wallet.type == WalletType.zcash) {
-          return newTransactions.any(
-            (n) => n.transaction.txHash == item.transaction.txHash,
-          );
-        }
-        return newKeys.contains(
-          _txIdentityString(item.transaction.txHash, item.transaction.direction),
-        );
-      });
+      transactions.removeWhere(
+        (item) => newIds.contains(item.transaction.id),
+      );
 
       transactions.addAll(newTransactions);
       // transactions.clear();
@@ -1383,27 +1415,8 @@ abstract class DashboardViewModelBase with Store {
       _chainChangeDisposer = null;
     }
 
-    _transactionDisposer = reaction((_) {
-      final length = appStore.wallet!.transactionHistory.transactions.length;
-      if (length == 0) {
-        return 0;
-      }
-      int confirmations = 1;
-      if (![WalletType.solana, WalletType.tron].contains(wallet.type)) {
-        try {
-          confirmations =
-              appStore.wallet!.transactionHistory.transactions.values.first.confirmations +
-                  appStore.wallet!.transactionHistory.transactions.values.last.confirmations +
-                  1;
-        } catch (_) {}
-      } else {
-        final pendingCount = appStore.wallet!.transactionHistory.transactions.values
-            .where((item) => item.isPending)
-            .length;
-        confirmations = pendingCount + 1;
-      }
-      return length * confirmations;
-    }, _transactionDisposerCallback, delay: 300);
+    _transactionDisposer =
+        reaction((_) => _transactionsWatchValue(), _transactionDisposerCallback, delay: 300);
   }
 
   void _setupAccountChangeReaction(WalletBase wallet) {

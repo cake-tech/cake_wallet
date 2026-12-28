@@ -1,12 +1,23 @@
 import "package:cake_wallet/view_model/dashboard/action_list_item.dart";
 import "package:cake_wallet/view_model/dashboard/date_section_item.dart";
+import "package:cake_wallet/view_model/dashboard/transaction_list_item.dart";
 import "package:flutter/foundation.dart";
 
 enum _DateBucket { recent, last7Days, last30Days, byMonth }
 
+String _tieBreaker(ActionListItem item) =>
+    item is TransactionListItem ? item.transaction.id : item.key.toString();
+
 List<ActionListItem> formattedItemsList(List<ActionListItem> items) {
   final formattedList = <ActionListItem>[];
-  items.sort((a, b) => b.date.compareTo(a.date));
+  items.sort((a, b) {
+    final dateCompare = b.date.compareTo(a.date);
+    if (dateCompare != 0) {
+      return dateCompare;
+    }
+    // Keys hold the row index, so sorting by them would move same-time rows around.
+    return _tieBreaker(a).compareTo(_tieBreaker(b));
+  });
 
   final now = DateTime.now();
   final todayTreshold = DateTime(now.year, now.month, now.day);

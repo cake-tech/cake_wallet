@@ -1,7 +1,11 @@
+import "dart:async";
+
 import 'package:cake_wallet/anonpay/anonpay_invoice_info.dart';
 import 'package:cake_wallet/core/csv_export_service.dart';
+import "package:cake_wallet/generated/i18n.dart";
 import 'package:cake_wallet/entities/transaction_description.dart';
 import 'package:cake_wallet/store/app_store.dart';
+import "package:cake_wallet/view_model/dashboard/action_list_item.dart";
 import 'package:cake_wallet/view_model/dashboard/anonpay_transaction_list_item.dart';
 import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cake_wallet/view_model/dashboard/date_section_item.dart';
@@ -16,7 +20,7 @@ import 'package:cw_core/transaction_history.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/wallet_addresses.dart';
 import 'package:cw_core/wallet_base.dart';
-import 'package:flutter/foundation.dart';
+import "package:flutter/material.dart";
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 
@@ -66,6 +70,13 @@ class _FakeTransactionInfo extends TransactionInfo {
     date = DateTime.utc(2024, 6, 15, 12);
     from = 'senderAddress';
   }
+}
+
+class _FeelessTransactionInfo extends _FakeTransactionInfo {
+  _FeelessTransactionInfo({required super.id});
+
+  @override
+  TransactionResolutionState get resolutionState => TransactionResolutionState.amountFinal;
 }
 
 void main() {
@@ -461,6 +472,119 @@ void main() {
       final columns = csv.trim().split('\n').last.split(',');
       expect(columns[9], "'-2+3+cmd|x");
       expect(columns[3], '0');
+    });
+  });
+
+  group('buildCsvContent – pending transactions', () {
+    TransactionListItem feelessItem(String id) => TransactionListItem(
+          transaction: _FeelessTransactionInfo(id: id),
+          balanceViewModel: _FakeBalanceViewModel(),
+          appStore: _FakeAppStore(),
+          key: ValueKey(id),
+        );
+
+    TransactionListItem pendingItem(String id, {Money? fee}) {
+      final tx = _FakeTransactionInfo(id: id)..additionalInfo['isWalletDisplayAmountExact'] = false;
+      tx.fee = fee;
+      return TransactionListItem(
+        transaction: tx,
+        balanceViewModel: _FakeBalanceViewModel(),
+        appStore: _FakeAppStore(),
+        key: ValueKey(id),
+      );
+    }
+
+    Future<void> startExport(WidgetTester tester, List<TransactionListItem> items) async {
+      S.current = const S();
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox.expand())));
+      unawaited(service.exportToCsv(() => items, tester.element(find.byType(SizedBox).first)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("asks before leaving anything out, naming the payments by date", (tester) async {
+      await startExport(tester, [for (var i = 0; i < 5; i++) pendingItem("tx$i")]);
+
+      const date = "15 June 2024, 12:00";
+      expect(
+        find.text("${S.current.csv_pending_transactions}\n\n$date\n$date\n$date\n+2"),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(S.current.cancel));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(date), findsNothing);
+      expect(find.text(S.current.csv_nothing_to_export), findsNothing);
+    });
+
+    testWidgets("asks when only a fee is missing", (tester) async {
+      await startExport(tester, [txItem("tx1"), feelessItem("tx2")]);
+
+      expect(find.textContaining(S.current.csv_pending_transactions), findsOneWidget);
+    });
+
+    testWidgets("says so when every payment would be left out", (tester) async {
+      await startExport(tester, [pendingItem("tx1")]);
+      await tester.tap(find.text(S.current.continue_text));
+      await tester.pumpAndSettle();
+
+      expect(find.text(S.current.csv_nothing_to_export), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    });
+
+    group("while the question is open", () {
+      late List<TransactionListItem> items;
+
+      Future<Future<List<ActionListItem>?> Function()> ask(WidgetTester tester) async {
+        S.current = const S();
+        await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox.expand())));
+        final context = tester.element(find.byType(SizedBox).first);
+        final result = service.confirmExportableItems(() => items, context);
+        await tester.pumpAndSettle();
+        return () => result;
+      }
+
+      Future<void> tapContinue(WidgetTester tester) async {
+        await tester.tap(find.text(S.current.continue_text));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets("a payment that finishes loading is exported", (tester) async {
+        items = [txItem("tx1"), pendingItem("tx2")];
+        final result = await ask(tester);
+        items = [txItem("tx1"), txItem("tx2")];
+        await tapContinue(tester);
+
+        expect(await result(), items);
+      });
+
+      testWidgets("a new unloaded payment is asked about too", (tester) async {
+        items = [txItem("tx1"), pendingItem("tx2")];
+        final result = await ask(tester);
+        items = [txItem("tx1"), pendingItem("tx2"), pendingItem("tx3")];
+        await tapContinue(tester);
+
+        expect(find.textContaining(S.current.csv_pending_transactions), findsOneWidget);
+        await tapContinue(tester);
+        expect(await result(), [items.first]);
+      });
+    });
+
+    test("a missing fee is exported blank", () {
+      final csv = service.buildCsvContent([feelessItem("tx1")]);
+
+      expect(csv.trim().split("\n").last.split(",")[5], "");
+    });
+
+    test('a transaction whose amount is pending throws instead of exporting it', () {
+      expect(() => service.buildCsvContent([pendingItem('tx1')]), throwsStateError);
+    });
+
+    test('a settled transaction next to a pending one still throws, so nothing is written', () {
+      expect(
+        () => service.buildCsvContent([txItem('tx1'), pendingItem('tx2')]),
+        throwsStateError,
+      );
     });
   });
 }

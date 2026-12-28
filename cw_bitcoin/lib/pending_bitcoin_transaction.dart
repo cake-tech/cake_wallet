@@ -1,5 +1,7 @@
 import 'package:bbqrdart/bbqrdart.dart';
+import 'package:cw_bitcoin/address_from_output.dart';
 import 'package:cw_bitcoin/electrum_wallet.dart';
+import 'package:cw_bitcoin/input_ownership.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:flutter/foundation.dart';
 import 'package:grpc/grpc.dart';
@@ -32,6 +34,7 @@ class PendingBitcoinTransaction with PendingTransaction {
     this.hasTaprootInputs = false,
     this.isMweb = false,
     this.utxos = const [],
+    this.ownAddresses,
     this.derivedOutputs = const [],
     this.publicKeys,
     this.commitOverride,
@@ -50,6 +53,7 @@ class PendingBitcoinTransaction with PendingTransaction {
   final bool hasTaprootInputs;
   final bool isViewOnly;
   List<UtxoWithAddress> utxos;
+  final Set<String> Function(int? accountIndex)? ownAddresses;
 
   final List<BitcoinOutput> derivedOutputs;
 
@@ -87,9 +91,8 @@ class PendingBitcoinTransaction with PendingTransaction {
 
   List<String?> get stealthAddresses => derivedOutputs
       .where((out) => !out.isChange)
-      .map((out) => out.isSilentPayment
-          ? out.address.toAddress(network ?? BitcoinNetwork.mainnet)
-          : null)
+      .map((out) =>
+          out.isSilentPayment ? out.address.toAddress(network ?? BitcoinNetwork.mainnet) : null)
       .toList();
 
   PendingChange? get change {
@@ -174,7 +177,9 @@ class PendingBitcoinTransaction with PendingTransaction {
   void addListener(void Function(ElectrumTransactionInfo transaction) listener) =>
       _listeners.add(listener);
 
-  ElectrumTransactionInfo transactionInfo() => ElectrumTransactionInfo(
+  ElectrumTransactionInfo transactionInfo() => _infoFromSpentCoins() ?? _infoWithoutCoins();
+
+  ElectrumTransactionInfo _infoWithoutCoins() => ElectrumTransactionInfo(
         type,
         id: id,
         height: 0,
@@ -188,7 +193,51 @@ class PendingBitcoinTransaction with PendingTransaction {
         inputAddresses: _tx.inputs.map((input) => input.txId).toList(),
         outputAddresses: outputAddresses,
         fee: fee,
+        // The coins aren't known here, so the background pass still has to add them.
+        inputsOwnershipFullyResolved: false,
+        additionalInfo: {"isWalletDisplayAmountExact": true},
       );
+
+  // The same record a later refetch would build, without waiting for the node.
+  ElectrumTransactionInfo? _infoFromSpentCoins() {
+    final addresses = ownAddresses?.call(accountIndex);
+    final network = this.network;
+    if (isMweb || addresses == null || network == null) {
+      return null;
+    }
+
+    final coinsByOutpoint = {
+      for (final coin in utxos) "${coin.utxo.txHash}:${coin.utxo.vout}": coin,
+    };
+    final coins =
+        _tx.inputs.map((input) => coinsByOutpoint["${input.txId}:${input.txIndex}"]).nonNulls;
+    if (coins.length != _tx.inputs.length) {
+      return null;
+    }
+
+    final spentOutputs = [
+      for (final coin in coins)
+        TxOutput(amount: coin.utxo.value, scriptPubKey: coin.ownerDetails.address.toScriptPubKey()),
+    ];
+
+    return ElectrumTransactionInfo.fromElectrumBundle(
+      ElectrumTransactionBundle(_tx, ins: const [], confirmations: 0),
+      type,
+      network,
+      addresses: addresses,
+      height: 0,
+      spentOutputs: spentOutputs,
+      derived: DerivedTransactionAddresses(
+        inputOwnership: [
+          for (final output in spentOutputs)
+            InputOwnership.owned(addressFromOutputScript(output.scriptPubKey, network)),
+        ],
+        outputAddresses: [
+          for (final output in _tx.outputs) addressFromOutputScript(output.scriptPubKey, network),
+        ],
+      ),
+    )..accountIndex = accountIndex;
+  }
 
   @override
   bool shouldCommitUR() => isViewOnly;

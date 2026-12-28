@@ -52,7 +52,7 @@ class _PayjoinDetailsModalState extends State<PayjoinDetailsModal> {
   void dispose() {
     noteController.dispose();
     noteFocusNode.dispose();
-    widget.payjoinDetailsViewModel.listener.cancel();
+    widget.payjoinDetailsViewModel.dispose();
     super.dispose();
   }
 

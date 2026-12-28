@@ -154,6 +154,8 @@ class PreferencesKey {
       '${PreferencesKey.walletConnectPairingTopicsList}_${publicKey}';
   static String backgroundSyncLastTrigger(String walletId) =>
       'background_sync_last_trigger_${walletId}';
+  static String backgroundSyncPendingTransactions(String walletId) =>
+      "background_sync_pending_transactions_$walletId";
   static const backgroundSyncNotificationsEnabled = 'background_sync_notifications_enabled';
   static const enableAutomaticNodeSwitching = 'enable_automatic_node_switching';
   static const syncStatusDisplayMode = 'sync_status_display_mode';

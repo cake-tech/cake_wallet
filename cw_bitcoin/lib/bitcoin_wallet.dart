@@ -445,18 +445,37 @@ abstract class BitcoinWalletBase extends ElectrumWallet
     final amount = info.amount;
     final direction = info.direction;
     final netFlow = info.additionalInfo["pjNetFlow"];
-    if (session.isSenderSession) {
+
+    final isSender = session.isSenderSession;
+    final flag = isSender ? "isOurSentPayjoin" : "isOurReceivedPayjoin";
+
+    // Only used to report a change at the end; setting the flag again below is harmless.
+    final wasFlagged = info.additionalInfo[flag] == true;
+
+    final isNotFallback = !session.usedFallback;
+    // A receiver's session amount stays zero until a sender's payment has been processed.
+    final hasSessionAmount = session.amount > Money.zero(info.amount.currency);
+
+    // Label it a payjoin only if one really happened; a saved session just shows one was tried.
+    if (isNotFallback && (isSender || hasSessionAmount)) {
+      info.additionalInfo[flag] = true;
+    }
+
+    if (isSender) {
       info.amount = session.amount;
       info.additionalInfo["pjNetFlow"] = -session.amount.amount.toInt();
     } else {
       info.direction = TransactionDirection.incoming;
-      if (session.amount > Money.zero(info.amount.currency)) {
+      // A zero session amount means no proposal was ever processed —
+      // keep the amount derived from the actual transaction.
+      if (hasSessionAmount) {
         info.amount = session.amount;
         info.additionalInfo["pjNetFlow"] = session.amount.amount.toInt();
       }
     }
 
-    return info.amount != amount ||
+    return (info.additionalInfo[flag] == true) != wasFlagged ||
+        info.amount != amount ||
         info.direction != direction ||
         info.additionalInfo["pjNetFlow"] != netFlow;
   }

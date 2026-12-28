@@ -1,3 +1,4 @@
+import 'package:cake_wallet/entities/payjoin_transaction_info.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/evm/evm.dart';
@@ -44,6 +45,8 @@ class TransactionListItem extends ActionListItem with Keyable {
       balanceViewModel.wallet.type == WalletType.solana ||
       balanceViewModel.wallet.type == WalletType.tron;
 
+  bool get isAmountPending => transaction.isAmountPending;
+
   Money get displayAmount {
     final pjNetFlow = transaction.additionalInfo['pjNetFlow'];
     if (pjNetFlow is int) {
@@ -57,6 +60,9 @@ class TransactionListItem extends ActionListItem with Keyable {
 
   String get formattedCryptoAmount {
     if (displayMode == BalanceDisplayMode.hiddenBalance) return '---';
+    if (isAmountPending) {
+      return S.current.loading_three_dots;
+    }
     if (balanceViewModel.wallet.type == WalletType.bitcoin) {
       return _appStore.amountParsingProxy
           .asDisplayStringWithSymbol(displayAmount)
@@ -67,7 +73,7 @@ class TransactionListItem extends ActionListItem with Keyable {
   }
 
   TransactionDirection get displayDirection {
-    final isPayjoin = transaction.additionalInfo['isPayjoin'] == true;
+    final isPayjoin = transaction.isConfirmedPayjoin;
     if (!isPayjoin) return transaction.direction;
     final pjNetFlow = transaction.additionalInfo['pjNetFlow'];
     if (pjNetFlow is int) {
@@ -94,11 +100,10 @@ class TransactionListItem extends ActionListItem with Keyable {
   }
 
   String get formattedTitle {
-
     if (transaction.additionalInfo['isIronwoodMigration'] == true) {
       return 'Migration';
     }
-    final isPayjoin = transaction.additionalInfo['isPayjoin'] == true;
+    final isPayjoin = transaction.isConfirmedPayjoin;
     final displayDirection = this.displayDirection;
 
     if (transaction.additionalInfo['isAutoShield'] == true) {
@@ -108,6 +113,11 @@ class TransactionListItem extends ActionListItem with Keyable {
         return status.isNotEmpty ? "$baseString $status" : "$baseString...";
       }
       return S.current.shielding;
+    }
+    // The direction isn't known yet either, so don't claim it was received.
+    if (isAmountPending) {
+      final status = transaction.isPending ? formattedStatus : "";
+      return status.isNotEmpty ? "${S.current.transaction} $status" : S.current.transaction;
     }
     if (transaction.isPending) {
       final status = formattedStatus;
@@ -238,6 +248,10 @@ class TransactionListItem extends ActionListItem with Keyable {
   }
 
   String get formattedFiatAmount {
+    if (isAmountPending) {
+      return S.current.loading_three_dots;
+    }
+
     var amount = '';
     final amt = double.parse(displayAmount.toString());
 

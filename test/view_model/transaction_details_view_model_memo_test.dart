@@ -19,6 +19,7 @@ import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:hive/hive.dart";
 import "package:intl/date_symbol_data_local.dart";
+import "package:mobx/mobx.dart" show ObservableMap;
 import "package:mocktail/mocktail.dart";
 
 class _MockAppStore extends Mock implements AppStore {}
@@ -27,6 +28,8 @@ class _MockSettingsStore extends Mock implements SettingsStore {}
 
 class _MockWallet extends Mock
     implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
+
+class _MockTransactionHistory extends Mock implements TransactionHistoryBase<TransactionInfo> {}
 
 class _MockWalletAddresses extends Mock implements WalletAddresses {}
 
@@ -68,6 +71,9 @@ List<String> _memoRows(_Transaction transaction) {
   when(() => settings.languageCode).thenReturn("en");
   when(() => wallet.type).thenReturn(WalletType.bitcoin);
   when(() => wallet.walletAddresses).thenReturn(addresses);
+  final history = _MockTransactionHistory();
+  when(() => history.transactions).thenReturn(ObservableMap.of({transaction.id: transaction}));
+  when(() => wallet.transactionHistory).thenReturn(history);
   when(() => addresses.primaryAddress).thenReturn("bc1qprimary");
   when(() => descriptions.values).thenReturn(<TransactionDescription>[]);
 
