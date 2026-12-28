@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
@@ -33,6 +34,12 @@ class _Settings extends Fake implements SettingsStore {
 
   @override
   int get customBitcoinFeeRate => 7;
+
+  @override
+  ObservableMap<String, bool> get pegarouteProviderStates => ObservableMap.of({});
+
+  @override
+  ConfidentialMode get confidentialMode => ConfidentialMode.standard;
 }
 
 class _FakeBalance extends Balance {

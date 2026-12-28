@@ -4,12 +4,14 @@ import "dart:convert";
 import "package:cake_wallet/.secrets.g.dart" as secrets;
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_api_schema.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_currency_mapper.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_max_amount.dart";
+import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_route_settings.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cake_wallet/exchange/trade.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
@@ -108,6 +110,7 @@ class _SelectedQuote {
     required this.fromAsset,
     required this.toAsset,
     required this.sourceEvmChainId,
+    required this.privateMode,
     required this.requestedAmount,
     this.senderAddress,
     this.refundAddress,
@@ -120,6 +123,7 @@ class _SelectedQuote {
   final PegarouteAsset fromAsset;
   final PegarouteAsset toAsset;
   final int? sourceEvmChainId;
+  final String? privateMode;
   final String requestedAmount;
   final String? senderAddress;
   final String? refundAddress;
@@ -221,7 +225,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
   final String _apiKey;
   final Set<String> routeProviders;
 
-  /// The route providers that may be used, a subset of [routeProviders].
+  /// Provider toggles change this set from the settings store.
   Set<String> enabledRouteProviders;
 
   final SettingsStore? settingsStore;
@@ -255,6 +259,10 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
   @override
   bool get supportsOnionAddress => false;
 
+  @override
+  bool supportsConfidentialMode(ConfidentialMode mode) =>
+      _description == ExchangeProviderDescription.pegaroute || mode != ConfidentialMode.zk;
+
   String? get _userIp =>
       _description == ExchangeProviderDescription.pegarouteCex ? "infer" : null;
 
@@ -272,11 +280,13 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     required CryptoCurrency to,
     required bool isFixedRateMode,
   }) async {
+    _syncSettings();
     final selection = await _fetchQuote(
       from: from,
       to: to,
       amount: "1",
       swapDirection: isFixedRateMode ? "EXACT_OUTPUT" : null,
+      privateMode: settingsStore?.confidentialMode.queryValue,
     );
     final min = selection.route.minAmount;
     return ExchangeLimits(
@@ -480,6 +490,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       throw _PegarouteException("Pegaroute DEPOSIT requires a refund address");
     }
 
+    _syncSettings();
     final String amount;
     if (isFixedRate) {
       amount = request.payoutAmount.toString();
@@ -498,6 +509,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       senderAddress: isExternalSend ? null : _walletSenderAddress(request.depositCurrency),
       refundAddress: isExternalSend ? refundAddress : null,
       fundingType: isExternalSend ? "DEPOSIT" : "WALLET",
+      privateMode: request.confidentialMode.queryValue,
       allowFundedBtcSender: !isExternalSend,
       allowLimitRequote: !isFixedRate,
     );
@@ -538,6 +550,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       throw _PegarouteException("Pegaroute DEPOSIT requires a refund address");
     }
 
+    _syncSettings();
     final coinsChanged = !isExternalSend && await _refreshSourceCoins(request.depositCurrency);
     final String amount;
     if (isFixedRate) {
@@ -596,6 +609,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
             quoteId: selection.quoteId,
             routeProvider: selection.route.provider,
             destinationMemo: request.toAddressExtraId,
+            privateMode: selection.privateMode,
             userIp: _userIp,
           ),
         );
@@ -990,6 +1004,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       fundingType: isExternalSend ? "DEPOSIT" : "WALLET",
       destinationAddress: request.payoutAddress.trim().isEmpty ? null : request.payoutAddress,
       destinationMemo: request.toAddressExtraId,
+      privateMode: request.confidentialMode.queryValue,
       allowFundedBtcSender: !isExternalSend,
     );
   }
@@ -1120,6 +1135,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     String fundingType = "WALLET",
     String? destinationAddress,
     String? destinationMemo,
+    String? privateMode,
     bool allowFundedBtcSender = false,
     bool allowLimitRequote = false,
   }) async {
@@ -1203,6 +1219,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
             fundingType: fundingType,
             swapDirection: swapDirection,
             destinationMemo: destinationMemo,
+            privateMode: privateMode,
             providers: branch.providers,
             userIp: _userIp,
           ),
@@ -1313,6 +1330,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
                 fromAsset: fromAsset,
                 toAsset: toAsset,
                 isFixedRate: false,
+                privateMode: privateMode,
                 requestedAmount: requoteAmount.toString(),
                 limitMin: limit.min,
                 limitMax: limit.max,
@@ -1328,6 +1346,15 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
           warnings.every((warning) =>
               warning.code == "FUNDING_TYPE_UNSUPPORTED" ||
               warning.code == "SWAP_DIRECTION_UNSUPPORTED");
+      final noRawRoutes = results.every((result) => result.response.routes.isEmpty);
+      if (!onlyRequestWarnings &&
+          privateMode != null &&
+          (noRawRoutes ||
+              warnings.any((warning) =>
+                  warning.code == "UNSUPPORTED_PAIR" &&
+                  warning.message.toLowerCase().contains("private")))) {
+        throw _PegarouteException("No private route for this pair");
+      }
       if (!onlyRequestWarnings) {
         final warningMessage =
             _noRouteWarningMessage(warnings, isFixedRate: isFixedRate);
@@ -1346,6 +1373,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       fromAsset: fromAsset,
       toAsset: toAsset,
       isFixedRate: isFixedRate,
+      privateMode: privateMode,
       requestedAmount: amount,
     );
   }
@@ -1363,6 +1391,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
     required PegarouteAsset fromAsset,
     required PegarouteAsset toAsset,
     required bool isFixedRate,
+    required String? privateMode,
     required String requestedAmount,
     Money? limitMin,
     Money? limitMax,
@@ -1384,6 +1413,7 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       fromAsset: fromAsset,
       toAsset: toAsset,
       sourceEvmChainId: sourceChainId,
+      privateMode: privateMode,
       requestedAmount: requestedAmount,
       limitMin: limitMin,
       limitMax: limitMax,
@@ -1461,6 +1491,16 @@ class PegarouteExchangeProvider extends LimitsCacheExchangeProvider
       }
     }
     return null;
+  }
+
+  void _syncSettings() {
+    final store = settingsStore;
+    if (store == null) {
+      return;
+    }
+    enabledRouteProviders = routeProviders
+        .where((provider) => store.pegarouteProviderStates[provider] ?? true)
+        .toSet();
   }
 
   PegarouteQuoteRoute _bestRoute(List<PegarouteQuoteRoute> routes, CryptoCurrency payout) {

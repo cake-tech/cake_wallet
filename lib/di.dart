@@ -245,6 +245,7 @@ import 'package:cake_wallet/view_model/settings/payjoin_settings_view_model.dart
 import 'package:cake_wallet/view_model/settings/privacy_settings_view_model.dart';
 import 'package:cake_wallet/view_model/settings/security_settings_view_model.dart';
 import 'package:cake_wallet/view_model/settings/silent_payments_settings_view_model.dart';
+import 'package:cake_wallet/view_model/settings/pegaroute_providers_view_model.dart';
 import 'package:cake_wallet/view_model/settings/trocador_providers_view_model.dart';
 import 'package:cake_wallet/view_model/setup_pin_code_view_model.dart';
 import 'package:cake_wallet/view_model/start_tor_view_model.dart';
@@ -951,6 +952,8 @@ Future<void> setup({
 
   getIt.registerFactory(() => TrocadorProvidersViewModel(
       getIt.get<SettingsStore>(), getIt.get<TrocadorExchangeProvider>()));
+
+  getIt.registerFactory(() => PegarouteProvidersViewModel(getIt.get<SettingsStore>()));
 
   getIt.registerFactory(() => OtherSettingsViewModel(
       getIt.get<SettingsStore>(), getIt.get<AppStore>().wallet!, getIt.get<SendViewModel>()));

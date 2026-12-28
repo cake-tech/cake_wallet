@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
@@ -36,6 +37,18 @@ class _Settings extends FakeSettingsStore {
 
   @override
   TransactionPriority? getPriority(WalletType walletType, {int? chainId}) => null;
+
+  @override
+  final ObservableMap<String, bool> pegarouteProviderStates = ObservableMap.of({
+    "instaswap": true,
+    "thorchain": true,
+    "maya": true,
+    "squid": true,
+    "openocean": true,
+  });
+
+  @override
+  ConfidentialMode get confidentialMode => ConfidentialMode.standard;
 }
 
 class _FakeEvm implements EVM {

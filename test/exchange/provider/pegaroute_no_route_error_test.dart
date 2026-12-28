@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
@@ -9,22 +10,38 @@ import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:mobx/mobx.dart";
 
+import "fakes.dart";
 import "mock_proxy_wrapper.dart";
 import "mocks/pegaroute_mock.dart";
 
 const _minimumUserMessage = "The amount is too small to process. Minimum: 21.5355 DOGE.";
 
+class _Settings extends FakeSettingsStore {
+  _Settings({Map<String, bool>? states}) : states = ObservableMap.of({...?states});
+
+  final ObservableMap<String, bool> states;
+
+  @override
+  ObservableMap<String, bool> get pegarouteProviderStates => states;
+
+  @override
+  ConfidentialMode get confidentialMode => ConfidentialMode.standard;
+}
+
 PegarouteExchangeProvider _provider(
   MockProxyWrapper mock, {
   ExchangeProviderDescription description = ExchangeProviderDescription.pegaroute,
   Set<String>? enabledRouteProviders,
+  _Settings? settings,
 }) => PegarouteExchangeProvider(
   description: description,
   routeProviders: description == ExchangeProviderDescription.pegarouteCex
       ? PegarouteExchangeProvider.cexRouteProviders
       : PegarouteExchangeProvider.decentralisedRouteProviders,
   enabledRouteProviders: enabledRouteProviders,
+  settingsStore: settings,
   proxyWrapper: mock,
   apiKey: pegarouteTestApiKey,
 );
@@ -81,9 +98,13 @@ String _errorBody({
   return jsonEncode({"error": error});
 }
 
-FloatingRateRequest _dogeToBch([String amount = "20"]) => FloatingRateRequest(
+FloatingRateRequest _dogeToBch([
+  String amount = "20",
+  ConfidentialMode confidentialMode = ConfidentialMode.standard,
+]) => FloatingRateRequest(
   depositAmount: Money.parse(amount, CryptoCurrency.doge),
   payoutCurrency: CryptoCurrency.bch,
+  confidentialMode: confidentialMode,
 );
 
 PegarouteExchangeProvider _cexProvider(MockProxyWrapper mock) =>
@@ -161,8 +182,11 @@ void main() {
         return MockResponse(_quote(provider: "instaswap", inputAmount: "216.39030265"));
       },
     );
+    final settings = _Settings(
+      states: {"maya": false, "openocean": false, "squid": false, "thorchain": false},
+    );
 
-    final rate = await _provider(mock, enabledRouteProviders: {"instaswap"}).fetchRate(_dogeToBch());
+    final rate = await _provider(mock, settings: settings).fetchRate(_dogeToBch());
 
     expect(rate.limits.min, Money.parse("216.39030265", CryptoCurrency.doge));
     expect(mock.requestsTo("/quote"), hasLength(2));
@@ -431,6 +455,56 @@ void main() {
 
     expect(fromError, contains(userMessage));
     expect(fromWarning, contains(userMessage));
+  });
+
+  test("promoted errors keep the private-mode message of the 200 warning form", () async {
+    final errorProvider = _provider(
+      PegarouteMockProxyWrapper(
+        onRoute: (candidate) => candidate.path == "/quote"
+            ? MockResponse(
+                _errorBody(
+                  code: "CHAIN_DISABLED",
+                  message: "BCH is disabled on swapspace",
+                  userMessage: "BCH transactions are currently disabled.",
+                  provider: "swapspace",
+                ),
+                statusCode: 503,
+              )
+            : null,
+      ),
+      description: ExchangeProviderDescription.pegarouteCex,
+      settings: _Settings(),
+    );
+    final warningProvider = _provider(
+      PegarouteMockProxyWrapper(
+        onRoute: (candidate) => candidate.path == "/quote"
+            ? MockResponse(
+                _warningQuote([
+                  {
+                    "provider": "swapspace",
+                    "code": "CHAIN_DISABLED",
+                    "message": "BCH is disabled on swapspace",
+                    "userMessage": "BCH transactions are currently disabled.",
+                  },
+                ]),
+              )
+            : null,
+      ),
+      description: ExchangeProviderDescription.pegarouteCex,
+      settings: _Settings(),
+    );
+
+    final fromError = await _fetchErrorMessage(
+      errorProvider,
+      _dogeToBch("20", ConfidentialMode.private),
+    );
+    final fromWarning = await _fetchErrorMessage(
+      warningProvider,
+      _dogeToBch("20", ConfidentialMode.private),
+    );
+
+    expect(fromError, contains("No private route for this pair"));
+    expect(fromWarning, contains("No private route for this pair"));
   });
 
   test("429 is rethrown unchanged and still sets the cooldown", () async {

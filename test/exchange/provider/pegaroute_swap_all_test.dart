@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/evm/evm.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
@@ -40,12 +41,22 @@ final _usdt = Erc20Token(
 );
 
 class _Settings extends Fake implements SettingsStore {
+  _Settings({Map<String, bool>? states}) : _states = ObservableMap.of(states ?? {});
+
+  final ObservableMap<String, bool> _states;
+
   @override
   TransactionPriority? getPriority(WalletType walletType, {int? chainId}) =>
       EVMChainTransactionPriority.medium;
 
   @override
   int get customBitcoinFeeRate => 7;
+
+  @override
+  ObservableMap<String, bool> get pegarouteProviderStates => _states;
+
+  @override
+  ConfidentialMode get confidentialMode => ConfidentialMode.standard;
 }
 
 class _FakeFiatConversionStore extends Fake implements FiatConversionStore {}
@@ -145,7 +156,8 @@ class _FakeUtxoWallet extends Fake implements WalletBase, CoinControlWallet {
 }
 
 class _FakeAppStore extends Fake implements AppStore {
-  _FakeAppStore(this.wallet) : settingsStore = _Settings();
+  _FakeAppStore(this.wallet, {Map<String, bool>? states})
+      : settingsStore = _Settings(states: states);
 
   @override
   final WalletBase? wallet;
@@ -281,11 +293,9 @@ PegarouteExchangeProvider _provider({
   required MockProxyWrapper mock,
   required _FakeAppStore appStore,
   TransactionService? transactionService,
-  Set<String>? enabledRouteProviders,
 }) => PegarouteExchangeProvider(
   description: ExchangeProviderDescription.pegaroute,
   routeProviders: PegarouteExchangeProvider.decentralisedRouteProviders,
-  enabledRouteProviders: enabledRouteProviders,
   settingsStore: appStore.settingsStore,
   transactionService: transactionService,
   appStore: appStore,
@@ -877,8 +887,14 @@ void main() {
           chainId: 1,
           balances: const {},
         ),
+        states: {
+          "instaswap": false,
+          "thorchain": false,
+          "maya": true,
+          "squid": false,
+          "openocean": false,
+        },
       ),
-      enabledRouteProviders: {"maya"},
     );
 
     await expectLater(
@@ -912,8 +928,14 @@ void main() {
           chainId: 1,
           balances: const {},
         ),
+        states: {
+          "instaswap": false,
+          "thorchain": true,
+          "maya": false,
+          "squid": false,
+          "openocean": false,
+        },
       ),
-      enabledRouteProviders: {"thorchain"},
     );
 
     await expectLater(
@@ -953,8 +975,14 @@ void main() {
           currency: CryptoCurrency.btc,
           balances: const {},
         ),
+        states: {
+          "instaswap": true,
+          "thorchain": true,
+          "maya": true,
+          "squid": true,
+          "openocean": true,
+        },
       ),
-      enabledRouteProviders: {"instaswap", "thorchain", "maya", "squid", "openocean"},
     );
 
     await expectLater(
@@ -1279,8 +1307,14 @@ void main() {
           currency: CryptoCurrency.doge,
           balances: const {},
         ),
+        states: {
+          "instaswap": false,
+          "thorchain": true,
+          "maya": true,
+          "squid": true,
+          "openocean": true,
+        },
       ),
-      enabledRouteProviders: {"thorchain", "maya", "squid", "openocean"},
     );
 
     await expectLater(

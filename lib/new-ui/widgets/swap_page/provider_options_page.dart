@@ -4,13 +4,16 @@ import 'package:cake_wallet/entities/confidential_mode.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart';
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/exchange/provider/exchange_provider.dart';
+import 'package:cake_wallet/exchange/provider/pegaroute/pegaroute_route_settings.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import 'package:cake_wallet/new-ui/widgets/swap_page/pegaroute_providers_settings.dart';
 import 'package:cake_wallet/new-ui/widgets/swap_page/trocador_providers_settings.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
+import 'package:cake_wallet/view_model/settings/pegaroute_providers_view_model.dart';
 import 'package:cake_wallet/view_model/settings/trocador_providers_view_model.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -226,6 +229,17 @@ WidgetBuilder? providerSettingsPageBuilder(ExchangeProviderDescription provider)
       ExchangeProviderDescription.trocador => (context) {
           final vm = getIt.get<TrocadorProvidersViewModel>();
           return Material(child: TrocadorProvidersSettings(trocadorProvidersViewModel: vm));
+        },
+      ExchangeProviderDescription.pegaroute => (context) {
+          final vm = getIt.get<PegarouteProvidersViewModel>();
+          return Material(child: PegarouteProvidersSettings(pegarouteProvidersViewModel: vm));
+        },
+      ExchangeProviderDescription.pegarouteCex => (context) {
+          final vm = getIt.get<PegarouteProvidersViewModel>();
+          return Material(
+              child: PegarouteProvidersSettings(
+                  pegarouteProvidersViewModel: vm,
+                  providerLabels: pegarouteCexProviderLabels));
         },
       _ => null,
     };

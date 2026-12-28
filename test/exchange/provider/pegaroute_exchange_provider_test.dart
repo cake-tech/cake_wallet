@@ -1,6 +1,7 @@
 import "dart:convert";
 import "dart:io";
 
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
@@ -17,11 +18,18 @@ import "package:cw_core/erc20_token.dart";
 import "package:cw_core/wallet_addresses.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:mobx/mobx.dart" hide when;
 
 import "mock_proxy_wrapper.dart";
 import "mocks/pegaroute_mock.dart";
 
-class _FakeSettingsStore extends Fake implements SettingsStore {}
+class _FakeSettingsStore extends Fake implements SettingsStore {
+  @override
+  ObservableMap<String, bool> get pegarouteProviderStates => ObservableMap.of({});
+
+  @override
+  ConfidentialMode get confidentialMode => ConfidentialMode.standard;
+}
 
 class _FakeWalletAddresses extends Fake implements WalletAddresses {
   _FakeWalletAddresses(this._address);
@@ -65,6 +73,7 @@ PegarouteExchangeProvider _provider(
       ? PegarouteExchangeProvider.cexRouteProviders
       : PegarouteExchangeProvider.decentralisedRouteProviders,
   enabledRouteProviders: enabledRouteProviders,
+  settingsStore: appStore?.settingsStore,
   appStore: appStore,
   proxyWrapper: mock,
   apiKey: pegarouteTestApiKey,
@@ -931,7 +940,6 @@ void main() {
         ),
       );
     });
-
   });
 
   group("wallet sender address", () {

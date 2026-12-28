@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:cake_wallet/bitcoin/bitcoin.dart";
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
@@ -54,8 +55,11 @@ class _TestPriority extends TransactionPriority {
 }
 
 class _Settings extends Fake implements SettingsStore {
-  _Settings({TransactionPriority? priority = const _TestPriority()}) : _priority = priority;
+  _Settings({Map<String, bool>? states, TransactionPriority? priority = const _TestPriority()})
+    : _states = states ?? {},
+      _priority = priority;
 
+  final Map<String, bool> _states;
   final TransactionPriority? _priority;
 
   @override
@@ -63,6 +67,12 @@ class _Settings extends Fake implements SettingsStore {
 
   @override
   int get customBitcoinFeeRate => 7;
+
+  @override
+  ObservableMap<String, bool> get pegarouteProviderStates => ObservableMap.of(_states);
+
+  @override
+  ConfidentialMode get confidentialMode => ConfidentialMode.standard;
 }
 
 class _FakeBalance extends Balance {
@@ -219,8 +229,9 @@ class _SilentUnspent extends Unspent {
 class _FakeAppStore extends Fake implements AppStore {
   _FakeAppStore(
     this.wallet, {
+    Map<String, bool>? providerStates,
     TransactionPriority? priority = const _TestPriority(),
-  }) : settingsStore = _Settings(priority: priority);
+  }) : settingsStore = _Settings(states: providerStates, priority: priority);
 
   @override
   final WalletBase? wallet;
