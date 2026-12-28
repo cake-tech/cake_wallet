@@ -18,11 +18,13 @@ class HistoryTradeTile extends StatelessWidget {
       this.from,
       this.to,
       required this.swapState,
-      required this.provider});
+      required this.provider,
+      this.providerName});
 
   final CryptoCurrency? from;
   final CryptoCurrency? to;
   final ExchangeProviderDescription provider;
+  final String? providerName;
   final String date;
   final String amount;
   final String receiveAmount;
@@ -69,6 +71,11 @@ class HistoryTradeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final fromChainIcon = _getChainIcon(from);
     final toChainIcon = _getChainIcon(to);
+    final providerLabel = providerName != null &&
+            (provider == ExchangeProviderDescription.pegaroute ||
+                provider == ExchangeProviderDescription.pegarouteCex)
+        ? "${provider.title} via $providerName"
+        : null;
 
     return HistoryTileBase(
       // title:
@@ -77,7 +84,19 @@ class HistoryTradeTile extends StatelessWidget {
         spacing: 4,
         children: [
           Text(swapState.title),
-          CakeImageWidget(imageUrl: provider.image, width: 14, height: 14)
+          CakeImageWidget(imageUrl: provider.image, width: 14, height: 14),
+          if (providerLabel != null)
+            Flexible(
+              child: Text(
+                providerLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
+              ),
+            ),
         ],
       ),
       date: date,

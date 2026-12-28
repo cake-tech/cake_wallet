@@ -26,7 +26,9 @@ abstract class TradeFilterStoreBase with Store {
         displaySwapXyz = true,
         displayNearIntents = true,
         displayJupiter = true,
-        displayFlashnet = true;
+        displayFlashnet = true,
+        displayPegaroute = true,
+        displayPegarouteCex = true;
 
   @observable
   bool displayXMRTO;
@@ -78,6 +80,12 @@ abstract class TradeFilterStoreBase with Store {
   @observable
   bool displayFlashnet;
 
+  @observable
+  bool displayPegaroute;
+
+  @observable
+  bool displayPegarouteCex;
+
   @computed
   int get enabledProvidersCount => [
         displayChangeNow,
@@ -94,7 +102,9 @@ abstract class TradeFilterStoreBase with Store {
         displaySwapXyz,
         displayNearIntents,
         displayJupiter,
-        displayFlashnet
+        displayFlashnet,
+        displayPegaroute,
+        displayPegarouteCex
       ].where((item) => item).length;
 
   @computed
@@ -113,7 +123,9 @@ abstract class TradeFilterStoreBase with Store {
       displaySwapXyz &&
       displayNearIntents &&
       displayJupiter &&
-      displayFlashnet;
+      displayFlashnet &&
+      displayPegaroute &&
+      displayPegarouteCex;
 
   @action
   void toggleDisplayExchange(ExchangeProviderDescription provider) {
@@ -169,6 +181,12 @@ abstract class TradeFilterStoreBase with Store {
       case ExchangeProviderDescription.flashnet:
         displayFlashnet = !displayFlashnet;
         break;
+      case ExchangeProviderDescription.pegaroute:
+        displayPegaroute = !displayPegaroute;
+        break;
+      case ExchangeProviderDescription.pegarouteCex:
+        displayPegarouteCex = !displayPegarouteCex;
+        break;
       case ExchangeProviderDescription.all:
         if (displayAllTrades) {
           displayChangeNow = false;
@@ -188,6 +206,8 @@ abstract class TradeFilterStoreBase with Store {
           displayNearIntents = false;
           displayJupiter = false;
           displayFlashnet = false;
+          displayPegaroute = false;
+          displayPegarouteCex = false;
         } else {
           displayChangeNow = true;
           displaySideShift = true;
@@ -206,6 +226,8 @@ abstract class TradeFilterStoreBase with Store {
           displayNearIntents = true;
           displayJupiter = true;
           displayFlashnet = true;
+          displayPegaroute = true;
+          displayPegarouteCex = true;
         }
         break;
     }
@@ -246,7 +268,10 @@ abstract class TradeFilterStoreBase with Store {
                 (displayNearIntents &&
                     item.trade.provider == ExchangeProviderDescription.nearIntents) ||
                 (displayJupiter && item.trade.provider == ExchangeProviderDescription.jupiter) ||
-                (displayFlashnet && item.trade.provider == ExchangeProviderDescription.flashnet))
+                (displayFlashnet && item.trade.provider == ExchangeProviderDescription.flashnet) ||
+                (displayPegaroute && item.trade.provider == ExchangeProviderDescription.pegaroute) ||
+                (displayPegarouteCex &&
+                    item.trade.provider == ExchangeProviderDescription.pegarouteCex))
             .toList()
         : _trades;
   }

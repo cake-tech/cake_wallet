@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cake_wallet/exchange/provider/jupiter/jupiter_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/near_intents/near_intents_exchange_provider.dart';
+import 'package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart';
 import 'package:cake_wallet/exchange/trade.dart';
 import 'package:cake_wallet/exchange/trade_state.dart';
@@ -52,6 +53,14 @@ class TradeMonitor {
             .swapsXyz =>
             SwapsXyzExchangeProvider(settingsStore: appStore.settingsStore),
             .flashnet => FlashnetExchangeProvider(),
+            .pegaroute => PegarouteExchangeProvider(
+              description: ExchangeProviderDescription.pegaroute,
+              routeProviders: PegarouteExchangeProvider.decentralisedRouteProviders,
+            ),
+            .pegarouteCex => PegarouteExchangeProvider(
+              description: ExchangeProviderDescription.pegarouteCex,
+              routeProviders: PegarouteExchangeProvider.cexRouteProviders,
+            ),
             .xmrto ||
             .morphToken || .sideShift ||
             .simpleSwap || .all ||

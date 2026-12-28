@@ -8,6 +8,7 @@ import 'package:cake_wallet/exchange/provider/exolix/exolix_exchange_provider.da
 import "package:cake_wallet/exchange/provider/flashnet/flashnet_exchange_provider.dart";
 import 'package:cake_wallet/exchange/provider/jupiter/jupiter_exchange_provider.dart';
 import "package:cake_wallet/exchange/provider/near_intents/near_intents_exchange_provider.dart";
+import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
 import 'package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/swaptrade/swaptrade_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/stealthex/stealthex_exchange_provider.dart';
@@ -76,6 +77,16 @@ abstract class TradeDetailsViewModelBase with Store {
         break;
       case .flashnet:
         _provider = FlashnetExchangeProvider();
+      case ExchangeProviderDescription.pegaroute:
+        _provider = PegarouteExchangeProvider(
+          description: ExchangeProviderDescription.pegaroute,
+          routeProviders: PegarouteExchangeProvider.decentralisedRouteProviders,
+        );
+      case ExchangeProviderDescription.pegarouteCex:
+        _provider = PegarouteExchangeProvider(
+          description: ExchangeProviderDescription.pegarouteCex,
+          routeProviders: PegarouteExchangeProvider.cexRouteProviders,
+        );
       case ExchangeProviderDescription.xmrto:
       case ExchangeProviderDescription.morphToken:
       case ExchangeProviderDescription.sideShift:
@@ -112,6 +123,7 @@ abstract class TradeDetailsViewModelBase with Store {
             .flashnet => trade.providerId == null // (it's null on external swaps since they have no provider id)
                 ? null
                 : "https://orchestra.flashnet.xyz/explorer/${trade.providerId}",
+            .pegaroute || .pegarouteCex => null,
             .xmrto || .morphToken || .all => null
       };
 
@@ -176,8 +188,13 @@ abstract class TradeDetailsViewModelBase with Store {
           value: destinationMemo));
     }
 
+    final providerLabel = trade.providerName != null &&
+            (trade.provider == ExchangeProviderDescription.pegaroute ||
+                trade.provider == ExchangeProviderDescription.pegarouteCex)
+        ? "${trade.provider.title} via ${trade.providerName}"
+        : trade.provider.title;
     items.add(StandartListItem(
-        title: S.current.trade_details_provider, value: trade.provider.title));
+        title: S.current.trade_details_provider, value: providerLabel));
 
     final trackUrl = TradeDetailsViewModelBase.getTrackUrl(trade.provider, trade);
     if (trackUrl != null) {

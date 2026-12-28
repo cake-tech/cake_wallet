@@ -11,6 +11,7 @@ import "package:cake_wallet/exchange/provider/flashnet/flashnet_exchange_provide
 import "package:cake_wallet/exchange/provider/jupiter/jupiter_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/whynot/whynot_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/near_intents/near_intents_exchange_provider.dart";
+import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/stealthex/stealthex_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/swaptrade/swaptrade_exchange_provider.dart";
@@ -44,6 +45,14 @@ class ExchangeProviderRegistry {
       providerStates: _settingsStore.trocadorProviderStates,
     ),
     ExchangeProviderDescription.flashnet: FlashnetExchangeProvider(),
+    ExchangeProviderDescription.pegaroute: PegarouteExchangeProvider(
+      description: ExchangeProviderDescription.pegaroute,
+      routeProviders: PegarouteExchangeProvider.decentralisedRouteProviders,
+    ),
+    ExchangeProviderDescription.pegarouteCex: PegarouteExchangeProvider(
+      description: ExchangeProviderDescription.pegarouteCex,
+      routeProviders: PegarouteExchangeProvider.cexRouteProviders,
+    ),
   };
 
   ExchangeProvider getProvider(ExchangeProviderDescription description) => _providers[description]!;
