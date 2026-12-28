@@ -201,6 +201,19 @@ class CWSolana extends Solana {
   }
 
   @override
+  Future<PendingTransaction> signAndPrepareSerializedTransaction(
+    WalletBase wallet,
+    List<int> bytes, {
+    required Money amount,
+    required String destinationAddress,
+  }) =>
+      (wallet as SolanaWallet).signAndPrepareSerializedTransaction(
+        bytes,
+        amount: amount,
+        destinationAddress: destinationAddress,
+      );
+
+  @override
   Future<PendingTransaction> signAndPrepareJupiterSwapTransaction(
     WalletBase wallet,
     String base64Transaction,

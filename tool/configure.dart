@@ -1000,6 +1000,14 @@ abstract class Solana {
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress);
   Future<bool?> isTokenVerifiedOnJupiter(WalletBase wallet, String mintAddress);
   
+  // Signs a complete transaction that was built elsewhere and prepares it for sending
+  Future<PendingTransaction> signAndPrepareSerializedTransaction(
+    WalletBase wallet,
+    List<int> bytes, {
+    required Money amount,
+    required String destinationAddress,
+  });
+
   // Jupiter swap transaction handling
   // Signs and prepares a base64-encoded unsigned transaction for sending
   Future<PendingTransaction> signAndPrepareJupiterSwapTransaction(
