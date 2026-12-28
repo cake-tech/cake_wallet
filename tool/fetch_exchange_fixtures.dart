@@ -709,6 +709,40 @@ List<Fixture> _flashnet() => [
 
 
 
+// ---------------------------------------------------------------------------
+// pegaroute - https://api.pegaroute.com, X-API-Key header. Only read-only GETs:
+// chains, tokens and quote. Never call POST /swap here.
+// ---------------------------------------------------------------------------
+
+String get _pegarouteBase {
+  final configured = Platform.environment["PEGAROUTE_BASE_URL"]?.trim() ?? "";
+  return configured.isEmpty ? "https://api.pegaroute.com" : configured;
+}
+
+Map<String, String> _pegarouteHeaders() {
+  final key = Platform.environment["PEGAROUTE_API_KEY"]?.trim() ?? "";
+  return {"X-API-Key": _requireKey("PEGAROUTE_API_KEY", key)};
+}
+
+List<Fixture> _pegaroute() => [
+      Fixture("pegaroute", "chains",
+          (_) => _get("$_pegarouteBase/chains", headers: _pegarouteHeaders())),
+      Fixture("pegaroute", "tokens_btc",
+          (_) => _get("$_pegarouteBase/tokens?chain=BTC", headers: _pegarouteHeaders())),
+      Fixture("pegaroute", "tokens_tron",
+          (_) => _get("$_pegarouteBase/tokens?chain=TRON", headers: _pegarouteHeaders())),
+      Fixture("pegaroute", "quote_btc_eth", (_) => _get(
+          "$_pegarouteBase/quote"
+          "?fromChain=BTC&fromToken=BTC&toChain=ETH&toToken=ETH&amount=0.01"
+          "&fundingType=WALLET&precisionHandling=FLOOR&quoteTimeout=5",
+          headers: _pegarouteHeaders())),
+      Fixture("pegaroute", "error_bad_chain", (_) => _get(
+          "$_pegarouteBase/quote"
+          "?fromChain=NOPE&fromToken=NOPE&toChain=ETH&toToken=ETH&amount=0.01",
+          headers: _pegarouteHeaders()),
+          expectSuccess: false),
+    ];
+
 List<Fixture> _allFixtures() => [
       ..._chainflip(),
       ..._changeNow(),
@@ -722,6 +756,7 @@ List<Fixture> _allFixtures() => [
       ..._nearIntents(),
       ..._swapsXyz(),
       ..._flashnet(),
+      ..._pegaroute(),
     ];
 
 Options _parseArgs(List<String> args) {
