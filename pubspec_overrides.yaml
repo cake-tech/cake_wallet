@@ -384,7 +384,7 @@ dependency_overrides:
   fast_scanner:
     git:
       url: https://github.com/MrCyjaneK/fast_scanner
-      ref: 69b3276b090fa6ac01b4483ca3adca93a8e615be
+      ref: c3aa105e5a6d4663ed0b5e0f6656fea5354c6432
   ffi:
     git:
       url: https://github.com/dart-lang/native

@@ -15,7 +15,7 @@ dependencies:
   fast_scanner:
     git:
       url: https://github.com/MrCyjaneK/fast_scanner
-      ref: 69b3276b090fa6ac01b4483ca3adca93a8e615be
+      ref: c3aa105e5a6d4663ed0b5e0f6656fea5354c6432
   http: ^1.1.0
   path_provider: ^2.0.11
   modal_bottom_sheet:
