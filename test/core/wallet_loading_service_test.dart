@@ -19,10 +19,15 @@ void main() {
   testWidgets("OK closes the corrupted seeds popup while the copy toast is showing", (
     tester,
   ) async {
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (_) async => null,
-    );
+    var clipboard = "";
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+      call,
+    ) async {
+      if (call.method == "Clipboard.setData") {
+        clipboard = (call.arguments as Map)["text"] as String;
+      }
+      return call.method == "Clipboard.getData" ? {"text": clipboard} : null;
+    });
     final service = WalletLoadingService(
       _MockSharedPreferences(),
       _MockKeyService(),
@@ -47,6 +52,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(Flushbar<void>), findsOneWidget);
+    expect(clipboard, "corrupted wallet seeds");
 
     await tester.tap(find.text("OK"));
     await tester.pumpAndSettle();
@@ -54,5 +60,6 @@ void main() {
     expect(find.text("home"), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 60));
+    expect(clipboard, isEmpty);
   });
 }

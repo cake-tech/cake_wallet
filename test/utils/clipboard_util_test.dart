@@ -4,20 +4,34 @@ import "dart:ui";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/utils/clipboard_util.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 
 const _secret = "example recovery phrase";
 const _nativeUtils = MethodChannel("com.cake_wallet/native_utils");
+final _busy = PlatformException(code: "Clipboard error", message: "Unable to open clipboard");
 
 class _FakeClipboard {
   String text = "";
+  bool isConcealed = false;
+  bool wasRead = false;
   bool acceptsWrites = true;
-  bool isResponsive = true;
+  bool isOpenInAnotherApp = false;
   bool isMinimizedOrHidden = true;
+  Completer<void>? pendingRead;
+
+  void copyInAnotherApp(String value) {
+    text = value;
+    isConcealed = false;
+  }
 
   Future<Object?> handlePlatformCall(MethodCall call) async {
+    if (isOpenInAnotherApp && call.method.startsWith("Clipboard.")) {
+      throw _busy;
+    }
+
     switch (call.method) {
       case "Clipboard.setData":
         if (acceptsWrites) {
@@ -25,18 +39,29 @@ class _FakeClipboard {
         }
         return null;
       case "Clipboard.getData":
-        return isResponsive ? {"text": text} : Completer<Object?>().future;
+        wasRead = true;
+        final current = text;
+        await pendingRead?.future;
+        return {"text": current};
       default:
         return null;
     }
   }
 
   Future<Object?> handleNativeCall(MethodCall call) async {
-    if (call.method == "copyConcealed") {
-      text = call.arguments as String;
-      return null;
+    switch (call.method) {
+      case "copyConcealed":
+        text = call.arguments as String;
+        isConcealed = true;
+        return null;
+      case "clearConcealed":
+        if (isConcealed) {
+          text = "";
+        }
+        return null;
+      default:
+        return isMinimizedOrHidden;
     }
-    return isMinimizedOrHidden;
   }
 }
 
@@ -99,9 +124,11 @@ void main() {
 
     await tester.pump(const Duration(seconds: 59));
     expect(clipboard.text, _secret);
+    expect(clipboard.isConcealed, defaultTargetPlatform == TargetPlatform.macOS);
 
     await tester.pump(const Duration(seconds: 1));
     expect(clipboard.text, isEmpty);
+    expect(clipboard.wasRead, defaultTargetPlatform != TargetPlatform.macOS);
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets("leaves an ordinary copy alone", (tester) async {
@@ -118,11 +145,27 @@ void main() {
   testWidgets("keeps what was copied after the sensitive text", (tester) async {
     await pumpApp(tester);
     await tap(tester, "copy secret");
-    clipboard.text = "copied in another app";
+    clipboard.copyInAnotherApp("something else");
 
     await tester.pump(const Duration(seconds: 60));
-    expect(clipboard.text, "copied in another app");
+    expect(clipboard.text, "something else");
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets(
+    "keeps the same text when another app copies it after the clear",
+    (tester) async {
+      await pumpApp(tester);
+      await tap(tester, "copy secret");
+      await moveTo(tester, [AppLifecycleState.inactive]);
+      await tester.pump(const Duration(seconds: 60));
+      expect(clipboard.text, isEmpty);
+
+      clipboard.copyInAnotherApp(_secret);
+      await moveTo(tester, [AppLifecycleState.resumed]);
+      expect(clipboard.text, _secret);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}),
+  );
 
   testWidgets("gives a newer sensitive copy its own 60 seconds", (tester) async {
     await pumpApp(tester);
@@ -136,6 +179,24 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
     expect(clipboard.text, isEmpty);
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets(
+    "gives a sensitive copy made during a clear its own 60 seconds",
+    (tester) async {
+      await pumpApp(tester);
+      await tap(tester, "copy secret");
+      clipboard.pendingRead = Completer<void>();
+      await tester.pump(const Duration(seconds: 60));
+      await tap(tester, "copy another secret");
+      clipboard.pendingRead!.complete();
+      await tester.pump(const Duration(seconds: 59));
+      expect(clipboard.text, "another recovery phrase");
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(clipboard.text, isEmpty);
+    },
+    variant: TargetPlatformVariant.desktop(),
+  );
 
   testWidgets("clears when the app is minimised or hidden", (tester) async {
     await pumpApp(tester);
@@ -180,6 +241,60 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 
+  testWidgets(
+    "tries again when another app has the clipboard open",
+    (tester) async {
+      await pumpApp(tester);
+      await tap(tester, "copy secret");
+      clipboard.isOpenInAnotherApp = true;
+      await tester.pump(const Duration(seconds: 60));
+      expect(clipboard.text, _secret);
+
+      clipboard.isOpenInAnotherApp = false;
+      await tester.pump(const Duration(seconds: 5));
+      expect(clipboard.text, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    "gives a sensitive copy made after failed clears its own 60 seconds",
+    (tester) async {
+      await pumpApp(tester);
+      await tap(tester, "copy secret");
+      clipboard.isOpenInAnotherApp = true;
+      await Future.wait([ClipboardUtil.clearSensitiveData(), ClipboardUtil.clearSensitiveData()]);
+
+      clipboard.isOpenInAnotherApp = false;
+      await tap(tester, "copy another secret");
+      await tester.pump(const Duration(seconds: 59));
+      expect(clipboard.text, "another recovery phrase");
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(clipboard.text, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    "gives a sensitive copy made while a clear fails its own 60 seconds",
+    (tester) async {
+      await pumpApp(tester);
+      await tap(tester, "copy secret");
+      clipboard.pendingRead = Completer<void>();
+      await tester.pump(const Duration(seconds: 60));
+      await tap(tester, "copy another secret");
+      clipboard.pendingRead!.completeError(_busy);
+      clipboard.pendingRead = null;
+      await tester.pump(const Duration(seconds: 59));
+      expect(clipboard.text, "another recovery phrase");
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(clipboard.text, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets("clears before the app quits", (tester) async {
     await pumpApp(tester);
     await tap(tester, "copy secret");
@@ -192,7 +307,7 @@ void main() {
   testWidgets("quits even when the clipboard doesn't respond", (tester) async {
     await pumpApp(tester);
     await tap(tester, "copy secret");
-    clipboard.isResponsive = false;
+    clipboard.pendingRead = Completer<void>();
 
     AppExitResponse? response;
     unawaited(tester.binding.handleRequestAppExit().then((value) => response = value));

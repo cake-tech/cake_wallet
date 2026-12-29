@@ -355,22 +355,21 @@ void main() {
   testWidgets(
     "opening the unlock page clears a sensitive copy",
     (tester) async {
-      var clipboard = "";
-      tester.binding.defaultBinaryMessenger
-        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == "Clipboard.setData") {
-            clipboard = (call.arguments as Map)["text"] as String;
+      String? clipboard;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel("com.cake_wallet/native_utils"),
+        (call) async {
+          switch (call.method) {
+            case "copyConcealed":
+              clipboard = call.arguments as String;
+            case "clearConcealed":
+              clipboard = null;
+            case "isMinimizedOrHidden":
+              return false;
           }
-          return call.method == "Clipboard.getData" ? {"text": clipboard} : null;
-        })
-        ..setMockMethodCallHandler(const MethodChannel("com.cake_wallet/native_utils"), (
-          call,
-        ) async {
-          if (call.method == "copyConcealed") {
-            clipboard = call.arguments as String;
-          }
-          return call.method == "isMinimizedOrHidden" ? false : null;
-        });
+          return null;
+        },
+      );
       await pumpUnlockedApp(tester);
       await ClipboardUtil.setSensitiveDataToClipboard(const ClipboardData(text: "recovery phrase"));
 
@@ -380,7 +379,7 @@ void main() {
       isPinDue = true;
       await reopen(tester);
       expect(unlockPage, findsOneWidget);
-      expect(clipboard, isEmpty);
+      expect(clipboard, isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );

@@ -1,3 +1,4 @@
+import "package:another_flushbar/flushbar_route.dart";
 import 'package:cake_wallet/core/totp_request_details.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/screens/receive/widgets/qr_image.dart';
@@ -180,10 +181,12 @@ class Setup2FAQRPage extends BasePage {
           Spacer(flex: 5),
           PrimaryButton(
             onPressed: () {
-              Navigator.of(context).pushReplacementNamed(Routes.totpAuthCodePage,
-                  arguments: TotpAuthArgumentsModel(
-                    isForSetup: true,
-                  ));
+              Navigator.of(context)
+                ..popUntil((route) => route is! FlushbarRoute)
+                ..pushReplacementNamed(Routes.totpAuthCodePage,
+                    arguments: TotpAuthArgumentsModel(
+                      isForSetup: true,
+                    ));
             },
             text: S.current.continue_text,
             color: Theme.of(context).colorScheme.primary,

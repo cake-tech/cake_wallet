@@ -53,7 +53,14 @@ class ClipboardUtil {
     }
 
     final expiry = S.of(context).clipboard_clears_in_seconds("${_desktopLifetime.inSeconds}");
-    unawaited(showBar<void>(context, "$copied\n$expiry", duration: const Duration(seconds: 3)));
+    unawaited(
+      showBar<void>(
+        context,
+        "$copied\n$expiry",
+        duration: const Duration(seconds: 3),
+        isDismissible: false,
+      ),
+    );
   }
 
   static Future<void> clearSensitiveData() async {
@@ -63,18 +70,31 @@ class ClipboardUtil {
     }
 
     _clearTimer?.cancel();
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      _sensitiveText = null;
+      return _nativeUtils.invokeMethod<void>("clearConcealed");
+    }
+
     try {
       final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
-      if (clipboard?.text == text) {
+      if (_sensitiveText == text && clipboard?.text == text) {
         await Clipboard.setData(const ClipboardData(text: ""));
       }
 
-      final isFocused = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      if (isFocused && _sensitiveText == text) {
+      // GNOME on Wayland ignores clipboard changes from an app that isn't focused,
+      // so on Linux the text is kept to try again on focus.
+      final mayBeIgnored =
+          defaultTargetPlatform == TargetPlatform.linux &&
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
+      if (!mayBeIgnored && _sensitiveText == text) {
         _sensitiveText = null;
       }
     } on PlatformException catch (e) {
       printV("Failed to clear the clipboard: ${e.message}");
+      if (_sensitiveText == text) {
+        _clearTimer?.cancel();
+        _clearTimer = Timer(const Duration(seconds: 5), clearSensitiveData);
+      }
     }
   }
 
@@ -103,7 +123,6 @@ class ClipboardUtil {
     }
   }
 
-  // GNOME on Wayland ignores clipboard changes from an app that isn't focused.
   static void _clearAgainOnResume() {
     if (_clearTimer?.isActive == false) {
       clearSensitiveData();
