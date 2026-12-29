@@ -157,7 +157,7 @@ class _CardsViewState extends State<CardsView> {
 
               Money? walletBalance;
               Money? walletFiatBalance;
-              if (widget.dashboardViewModel.mwebEnabled && widget.dashboardViewModel.hasMweb) {
+              if (widget.dashboardViewModel.showsCombinedPrivateBalance) {
                 walletBalance = walletBalanceRecord?.combinedAvailableBalance ??
                     Money.zero(widget.dashboardViewModel.wallet.currency);
                 walletFiatBalance = walletBalanceRecord?.combinedFiatAvailableBalance;

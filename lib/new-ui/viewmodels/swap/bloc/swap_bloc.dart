@@ -898,9 +898,11 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
           )).cryptoAmount.toString());
     }
     output.address = trade.fundingAddress;
+    // pivx: nonMweb is no PIVX source. Swaps spend coins only, matching the
+    // transparent spending balance the page shows.
     return _transactionService.createTransaction(
       [output],
-      coinTypeToSpendFrom: .nonMweb,
+      coinTypeToSpendFrom: _appStore.wallet!.type == WalletType.pivx ? .transparent : .nonMweb,
       coinSelection: coinSelection,
     );
   }
