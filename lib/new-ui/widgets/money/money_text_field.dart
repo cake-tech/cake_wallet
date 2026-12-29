@@ -189,11 +189,7 @@ class MoneyTextField extends StatefulWidget {
   /// This happens automatically when the widget is tapped.
   ///
   /// To be notified when the widget gains or loses the focus, add a listener
-  /// to the [focusNode]:
-  ///
-  /// ```dart
-  /// myFocusNode.addListener(() { print(myFocusNode.hasFocus); });
-  /// ```
+  /// to the [focusNode].
   ///
   /// If null, this widget will create its own [FocusNode].
   ///

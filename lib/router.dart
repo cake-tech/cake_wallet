@@ -235,7 +235,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
       final args = settings.arguments as NewWalletArguments;
 
       final walletNewVM = getIt.get<WalletNewVM>(param1: args);
-      final seedSettingsViewModel = getIt.get<SeedSettingsViewModel>();
+      final seedSettingsViewModel = walletNewVM.seedSettingsViewModel;
 
       return handleRouteWithPlatformAwareness(
         (_) => NewWalletPage(
@@ -796,7 +796,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
           advancedPrivacySettingsViewModel:
               getIt.get<AdvancedPrivacySettingsViewModel>(param1: type),
           nodeViewModel: getIt.get<NodeCreateOrEditViewModel>(param1: viewModelParam),
-          seedSettingsViewModel: getIt.get<SeedSettingsViewModel>(),
+          seedSettingsViewModel: args['seedSettingsViewModel'] as SeedSettingsViewModel,
         ),
       );
 

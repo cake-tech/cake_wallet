@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/utilities.dart";
 import "package:cake_wallet/decred/decred.dart";
@@ -235,6 +237,13 @@ class TransactionService {
           isPending: true,
           fee: transaction.fee,
         ));
+      }
+
+      // These wallets only save when their balance changes, so save the pending transaction here,
+      // otherwise it's lost if the app is closed before that.
+      if (isEVMCompatibleChain(_appStore.wallet!.type) ||
+          [WalletType.solana, WalletType.tron].contains(_appStore.wallet!.type)) {
+        unawaited(_appStore.wallet!.transactionHistory.save());
       }
 
       final sharedPreferences = await SharedPreferences.getInstance();

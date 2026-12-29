@@ -635,7 +635,10 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       return wallet.transactionHistory.transactions.values
           .firstWhereOrNull((item) => item.txHash == txIdNoQuotes);
     }
-    return wallet.transactionHistory.transactions[pendingTransaction?.id];
+    final matches = wallet.transactionHistory.transactions.values
+        .where((tx) => tx.id == pendingTransaction?.id);
+    return matches.firstWhereOrNull((tx) => tx.direction == TransactionDirection.outgoing) ??
+        matches.firstOrNull;
   }
 
   //* Still open to further optimize these checks
@@ -1004,6 +1007,12 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
           isPending: true,
           fee: outputs.first.estimatedFee,
         ));
+      }
+
+      // These wallets only save when their balance changes, so save the pending transaction here,
+      // otherwise it's lost if the app is closed before that.
+      if (isEVMWallet || [WalletType.solana, WalletType.tron].contains(walletType)) {
+        unawaited(wallet.transactionHistory.save());
       }
 
       if (pendingTransaction!.id.isNotEmpty) {

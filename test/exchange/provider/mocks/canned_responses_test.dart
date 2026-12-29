@@ -688,7 +688,7 @@ void main() {
 
     test("the status body is the completed order", () {
       final status = FlashnetStatusResponse.fromJson(_map(flashnetStatus));
-      final order = status.order;
+      final order = status.order!;
 
       expect(order.id, flashnetOrderId);
       expect(order.type, FlashnetOperationType.order);
