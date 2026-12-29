@@ -16,6 +16,7 @@ class MultiSigOptionsPage extends StatefulWidget {
 
 class _MultiSigOptionsPageState extends State<MultiSigOptionsPage> {
   static const _maxSigners = 15;
+  static const _minSigners = 2;
 
   int _requiredSigners = 2;
   int _totalSigners = 3;
@@ -73,9 +74,9 @@ class _MultiSigOptionsPageState extends State<MultiSigOptionsPage> {
                                   onIncrement: _totalSigners < _maxSigners
                                       ? () => setState(() => _totalSigners++)
                                       : null,
-                                  onDecrement: _totalSigners > _requiredSigners
-                                      ? () => setState(() => _totalSigners--)
-                                      : null,
+                                  onDecrement: _totalSigners > _requiredSigners && _totalSigners > _minSigners
+                                  ? () => setState(() => _totalSigners--)
+                                  : null,
                                 ),
                               ],
                             ),
