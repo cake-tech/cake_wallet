@@ -291,8 +291,12 @@ class StandardTile extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                MoneyText(itemValue, style: itemTitleTextStyle),
-                MoneyText.optional(itemSubTitle, style: itemSubTitleTextStyle),
+                MoneyText(itemValue, style: itemTitleTextStyle, isHiddenAmount: false),
+                MoneyText.optional(
+                  itemSubTitle,
+                  style: itemSubTitleTextStyle,
+                  isHiddenAmount: false,
+                ),
               ],
             ),
           ],
@@ -403,7 +407,12 @@ class AddressTile extends StatelessWidget {
               ),
               if (expirationTime != null)
                 Text(expirationTime!, style: amountTextStyle ?? itemTitleTextStyle),
-              if (amount != null) MoneyText(amount!, style: amountTextStyle ?? itemTitleTextStyle),
+              if (amount != null) 
+                MoneyText(
+                  amount!,
+                  style: amountTextStyle ?? itemTitleTextStyle,
+                  isHiddenAmount: false,
+                ),
             ],
           ),
           address.isEmpty
@@ -510,6 +519,7 @@ class ExpansionAddressTile extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         decoration: TextDecoration.none,
                       ),
+                      isHiddenAmount: false,
                     )
                   else
                     Text(
