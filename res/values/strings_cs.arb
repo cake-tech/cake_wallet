@@ -421,6 +421,8 @@
   "donation_link_details": "Podrobnosti odkazu na darování",
   "done": "Hotovo",
   "dont_show_again": "Nezobrazovat znovu",
+  "duplicate_signer": "Duplicitní signatář",
+  "duplicate_signer_desc": "Tento signatář už byl přidán. Pro pokračování připojte jiného.",
   "duress_pin_description": "Tím se nastaví nátlakový PIN, pokročilá funkce, kterou by většina uživatelů neměla používat. Tento PIN používejte pouze v případě, že jste v nebezpečí. Po použití tohoto PINu budou všechny vaše peněženky smazány, proto se prosím před jeho použitím ujistěte, že máte všechny své seedy zálohované.",
   "durres_PIN": "PIN pod nátlakem",
   "durres_PIN_set_up_successfully": "PIN pro nouzové odemknutí byl úspěšně nastaven",

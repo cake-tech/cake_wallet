@@ -463,6 +463,8 @@
   "donation_link_details": "Donation link details",
   "done": "Done",
   "dont_show_again": "Don’t show again",
+  "duplicate_signer": "Duplicate Signer",
+  "duplicate_signer_desc": "This signer has already been added. Connect a different one to continue.",
   "duress_pin_description": "This will set up a Duress PIN, an advanced feature that should not be used by most users. This PIN should only be used if you are in danger. After using this PIN, all your wallets will be deleted, so please make sure all your seeds are backed up before using it.",
   "durres_PIN": "Duress PIN",
   "durres_PIN_set_up_successfully": "Duress PIN has been set up successfully",

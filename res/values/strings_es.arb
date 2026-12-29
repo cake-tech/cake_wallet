@@ -421,6 +421,8 @@
   "donation_link_details": "Detalles del enlace de donación",
   "done": "Listo",
   "dont_show_again": "No volver a mostrar",
+  "duplicate_signer": "Firmante duplicado",
+  "duplicate_signer_desc": "Este firmante ya se ha añadido. Conecta otro para continuar.",
   "duress_pin_description": "Esto configurará un PIN de coacción, una función avanzada que la mayoría de los usuarios no debería usar. Este PIN solo debe usarse si estás en peligro. Después de usar este PIN, se eliminarán todas tus billeteras, así que asegúrate de que todas tus semillas estén respaldadas antes de usarlo.",
   "durres_PIN": "PIN de coacción",
   "durres_PIN_set_up_successfully": "El PIN de coacción se ha configurado correctamente",

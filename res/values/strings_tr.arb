@@ -421,6 +421,8 @@
   "donation_link_details": "Bağış bağlantısı ayrıntıları",
   "done": "Bitti",
   "dont_show_again": "Bir daha gösterme",
+  "duplicate_signer": "Mükerrer imzacı",
+  "duplicate_signer_desc": "Bu imzacı zaten eklendi. Devam etmek için başka bir tane bağlayın.",
   "duress_pin_description": "Bu, çoğu kullanıcı tarafından kullanılmaması gereken gelişmiş bir özellik olan Duress PIN'i ayarlayacaktır. Bu PIN yalnızca tehlikede olduğunuzda kullanılmalıdır. Bu PIN'i kullandıktan sonra tüm cüzdanlarınız silinecektir; bu nedenle lütfen kullanmadan önce tüm seed'lerinizin yedeklendiğinden emin olun.",
   "durres_PIN": "Zorlama PIN",
   "durres_PIN_set_up_successfully": "Zorlama PIN'i başarıyla ayarlandı",

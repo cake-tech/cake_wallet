@@ -1,9 +1,11 @@
 part of "restore_multi_sig_bloc.dart";
 
-sealed class RestoreMultiSigEvent {}
+sealed class RestoreMultiSigEvent {
+  const RestoreMultiSigEvent();
+}
 
 final class SetOptions extends RestoreMultiSigEvent {
-  SetOptions(this.walletName, this.threshold, this.signers);
+  const SetOptions(this.walletName, this.threshold, this.signers);
 
   final String walletName;
   final int threshold;
@@ -11,9 +13,19 @@ final class SetOptions extends RestoreMultiSigEvent {
 }
 
 final class ConnectSigner extends RestoreMultiSigEvent {
-  ConnectSigner(this.signer);
+  const ConnectSigner(this.signer);
 
   final MultisigSigner signer;
 }
 
-final class RestoreMultisigWallet extends RestoreMultiSigEvent {}
+final class RestoreMultisigWallet extends RestoreMultiSigEvent {
+  const RestoreMultisigWallet();
+}
+
+sealed class RestoreMultiSigPresentationEvent {
+  const RestoreMultiSigPresentationEvent();
+}
+
+final class DuplicateSigner extends RestoreMultiSigPresentationEvent {
+  const DuplicateSigner();
+}

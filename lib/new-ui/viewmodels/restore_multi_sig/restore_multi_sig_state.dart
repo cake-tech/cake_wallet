@@ -1,11 +1,20 @@
 part of "restore_multi_sig_bloc.dart";
 
-sealed class RestoreMultiSigState {}
+sealed class RestoreMultiSigState {
+  const RestoreMultiSigState();
+}
 
-class RestoreMultiSigInitial extends RestoreMultiSigState {}
+class RestoreMultiSigInitial extends RestoreMultiSigState {
+  const RestoreMultiSigInitial();
+}
 
 class RestoreMultiSigConnectSigners extends RestoreMultiSigState {
-  RestoreMultiSigConnectSigners(this.walletName, this.threshold, this.signers, this.connectedSigners);
+  const RestoreMultiSigConnectSigners(
+    this.walletName,
+    this.threshold,
+    this.signers,
+    this.connectedSigners,
+  );
 
   final String walletName;
   final int threshold;

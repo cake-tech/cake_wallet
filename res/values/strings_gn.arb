@@ -423,6 +423,8 @@
   "donation_link_details": "Mba’ekuaarã juajuha ñeme’ẽrei rehegua",
   "done": "Oĩmbáma",
   "dont_show_again": "Ani rehechauka jey",
+  "duplicate_signer": "Ofirmava’ekue duplicado",
+  "duplicate_signer_desc": "Ko ofirmava’ekue oñemonguatiama. Embojoaju ambue oñomotenonde hag̃ua.",
   "duress_pin_description": "Kóva omoĩta peteĩ PIN duress rehegua, peteĩ tembiapoite iñambuéva ndaha’éiva ojepuru hag̃uarã hetavéva puruhára. Ko PIN ojepuruva’erã reime ramo peligro-pe añoite. Reipuru rire ko PIN, opaite ne billetera oñemboguéta, upévare eñangareko opaite ne seed oñeñongatúma hag̃ua reipuru mboyve.",
   "durres_PIN": "Duress PIN",
   "durres_PIN_set_up_successfully": "Oñemboheko porãma Duress PIN.",

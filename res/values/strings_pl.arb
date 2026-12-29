@@ -421,6 +421,8 @@
   "donation_link_details": "Szczegóły linku do darowizny",
   "done": "Gotowe",
   "dont_show_again": "Nie pokazuj więcej",
+  "duplicate_signer": "Zduplikowany sygnatariusz",
+  "duplicate_signer_desc": "Ten sygnatariusz został już dodany. Podłącz innego, aby kontynuować.",
   "duress_pin_description": "Spowoduje to skonfigurowanie kodu PIN pod przymusem – zaawansowanej funkcji, z której większość użytkowników nie powinna korzystać. Tego kodu PIN należy używać wyłącznie w przypadku zagrożenia. Po użyciu tego kodu PIN wszystkie Twoje portfele zostaną usunięte, dlatego przed użyciem upewnij się, że masz kopie zapasowe wszystkich swoich seedów.",
   "durres_PIN": "PIN alarmowy",
   "durres_PIN_set_up_successfully": "Kod PIN alarmowy został pomyślnie skonfigurowany",

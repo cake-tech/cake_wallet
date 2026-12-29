@@ -422,6 +422,8 @@
   "donation_link_details": "Chi tiết liên kết quyên góp",
   "done": "Xong",
   "dont_show_again": "Không hiển thị lại",
+  "duplicate_signer": "Người ký trùng lặp",
+  "duplicate_signer_desc": "Người ký này đã được thêm. Kết nối một người khác để tiếp tục.",
   "duress_pin_description": "Thao tác này sẽ thiết lập Duress PIN, một tính năng nâng cao mà hầu hết người dùng không nên sử dụng. Duress PIN này chỉ nên được dùng nếu bạn đang gặp nguy hiểm. Sau khi sử dụng Duress PIN, tất cả ví của bạn sẽ bị xóa, vì vậy hãy đảm bảo rằng tất cả cụm từ khôi phục (seed) của bạn đã được sao lưu trước khi sử dụng.",
   "durres_PIN": "Mã PIN cưỡng bức",
   "durres_PIN_set_up_successfully": "Mã PIN khẩn cấp đã được thiết lập thành công",

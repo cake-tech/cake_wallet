@@ -421,6 +421,8 @@
   "donation_link_details": "Mga detalye ng link ng donasyon",
   "done": "Tapos",
   "dont_show_again": "Huwag nang ipakita muli",
+  "duplicate_signer": "Doblong pumirma",
+  "duplicate_signer_desc": "Naidagdag na ang pumirma na ito. Kumonekta ng iba upang magpatuloy.",
   "duress_pin_description": "Magsi-set up ito ng Duress PIN, isang advanced na feature na hindi dapat gamitin ng karamihan sa mga user. Ang PIN na ito ay dapat gamitin lamang kung nasa panganib ka. Pagkatapos gamitin ang PIN na ito, mabubura ang lahat ng iyong wallet, kaya tiyaking naka-back up ang lahat ng iyong seed bago ito gamitin.",
   "durres_PIN": "Duress PIN",
   "durres_PIN_set_up_successfully": "Matagumpay na na-set up ang Duress PIN",

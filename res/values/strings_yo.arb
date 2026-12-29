@@ -422,6 +422,8 @@
   "done": "Ti parí",
   "dont_get_code": "Ṣé ẹ ti gba ọ̀rọ̀ ìdánimọ̀?",
   "dont_show_again": "Ma ṣe fi han mọ",
+  "duplicate_signer": "Àfàkọ signer",
+  "duplicate_signer_desc": "Wọ́n ti ṣe àfikún signer yìí. Sopọ ẹlòmíràn kí o lè tẹ̀síwájú.",
   "duress_pin_description": "Eyi yoo ṣeto Duress PIN kan, ẹya ilọsiwaju ti ọpọlọpọ awọn olumulo kò yẹ kí wọ́n lò. PIN yìí yẹ kí o lò nìkan bí o bá wà nínú ewu. Lẹ́yìn tí o bá lo PIN yìí, gbogbo àwọn wálẹ́ẹ̀tì rẹ yóò parẹ, nítorí náà jọ̀wọ́ rí i dájú pé o ti ṣe afẹ́yinti gbogbo seed rẹ kí o tó lò ó.",
   "durres_PIN": "Duress PIN",
   "durres_PIN_set_up_successfully": "A ti ṣètò PIN ìpọnjú ní àṣeyọrí",

@@ -421,6 +421,8 @@
   "donation_link_details": "Dettagli del link di donazione",
   "done": "Fatto",
   "dont_show_again": "Non mostrare più",
+  "duplicate_signer": "Firmatario duplicato",
+  "duplicate_signer_desc": "Questo firmatario è già stato aggiunto. Collega un altro per continuare.",
   "duress_pin_description": "Questo configurerà un PIN di emergenza (Duress), una funzionalità avanzata che non dovrebbe essere utilizzata dalla maggior parte degli utenti. Questo PIN dovrebbe essere utilizzato solo se sei in pericolo. Dopo aver utilizzato questo PIN, tutti i tuoi wallet verranno eliminati, quindi assicurati di aver eseguito il backup di tutti i tuoi seed prima di utilizzarlo.",
   "durres_PIN": "PIN di emergenza",
   "durres_PIN_set_up_successfully": "Il PIN anti-coercizione è stato configurato correttamente",

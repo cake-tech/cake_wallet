@@ -421,6 +421,8 @@
   "donation_link_details": "Detail tautan donasi",
   "done": "Selesai",
   "dont_show_again": "Jangan tampilkan lagi",
+  "duplicate_signer": "Penanda tangan duplikat",
+  "duplicate_signer_desc": "Penanda tangan ini sudah ditambahkan. Hubungkan yang lain untuk melanjutkan.",
   "duress_pin_description": "Ini akan menyiapkan PIN Duress, sebuah fitur lanjutan yang sebaiknya tidak digunakan oleh sebagian besar pengguna. PIN ini hanya boleh digunakan jika Anda berada dalam bahaya. Setelah menggunakan PIN ini, semua dompet Anda akan dihapus, jadi pastikan semua seed Anda sudah dicadangkan sebelum menggunakannya.",
   "durres_PIN": "PIN Duress",
   "durres_PIN_set_up_successfully": "PIN Duress berhasil disiapkan",

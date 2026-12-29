@@ -421,6 +421,8 @@
   "donation_link_details": "捐赠链接详情",
   "done": "完成",
   "dont_show_again": "不再显示",
+  "duplicate_signer": "重复的签名者",
+  "duplicate_signer_desc": "此签名者已添加。连接另一个以继续。",
   "duress_pin_description": "这将设置一个胁迫 PIN，这是大多数用户不应使用的高级功能。此 PIN 仅应在您身处危险时使用。使用此 PIN 后，您的所有钱包都将被删除，因此请在使用前确保已备份所有助记词。",
   "durres_PIN": "胁迫 PIN",
   "durres_PIN_set_up_successfully": "胁迫 PIN 已成功设置",

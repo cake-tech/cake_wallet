@@ -24,6 +24,9 @@ class BitcoinMultisigSigner extends MultisigSigner {
   final String masterFingerprint;
   String? walletHmac;
 
+  @override
+  String get id => masterFingerprint;
+
   String get keyOrigin {
     final pathPart = derivationPath.replaceFirst(RegExp(r"^m/"), "");
     return "[$masterFingerprint/$pathPart]$xPub";

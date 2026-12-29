@@ -421,6 +421,8 @@
   "donation_link_details": "Details van de donatielink",
   "done": "Klaar",
   "dont_show_again": "Niet meer weergeven",
+  "duplicate_signer": "Dubbele ondertekenaar",
+  "duplicate_signer_desc": "Deze ondertekenaar is al toegevoegd. Koppel een andere om door te gaan.",
   "duress_pin_description": "Hiermee wordt een dwang-PIN ingesteld, een geavanceerde functie die door de meeste gebruikers niet zou moeten worden gebruikt. Deze PIN mag alleen worden gebruikt als je in gevaar bent. Nadat je deze PIN hebt gebruikt, worden al je wallets verwijderd. Zorg er dus voor dat er een back-up van al je seeds is gemaakt voordat je deze gebruikt.",
   "durres_PIN": "Dwang-PIN",
   "durres_PIN_set_up_successfully": "De dwang-PIN is succesvol ingesteld",

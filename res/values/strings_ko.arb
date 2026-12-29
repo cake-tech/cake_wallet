@@ -421,6 +421,8 @@
   "donation_link_details": "기부 링크 상세 정보",
   "done": "완료",
   "dont_show_again": "다시 표시하지 않기",
+  "duplicate_signer": "중복된 서명자",
+  "duplicate_signer_desc": "이 서명자는 이미 추가되었습니다. 계속하려면 다른 서명자를 연결하세요.",
   "duress_pin_description": "이렇게 하면 대부분의 사용자가 사용해서는 안 되는 고급 기능인 강제 PIN이 설정됩니다. 이 PIN은 위험에 처한 경우에만 사용해야 합니다. 이 PIN을 사용하면 모든 지갑이 삭제되므로, 사용하기 전에 모든 시드가 백업되어 있는지 확인하십시오.",
   "durres_PIN": "강제 PIN",
   "durres_PIN_set_up_successfully": "강제 PIN이 성공적으로 설정되었습니다",

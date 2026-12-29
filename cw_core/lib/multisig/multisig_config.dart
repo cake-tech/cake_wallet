@@ -7,6 +7,7 @@ abstract class MultisigSigner {
     required this.hardwareWalletType,
   });
 
+  String get id;
   final String derivationPath;
   final String name;
   final HardwareWalletType hardwareWalletType;

@@ -421,6 +421,8 @@
   "donation_link_details": "寄付リンクの詳細",
   "done": "完了",
   "dont_show_again": "今後表示しない",
+  "duplicate_signer": "重複した署名者",
+  "duplicate_signer_desc": "この署名者はすでに追加されています。別の署名者を接続して続行してください。",
   "duress_pin_description": "これにより、ほとんどのユーザーには不要な高度な機能である Duress PIN を設定します。この PIN は、身の危険を感じる場合にのみ使用してください。この PIN を使用すると、すべてのウォレットが削除されるため、使用前にすべてのシードがバックアップされていることを必ず確認してください。",
   "durres_PIN": "デュレスPIN",
   "durres_PIN_set_up_successfully": "デュレスPINが正常に設定されました",

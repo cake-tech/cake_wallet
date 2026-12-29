@@ -421,6 +421,8 @@
   "donation_link_details": "Cikakkun bayanan hanyar bayar da gudummawa",
   "done": "An gama",
   "dont_show_again": "Kar a sake nunawa",
+  "duplicate_signer": "Mai sa hannu da aka kwafa",
+  "duplicate_signer_desc": "An ƙara wannan mai sa hannu. Haɗa wani don ci gaba.",
   "duress_pin_description": "Wannan zai saita Duress PIN, wani ci-gaba fasali da bai kamata yawancin masu amfani su yi amfani da shi ba. Ya kamata a yi amfani da wannan PIN ne kawai idan kana cikin haɗari. Bayan amfani da wannan PIN, za a goge duk walat ɗinka, don haka ka tabbata ka yi ajiyar seed ɗinka kafin amfani da shi.",
   "durres_PIN": "Duress PIN",
   "durres_PIN_set_up_successfully": "An saita Duress PIN cikin nasara",

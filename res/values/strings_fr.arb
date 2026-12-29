@@ -421,6 +421,8 @@
   "donation_link_details": "Détails du lien de don",
   "done": "Terminé",
   "dont_show_again": "Ne plus afficher",
+  "duplicate_signer": "Signataire en double",
+  "duplicate_signer_desc": "Ce signataire a déjà été ajouté. Connectez-en un autre pour continuer.",
   "duress_pin_description": "Cela configurera un PIN de contrainte, une fonctionnalité avancée qui ne devrait pas être utilisée par la plupart des utilisateurs. Ce PIN ne doit être utilisé que si vous êtes en danger. Après avoir utilisé ce PIN, tous vos portefeuilles seront supprimés ; assurez-vous donc que toutes vos phrases de récupération sont sauvegardées avant de l'utiliser.",
   "durres_PIN": "PIN sous contrainte",
   "durres_PIN_set_up_successfully": "Le code PIN de contrainte a été configuré avec succès",
