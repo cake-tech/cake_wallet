@@ -8,6 +8,7 @@ class NewMainActions {
     required this.key,
     required this.name,
     required this.image,
+    this.animatedImage,
     required this.onTap,
     this.isEnabled,
     this.canShow,
@@ -15,6 +16,7 @@ class NewMainActions {
   final Key key;
   final String Function(BuildContext context) name;
   final String image;
+  final String? animatedImage;
   final VoidCallback onTap;
   final bool Function(DashboardViewModel viewModel)? isEnabled;
   final bool Function(DashboardViewModel viewModel)? canShow;
@@ -30,6 +32,7 @@ class NewMainActions {
   static NewMainActions homeAction = NewMainActions._(
     name: (context) => S.of(context).home,
     image: "assets/new-ui/navbar/home.svg",
+    animatedImage: "assets/new-ui/navbar/home.json",
     key: const ValueKey("dashboard_page_home_action_button_key"),
     onTap: () {},
   );
@@ -37,6 +40,7 @@ class NewMainActions {
   static NewMainActions walletsAction = NewMainActions._(
     name: (context) => S.of(context).wallets,
     image: "assets/new-ui/navbar/wallets.svg",
+    animatedImage: "assets/new-ui/navbar/wallet.json",
     key: const ValueKey("dashboard_page_wallets_action_button_key"),
     onTap: () {},
   );
@@ -51,6 +55,7 @@ class NewMainActions {
   static NewMainActions appsAction = NewMainActions._(
     name: (context) => S.of(context).apps,
     image: "assets/new-ui/navbar/apps.svg",
+    animatedImage: "assets/new-ui/navbar/apps.json",
     key: const ValueKey("dashboard_page_apps_action_button_key"),
     canShow: (dashboardVM) => dashboardVM.showApps,
     onTap: () {},
@@ -59,6 +64,7 @@ class NewMainActions {
   static NewMainActions chartsAction = NewMainActions._(
     name: (context) => S.of(context).charts,
     image: "assets/new-ui/navbar/charts.svg",
+    animatedImage: "assets/new-ui/navbar/charts.json",
     key: const ValueKey("dashboard_page_charts_action_button_key"),
     canShow: (dashboardVM) => dashboardVM.showCharts,
     onTap: () {},
