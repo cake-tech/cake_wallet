@@ -838,30 +838,22 @@ class _NewSendPageState extends State<NewSendPage> {
       return index >= 0 && index < outputs.length ? outputs[index] : null;
     }
 
-    _disposers.add(
+    void syncText(TextEditingController controller, String? text) {
+      if (text != null && controller.text != text) {
+        controller.text = text;
+      }
+    }
+
+    _disposers.addAll([
       reaction((_) => currentOutput()?.sendAll, (all) {
         if (all == true) {
           currentOutput()?.isFiatEntry = false;
           amountController.text = S.current.all;
         }
       }),
-    );
-
-    _disposers.add(
-      reaction((_) => currentOutput()?.address, (address) {
-        if (address != null && addressController.text != address) {
-          addressController.text = address;
-        }
-      }),
-    );
-
-    _disposers.add(
-      reaction((_) => currentOutput()?.memo, (memo) {
-        if (memo != null && memoController.text != memo) {
-          memoController.text = memo;
-        }
-      }),
-    );
+      reaction((_) => currentOutput()?.address, (text) => syncText(addressController, text)),
+      reaction((_) => currentOutput()?.memo, (text) => syncText(memoController, text)),
+    ]);
 
     var previousText = amountController.text;
     amountController.addListener(() {
