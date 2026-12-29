@@ -1,3 +1,5 @@
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:flutter/material.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
 
@@ -24,12 +26,6 @@ class CakePayOrderListCard extends StatelessWidget {
   final void Function(BuildContext) onTap;
   final String? backgroundImage;
   final double aspectRatio;
-
-  ImageProvider? _imageProviderFor(String? path) {
-    if (path == null || path.isEmpty) return null;
-    if (path.startsWith('http://') || path.startsWith('https://')) return NetworkImage(path);
-    return AssetImage(path);
-  }
 
   Color _labelBackground(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
@@ -70,7 +66,7 @@ class CakePayOrderListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final image = _imageProviderFor(backgroundImage);
+    final hasImage = backgroundImage != null && backgroundImage!.isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
@@ -84,11 +80,11 @@ class CakePayOrderListCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (image != null)
-                  Image(image: image, fit: BoxFit.cover)
+                if (hasImage)
+                  CakeImageWidget(imageUrl: backgroundImage, fit: BoxFit.cover, borderRadius: 0)
                 else
                   Container(color: Theme.of(context).colorScheme.surfaceContainerHighest),
-                if (image != null)
+                if (hasImage)
                   Container(
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
@@ -112,7 +108,7 @@ class CakePayOrderListCard extends StatelessWidget {
                             children: [
                               _labelBox(
                                 context,
-                                text: 'Create • $create',
+                                text: "${S.of(context).trade_state_created} • $create",
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                                 radius: 8,
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(

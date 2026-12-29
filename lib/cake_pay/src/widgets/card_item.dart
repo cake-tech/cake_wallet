@@ -1,3 +1,4 @@
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:flutter/material.dart';
 import 'image_placeholder.dart';
 
@@ -37,15 +38,11 @@ class CardItem extends StatelessWidget {
                   aspectRatio: 1.8,
                   child: ClipRRect(
                     borderRadius: BorderRadius.all(Radius.circular(10)),
-                    child: Image.network(
-                      logoUrl!,
+                    child: CakeImageWidget(
+                      imageUrl: logoUrl,
                       fit: BoxFit.cover,
-                      loadingBuilder:
-                          (BuildContext context, Widget child, ImageChunkEvent? loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Center(child: CircularProgressIndicator());
-                      },
-                      errorBuilder: (context, error, stackTrace) => CakePayCardImagePlaceholder(),
+                      borderRadius: 0,
+                      errorWidget: CakePayCardImagePlaceholder(),
                     ),
                   ),
                 ),

@@ -1,3 +1,6 @@
+import "dart:async";
+
+import "package:cake_wallet/cake_pay/src/services/cake_pay_service.dart";
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount_raw.dart';
@@ -10,6 +13,8 @@ import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tra
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/payjoin_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/payjoin_history_tile.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/transaction_details_modal.dart';
+import "package:cake_wallet/order/order.dart";
+import "package:cake_wallet/order/order_provider_description.dart";
 import 'package:cake_wallet/routes.dart';
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/test_id.dart";
@@ -200,8 +205,7 @@ class HistorySection extends StatelessWidget {
                                         color: Theme.of(context).colorScheme.onSurfaceVariant)));
                           } else if (item is OrderListItem) {
                             return _historyRow(
-                              onTap: () => Navigator.of(context)
-                                  .pushNamed(Routes.orderDetails, arguments: item.order),
+                              onTap: () => _openOrder(context, item.order),
                               child: HistoryOrderTile(
                                 date: _formatTransactionDate(item.order.createdAt, localeName),
                                 amount: item.orderFormattedAmount,
@@ -283,6 +287,50 @@ class HistorySection extends StatelessWidget {
                   );
           },
         ));
+  }
+
+  /// Opens the card in My Cards when it is listed there, otherwise the order details.
+  Future<void> _openOrder(BuildContext context, Order order) async {
+    final isCakePayOrder = order.orderProvider == OrderProviderDescription.cakePay;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    DialogRoute<void>? loadingRoute;
+    if (isCakePayOrder) {
+      // The My Cards check pages through the API, so show progress while it runs.
+      loadingRoute = DialogRoute<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: Center(
+            key: ValueKey("history_cake_pay_order_loading_key"),
+            child: CircularProgressIndicator(),
+          ),
+        ),
+      );
+      unawaited(navigator.push(loadingRoute));
+    }
+
+    var openInMyCards = false;
+    var isStillOnTop = true;
+    try {
+      openInMyCards = await getIt.get<CakePayService>().canOpenOrderInMyCards(order);
+    } finally {
+      if (loadingRoute != null && loadingRoute.isActive) {
+        isStillOnTop = loadingRoute.isCurrent;
+        navigator.removeRoute(loadingRoute);
+      }
+    }
+
+    if (!context.mounted || !isStillOnTop) {
+      return;
+    }
+
+    if (openInMyCards) {
+      await Navigator.of(context).pushNamed(Routes.cakePayCardsPage);
+      return;
+    }
+
+    await Navigator.of(context).pushNamed(Routes.orderDetails, arguments: order);
   }
 
   String _computeFiatAmount(BigInt amount) {

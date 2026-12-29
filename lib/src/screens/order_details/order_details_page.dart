@@ -13,6 +13,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/widgets/list_row.dart';
 import 'package:cake_wallet/src/screens/trade_details/track_trade_list_item.dart';
@@ -47,6 +48,7 @@ class OrderDetailsPageBodyState extends State<OrderDetailsPageBody> {
   final OrderDetailsViewModel orderDetailsViewModel;
   final MaterialThemeBase currentTheme;
   ReactionDisposer? _sessionExpiredReaction;
+  ReactionDisposer? _openInMyCardsReaction;
 
   @override
   void initState() {
@@ -77,11 +79,29 @@ class OrderDetailsPageBodyState extends State<OrderDetailsPageBody> {
       },
       fireImmediately: true,
     );
+
+    _openInMyCardsReaction = reaction<bool>(
+      (_) => orderDetailsViewModel.canOpenInMyCards,
+      (canOpen) {
+        if (!canOpen) {
+          return;
+        }
+
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+            return;
+          }
+
+          Navigator.of(context).pushReplacementNamed(Routes.cakePayCardsPage);
+        });
+      },
+    );
   }
 
   @override
   void dispose() {
     _sessionExpiredReaction?.call();
+    _openInMyCardsReaction?.call();
     orderDetailsViewModel.timer?.cancel();
     super.dispose();
   }

@@ -5,6 +5,7 @@ import 'package:cake_wallet/cake_pay/src/cake_pay_exceptions.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_order.dart';
 import 'package:cake_wallet/cake_pay/src/services/cake_pay_service.dart';
 import 'package:cake_wallet/core/utilities.dart';
+import 'package:cake_wallet/exchange/trade_state.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/order/order.dart';
 import 'package:cake_wallet/order/order_provider.dart';
@@ -68,12 +69,19 @@ abstract class OrderDetailsViewModelBase with Store {
   @observable
   bool isCakePaySessionExpired = false;
 
+  @observable
+  bool canOpenInMyCards = false;
+
   final CakePayService cakePayService;
   final Box<Order> orders;
   OrderProvider? _provider;
   List<OrderCard> cards = [];
 
   Timer? timer;
+  static const _maxUpdatesBetweenMyCardsChecks = 16;
+  int _updatesBetweenMyCardsChecks = 1;
+  int _updatesSinceLastMyCardsCheck = 0;
+  bool _isCheckingMyCards = false;
 
   @action
   Future<void> _updateOrder() async {
@@ -101,6 +109,41 @@ abstract class OrderDetailsViewModelBase with Store {
       }
 
       _updateItems();
+
+      final isOrderFinished =
+          order.state == TradeState.complete || order.state == TradeState.confirmed;
+      final isWaitingForMyCards = isOrderFinished && !canOpenInMyCards;
+
+      if (isWaitingForMyCards) {
+        _updatesSinceLastMyCardsCheck++;
+      }
+
+      final isTimeToCheckMyCards = isWaitingForMyCards &&
+          !_isCheckingMyCards &&
+          _updatesSinceLastMyCardsCheck >= _updatesBetweenMyCardsChecks;
+
+      if (isTimeToCheckMyCards) {
+        _updatesSinceLastMyCardsCheck = 0;
+        _isCheckingMyCards = true;
+
+        try {
+          final isInMyCards = await cakePayService.canOpenOrderInMyCards(order);
+
+          if (isInMyCards) {
+            canOpenInMyCards = true;
+          }
+
+          final canCheckLessOften =
+              _updatesBetweenMyCardsChecks < _maxUpdatesBetweenMyCardsChecks;
+
+          // The codes can take a while after completion, so keep checking, less and less often.
+          if (!isInMyCards && canCheckLessOften) {
+            _updatesBetweenMyCardsChecks *= 2;
+          }
+        } finally {
+          _isCheckingMyCards = false;
+        }
+      }
     } on CakePayUnauthorizedException {
       timer?.cancel();
       isCakePaySessionExpired = true;

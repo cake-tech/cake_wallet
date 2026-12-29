@@ -26,10 +26,12 @@ import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.da
 import 'package:cake_wallet/src/widgets/bottom_sheet/cake_pay_transaction_sent_bottom_sheet.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/confirm_sending_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/info_bottom_sheet_widget.dart';
+import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/standard_checkbox.dart';
 import 'package:cake_wallet/typography.dart';
 import 'package:cake_wallet/utils/feature_flag.dart';
+import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
@@ -146,16 +148,11 @@ class CakePayBuyCardPage extends BasePage {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: Image.network(
-                            card.cardImageUrl ?? '',
+                          child: CakeImageWidget(
+                            imageUrl: card.cardImageUrl,
                             fit: BoxFit.cover,
-                            loadingBuilder: (BuildContext context, Widget child,
-                                ImageChunkEvent? loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Center(child: CircularProgressIndicator());
-                            },
-                            errorBuilder: (context, error, stackTrace) =>
-                                CakePayCardImagePlaceholder(),
+                            borderRadius: 0,
+                            errorWidget: CakePayCardImagePlaceholder(),
                           ),
                         ),
                       ),
@@ -387,7 +384,7 @@ class CakePayBuyCardPage extends BasePage {
                       padding: const EdgeInsets.only(top: 12),
                       child: SendSyncingIndicator(status: _sendViewModel.wallet.syncStatus),
                     ),
-                  if (FeatureFlag.hasDevOptions && FeatureFlag.isCakePayPurchaseSimulationEnabled)
+                  if (CakePayApi.isATestServer && FeatureFlag.isCakePayPurchaseSimulationEnabled)
                     Padding(
                       padding: EdgeInsets.only(top: 10, bottom: 0, right: 20, left: 20),
                       child: LoadingPrimaryButton(
@@ -401,8 +398,8 @@ class CakePayBuyCardPage extends BasePage {
                               : confirmPurchaseFirst(context);
                         },
                         text: '(Dev) Simulate Purchasing Gift Card',
-                        isDisabled: !_sendViewModel.isReadyForSend ||
-                            !cakePayBuyCardViewModel.isAmountSufficient ||
+                        // Simulated payments never send coins, so they don't wait for sync.
+                        isDisabled: !cakePayBuyCardViewModel.isAmountSufficient ||
                             cakePayBuyCardViewModel.isPurchasing,
                         isLoading: _sendViewModel.state is IsExecutingState ||
                             cakePayBuyCardViewModel.isPurchasing,
@@ -410,28 +407,29 @@ class CakePayBuyCardPage extends BasePage {
                         textColor: Theme.of(context).colorScheme.onPrimary,
                       ),
                     ),
-                  Padding(
-                    padding: EdgeInsets.only(top: 10, bottom: 34, right: 20, left: 20),
-                    child: LoadingPrimaryButton(
-                      onPressed: () {
-                        //Request dummy node to get the focus out of the text fields
-                        FocusScope.of(context).requestFocus(FocusNode());
+                  if (!CakePayApi.isATestServer)
+                    Padding(
+                      padding: EdgeInsets.only(top: 10, bottom: 34, right: 20, left: 20),
+                      child: LoadingPrimaryButton(
+                        onPressed: () {
+                          //Request dummy node to get the focus out of the text fields
+                          FocusScope.of(context).requestFocus(FocusNode());
 
-                        isIOSUnavailable(card)
-                            ? alertIOSAvailability(context, card)
-                            : confirmPurchaseFirst(context);
-                      },
-                      text: S.of(context).purchase_gift_card,
-                      isDisabled: !_sendViewModel.isReadyForSend ||
-                          !cakePayBuyCardViewModel.isAmountSufficient ||
-                          cakePayBuyCardViewModel.isPurchasing ||
-                          _sendViewModel.state is ExecutedSuccessfullyState,
-                      isLoading: _sendViewModel.state is IsExecutingState ||
-                          cakePayBuyCardViewModel.isPurchasing,
-                      color: Theme.of(context).colorScheme.primary,
-                      textColor: Theme.of(context).colorScheme.onPrimary,
+                          isIOSUnavailable(card)
+                              ? alertIOSAvailability(context, card)
+                              : confirmPurchaseFirst(context);
+                        },
+                        text: S.of(context).purchase_gift_card,
+                        isDisabled: !_sendViewModel.isReadyForSend ||
+                            !cakePayBuyCardViewModel.isAmountSufficient ||
+                            cakePayBuyCardViewModel.isPurchasing ||
+                            _sendViewModel.state is ExecutedSuccessfullyState,
+                        isLoading: _sendViewModel.state is IsExecutingState ||
+                            cakePayBuyCardViewModel.isPurchasing,
+                        color: Theme.of(context).colorScheme.primary,
+                        textColor: Theme.of(context).colorScheme.onPrimary,
+                      ),
                     ),
-                  ),
                 ],
               );
             }),
@@ -628,7 +626,10 @@ class CakePayBuyCardPage extends BasePage {
         // wait a bit to avoid showing the loading dialog if transaction is failed
         await Future.delayed(const Duration(milliseconds: 300));
         final currentState = _sendViewModel.state;
-        if (currentState is ExecutedSuccessfullyState || currentState is FailureState) {
+
+        // Anything but still executing (success, failure, a committed simulation) means the
+        // loading sheet is no longer needed, and nothing would dismiss it afterwards.
+        if (currentState is! IsExecutingState) {
           return;
         }
 
@@ -729,6 +730,46 @@ class CakePayBuyCardPage extends BasePage {
             if (result == null) _sendViewModel.dismissTransaction();
           }
         });
+      }
+
+      // In simulation mode show the simulated API response in a dialog and skip the normal
+      // post-purchase flow below (there is no purchase and no sending coins when just hitting
+      // to simulate a payment)
+      if (state is TransactionCommitted && cakePayBuyCardViewModel.isSimulating) {
+        final simulatedResponse = cakePayBuyCardViewModel.simulatedResponse;
+        cakePayBuyCardViewModel.isSimulatingFlow = false;
+
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!context.mounted) {
+            return;
+          }
+
+          final navigator = Navigator.of(context);
+          final pageRoute = ModalRoute.of(context);
+
+          await showPopUp<void>(
+            context: context,
+            builder: (context) => AlertWithOneAction(
+              key: const ValueKey("cake_pay_buy_page_simulated_payment_dialog_key"),
+              alertTitle: "Cake Pay",
+              alertContent: simulatedResponse,
+              buttonText: S.of(context).ok,
+              buttonAction: () => Navigator.of(context).pop(),
+            ),
+          );
+
+          if (pageRoute == null || !pageRoute.isActive) {
+            return;
+          }
+
+          if (pageRoute.isCurrent) {
+            navigator.pop();
+          } else {
+            navigator.removeRoute(pageRoute);
+          }
+        });
+
+        return;
       }
 
       if (state is TransactionCommitted) {

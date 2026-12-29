@@ -1,5 +1,10 @@
+import "dart:async";
+import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/cake_pay/src/cake_pay_states.dart';
 import 'package:cake_wallet/cake_pay/src/models/cake_pay_card.dart';
+import "package:cake_wallet/cake_pay/src/models/cake_pay_user_card.dart";
+import "package:cake_wallet/cake_pay/src/widgets/flip_card_widget.dart";
+import "package:cake_wallet/cake_pay/src/models/cake_pay_voucher.dart";
 import "package:cake_wallet/cake_pay/src/widgets/cake_pay_maintenance_widget.dart";
 import 'package:cake_wallet/cake_pay/src/widgets/cake_pay_search_bar_widget.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/user_card_item.dart';
@@ -11,6 +16,7 @@ import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/cake_pay/src/widgets/card_item.dart';
 import 'package:cake_wallet/src/screens/dashboard/widgets/filter_widget.dart';
+import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import 'package:cake_wallet/src/widgets/bottom_sheet/base_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/bottom_sheet/cake_pay_card_info_bottom_sheet_widget.dart';
 import 'package:cake_wallet/src/widgets/gradient_background.dart';
@@ -164,6 +170,16 @@ class _CakePayCardsPageBodyState extends State<CakePayCardsPageBody> {
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      children: [
+        if (CakePayApi.canSelectServer)
+          _ServerPicker(cardsListViewModel: widget._cardsListViewModel),
+        Expanded(child: _buildContent()),
+      ],
+    );
+  }
+
+  Widget _buildContent() {
     return Observer(builder: (_) {
       final isUserAuthenticated = widget._cardsListViewModel.isUserAuthenticated;
 
@@ -183,10 +199,8 @@ class _CakePayCardsPageBodyState extends State<CakePayCardsPageBody> {
           child: Column(children: [
             Expanded(
               child: TabViewWrapper(
-                  labelStyle: TextStyle(
-                      color: titleColor,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600),
+                  labelStyle:
+                      TextStyle(color: titleColor, fontSize: 20, fontWeight: FontWeight.w600),
                   unselectedLabelStyle: TextStyle(
                       color: titleColor?.withAlpha(150) ?? Colors.white70,
                       fontSize: 20,
@@ -206,6 +220,39 @@ class _CakePayCardsPageBodyState extends State<CakePayCardsPageBody> {
           ]));
     });
   }
+}
+
+class _ServerPicker extends StatefulWidget {
+  const _ServerPicker({required this.cardsListViewModel});
+
+  final CakePayCardsListViewModel cardsListViewModel;
+
+  @override
+  State<_ServerPicker> createState() => _ServerPickerState();
+}
+
+class _ServerPickerState extends State<_ServerPicker> {
+  CakePayServer _server = CakePayApi.server;
+
+  Future<void> _onSelected(Set<CakePayServer> selection) async {
+    setState(() => _server = selection.first);
+    await widget.cardsListViewModel.setServer(_server);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+        child: SegmentedButton<CakePayServer>(
+          key: const ValueKey("cake_pay_server_picker_key"),
+          showSelectedIcon: false,
+          segments: [
+            for (final server in CakePayServer.values)
+              ButtonSegment(value: server, label: Text(server.name)),
+          ],
+          selected: {_server},
+          onSelectionChanged: _onSelected,
+        ),
+      );
 }
 
 Future<void> showFilterWidget(
@@ -276,21 +323,57 @@ class _MyCardsTab extends StatefulWidget {
   State<_MyCardsTab> createState() => _MyCardsTabState();
 }
 
-class _MyCardsTabState extends State<_MyCardsTab> {
+class _MyCardsTabState extends State<_MyCardsTab> with WidgetsBindingObserver {
   late final TextEditingController _searchController;
+
+  CakePayCardsListViewModel get _viewModel => widget.cardsListViewModel;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     _searchController = TextEditingController(
       text: widget.cardsListViewModel.searchMyCardsString,
     );
+
+    _startRefreshing();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MyCardsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.cardsListViewModel != widget.cardsListViewModel) {
+      oldWidget.cardsListViewModel.stopUserCardsPolling();
+      _startRefreshing();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _viewModel.stopUserCardsPolling();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _startRefreshing();
+      case AppLifecycleState.paused:
+        _viewModel.stopUserCardsPolling();
+      default:
+        break;
+    }
+  }
+
+  /// This tab is only built while it is on screen, so refresh whenever it appears or the app
+  /// returns to the foreground, and keep polling until it goes away.
+  void _startRefreshing() {
+    _viewModel.refreshUserCards();
+    _viewModel.startUserCardsPolling();
   }
 
   @override
@@ -310,14 +393,25 @@ class _MyCardsTabState extends State<_MyCardsTab> {
           Expanded(
             child: Observer(builder: (_) {
               final cards = viewModel.filteredUserCards;
-              if (viewModel.userCardState is UserCakePayCardsStateFetching) return const _Loading();
+              if (viewModel.userCardState is UserCakePayCardsStateInitial ||
+                  viewModel.userCardState is UserCakePayCardsStateFetching) {
+                return const _Loading();
+              }
+
               if (viewModel.userCardState is UserCakePayCardsStateNoCards)
                 return Center(child: Text(S.of(context).no_cards_found));
+
+              final cardsState = viewModel.userCardState;
+
+              if (cardsState is UserCakePayCardsStateFailure) {
+                return Center(child: Text(cardsState.error, textAlign: TextAlign.center));
+              }
 
               final showThumb = cards.length > 6;
               final userCardsList = Stack(
                 children: [
                   GridView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         childAspectRatio: 1.25,
                         crossAxisCount: responsiveLayoutUtil.shouldRenderTabletUI ? 3 : 2,
@@ -327,24 +421,32 @@ class _MyCardsTabState extends State<_MyCardsTab> {
                     itemCount: cards.length,
                     itemBuilder: (_, i) {
                       final card = cards[i];
-                      return UserCardItem(
-                        logoUrl: card.cardImageUrl,
-                        title: card.name,
-                        subTitle: '\$100',
-                        onTap: () => _showCardInfoBottomSheet(context, card),
+                      return Observer(
+                        builder: (_) => UserCardItem(
+                          logoUrl: card.imageUrl,
+                          title: card.name,
+                          subTitle: card.valueLabel,
+                          isNew: viewModel.isNewCard(card),
+                          onTap: () => _showCardInfoBottomSheet(context, _viewModel, card),
+                        ),
                       );
                     },
                   ),
                 ],
               );
-              return showThumb
-                  ? Scrollbar(
-                      key: ValueKey('cake_pay_my_cards_tab_scrollbar_key'),
-                      thumbVisibility: true,
-                      trackVisibility: true,
-                      child: userCardsList,
-                    )
-                  : userCardsList;
+
+              return RefreshIndicator(
+                key: const ValueKey("cake_pay_my_cards_tab_refresh_indicator_key"),
+                onRefresh: viewModel.refreshUserCards,
+                child: showThumb
+                    ? Scrollbar(
+                        key: ValueKey("cake_pay_my_cards_tab_scrollbar_key"),
+                        thumbVisibility: true,
+                        trackVisibility: true,
+                        child: userCardsList,
+                      )
+                    : userCardsList,
+              );
             }),
           ),
         ],
@@ -353,47 +455,122 @@ class _MyCardsTabState extends State<_MyCardsTab> {
   }
 }
 
-Future<void> _showCardInfoBottomSheet(BuildContext context, CakePayCard card) async {
-  bool isReloadable = false; // TODO: replace with real logic
-  if (card.name.toLowerCase().contains('prepaid')) {
-    isReloadable = true;
+Future<void> _showRedemptionMessage(BuildContext context, String message) => showPopUp<void>(
+      context: context,
+      builder: (context) => AlertWithOneAction(
+        alertTitle: "Cake Pay",
+        alertContent: message,
+        buttonText: S.of(context).ok,
+        buttonAction: () => Navigator.of(context).pop(),
+      ),
+    );
+
+Future<void> _showCardInfoBottomSheet(
+  BuildContext context,
+  CakePayCardsListViewModel viewModel,
+  CakePayUserCard card,
+) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isDismissible: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _RedeemedCardSheet(viewModel: viewModel, card: card),
+    );
+
+/// Opens right away and redeems the card itself, showing spinners until the codes arrive.
+class _RedeemedCardSheet extends StatefulWidget {
+  const _RedeemedCardSheet({required this.viewModel, required this.card});
+
+  final CakePayCardsListViewModel viewModel;
+  final CakePayUserCard card;
+
+  @override
+  State<_RedeemedCardSheet> createState() => _RedeemedCardSheetState();
+}
+
+class _RedeemedCardSheetState extends State<_RedeemedCardSheet> {
+  final _cardKey = GlobalKey<FlipCardState>();
+  CakePayVoucher? _voucher;
+
+  @override
+  void initState() {
+    super.initState();
+
+    unawaited(_redeem());
   }
-  await showModalBottomSheet<void>(
-    context: context,
-    isDismissible: false,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (BuildContext bottomSheetContext) {
-      return isReloadable
-          ? CakePayCardInfoBottomSheet(
-              isReloadable: isReloadable,
-              titleText: 'Reloadable Card',
-              balance: '100 USD',
-              howToUse: card.howToUse,
-              footerType: FooterType.doubleActionButton,
-              applyBoxShadow: true,
-              contentImage: card.cardImageUrl,
-              leftActionButtonKey: const Key('cake_pay_cards_page_reload_card_left_button_key'),
-              doubleActionLeftButtonText: 'Archive',
-              onLeftActionButtonPressed: () {},
-              rightActionButtonKey: const Key('cake_pay_cards_page_reload_card_right_button_key'),
-              doubleActionRightButtonText: 'Top Up',
-              onRightActionButtonPressed: () {},
-              onUpdateBalancePressed: () {})
-          : CakePayCardInfoBottomSheet(
-              isReloadable: isReloadable,
-              titleText: card.name,
-              balance: '500 USD',
-              howToUse: card.howToUse,
-              footerType: FooterType.singleActionButton,
-              applyBoxShadow: true,
-              contentImage: card.cardImageUrl,
-              singleActionButtonKey: const Key('cake_pay_cards_page_card_info_bottom_sheet_key'),
-              singleActionButtonText: 'Mark As Used',
-              onSingleActionButtonPressed: () {},
-              onUpdateBalancePressed: () {});
-    },
-  );
+
+  Future<void> _redeem() async {
+    final state = await widget.viewModel.redeem(widget.card);
+
+    if (!mounted) {
+      return;
+    }
+
+    switch (state) {
+      case CakePayRedemptionStateSuccess():
+        setState(() => _voucher = state.voucher);
+        unawaited(widget.viewModel.markCardOpened(widget.card));
+      case CakePayRedemptionStateBlocked():
+        await _closeWithMessage(state.message);
+      case CakePayRedemptionStateFailure():
+        await _closeWithMessage(state.error);
+    }
+  }
+
+  Future<void> _closeWithMessage(String message) async {
+    final navigator = Navigator.of(context);
+    final rootContext = navigator.context;
+    final route = ModalRoute.of(context);
+
+    if (route == null || !route.isActive) {
+      return;
+    }
+
+    final isOnTop = route.isCurrent;
+    navigator.removeRoute(route);
+
+    if (isOnTop) {
+      await _showRedemptionMessage(rootContext, message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final card = widget.card;
+    final voucher = _voucher;
+
+    return CakePayCardInfoBottomSheet(
+      titleText: card.name,
+      balance: card.valueLabel,
+      isLoading: voucher == null,
+      cardNumber: voucher?.primaryValue,
+      cardNumberLabel: switch (voucher?.primaryValueKind) {
+        CakePayVoucherValueKind.code => S.of(context).gift_card_code,
+        CakePayVoucherValueKind.redemptionLink => S.of(context).redemption_link,
+        CakePayVoucherValueKind.cardNumber || null => S.of(context).gift_card_number,
+      },
+      pin: voucher?.pin,
+      cvv: voucher?.cvv,
+      details: [
+        if (voucher?.secondaryCode case final code?) (S.of(context).gift_card_code, code),
+        if (voucher?.secondaryUrl case final url?) (S.of(context).redemption_link, url),
+        if (voucher?.expirationDate case final date? when date.isNotEmpty)
+          (S.of(context).expiresOn, date),
+        if (voucher?.validityDate case final date? when date.isNotEmpty)
+          (S.of(context).expiry_and_validity, date),
+      ],
+      cardKey: _cardKey,
+      howToUse: voucher?.redemptionInstructions,
+      orderId: card.orderId,
+      footerType: FooterType.singleActionButton,
+      singleActionButtonKey: const Key("cake_pay_cards_page_card_info_bottom_sheet_close_key"),
+      singleActionButtonText: S.of(context).close,
+      onSingleActionButtonPressed: () => Navigator.of(context).pop(),
+      applyBoxShadow: true,
+      contentImage: card.imageUrl,
+    );
+  }
 }
 
 class _ShopTab extends StatefulWidget {

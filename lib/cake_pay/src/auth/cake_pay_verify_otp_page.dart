@@ -1,5 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/cake_pay/src/cake_pay_states.dart';
+import "package:cake_wallet/cake_pay/src/services/cake_pay_api.dart";
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
@@ -89,6 +90,15 @@ class CakePayVerifyOtpPage extends BasePage {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
               ),
+              if (CakePayApi.server == CakePayServer.mock) ...[
+                SizedBox(height: 14),
+                Text(
+                  "Mock server: no email is sent, any 6-digit code works.",
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                ),
+              ],
               SizedBox(height: 34),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
