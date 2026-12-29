@@ -62,6 +62,7 @@ abstract class HomeSettingsViewModelBase with Store {
   late final ReactionDisposer _walletTokensReaction;
   int _balanceRequestId = 0;
   WalletBase? _balancesWallet;
+  int? _balancesChainId;
 
   @observable
   bool isLoadingTokenBalances = true;
@@ -549,8 +550,10 @@ abstract class HomeSettingsViewModelBase with Store {
 
   @action
   Future<void> _loadTokenBalances() async {
-    if (_balanceViewModel.wallet != _balancesWallet) {
-      _balancesWallet = _balanceViewModel.wallet;
+    final wallet = _balanceViewModel.wallet;
+    if (wallet != _balancesWallet || wallet.chainId != _balancesChainId) {
+      _balancesWallet = wallet;
+      _balancesChainId = wallet.chainId;
       _tokenBalances.clear();
     }
     final requestId = ++_balanceRequestId;
@@ -559,7 +562,7 @@ abstract class HomeSettingsViewModelBase with Store {
     if (walletType == WalletType.solana && missing.isNotEmpty) {
       Map<CryptoCurrency, Balance>? held;
       try {
-        held = await solana!.getHeldTokenBalances(_balanceViewModel.wallet);
+        held = await solana!.getHeldTokenBalances(wallet);
       } catch (e) {
         printV("Error fetching held token balances: $e");
       }
