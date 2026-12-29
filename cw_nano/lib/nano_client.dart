@@ -218,7 +218,7 @@ class NanoClient {
       return await _requestRemoteWork(hash, threshold);
     } catch (e) {
       if (generation != _chain.generation) {
-        throw NanoPowCancelled();
+        throw const NanoPowCancelled();
       }
       printV("PoW node gave no work ($e), computing it on this device");
       return await NanoPow.compute(hash, threshold, cancel: cancel);

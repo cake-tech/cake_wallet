@@ -22,7 +22,7 @@ class NanoAccountChain {
     final generation = _generation;
     final result = _tail.then((_) {
       if (generation != _generation) {
-        throw NanoPowCancelled();
+        throw const NanoPowCancelled();
       }
       return runZoned(task, zoneValues: {_zoneKey: this});
     });

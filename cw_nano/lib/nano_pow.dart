@@ -4,17 +4,19 @@ import "dart:isolate";
 import "dart:math";
 import "dart:typed_data";
 
+import "package:cw_core/exceptions/cake_exception.dart";
+
+/// Thrown by [NanoPow.compute] when its search was cancelled, and for block-building work still
+/// queued when the wallet stops.
+class NanoPowCancelled extends CakeException {
+  const NanoPowCancelled() : super("Nano proof of work cancelled");
+}
+
 /// Nano proof of work computed on this device, for when no work server answers.
 ///
 /// A block's work is an 8-byte nonce such that BLAKE2b-64(nonce (little-endian) || root), read as
 /// a little-endian unsigned 64-bit number, is at least the block type's threshold. The `work`
 /// field of a block is that nonce in big-endian hex.
-/// Thrown by [NanoPow.compute] when its search was cancelled.
-class NanoPowCancelled implements Exception {
-  @override
-  String toString() => "Nano proof of work cancelled";
-}
-
 class NanoPow {
   /// Send and change blocks.
   static const String sendThreshold = "fffffff800000000";
@@ -45,7 +47,7 @@ class NanoPow {
           ? await found
           : await Future.any<int?>([found, cancel.then<int?>((_) => null)]);
       if (nonce == null) {
-        throw NanoPowCancelled();
+        throw const NanoPowCancelled();
       }
       return _u64ToHex(nonce);
     } finally {
