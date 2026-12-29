@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import "package:cw_bitcoin/electrum_transaction_history.dart";
 import 'package:cw_core/utils/bip39_seed.dart';
+import "package:cw_core/account_wallet.dart";
 import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:cw_bitcoin/.secrets.g.dart' as secrets;
@@ -34,12 +36,12 @@ import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/output_info.dart';
-import 'package:cw_core/payjoin_session.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import "package:cw_core/receive_page_option.dart";
+import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/unspent_coin_type.dart';
-import 'package:cw_core/unspent_coins_info.dart';
+import 'package:cw_bitcoin/bitcoin_unspent.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/utils/zpub.dart';
 import 'package:cw_core/wallet_info.dart';
@@ -56,13 +58,12 @@ part 'bitcoin_wallet.g.dart';
 
 class BitcoinWallet = BitcoinWalletBase with _$BitcoinWallet;
 
-abstract class BitcoinWalletBase extends ElectrumWallet with Store {
+abstract class BitcoinWalletBase extends ElectrumWallet
+    with Store, AccountWallet<ElectrumBalance, ElectrumTransactionHistory, ElectrumTransactionInfo> {
   BitcoinWalletBase({
     required String password,
     required WalletInfo walletInfo,
     required DerivationInfo derivationInfo,
-    required Box<UnspentCoinsInfo> unspentCoinsInfo,
-    required Box<PayjoinSession> payjoinBox,
     required EncryptionFileUtils encryptionFileUtils,
     Uint8List? seedBytes,
     String? mnemonic,
@@ -72,6 +73,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
     List<BitcoinAddressRecord>? initialAddresses,
     ElectrumBalance? initialBalance,
     ElectrumBalance? initialLightningBalance,
+    Map<int, ElectrumBalance>? initialAccountBalances,
     Map<String, int>? initialRegularAddressIndex,
     Map<String, int>? initialChangeAddressIndex,
     String? passphrase,
@@ -80,7 +82,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
     bool? alwaysScan,
     bool? useLightning,
     String? cachedLightningAddress,
-    List<int>? accountIndexes,
+    Map<int, String>? accountLabels,
   }) : super(
           mnemonic: mnemonic,
           passphrase: passphrase,
@@ -88,7 +90,6 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
           password: password,
           walletInfo: walletInfo,
           derivationInfo: derivationInfo,
-          unspentCoinsInfo: unspentCoinsInfo,
           network: networkParam == null
               ? BitcoinNetwork.mainnet
               : networkParam == BitcoinNetwork.mainnet
@@ -96,13 +97,14 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
                   : BitcoinNetwork.testnet,
           initialAddresses: initialAddresses,
           initialBalance: initialBalance,
+          initialAccountBalances: initialAccountBalances,
           seedBytes: seedBytes,
           encryptionFileUtils: encryptionFileUtils,
           currency:
               networkParam == BitcoinNetwork.testnet ? CryptoCurrency.tbtc : CryptoCurrency.btc,
           alwaysScan: alwaysScan,
           useLightning: useLightning ?? true,
-          accountIndexes: accountIndexes
+          accountLabels: accountLabels
         ) {
     // in a standard BIP44 wallet, mainHd derivation path = m/84'/0'/0'/0 (account 0, index unspecified here)
     // the sideHd derivation path = m/84'/0'/0'/1 (account 1, index unspecified here)
@@ -125,7 +127,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       }
     }
 
-    payjoinManager = PayjoinManager(PayjoinStorage(payjoinBox), this);
+    payjoinManager = PayjoinManager(PayjoinStorage(), this);
     walletAddresses = BitcoinWalletAddresses(
       walletInfo,
       initialAddresses: initialAddresses,
@@ -179,12 +181,13 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
   @override
   bool get hasRescan => true;
 
+  @override
+  bool get hasBlockSync => hasSilentPaymentsScanning;
+
   static Future<BitcoinWallet> create({
     required String mnemonic,
     required String password,
     required WalletInfo walletInfo,
-    required Box<UnspentCoinsInfo> unspentCoinsInfo,
-    required Box<PayjoinSession> payjoinBox,
     required EncryptionFileUtils encryptionFileUtils,
     String? passphrase,
     String? addressPageType,
@@ -216,7 +219,6 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       password: password,
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfo,
       initialAddresses: initialAddresses,
       initialSilentAddresses: initialSilentAddresses,
       initialSilentAddressIndex: initialSilentAddressIndex,
@@ -227,7 +229,6 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       initialChangeAddressIndex: initialChangeAddressIndex,
       addressPageType: addressPageType,
       networkParam: network,
-      payjoinBox: payjoinBox,
       useLightning: true,
     );
   }
@@ -235,8 +236,6 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
   static Future<BitcoinWallet> open({
     required String name,
     required WalletInfo walletInfo,
-    required Box<UnspentCoinsInfo> unspentCoinsInfo,
-    required Box<PayjoinSession> payjoinBox,
     required String password,
     required EncryptionFileUtils encryptionFileUtils,
   }) async {
@@ -310,8 +309,9 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       }
     }
 
-    final accountIndexes =
-    (await walletInfo.getAccounts()).map((account) => account.accountIndex).toList();
+    final accountLabels = {
+      for (final account in await walletInfo.getAccounts()) account.accountIndex: account.label,
+    };
 
     return BitcoinWallet(
       mnemonic: mnemonic,
@@ -320,11 +320,11 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       passphrase: passphrase,
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfo,
       initialAddresses: snp?.addresses,
       initialSilentAddresses: snp?.silentAddresses,
       initialSilentAddressIndex: snp?.silentAddressIndex ?? 0,
       initialBalance: snp?.balance,
+      initialAccountBalances: snp?.accountBalances,
       initialLightningBalance: snp?.lightningBalance,
       encryptionFileUtils: encryptionFileUtils,
       seedBytes: seedBytes,
@@ -335,8 +335,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       alwaysScan: snp?.alwaysScan,
       useLightning: snp?.useLightning,
       cachedLightningAddress: snp?.cachedLightningAddress,
-      payjoinBox: payjoinBox,
-      accountIndexes: accountIndexes,
+      accountLabels: accountLabels,
     );
   }
 
@@ -378,7 +377,8 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
     if (isLightningInitialized && lightningWallet != null) {
       lightningWallet!.setEventListener(
         onTransactionEvent: (tx) async {
-          if (transactionHistory.transactions[tx.id]?.isPending != tx.isPending) {
+          if (transactionHistory.transactions[transactionHistory.keyFor(tx)]?.isPending !=
+              tx.isPending) {
             transactionHistory.addOne(tx);
             await transactionHistory.save();
             await fetchBalances();
@@ -392,7 +392,8 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
         },
         onUpdateDepositTransactionEvent: (txs) async {
           if (txs.isNotEmpty) {
-            txs.forEach((tx) => transactionHistory.transactions.remove(tx.id));
+            txs.forEach(
+                (tx) => transactionHistory.transactions.remove(transactionHistory.keyFor(tx)));
             await transactionHistory.save();
           }
         },
@@ -424,14 +425,52 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
   late final PayjoinManager payjoinManager;
 
   @override
+  Future<bool> applyTransactionMetadata(
+    ElectrumTransactionInfo info, {
+    required String txId,
+    String? txHex,
+  }) async {
+    // A freshly fetched transaction may resolve a payjoin session; one
+    // already in history was classified when it was first fetched.
+    final session = txHex != null
+        ? await payjoinManager.classifyNewTx(
+            txId,
+            txHex,
+            info.confirmations,
+            info.outputAddresses ?? const [],
+          )
+        : await payjoinManager.sessionForStoredTx(txId, info.confirmations);
+    if (session == null) {
+      return false;
+    }
+
+    final amount = info.amount;
+    final direction = info.direction;
+    final netFlow = info.additionalInfo["pjNetFlow"];
+    if (session.isSenderSession) {
+      info.amount = session.amount;
+      info.additionalInfo["pjNetFlow"] = -session.amount.amount.toInt();
+    } else {
+      info.direction = TransactionDirection.incoming;
+      if (session.amount > Money.zero(info.amount.currency)) {
+        info.amount = session.amount;
+        info.additionalInfo["pjNetFlow"] = session.amount.amount.toInt();
+      }
+    }
+
+    return info.amount != amount ||
+        info.direction != direction ||
+        info.additionalInfo["pjNetFlow"] != netFlow;
+  }
+
+  @override
   bool get hasPayjoinSupport => keys.privateKey.isNotEmpty;
 
   @override
   bool get hasLightningSupport => seed != null && LightningWallet.isAvailable;
 
-  bool get isPayjoinAvailable => unspentCoinsInfo.values
-      .where((element) => element.walletId == id && element.isSending && !element.isFrozen)
-      .isNotEmpty;
+  Future<bool> get isPayjoinAvailable async =>
+      (await spendableCoins()).isNotEmpty;
 
   Future<PsbtV2> buildPsbt({
     required List<BitcoinOutput> outputs,
@@ -572,12 +611,21 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
         amount.amount > BigInt.zero ? amount.amount : null,
         credentials.priority,
         credentials.outputs.first.sendAll,
+        comment: credentials.outputs.first.memo,
       );
     }
 
     final tx = (await super.createTransaction(credentials)) as PendingBitcoinTransaction;
 
-    final payjoinUri = credentials.payjoinUri;
+    // Hardware and watch-only wallets can't sign the original or the proposal.
+    final payjoinUri = hasPayjoinSupport ? credentials.payjoinUri : null;
+    // Defensive: the send view model should have already stripped self-send
+    // payjoin URIs at scan time via SendViewModel.setPayjoinUri. Keep this
+    // check as a backstop in case a self-send URI reaches here directly.
+    if (payjoinUri != null && await payjoinManager.isSelfSendPayjoinUri(payjoinUri)) {
+      printV('Stripping self-addressed payjoin at createTransaction ($payjoinUri)');
+      if (!tx.shouldCommitUR()) return tx;
+    }
     if (payjoinUri == null && !tx.shouldCommitUR()) return tx;
 
     final transaction = await buildPsbt(
@@ -605,23 +653,42 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
     }
 
     final originalPsbt =
-        await signPsbt(base64.encode(transaction.asPsbtV0()), getUtxoWithPrivateKeys());
+        await signPsbt(base64.encode(transaction.asPsbtV0()), await getUtxoWithPrivateKeys());
 
+    final shouldSaveRecipientAddress = credentials.shouldSaveRecipientAddress;
+    final pjUri = payjoinUri!;
     tx.commitOverride = () async {
-      final sender =
-          await payjoinManager.initSender(payjoinUri!, originalPsbt, int.parse(tx.feeRate));
-      payjoinManager.spawnNewSender(sender: sender, pjUrl: payjoinUri, amount: tx.amount.amount);
+      final parsedUri = Uri.parse(pjUri);
+      final recipientAddress = shouldSaveRecipientAddress
+          ? (parsedUri.queryParameters['address'] ?? parsedUri.path)
+          : null;
+      // Awaited: a session that can't be built fails the send here instead
+      // of after the success screen. Posting and polling continue in the
+      // background.
+      await payjoinManager.initSender(
+        pjUrl: pjUri,
+        originalPsbt: originalPsbt,
+        amount: tx.amount.amount,
+        networkFeesSatPerVb: int.parse(tx.feeRate),
+        recipientAddress: recipientAddress?.isEmpty == true ? null : recipientAddress,
+      );
     };
 
     return tx;
   }
 
-  List<UtxoWithPrivateKey> getUtxoWithPrivateKeys({bool confirmedOnly = false}) =>
-      unspentCoinsForCurrentAccount
-          .where(
-              (e) => e.isSending && !e.isFrozen && (!confirmedOnly || (e.confirmations ?? 0) > 0))
-          .map((unspent) => UtxoWithPrivateKey.fromUnspent(unspent, this))
-          .toList();
+  Future<List<UtxoWithPrivateKey>> getUtxoWithPrivateKeys({
+    bool confirmedOnly = false,
+    int? accountIndex,
+  }) async {
+    final frozen = await frozenIds();
+    return (accountIndex == null
+            ? unspentCoinsForCurrentAccount
+            : unspentCoins.where((e) => e.bitcoinAddressRecord.accountIndex == accountIndex))
+        .where((e) => !frozen.contains(e.id) && (!confirmedOnly || (e.confirmations ?? 0) > 0))
+        .map((unspent) => UtxoWithPrivateKey.fromUnspent(unspent, this))
+        .toList();
+  }
 
   Future<void> commitPsbt(String finalizedPsbt) {
     final psbt = PsbtV2()..deserializeV0(base64.decode(finalizedPsbt));
@@ -631,7 +698,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
     return PendingBitcoinTransaction(
       btcTx,
       type,
-      accountIndex: currentAccountIndex,
+      accountIndex: hasAccountsSupport ? currentAccountIndex : null,
       electrumClient: electrumClient,
       amount: Money.zero(currency),
       fee: Money.zero(currency),
@@ -643,24 +710,56 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
   }
 
   Future<String> signPsbt(String preProcessedPsbt, List<UtxoWithPrivateKey> utxos) async {
-    final psbt = PsbtV2()..deserializeV0(base64Decode(preProcessedPsbt));
+    printV('[signPsbt] enter; utxos=${utxos.length}; psbtLen=${preProcessedPsbt.length}');
+    final psbt = PsbtV2();
+    try {
+      psbt.deserializeV0(base64Decode(preProcessedPsbt));
+    } catch (e, s) {
+      printV('[signPsbt] deserializeV0 FAILED: $e\n$s');
+      rethrow;
+    }
+    printV('[signPsbt] deserialized OK; inputs=${psbt.getGlobalInputCount()} outputs=${psbt.getGlobalOutputCount()}');
+    for (var i = 0; i < psbt.getGlobalInputCount(); i++) {
+      final txid = BytesUtils.toHexString(psbt.getInputPreviousTxid(i).reversed.toList());
+      final vout = psbt.getInputOutputIndex(i);
+      final wit = psbt.getInputWitnessUtxo(i);
+      String? finWit;
+      try { finWit = BytesUtils.toHexString(psbt.getInputFinalScriptwitness(i)); } catch (_) {}
+      printV('[signPsbt] in[$i] txid=$txid vout=$vout witUtxo=${wit != null} finWit=${finWit != null}');
+    }
 
-    await psbt.signWithUTXO(utxos, (txDigest, utxo, key, sighash) {
-      return utxo.utxo.isP2tr()
-          ? key.signTapRoot(
-              txDigest,
-              sighash: sighash,
-              tweak: utxo.utxo.isSilentPayment != true,
-            )
-          : key.signInput(txDigest, sigHash: sighash);
-    }, (txId, vout) async {
-      final txHex = await electrumClient.getTransactionHex(hash: txId);
-      final output = BtcTransaction.fromRaw(txHex).outputs[vout];
-      return TaprootAmountScriptPair(output.amount, output.scriptPubKey);
-    });
+    try {
+      await psbt.signWithUTXO(utxos, (txDigest, utxo, key, sighash) {
+        return utxo.utxo.isP2tr()
+            ? key.signTapRoot(
+                txDigest,
+                sighash: sighash,
+                tweak: utxo.utxo.isSilentPayment != true,
+              )
+            : key.signInput(txDigest, sigHash: sighash);
+      }, (txId, vout) async {
+        printV('[signPsbt] getTaprootPair fetch txId=$txId vout=$vout');
+        final txHex = await electrumClient.getTransactionHex(hash: txId);
+        final output = BtcTransaction.fromRaw(txHex).outputs[vout];
+        return TaprootAmountScriptPair(output.amount, output.scriptPubKey);
+      });
+      printV('[signPsbt] signWithUTXO completed');
+    } catch (e, s) {
+      printV('[signPsbt] signWithUTXO FAILED: $e\n$s');
+      rethrow;
+    }
 
-    psbt.finalizeV0();
-    return base64Encode(psbt.asPsbtV0());
+    try {
+      psbt.finalizeV0();
+      printV('[signPsbt] finalizeV0 completed');
+    } catch (e, s) {
+      printV('[signPsbt] finalizeV0 FAILED: $e\n$s');
+      rethrow;
+    }
+
+    final result = base64Encode(psbt.asPsbtV0());
+    printV('[signPsbt] exit; resultLen=${result.length}');
+    return result;
   }
 
   Future<void> commitPsbtUR(List<String> urCodes) async {
@@ -690,7 +789,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
       return PendingBitcoinTransaction(
         btcTx,
         type,
-        accountIndex: currentAccountIndex,
+        accountIndex: hasAccountsSupport ? currentAccountIndex : null,
         electrumClient: electrumClient,
         amount: Money.zero(currency),
         fee: Money.zero(currency),
@@ -725,4 +824,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet with Store {
 
     return true;
   }
+
+  @override
+  Uri coinControlUrl(String txId) => Uri.https("ordinals.com", "/tx/${txId}");
 }

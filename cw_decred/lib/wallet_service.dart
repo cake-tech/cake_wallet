@@ -11,20 +11,19 @@ import 'package:cw_decred/wallet.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/pathForWallet.dart';
+import 'package:cw_core/coin_control/coin_notes_store.dart';
+import 'package:cw_core/coin_control/frozen_coins_store.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:path/path.dart';
-import 'package:hive/hive.dart';
-import 'package:cw_core/unspent_coins_info.dart';
 
 class DecredWalletService extends WalletService<
     DecredNewWalletCredentials,
     DecredRestoreWalletFromSeedCredentials,
     DecredRestoreWalletFromPubkeyCredentials,
     DecredRestoreWalletFromHardwareCredentials> {
-  DecredWalletService(this.unspentCoinsInfoSource, this.isDirect);
+  DecredWalletService(this.isDirect);
 
-  final Box<UnspentCoinsInfo> unspentCoinsInfoSource;
   final bool isDirect;
   final seedRestorePath = "m/44'/42'";
   static final seedRestorePathTestnet = "m/44'/1'";
@@ -186,6 +185,8 @@ class DecredWalletService extends WalletService<
       throw WalletNotFoundException(name: wallet, type: getType());
     }
     await WalletInfo.delete(walletInfo);
+    await FrozenCoinsStore.instance.deleteWallet(walletInfo.internalId);
+    await CoinNotesStore.instance.deleteWallet(walletInfo.internalId);
   }
 
   @override
@@ -266,7 +267,6 @@ class DecredWalletService extends WalletService<
       walletInfo,
       di,
       password,
-      unspentCoinsInfoSource,
       libwallet!,
       closeLibwallet,
       passphrase: passphrase,

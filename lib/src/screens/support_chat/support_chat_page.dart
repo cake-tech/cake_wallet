@@ -1,12 +1,12 @@
-import 'package:cake_wallet/core/secure_storage.dart';
-import 'package:cake_wallet/generated/i18n.dart';
-import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
-import 'package:cake_wallet/src/screens/support_chat/widgets/chatwoot_widget.dart';
-import 'package:cake_wallet/view_model/support_view_model.dart';
-import 'package:flutter/material.dart';
+import "package:cake_wallet/core/secure_storage.dart";
+import "package:cake_wallet/generated/i18n.dart";
+import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
+import "package:cake_wallet/src/screens/support_chat/widgets/chatwoot_widget.dart";
+import "package:cake_wallet/view_model/support_view_model.dart";
+import "package:flutter/material.dart";
 
 class SupportChatPage extends StatelessWidget {
-  SupportChatPage(this.supportViewModel, {required this.secureStorage});
+  const SupportChatPage(this.supportViewModel, {required this.secureStorage});
 
   final SupportViewModel supportViewModel;
   final SecureStorage secureStorage;
@@ -14,7 +14,7 @@ class SupportChatPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.transparent,
-        child: Container(
+        child: ColoredBox(
           color: Theme.of(context).colorScheme.surface,
           child: SafeArea(
             child: Padding(
@@ -23,13 +23,13 @@ class SupportChatPage extends StatelessWidget {
                 children: [
                   ModalTopBar(
                       title: S.current.settings_support,
-                      leadingIcon: Icon(Icons.arrow_back_ios_new),
+                      leadingIcon: const Icon(Icons.arrow_back_ios_new),
                       leadingSemanticLabel: S.current.seed_alert_back,
                       onLeadingPressed: Navigator.of(context).pop),
                   FutureBuilder<String>(
                     future: getCookie(),
-                    builder: (BuildContext context, AsyncSnapshot<String> snapshot) {
-                      if (snapshot.hasData)
+                    builder: (context, snapshot) {
+                      if (snapshot.hasData) {
                         return Expanded(
                           child: ChatwootWidget(
                             secureStorage,
@@ -41,7 +41,8 @@ class SupportChatPage extends StatelessWidget {
                             builtInTorState: supportViewModel.builtInTorState,
                           ),
                         );
-                      return Container();
+                      }
+                      return const SizedBox.shrink();
                     },
                   ),
                 ],
@@ -51,5 +52,5 @@ class SupportChatPage extends StatelessWidget {
         ),
       );
 
-  Future<String> getCookie() async => await secureStorage.read(key: COOKIE_KEY) ?? "";
+  Future<String> getCookie() async => await secureStorage.read(key: chatwootCookieKey) ?? "";
 }

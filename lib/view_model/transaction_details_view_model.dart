@@ -18,6 +18,7 @@ import "package:cake_wallet/tron/tron.dart";
 import "package:cake_wallet/view_model/send/send_view_model.dart";
 import "package:cake_wallet/zano/zano.dart";
 import "package:collection/collection.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/transaction_direction.dart";
@@ -67,18 +68,17 @@ class TxDetailRowDefinition {
   final String title;
   final String Function(TransactionDetailsViewModelBase) valueGetter;
   final bool Function(TransactionDetailsViewModelBase) applicable;
-  final dynamic Function({
-    required String title,
-    required String value,
-    required Key key,
-  }) listItemBuilder;
+  final dynamic Function({required String title, required String value, required Key key})
+  listItemBuilder;
 
   static final List<TxDetailRowDefinition> defs = [
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_date_key",
       title: S.current.transaction_details_date,
-      valueGetter: (vm) => DateFormat("d MMMM yyyy, HH:mm", vm._appStore.settingsStore.languageCode)
-          .format(vm.transactionInfo.date),
+      valueGetter: (vm) => DateFormat(
+        "d MMMM yyyy, HH:mm",
+        vm._appStore.settingsStore.languageCode,
+      ).format(vm.transactionInfo.date),
     ),
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_height_key",
@@ -94,6 +94,7 @@ class TxDetailRowDefinition {
       valueGetter: (vm) => vm.feeAmount,
       applicable: (vm) =>
           vm.wallet.type != WalletType.nano &&
+          vm.transactionInfo.additionalInfo["isSelfSend"] != true &&
           (vm.transactionInfo.fee?.toStringWithSymbol() ?? "").isNotEmpty,
     ),
     TxDetailRowDefinition(
@@ -101,8 +102,12 @@ class TxDetailRowDefinition {
       title: S.current.confirmations,
       valueGetter: (vm) => "${vm.transactionInfo.confirmations}/${vm.neededConfirmations}",
       applicable: (vm) =>
-          [...electrumWalletTypes, ...evmWalletTypes, WalletType.zcash, WalletType.monero]
-              .contains(vm.wallet.type) &&
+          [
+            ...electrumWalletTypes,
+            ...evmWalletTypes,
+            WalletType.zcash,
+            WalletType.monero,
+          ].contains(vm.wallet.type) &&
           !isLightning(vm.transactionInfo),
       listItemBuilder: ConfirmationsListItem.new,
     ),
@@ -122,7 +127,8 @@ class TxDetailRowDefinition {
               );
             }
           case WalletType.bitcoin:
-            ret = (bitcoin!.getTransactionAddresses(vm.wallet, vm.transactionInfo) ?? [])
+            ret =
+                (bitcoin!.getTransactionAddresses(vm.wallet, vm.transactionInfo) ?? [])
                     .firstOrNull ??
                 "";
           case WalletType.tron:
@@ -205,7 +211,8 @@ class TxDetailRowDefinition {
       title: S.current.memo,
       valueGetter: (vm) => vm.transactionInfo.additionalInfo["memo"] as String,
       applicable: (vm) =>
-          vm.wallet.type == WalletType.zcash && vm.transactionInfo.additionalInfo["memo"] != null,
+          (vm.wallet.type == WalletType.zcash || isLightning(vm.transactionInfo)) &&
+          vm.transactionInfo.additionalInfo["memo"] != null,
     ),
     TxDetailRowDefinition(
       keyString: "standard_list_item_transaction_details_asset_id_key",
@@ -239,22 +246,23 @@ abstract class TransactionDetailsViewModelBase with Store {
     required AppStore appStore,
     required this.sendViewModel,
     this.canReplaceByFee = false,
-  })  : items = [],
-        rbfListItems = [],
-        newFee = 0,
-        isRecipientAddressShown = false,
-        _appStore = appStore,
-        showRecipientAddress = appStore.settingsStore.shouldSaveRecipientAddress {
+  }) : items = [],
+       rbfListItems = [],
+       newFee = 0,
+       isRecipientAddressShown = false,
+       _appStore = appStore,
+       showRecipientAddress = appStore.settingsStore.shouldSaveRecipientAddress {
     final tx = transactionInfo;
 
     for (final def in TxDetailRowDefinition.defs) {
       if (def.applicable(this)) {
         items.add(
           def.listItemBuilder(
-            title: def.title,
-            value: def.valueGetter(this),
-            key: ValueKey(def.keyString),
-          ) as TransactionDetailsListItem,
+                title: def.title,
+                value: def.valueGetter(this),
+                key: ValueKey(def.keyString),
+              )
+              as TransactionDetailsListItem,
         );
       }
     }
@@ -271,8 +279,10 @@ abstract class TransactionDetailsViewModelBase with Store {
       final recipientAddress = description.recipientAddress;
 
       if (recipientAddress?.isNotEmpty ?? false) {
-        final recipientAddressForDisplay =
-            _moneroRecipientAddressForDisplay(recipientAddress!, wallet.type);
+        final recipientAddressForDisplay = _moneroRecipientAddressForDisplay(
+          recipientAddress!,
+          wallet.type,
+        );
         items.add(
           AddressListItem(
             title: S.current.transaction_details_recipient_address,
@@ -283,6 +293,20 @@ abstract class TransactionDetailsViewModelBase with Store {
       }
     }
   }
+
+  final TransactionInfo transactionInfo;
+  final Box<TransactionDescription> transactionDescriptionBox;
+  final WalletBase wallet;
+  final SendViewModel sendViewModel;
+  final AppStore _appStore;
+
+  final List<TransactionDetailsListItem> items;
+  final List<TransactionDetailsListItem> rbfListItems;
+  bool showRecipientAddress;
+  bool isRecipientAddressShown;
+  int newFee;
+  String? rawTransaction;
+  TransactionPriority? transactionPriority;
 
   void updateNote(String note) {
     final descriptionKey = "${transactionInfo.txHash}_${wallet.walletAddresses.primaryAddress}";
@@ -302,25 +326,11 @@ abstract class TransactionDetailsViewModelBase with Store {
 
   String get note {
     final descriptionKey = "${transactionInfo.txHash}_${wallet.walletAddresses.primaryAddress}";
-    final description = transactionDescriptionBox.values
-      .firstWhereOrNull((val) => val.id == descriptionKey || val.id == transactionInfo.txHash,
+    final description = transactionDescriptionBox.values.firstWhereOrNull(
+      (val) => val.id == descriptionKey || val.id == transactionInfo.txHash,
     );
     return description?.transactionNote ?? "";
   }
-
-  final TransactionInfo transactionInfo;
-  final Box<TransactionDescription> transactionDescriptionBox;
-  final WalletBase wallet;
-  final SendViewModel sendViewModel;
-  final AppStore _appStore;
-
-  final List<TransactionDetailsListItem> items;
-  final List<TransactionDetailsListItem> rbfListItems;
-  bool showRecipientAddress;
-  bool isRecipientAddressShown;
-  int newFee;
-  String? rawTransaction;
-  TransactionPriority? transactionPriority;
 
   CryptoCurrency get transactionAsset {
     if (isEVMCompatibleChain(wallet.type)) {
@@ -335,13 +345,40 @@ abstract class TransactionDetailsViewModelBase with Store {
       WalletType.solana => solana!.assetOfTransaction(wallet, transactionInfo),
       WalletType.tron => tron!.assetOfTransaction(wallet, transactionInfo),
       WalletType.zano => zano!.assetOfTransaction(wallet, transactionInfo) ?? CryptoCurrency.zano,
-      _ => walletTypeToCryptoCurrency(wallet.type)
+      _ => walletTypeToCryptoCurrency(wallet.type),
     };
+  }
+
+  Money get _transactionAmount {
+    final pjNetFlow = transactionInfo.additionalInfo["pjNetFlow"];
+    if (pjNetFlow is int) {
+      if (pjNetFlow > 0) {
+        return Money(BigInt.from(pjNetFlow), transactionInfo.amount.currency);
+      }
+      return Money(BigInt.from(pjNetFlow.abs()), transactionInfo.amount.currency);
+    }
+    return transactionInfo.amount;
+  }
+
+  TransactionDirection get _transactionDirection {
+    final isPayjoin = transactionInfo.additionalInfo["isPayjoin"] == true;
+    if (!isPayjoin) {
+      return transactionInfo.direction;
+    }
+    final pjNetFlow = transactionInfo.additionalInfo["pjNetFlow"];
+    if (pjNetFlow is int) {
+      return pjNetFlow > 0 ? TransactionDirection.incoming : TransactionDirection.outgoing;
+    }
+    final stored = transactionInfo.additionalInfo["payjoinDirection"];
+    if (stored is String) {
+      return TransactionDirection.values.byName(stored);
+    }
+    return transactionInfo.direction;
   }
 
   @computed
   String get transactionAmount =>
-      _appStore.amountParsingProxy.asDisplayStringWithSymbol(transactionInfo.amount);
+      _appStore.amountParsingProxy.asDisplayStringWithSymbol(_transactionAmount);
 
   @computed
   String get feeAmount =>
@@ -349,7 +386,7 @@ abstract class TransactionDetailsViewModelBase with Store {
 
   @computed
   String get transactionCopyAmount =>
-      _appStore.amountParsingProxy.asDisplayString(transactionInfo.amount);
+      _appStore.amountParsingProxy.asDisplayString(_transactionAmount);
 
   // TODO(malik1004x): integrate these getters with the TransactionInfo object
   String get formattedPendingStatus {
@@ -434,7 +471,10 @@ abstract class TransactionDetailsViewModelBase with Store {
     if (transactionInfo.additionalInfo['isAutoShield'] == true) {
       return S.current.shielding;
     }
-    if (transactionInfo.direction == TransactionDirection.incoming) {
+    if (transactionInfo.additionalInfo["isSelfSend"] == true) {
+      return S.current.self_transfer;
+    }
+    if (_transactionDirection == TransactionDirection.incoming) {
       return S.current.received;
     }
 
@@ -535,7 +575,8 @@ abstract class TransactionDetailsViewModelBase with Store {
 
     if (transactionInfo.fee != null && rawTransaction.isNotEmpty) {
       final size = bitcoin!.getTransactionVSize(wallet, rawTransaction);
-      final recommendedRate = (transactionInfo.fee! / BigInt.from(size)) +
+      final recommendedRate =
+          (transactionInfo.fee! / BigInt.from(size)) +
           transactionInfo.fee!.copyWith(amount: BigInt.one);
 
       rbfListItems.add(
@@ -604,11 +645,13 @@ abstract class TransactionDetailsViewModelBase with Store {
     if (wallet.type == WalletType.bitcoin &&
         transactionInfo.direction == TransactionDirection.outgoing) {
       final descriptionKey = "${transactionInfo.txHash}_${wallet.walletAddresses.primaryAddress}";
-      final description = transactionDescriptionBox.values
-          .firstWhereOrNull((val) => val.id == descriptionKey || val.id == transactionInfo.txHash);
+      final description = transactionDescriptionBox.values.firstWhereOrNull(
+        (val) => val.id == descriptionKey || val.id == transactionInfo.txHash,
+      );
 
-      if (RegExp(AddressValidator.silentPaymentAddressPatternMainnet)
-          .hasMatch(description?.recipientAddress ?? "")) {
+      if (RegExp(
+        AddressValidator.silentPaymentAddressPatternMainnet,
+      ).hasMatch(description?.recipientAddress ?? "")) {
         canReplaceByFee = false;
         return;
       }

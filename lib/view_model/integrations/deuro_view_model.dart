@@ -61,7 +61,7 @@ abstract class DEuroViewModelBase with Store {
   @computed
   String get pendingTransactionFiatAmountFormatted {
     final amount = transaction == null ? "0.00" : _getDEuroFiatAmount(transaction!.amount);
-    return isFiatDisabled ? "" : "$amount ${fiat.symbol}";
+    return isFiatDisabled ? "" : fiat.formatFor(amount, isoCode: _settingsStore.showFiatIsoCode);
   }
 
   @computed
@@ -76,7 +76,7 @@ abstract class DEuroViewModelBase with Store {
         );
       }
     } catch (_) {}
-    return isFiatDisabled ? "" : "$amount ${fiat.symbol}";
+    return isFiatDisabled ? "" : fiat.formatFor(amount, isoCode: _settingsStore.showFiatIsoCode);
   }
 
   @computed
@@ -113,6 +113,11 @@ abstract class DEuroViewModelBase with Store {
 
   @computed
   String get fiatAccruedInterestFormated => _getDEuroFiatAmount(accruedInterest);
+
+  @computed
+  String get accruedInterestFiatAmountFormatted => isFiatDisabled
+      ? ""
+      : fiat.formatFor(fiatAccruedInterestFormated, isoCode: _settingsStore.showFiatIsoCode);
 
   @observable
   BigInt approvedTokens = BigInt.zero;

@@ -5,6 +5,7 @@ import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_amount_page.dart";
 import "package:cake_wallet/new-ui/pages/swap_page.dart";
 import "package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart";
+import "package:cake_wallet/new-ui/viewmodels/swap/currency_provider.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/chart_header.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/action_row/coin_action_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
@@ -30,7 +31,7 @@ class ChartModal extends StatelessWidget {
             color: Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
           ),
-          child: SafeArea(
+          child: _SheetSafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -41,98 +42,111 @@ class ChartModal extends StatelessWidget {
                   leadingIcon: const Icon(Icons.close),
                   padding: const EdgeInsets.only(top: 18, left: 18),
                 ),
-                ChartHeader(
-                  bloc: bloc,
-                  currency: currency,
-                  chartHeight: 220,
-                  chartPadding: 32,
-                  centered: true,
-                  favorite: false,
-                ),
-                const SizedBox(
-                  height: 48,
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: MediaQuery.of(context).size.width * 0.05,
-                  children: [
-                    if (canOpenBuySell) ...[
-                      CoinActionButton(
-                        icon: CakeImageWidget(
-                          width: 36,
-                          height: 36,
-                          imageUrl: "assets/new-ui/plus.svg",
-                          colorFilter: ColorFilter.mode(
-                            Theme.of(context).colorScheme.primary,
-                            BlendMode.srcIn,
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Column(
+                        children: [
+                          ChartHeader(
+                            bloc: bloc,
+                            currency: currency,
+                            chartHeight: 220,
+                            chartPadding: 32,
+                            centered: true,
+                            favorite: false,
                           ),
-                        ),
-                        label: S.of(context).buy,
-                        action: () => openBuySellPage(context, BuySellPageMode.buy),
-                      ),
-                      CoinActionButton(
-                        icon: CakeImageWidget(
-                          width: 36,
-                          height: 36,
-                          imageUrl: "assets/new-ui/sell.svg",
-                          colorFilter: ColorFilter.mode(
-                            Theme.of(context).colorScheme.primary,
-                            BlendMode.srcIn,
+                          const SizedBox(
+                            height: 48,
                           ),
-                        ),
-                        label: S.of(context).sell,
-                        action: () => openBuySellPage(context, BuySellPageMode.sell),
-                      ),
-                    ],
-                    CoinActionButton(
-                      icon: CakeImageWidget(
-                        imageUrl: "assets/new-ui/exchange.svg",
-                        colorFilter: ColorFilter.mode(
-                          Theme.of(context).colorScheme.primary,
-                          BlendMode.srcIn,
-                        ),
-                      ),
-                      label: S.of(context).swap,
-                      action: () {
-                        final page = getIt.get<NewSwapPage>(param2: currency);
-                        showCupertinoModalBottomSheet(
-                          context: context,
-                          barrierColor: Colors.black.withAlpha(85),
-                          builder: (context) => Material(
-                            child: ModalNavigator(
-                              rootPage: page,
-                              parentContext: context,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.max,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            spacing: MediaQuery.of(context).size.width * 0.05,
+                            children: [
+                              if (canOpenBuySell) ...[
+                                CoinActionButton(
+                                  icon: CakeImageWidget(
+                                    width: 36,
+                                    height: 36,
+                                    imageUrl: "assets/new-ui/plus.svg",
+                                    colorFilter: ColorFilter.mode(
+                                      Theme.of(context).colorScheme.primary,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
+                                  label: S.of(context).buy,
+                                  action: () => openBuySellPage(context, BuySellPageMode.buy),
+                                ),
+                                CoinActionButton(
+                                  icon: CakeImageWidget(
+                                    width: 36,
+                                    height: 36,
+                                    imageUrl: "assets/new-ui/sell.svg",
+                                    colorFilter: ColorFilter.mode(
+                                      Theme.of(context).colorScheme.primary,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
+                                  label: S.of(context).sell,
+                                  action: () => openBuySellPage(context, BuySellPageMode.sell),
+                                ),
+                              ],
+                              if (swapCurrency != null)
+                                CoinActionButton(
+                                  icon: CakeImageWidget(
+                                    imageUrl: "assets/new-ui/exchange.svg",
+                                    colorFilter: ColorFilter.mode(
+                                      Theme.of(context).colorScheme.primary,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
+                                  label: S.of(context).swap,
+                                  action: () {
+                                    final page = getIt.get<NewSwapPage>(param2: swapCurrency);
+                                    showCupertinoModalBottomSheet(
+                                      context: context,
+                                      barrierColor: Colors.black.withAlpha(85),
+                                      builder: (context) => Material(
+                                        child: ModalNavigator(
+                                          rootPage: page,
+                                          parentContext: context,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              CoinActionButton(
+                                icon: CakeImageWidget(
+                                  width: 36,
+                                  height: 36,
+                                  imageUrl: "assets/new-ui/favorite.svg",
+                                  colorFilter: ColorFilter.mode(
+                                    isFavorite
+                                        ? Colors.white
+                                        : Theme.of(context).colorScheme.primary,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
+                                gradientColors:
+                                    isFavorite ? Theme.of(context).brightness == Brightness.dark
+                                      ? [const Color(0xFFDF2626), const Color(0xFF980F0F)]
+                                      : [const Color(0xFFEB5050), const Color(0xFFB22B2B)] : null,
+                                label: S.of(context).favorite,
+                                action: () {
+                                  Navigator.of(context).pop(true);
+                                },
+                              ),
+                            ],
                           ),
-                        );
-                      },
+                          const SizedBox(
+                            height: 32,
+                          ),
+                        ],
+                      ),
                     ),
-                    CoinActionButton(
-                      icon: CakeImageWidget(
-                        width: 36,
-                        height: 36,
-                        imageUrl: "assets/new-ui/favorite.svg",
-                        colorFilter: ColorFilter.mode(
-                          isFavorite
-                              ? Colors.white
-                              : Theme.of(context).colorScheme.primary,
-                          BlendMode.srcIn,
-                        ),
-                      ),
-                      gradientColors:
-                          isFavorite ? Theme.of(context).brightness == Brightness.dark
-                            ? [const Color(0xFFDF2626), const Color(0xFF980F0F)]
-                            : [const Color(0xFFEB5050), const Color(0xFFB22B2B)] : null,
-                      label: S.of(context).favorite,
-                      action: () {
-                        Navigator.of(context).pop(true);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(
-                  height: 32,
+                  ),
                 ),
               ],
             ),
@@ -155,4 +169,33 @@ class ChartModal extends StatelessWidget {
   }
 
   bool get canOpenBuySell => getIt.get<AppStore>().wallet!.balance.containsKey(currency);
+
+  CryptoCurrency? get swapCurrency {
+    const excluded = SwapCurrencyStore.excludeDepositCurrencies;
+    if (!excluded.contains(currency)) {
+      return currency;
+    }
+    return CryptoCurrency.all
+        .where((c) => c.title == currency.title && !excluded.contains(c))
+        .firstOrNull;
+  }
+}
+
+class _SheetSafeArea extends StatelessWidget {
+  const _SheetSafeArea({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final spansScreen = constraints.maxWidth >= MediaQuery.sizeOf(context).width;
+      return MediaQuery.removePadding(
+        context: context,
+        removeLeft: !spansScreen,
+        removeRight: !spansScreen,
+        child: SafeArea(left: false, right: false, child: child),
+      );
+    },
+  );
 }

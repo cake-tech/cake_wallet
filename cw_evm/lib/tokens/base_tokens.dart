@@ -54,6 +54,13 @@ class BaseTokens {
         decimal: 18,
         enabled: true,
       ),
+      Erc20Token(
+        name: "EURC",
+        symbol: "EURC",
+        contractAddress: "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42",
+        decimal: 6,
+        enabled: false,
+      ),
     ];
 
     return tokens.map((token) {

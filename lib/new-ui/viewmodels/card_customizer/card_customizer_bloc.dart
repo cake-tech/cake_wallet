@@ -1,13 +1,10 @@
 import "package:bloc/bloc.dart";
-import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
-import "package:cake_wallet/bitcoin/bitcoin.dart";
-import "package:cake_wallet/monero/monero.dart";
-import "package:cake_wallet/wownero/wownero.dart" as wow;
+import "package:cake_wallet/view_model/wallet_account_list/wallet_account_label.dart";
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance_card_style_settings.dart";
 import "package:cw_core/card_design.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/wallet_base.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter/src/painting/gradient.dart";
 import "package:meta/meta.dart";
 
@@ -15,18 +12,17 @@ part "card_customizer_event.dart";
 part "card_customizer_state.dart";
 
 class CardCustomizerBlocParams {
-  CardCustomizerBlocParams({required this.lightningMode, required this.canHide, this.amountDisplayMode});
+  const CardCustomizerBlocParams({required this.lightningMode, required this.canHide});
 
   final bool lightningMode;
-  final BitcoinAmountDisplayMode? amountDisplayMode;
   final bool canHide;
 }
 
 class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> {
 
-  CardCustomizerBloc(this._wallet, {this.lightningMode = false, this.displaySats = false, this.canHide = false})
+  CardCustomizerBloc(this._wallet, {this.lightningMode = false, this.canHide = false})
       : super(CardCustomizerNotLoaded(
-            0, 0, [CardDesign.genericDefault], [], "", -1, displaySats, 0,),) {
+            0, 0, [CardDesign.genericDefault], [], "", -1, 0,),) {
     on<_Init>(_init);
     on<CardDesignSelected>(_onDesignSelected);
     on<ColorSelected>(_onColorSelected);
@@ -40,13 +36,13 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
 
   final WalletBase _wallet;
   final bool lightningMode;
-  final bool displaySats;
   final bool canHide;
 
   bool get _accountNameEnabled => !lightningMode &&
       (_wallet.hasNativeAccounts || _wallet.walletInfo.isMultiAccountsEnabled == true);
 
   CryptoCurrency get _currency => lightningMode ? CryptoCurrency.btcln : _wallet.currency;
+
 
   List<Gradient> _updateAvailableColors(CardDesign currentDesign) {
     final list = List<Gradient>.from(CardDesign.allGradients, growable: true);
@@ -139,7 +135,6 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
         availableColors,
         accountName,
         accountIndex,
-        displaySats,
         await _cardOrderFor(currentDesignSettings),
         availableIconPaths: availableIconPaths,
         selectedIconIndex: selectedIconIndex,),);
@@ -150,7 +145,7 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
       return (accountName: "", accountIndex: -2);
     }
 
-    final account = await _resolveCurrentAccount();
+    final account = _resolveCurrentAccount();
 
     if (!_accountNameEnabled) {
       return (accountName: "", accountIndex: account.accountIndex);
@@ -159,23 +154,14 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
     return account;
   }
 
-  Future<({String accountName, int accountIndex})> _resolveCurrentAccount() async {
-    if (_wallet.type == WalletType.monero) {
-      final account = monero!.getCurrentAccount(_wallet);
-      return (accountName: account.label, accountIndex: account.id);
+  ({String accountName, int accountIndex}) _resolveCurrentAccount() {
+    final wallet = _wallet;
+    if (wallet is! AccountWallet) {
+      return (accountName: "", accountIndex: -1);
     }
 
-    if (_wallet.type == WalletType.wownero) {
-      final account = wow.wownero!.getCurrentAccount(_wallet);
-      return (accountName: account.label, accountIndex: account.id);
-    }
-
-    if (_wallet.type == WalletType.bitcoin) {
-      final account = await bitcoin!.getCurrentAccount(_wallet);
-      return (accountName: account.label, accountIndex: account.id);
-    }
-
-    return (accountName: "", accountIndex: -1);
+    final account = wallet.currentWalletAccount;
+    return (accountName: account.displayLabel, accountIndex: account.index);
   }
 
   void _onDesignSelected(CardDesignSelected event, Emitter<CardCustomizerState> emit) {
@@ -228,7 +214,6 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
         state.availableColors,
         state.accountName,
         state.accountIndex,
-        state.displaySats,
         state.cardOrder,
         availableIconPaths: state.availableIconPaths,
         selectedIconIndex: state.selectedIconIndex,
@@ -255,46 +240,16 @@ class CardCustomizerBloc extends Bloc<CardCustomizerEvent, CardCustomizerState> 
         state.availableColors,
         state.accountName,
         state.accountIndex,
-        state.displaySats,
         state.cardOrder,
       ),
     );
   }
 
   Future<void> saveAccountName() async {
-    if (!_accountNameEnabled) return;
+    final wallet = _wallet;
+    if (!_accountNameEnabled || !wallet.hasAccountsSupport || wallet is! AccountWallet) return;
 
-    if (_wallet.type == WalletType.monero) {
-      await saveMoneroAccountName();
-    } else if (_wallet.type == WalletType.wownero) {
-      await saveWowneroAccountName();
-    } else if (_wallet.type == WalletType.bitcoin) {
-      await saveBitcoinAccountName();
-    }
-  }
-
-  Future<void> saveMoneroAccountName() async {
-    final MoneroAccountList moneroAccountList = monero!.getAccountList(_wallet);
-    await moneroAccountList.setLabelAccount(_wallet,
-        accountIndex: state.accountIndex, label: state.accountName,);
-
-    await _wallet.save();
-  }
-
-  Future<void> saveWowneroAccountName() async {
-    final accountList = wow.wownero!.getAccountList(_wallet);
-    await accountList.setLabelAccount(
-      _wallet,
-      accountIndex: state.accountIndex,
-      label: state.accountName,
-    );
-
-    await _wallet.save();
-  }
-  Future<void> saveBitcoinAccountName() async {
-    await _wallet.walletInfo.renameAccount(
-      accountIndex: state.accountIndex,
-      label: state.accountName,
-    );
+    await wallet.renameAccount(index: state.accountIndex, label: state.accountName);
+    await wallet.save();
   }
 }

@@ -1,10 +1,13 @@
 import "package:cake_wallet/core/utilities.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/rates/rate_cubit.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_address.dart";
+import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_confirm_bottom_widget.dart";
@@ -16,6 +19,7 @@ import "package:cake_wallet/src/screens/connect_device/connect_device_page.dart"
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/utils/list_extension.dart";
 import "package:cake_wallet/view_model/send/send_view_model_state.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
@@ -110,7 +114,7 @@ class SwapTransactionDetails extends StatelessWidget {
           trailingSemanticLabel: S.of(context).close,
           onTrailingPressed: Navigator.of(context).maybePop,
         ),
-        SafeArea(
+        Flexible(child: SingleChildScrollView(child: SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -128,6 +132,11 @@ class SwapTransactionDetails extends StatelessWidget {
                         badgeIconPath: _resolveChainBadgePath(state.depositAmount.currency),
                         trailingText: state.depositAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
+                      ListItemRegularRow(
+                          keyValue: "send network",
+                          label: S.of(context).network,
+                          trailingText: chainNameForCurrency(state.depositAmount.currency),
+                          showArrow: false),
                       if (state is SwapStateWithTransaction)
                         ListItemRegularRow(
                             showArrow: false,
@@ -135,7 +144,7 @@ class SwapTransactionDetails extends StatelessWidget {
                             label: S.of(context).fee,
                             trailingText: state.feeFiatAmount.isZero
                                 ? state.transaction.feeFormatted
-                                : "${state.transaction.feeFormatted} (${state.feeFiatAmount.toStringWithSymbol(fractionalDigits: 2, trimZeros: false)})"),
+                                : "${state.transaction.feeFormatted} (${_fiatFee(context, state.feeFiatAmount)})"),
                       ListItemRegularRow(
                           keyValue: "sender",
                           label: S.of(context).from,
@@ -151,6 +160,11 @@ class SwapTransactionDetails extends StatelessWidget {
                         badgeIconPath: _resolveChainBadgePath(state.payoutAmount.currency),
                         trailingText: state.payoutAmount.cryptoAmount.toStringWithSymbol(fractionalDigits: 8, trimZeros: true),
                       ),
+                      ListItemRegularRow(
+                          keyValue: "receive network",
+                          label: S.of(context).network,
+                          trailingText: chainNameForCurrency(state.payoutAmount.currency),
+                          showArrow: false),
                       ListItemRegularRow(
                           keyValue: "receiver",
                           label: S.of(context).to,
@@ -217,7 +231,7 @@ class SwapTransactionDetails extends StatelessWidget {
               ],
             ),
           ),
-        )
+        )))
       ],
     );
   },
@@ -242,4 +256,13 @@ String? _resolveChainBadgePath(CryptoCurrency currency) {
     }
   } catch (_) {}
   return null;
+}
+
+String _fiatFee(BuildContext context, Money fee) {
+  final fiat = fee.currency as FiatCurrency;
+
+  return fiat.formatFor(
+    fee.toStringWithPrecision(fractionalDigits: 2, trimZeros: false),
+    isoCode: BaseUnit.settingsFor(context, fiat).showFiatIsoCode,
+  );
 }

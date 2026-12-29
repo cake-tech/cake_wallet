@@ -8,6 +8,7 @@ import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
+import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 
 class FiatCurrencyPickerSheet extends StatefulWidget {
   const FiatCurrencyPickerSheet({
@@ -16,12 +17,14 @@ class FiatCurrencyPickerSheet extends StatefulWidget {
     required this.onSelected,
     this.cryptoOption,
     this.onCryptoSelected,
+    this.header,
   });
 
   final Object? selected;
   final ValueChanged<FiatCurrency> onSelected;
   final CryptoCurrency? cryptoOption;
   final ValueChanged<CryptoCurrency>? onCryptoSelected;
+  final Widget? header;
 
   static const _popularOrder = <FiatCurrency>[
     FiatCurrency.usd,
@@ -37,6 +40,7 @@ class FiatCurrencyPickerSheet extends StatefulWidget {
     required ValueChanged<FiatCurrency> onSelected,
     CryptoCurrency? cryptoOption,
     ValueChanged<CryptoCurrency>? onCryptoSelected,
+    Widget? header,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -49,6 +53,7 @@ class FiatCurrencyPickerSheet extends StatefulWidget {
         onSelected: onSelected,
         cryptoOption: cryptoOption,
         onCryptoSelected: onCryptoSelected,
+        header: header,
       ),
     );
   }
@@ -80,7 +85,9 @@ class _FiatCurrencyPickerSheetState extends State<FiatCurrencyPickerSheet> {
   bool _matches(FiatCurrency c, String query) {
     if (query.isEmpty) return true;
     final q = query.toLowerCase();
-    return c.fullName.toLowerCase().contains(q) || c.title.toLowerCase().contains(q);
+    return c.fullName.toLowerCase().contains(q) ||
+        c.title.toLowerCase().contains(q) ||
+        c.symbolSign.toLowerCase().contains(q);
   }
 
   void _selectFiatCurrency(FiatCurrency c) {
@@ -135,6 +142,7 @@ class _FiatCurrencyPickerSheetState extends State<FiatCurrencyPickerSheet> {
                       all: filteredAll,
                       onSelectedFiat: _selectFiatCurrency,
                       onSelectedCrypto: _selectCryptoCurrency,
+                      header: widget.header,
                     ),
             ),
             CurrencyPickerSearchField(
@@ -158,6 +166,7 @@ class FiatCurrencyPickerBody extends StatelessWidget {
     required this.all,
     required this.onSelectedFiat,
     required this.onSelectedCrypto,
+    this.header,
   });
 
   final Object? selected;
@@ -166,6 +175,7 @@ class FiatCurrencyPickerBody extends StatelessWidget {
   final List<FiatCurrency> all;
   final void Function(FiatCurrency) onSelectedFiat;
   final void Function(CryptoCurrency) onSelectedCrypto;
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -174,8 +184,13 @@ class FiatCurrencyPickerBody extends StatelessWidget {
     final showCryptoSection = cryptoOption != null && selectedCrypto == null;
 
     return ListView(
+      controller: ModalScrollController.of(context),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
+        if (header != null) ...[
+          header!,
+          const SizedBox(height: 16),
+        ],
         if (selectedFiat != null || selectedCrypto != null) ...[
           _SectionHeader(label: S.of(context).picker_section_selected),
           CurrencyPickerListContainer(

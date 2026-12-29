@@ -439,9 +439,11 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
     updateChangeAddresses();
 
     if (changeAddresses.isEmpty) {
+      final changeType =
+          addressPageType == SegwitAddresType.mweb ? SegwitAddresType.p2wpkh : addressPageType;
       final takenIndexes = _takenStandardIndexes(
         isHidden: true,
-        type: addressPageType,
+        type: changeType,
         accountIndex: currentAccountIndex,
       );
 
@@ -449,7 +451,7 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
         gap,
         startIndex: firstFreeIndex(takenIndexes),
         isHidden: true,
-        type: addressPageType,
+        type: changeType,
         accountIndex: currentAccountIndex,
       );
 
@@ -796,6 +798,7 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
         _isCurrentAccountAddress(addressRecord) &&
         addressRecord.isHidden &&
         !addressRecord.isUsed &&
+        addressRecord.type != SegwitAddresType.mweb &&
         // TODO: feature to change change address type. For now fixed to p2wpkh, the cheapest type
         (walletInfo.type != WalletType.bitcoin || addressRecord.type == SegwitAddresType.p2wpkh));
     changeAddresses.addAll(newAddresses);

@@ -112,6 +112,9 @@ class Routes {
   static const walletAccountsPage = '/wallet_accounts_page';
   static const manageNodes = '/manage_nodes';
   static const managePowNodes = '/manage_pow_nodes';
+  static const payjoinSettings = '/payjoin_settings';
+  static const payjoinLogs = '/payjoin_logs';
+  static const managePayjoinServers = '/manage_payjoin_servers';
   static const walletConnectConnectionsListing = '/wallet-connect-connections-listing';
   static const nftDetailsPage = '/nft_details_page';
   static const importNFTPage = '/import_nft_page';
@@ -126,7 +129,6 @@ class Routes {
 
   static const devSharedPreferences = '/dev/shared_preferences';
   static const devSecurePreferences = '/dev/secure_preferences';
-  static const devBackgroundSyncLogs = '/dev/background_sync_logs';
   static const devSocketHealthLogs = '/dev/socket_health_logs';
   static const devNetworkRequests = '/dev/network_requests';
   static const devQRTools = '/dev/qr_tools';

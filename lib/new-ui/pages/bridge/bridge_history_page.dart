@@ -36,7 +36,8 @@ class BridgeHistoryPage extends StatelessWidget {
                 if (viewModel.isEmpty) {
                   return Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24) +
+                          MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                       child: Text(
                         "No bridge transfers yet.",
                         textAlign: TextAlign.center,
@@ -107,7 +108,8 @@ class BridgeHistoryPage extends StatelessWidget {
                 }
 
                 return ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8) +
+                      MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                   children: items,
                 );
               },
