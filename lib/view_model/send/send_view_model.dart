@@ -387,6 +387,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     final amount = await _estimateSendAllAmount();
     if (request == _sendAllAmountRequest) {
       sendAllAmount = amount;
+      for (final output in outputs) {
+        if (output.sendAll) {
+          output.setSendAll(amount);
+        }
+      }
     }
     return amount;
   }
