@@ -934,6 +934,40 @@ void main() {
   });
 
   group("On-chain Bitcoin recipient", () {
+    testWidgets("clears send-all and hides Max when adding a second recipient", (tester) async {
+      final page = _SendPage.bitcoin(coinType: UnspentCoinType.nonMweb);
+      await page.pump(tester);
+      final maxButton = find.bySemanticsLabel(RegExp(S.current.max));
+
+      await tester.tap(maxButton);
+      await _settle(tester);
+      expect(page.viewModel.outputs.first.sendAll, isTrue);
+
+      await _addRecipient(tester);
+      expect(maxButton, findsNothing);
+      await _selectRecipient(tester, 0);
+      expect(page.viewModel.outputs.first.sendAll, isFalse);
+      expect(tester.widget<TextField>(_amountField).controller!.text, isEmpty);
+    });
+
+    testWidgets("accepts Max after removing recipient 1 and typing an amount", (tester) async {
+      final page = _SendPage.bitcoin(coinType: UnspentCoinType.nonMweb)..authSucceeds = false;
+      await page.pump(tester);
+      await _addRecipient(tester);
+      await _enterAddress(tester, _onChainAddress);
+      await _selectRecipient(tester, 0);
+      await tester.tap(_removeRecipientButton);
+      await _settle(tester);
+
+      await tester.enterText(_amountField, "0.00002");
+      await tester.tap(find.bySemanticsLabel(RegExp(S.current.max)));
+      await _settle(tester);
+      expect(tester.widget<TextField>(_amountField).controller!.text, S.current.all);
+
+      await page.tapSend(tester);
+      page.verifyAuthenticationRequested();
+    });
+
     testWidgets("shows no memo", (tester) async {
       final page = _SendPage.bitcoin(coinType: UnspentCoinType.nonMweb);
       await page.pump(tester);

@@ -240,31 +240,6 @@ class _NewSendPageState extends State<NewSendPage> {
     _disposers.add(widget.sendViewModel.trackSendAllAmount());
 
     _disposers.add(
-      reaction((_) => widget.sendViewModel.outputs[_selectedOutput].sendAll, (all) {
-        if (all) {
-          widget.sendViewModel.outputs[_selectedOutput].isFiatEntry = false;
-          _amountControllers[_selectedOutput].text = S.current.all;
-        }
-      }),
-    );
-
-    _disposers.add(
-      reaction((_) => widget.sendViewModel.outputs[_selectedOutput].address, (address) {
-        if (_addressControllers[_selectedOutput].text != address) {
-          _addressControllers[_selectedOutput].text = address;
-        }
-      }),
-    );
-
-    _disposers.add(
-      reaction((_) => widget.sendViewModel.outputs[_selectedOutput].memo, (memo) {
-        if (memo != _memoControllers[_selectedOutput].text) {
-          _memoControllers[_selectedOutput].text = memo;
-        }
-      }),
-    );
-
-    _disposers.add(
       reaction(
         (_) => widget.sendViewModel.lnurlRecipient(widget.sendViewModel.outputs.first),
         (lnurl) {
@@ -326,6 +301,7 @@ class _NewSendPageState extends State<NewSendPage> {
 
   @override
   void dispose() {
+    widget.sendViewModel.cancelPendingSendAll();
     _deepLinkSubscription?.cancel();
     for (final disposer in _disposers) {
       disposer();
@@ -432,6 +408,10 @@ class _NewSendPageState extends State<NewSendPage> {
                                   icon: const Icon(Icons.add),
                                   semanticLabel: S.of(context).add_receiver,
                                   onPressed: () {
+                                    if (output.sendAll) {
+                                      output.setCryptoAmount("");
+                                      _amountControllers[_selectedOutput].clear();
+                                    }
                                     _addInputControllers();
                                     widget.sendViewModel.addOutput();
                                     _setOutput(widget.sendViewModel.outputs.length - 1);
@@ -472,6 +452,7 @@ class _NewSendPageState extends State<NewSendPage> {
                               Form(
                                 key: _formKey,
                                 child: DirectionalAnimatedSwitcher(
+                                  key: ObjectKey(widget.sendViewModel.outputs.first),
                                   duration: const Duration(milliseconds: 300),
                                   child: Column(
                                     key: ValueKey(_selectedOutput),
@@ -589,12 +570,13 @@ class _NewSendPageState extends State<NewSendPage> {
                                             onSwitchButtonPressed: _onFiatSwitchPressed,
                                             fiatAmount: output.fiatAmountMoney,
                                             cryptoAmount: output.cryptoAmountMoney,
-                                            allAmount: widget.sendViewModel.sendAllAmount,
+                                            allAmount: widget.sendViewModel.isBatchSending
+                                                ? null
+                                                : widget.sendViewModel.sendAllAmount,
                                             onAllButtonPressed: () async {
-                                              output.setSendAll(
-                                                await widget.sendViewModel.sendingBalance,
-                                              );
-                                              await output.calculateEstimatedFee();
+                                              if (await widget.sendViewModel.applySendAll(output)) {
+                                                await output.calculateEstimatedFee();
+                                              }
                                             },
                                           ),
                                         ],
@@ -842,20 +824,50 @@ class _NewSendPageState extends State<NewSendPage> {
   }
 
   void _addInputControllers() {
-    _amountControllers.add(TextEditingController());
-    _addressControllers.add(TextEditingController());
-    _memoControllers.add(TextEditingController());
+    final amountController = TextEditingController();
+    final addressController = TextEditingController();
+    final memoController = TextEditingController();
 
-    _amountControllers[_amountControllers.length - 1].addListener(() {
-      if (_selectedOutput > widget.sendViewModel.outputs.length - 1) {
-        printV(
-          "_selectedOutput > widget.sendViewModel.outputs.length - 1! this should NOT happen!",
-        );
+    _amountControllers.add(amountController);
+    _addressControllers.add(addressController);
+    _memoControllers.add(memoController);
+
+    Output? currentOutput() {
+      final index = _amountControllers.indexOf(amountController);
+      final outputs = widget.sendViewModel.outputs;
+      return index >= 0 && index < outputs.length ? outputs[index] : null;
+    }
+
+    void syncText(TextEditingController controller, String? text) {
+      if (text != null && controller.text != text) {
+        controller.text = text;
+      }
+    }
+
+    _disposers.addAll([
+      reaction((_) => currentOutput()?.sendAll, (all) {
+        if (all == true) {
+          currentOutput()?.isFiatEntry = false;
+          amountController.text = S.current.all;
+        }
+      }),
+      reaction((_) => currentOutput()?.address, (text) => syncText(addressController, text)),
+      reaction((_) => currentOutput()?.memo, (text) => syncText(memoController, text)),
+    ]);
+
+    var previousText = amountController.text;
+    amountController.addListener(() {
+      final output = currentOutput();
+      if (output == null) {
         return;
       }
 
-      final amount = _amountControllers[_selectedOutput].text.sanitized();
-      final output = widget.sendViewModel.outputs[_selectedOutput];
+      if (amountController.text != previousText) {
+        previousText = amountController.text;
+        widget.sendViewModel.cancelPendingSendAll();
+      }
+
+      final amount = amountController.text.sanitized();
 
       if (output.isFiatEntry) {
         if (amount != output.fiatAmount) {
@@ -884,16 +896,13 @@ class _NewSendPageState extends State<NewSendPage> {
       }
     });
 
-    _addressControllers[_amountControllers.length - 1].addListener(() {
-      if (_selectedOutput > widget.sendViewModel.outputs.length - 1) {
-        printV(
-          "_selectedOutput > widget.sendViewModel.outputs.length - 1! this should NOT happen!",
-        );
+    addressController.addListener(() {
+      final output = currentOutput();
+      if (output == null) {
         return;
       }
 
-      final address = _addressControllers[_selectedOutput].text;
-      final output = widget.sendViewModel.outputs[_selectedOutput];
+      final address = addressController.text;
 
       if (output.address != address && output.extractedAddress != address) {
         output.resetParsedAddress();
@@ -901,15 +910,13 @@ class _NewSendPageState extends State<NewSendPage> {
       }
     });
 
-    _memoControllers[_amountControllers.length - 1].addListener(() {
-      if (_selectedOutput > widget.sendViewModel.outputs.length - 1) {
-        printV(
-          "_selectedOutput > widget.sendViewModel.outputs.length - 1! this should NOT happen!",
-        );
+    memoController.addListener(() {
+      final output = currentOutput();
+      if (output == null) {
         return;
       }
-      final memo = _memoControllers[_selectedOutput].text;
-      final output = widget.sendViewModel.outputs[_selectedOutput];
+
+      final memo = memoController.text;
 
       if (memo != output.memo && memo.length <= widget.sendViewModel.maxMemoLength) {
         output.memo = memo;
@@ -956,6 +963,8 @@ class _NewSendPageState extends State<NewSendPage> {
       showErrorValidationAlert(context);
       return;
     }
+
+    widget.sendViewModel.cancelPendingSendAll();
 
     if (widget.sendViewModel.wallet.isHardwareWallet &&
         !await connectHardwareWallet(

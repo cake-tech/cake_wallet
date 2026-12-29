@@ -170,8 +170,10 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   void setShowAddressBookPopup(bool value) => _settingsStore.showAddressBookPopupEnabled = value;
 
   @action
-  void addOutput() =>
-      outputs.add(Output(wallet, _appStore, _fiatConversationStore, _outputCryptoCurrencyHandler));
+  void addOutput() {
+    cancelPendingSendAll();
+    outputs.add(Output(wallet, _appStore, _fiatConversationStore, _outputCryptoCurrencyHandler));
+  }
 
   @action
   void removeOutput(Output output) {
@@ -383,12 +385,34 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     return wallet.balance[selectedCryptoCurrency]?.available ?? Money.zero(selectedCryptoCurrency);
   }
 
+  int _sendAllRequestId = 0;
+
+  void cancelPendingSendAll() => _sendAllRequestId++;
+
   @action
   Future<void> applyCoinSelection(CoinSelection selection) async {
     coinSelection = selection;
-    if(outputs.first.sendAll) {
-      outputs.first.setSendAll(await sendingBalance);
+    final output = outputs.first;
+    if (output.sendAll) {
+      await applySendAll(output);
+    } else {
+      cancelPendingSendAll();
     }
+  }
+
+  Future<bool> applySendAll(Output output) async {
+    if (outputs.singleOrNull != output) {
+      return false;
+    }
+
+    final requestId = ++_sendAllRequestId;
+    final balance = await sendingBalance;
+    if (requestId != _sendAllRequestId) {
+      return false;
+    }
+
+    output.setSendAll(balance);
+    return true;
   }
 
   @observable
