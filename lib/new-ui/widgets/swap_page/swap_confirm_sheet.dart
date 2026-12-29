@@ -99,7 +99,9 @@ class SwapTransactionDetails extends StatelessWidget {
       (SwapInputState(), RatesLoaded(:final rates)) => rates.max.provider,
       _ => state.usableProviders.first,
     };
-    final tradeId = state is SwapStateWithTrade ? state.trade.id : "...";
+
+    final tradeId = state is SwapStateWithTrade ? state.trade.id : "";
+    final hasTradeId = tradeId.isNotEmpty;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -187,22 +189,19 @@ class SwapTransactionDetails extends StatelessWidget {
                           copyableText: state.trade.toAddressExtraId,
                         ),
                     ],
-                    "${S.of(context).swap_id} (${S.of(context).tap_to_copy})": [
+                    "${S.of(context).swap_id}${hasTradeId ? " (${S.of(context).tap_to_copy})" : ""}": [
                       ListItemRegularRow(
                           showArrow: false,
                           keyValue: "provider",
-                          onTap: () {
-                            if(state is SwapStateWithTrade) {
-                              Clipboard.setData(
-                              ClipboardData(text: state.trade.id));
-                            }
-                          },
+                          onTap: hasTradeId ? () => Clipboard.setData(ClipboardData(text: tradeId)) : null,
                           label: provider.title,
                           iconPath: provider.image,
-                          trailingIconPath: "assets/new-ui/copy.svg",
-                          trailingText:tradeId.length > 18
-                              ? null
-                              : tradeId,
+                          trailingIconPath: hasTradeId ? "assets/new-ui/copy.svg" : null,
+                          trailingText: switch (tradeId.length) {
+                            0 => "...",
+                            > 18 => null,
+                            _ => tradeId,
+                          },
                           bottomWidget:tradeId.length <= 18
                               ? null
                               : Padding(

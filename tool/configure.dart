@@ -264,6 +264,7 @@ abstract class Bitcoin {
   Future<String?> canReplaceByFee(Object wallet, Object tx);
   int getTransactionVSize(Object wallet, String txHex);
   Future<bool> isChangeSufficientForFee(Object wallet, String txId, String newFee);
+  Future<bool> hasInputFromLargeTransaction(Object wallet, String transactionHex, int maxOutputs);
   int getFeeAmountForPriority(Object wallet, TransactionPriority priority, int inputsCount, int outputsCount, {int? size});
   Future<int> getEstimatedFeeWithFeeRate(Object wallet, int feeRate, int? amount,
       {int? outputsCount, int? size});

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cake_wallet/exchange/provider/jupiter/jupiter_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/near_intents/near_intents_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart';
+import "package:cake_wallet/exchange/provider/thorchain/thorchain_exchange_provider.dart";
 import 'package:cake_wallet/exchange/trade.dart';
 import 'package:cake_wallet/exchange/trade_state.dart';
 import 'package:cake_wallet/store/dashboard/trades_store.dart';
@@ -52,10 +53,10 @@ class TradeMonitor {
             .swapsXyz =>
             SwapsXyzExchangeProvider(settingsStore: appStore.settingsStore),
             .flashnet => FlashnetExchangeProvider(),
+            .thorChain => ThorChainExchangeProvider(settingsStore: appStore.settingsStore),
             .xmrto ||
             .morphToken || .sideShift ||
-            .simpleSwap || .all ||
-            .thorChain => null
+            .simpleSwap || .all => null
       };
 
   void monitorActiveTrades(String walletId) {

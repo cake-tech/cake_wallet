@@ -1905,7 +1905,7 @@ abstract class ElectrumWalletBase
           memo: estimatedTx.memo,
           // Shuffle so the change output isn't placed deterministically last
           // (privacy fingerprint). Applied by orderOutputs in the builder.
-          outputOrdering: BitcoinOrdering.shuffle,
+          outputOrdering: memo == null ? BitcoinOrdering.shuffle : BitcoinOrdering.none,
           enableRBF: true,
           cwOutputs: transactionCredentials.outputs,
         );
@@ -1944,7 +1944,7 @@ abstract class ElectrumWalletBase
           // Shuffle so the change output isn't placed deterministically last
           // (privacy fingerprint). Change is found by isChange, not position.
           inputOrdering: BitcoinOrdering.shuffle,
-          outputOrdering: BitcoinOrdering.shuffle,
+          outputOrdering: memo == null ? BitcoinOrdering.shuffle : BitcoinOrdering.none,
           enableRBF: !estimatedTx.spendsUnconfirmedTX,
         );
       } else {
@@ -1955,7 +1955,7 @@ abstract class ElectrumWalletBase
           network: network,
           memo: estimatedTx.memo,
           inputOrdering: BitcoinOrdering.shuffle,
-          outputOrdering: BitcoinOrdering.shuffle,
+          outputOrdering: memo == null ? BitcoinOrdering.shuffle : BitcoinOrdering.none,
           enableRBF: !estimatedTx.spendsUnconfirmedTX,
           locktime: locktime,
         );
@@ -2408,6 +2408,26 @@ abstract class ElectrumWalletBase
     return updatedUnspentCoins;
   }
 
+  Future<bool> hasInputFromLargeTransaction(String transactionHex, int maxOutputs) async {
+    final hashes = BtcTransaction.fromRaw(transactionHex).inputs.map((input) => input.txId).toSet();
+
+    for (final hash in hashes) {
+      if (await _transactionOutputsCount(hash) > maxOutputs) return true;
+    }
+    return false;
+  }
+
+  Future<int> _transactionOutputsCount(String hash) async {
+    final verbose = await electrumClient.getTransactionVerbose(hash: hash);
+    if (verbose["vout"] case final List<dynamic> outputs) return outputs.length;
+
+    final hex = await electrumClient.getTransactionHex(hash: hash);
+    if (hex.isEmpty) {
+      throw const TransactionGenerationException("Couldn't check the coins for this swap, please try again");
+    }
+    return BtcTransaction.fromRaw(hex).outputs.length;
+  }
+
   int transactionVSize(String transactionHex) => BtcTransaction.fromRaw(transactionHex).getVSize();
 
   Future<String?> canReplaceByFee(ElectrumTransactionInfo tx) async {
@@ -2673,7 +2693,7 @@ abstract class ElectrumWalletBase
         network: network,
         memo: memo,
         inputOrdering: BitcoinOrdering.shuffle,
-        outputOrdering: BitcoinOrdering.shuffle,
+        outputOrdering: memo == null ? BitcoinOrdering.shuffle : BitcoinOrdering.none,
         enableRBF: true,
         locktime: await _antiFeeSnipingLocktime(),
       );
