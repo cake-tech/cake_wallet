@@ -10,6 +10,7 @@ import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_nano/nano_block_info_response.dart';
 import 'package:cw_core/n2_node.dart';
 import 'package:cw_nano/nano_balance.dart';
+import 'package:cw_nano/nano_pow.dart';
 import "package:cw_nano/nano_exceptions.dart";
 import 'package:cw_nano/nano_transaction_model.dart';
 import 'package:cw_core/node.dart';
@@ -177,8 +178,8 @@ class NanoClient {
     );
     final String signature = NanoSignatures.signBlock(hash, privateKey);
 
-    // get PoW for the send block:
-    final String work = await requestWork(accountInfo.frontier);
+    // get PoW for the change block:
+    final String work = await requestWork(accountInfo.frontier, NanoPow.sendThreshold);
 
     changeBlock["signature"] = signature;
     changeBlock["work"] = work;
@@ -190,7 +191,19 @@ class NanoClient {
     }
   }
 
-  Future<String> requestWork(String hash) async {
+  /// Proof of work for [hash] at [threshold] (NanoPow.sendThreshold or
+  /// NanoPow.receiveThreshold): asked of the PoW node first, computed on this device when the
+  /// node refuses, fails or returns work that does not reach the threshold.
+  Future<String> requestWork(String hash, String threshold) async {
+    try {
+      return await _requestRemoteWork(hash, threshold);
+    } catch (e) {
+      printV("PoW node gave no work ($e), computing it on this device");
+      return await NanoPow.compute(hash, threshold);
+    }
+  }
+
+  Future<String> _requestRemoteWork(String hash, String threshold) async {
     final response = await ProxyWrapper().post(
       clearnetUri: _powNode!.uri,
       headers: getHeaders(_powNode!.uri.host),
@@ -198,6 +211,7 @@ class NanoClient {
         {
           "action": "work_generate",
           "hash": hash,
+          "difficulty": threshold,
         },
       ),
     );
@@ -207,7 +221,11 @@ class NanoClient {
       if (decoded.containsKey("error")) {
         throw ServerResponseException("Received error ${decoded["error"]}");
       }
-      return decoded["work"] as String;
+      final work = decoded["work"];
+      if (work is! String || !NanoPow.isValid(hash, work, threshold)) {
+        throw ServerResponseException("Received work that does not reach the threshold");
+      }
+      return work;
     } else {
       throw ServerResponseException("Received work error ${response.body}");
     }
@@ -306,7 +324,7 @@ class NanoClient {
     final String signature = NanoSignatures.signBlock(hash, privateKey);
 
     // get PoW for the send block:
-    final String work = await requestWork(frontier);
+    final String work = await requestWork(frontier, NanoPow.sendThreshold);
 
     sendBlock["link_as_account"] = linkAsAccount;
     sendBlock["signature"] = signature;
@@ -418,9 +436,10 @@ class NanoClient {
     // get PoW for the receive block:
     String? work;
     if (openBlock) {
-      work = await requestWork(NanoDerivations.addressToPublicKey(destinationAddress));
+      work = await requestWork(
+          NanoDerivations.addressToPublicKey(destinationAddress), NanoPow.receiveThreshold);
     } else {
-      work = await requestWork(frontier);
+      work = await requestWork(frontier, NanoPow.receiveThreshold);
     }
     receiveBlock["link_as_account"] = linkAsAccount;
     receiveBlock["signature"] = signature;
