@@ -159,11 +159,14 @@ class SendConfirmBottomWidget extends StatelessWidget {
     switch (state) {
       case ExecutedSuccessfullyState:
         return ConfirmSwiper(
-          key: ValueKey("send_page_confirm_swiper_key"),onConfirmed: () {
+          key: ValueKey("send_page_confirm_swiper_key"),
+          onConfirmed: () {
             sendViewModel.commitTransaction(context);
           },
-          swiperText: S.of(context).swipe_to_send,
-          accessibleNavigationModeButtonText: S.of(context).send
+          swiperText: sendViewModel.hasActivePayjoin
+              ? S.of(context).send_payjoin
+              : S.of(context).swipe_to_send,
+          accessibleNavigationModeButtonText: S.of(context).send,
         );
       case IsExecutingState:
         return LoadingBottomWidget(text: "${S.of(context).generating_transaction}...");

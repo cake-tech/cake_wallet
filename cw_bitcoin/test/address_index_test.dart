@@ -1,27 +1,17 @@
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
-import "package:cw_bitcoin/bitcoin_wallet_addresses.dart";
-import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_wallet_addresses.dart";
-import "package:cw_bitcoin/lightning/lightning_addres_type.dart";
-import "package:cw_bitcoin/payjoin/manager.dart";
 import "package:cw_bitcoin/utils.dart";
-import "package:cw_core/db/sqlite.dart";
-import "package:cw_core/wallet_info.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
-final Bip32Slip10Secp256k1 _master =
-    Bip32Slip10Secp256k1.fromSeed(List<int>.generate(64, (i) => i));
+import "helpers/fakes.dart";
+import "helpers/fixtures.dart";
 
-Bip32Slip10Secp256k1 _hd(String path) => _master.derivePath(path) as Bip32Slip10Secp256k1;
-
-final Bip32Slip10Secp256k1 _p2wpkhReceiveHd = _hd("m/84'/0'/0'/0");
-final Bip32Slip10Secp256k1 _p2wpkhChangeHd = _hd("m/84'/0'/0'/1");
-final Bip32Slip10Secp256k1 _p2pkhReceiveHd = _hd("m/44'/0'/0'/0");
-final Bip32Slip10Secp256k1 _p2pkhChangeHd = _hd("m/44'/0'/0'/1");
+final Bip32Slip10Secp256k1 _p2wpkhReceiveHd = testHd("m/84'/0'/0'/0");
+final Bip32Slip10Secp256k1 _p2wpkhChangeHd = testHd("m/84'/0'/0'/1");
+final Bip32Slip10Secp256k1 _p2pkhReceiveHd = testHd("m/44'/0'/0'/0");
+final Bip32Slip10Secp256k1 _p2pkhChangeHd = testHd("m/44'/0'/0'/1");
 
 BitcoinAddressRecord _record(
   int index, {
@@ -31,7 +21,7 @@ BitcoinAddressRecord _record(
   bool isUsed = false,
   int accountIndex = 0,
 }) {
-  final Bip32Slip10Secp256k1 hd = _hd(
+  final Bip32Slip10Secp256k1 hd = testHd(
     "m/1'/${type == P2pkhAddressType.p2pkh ? 44 : 84}'/$accountIndex'"
     "/${isLegacyDerivation ? 1 : 0}'/${isHidden ? 1 : 0}",
   );
@@ -72,57 +62,19 @@ List<BitcoinAddressRecord> _range(
         ),
     ];
 
-class _NoPayjoin implements PayjoinManager {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-ElectrumAccounts _accounts({required Bip32Slip10Secp256k1 legacyAccountHd}) => ElectrumAccounts(
-  primaryTypes: [SegwitAddresType.p2wpkh, P2pkhAddressType.p2pkh],
-  accountHd: legacyAccountHd,
-  masterHd: _master,
-  coinType: 0,
-)..getOrCreate(0);
-
-class _Addresses extends BitcoinWalletAddresses {
-  _Addresses(
-      super.walletInfo, {
-        required List<BitcoinAddressRecord> records,
-        required Bip32Slip10Secp256k1 legacyAccountHd,
-      }) : super(
-    accounts: _accounts(legacyAccountHd: legacyAccountHd),
-    currentAccountIndex: 0,
-    network: BitcoinNetwork.mainnet,
-    isHardwareWallet: false,
-    payjoinManager: _NoPayjoin(),
-    initialAddresses: records,
-  );
-
-  @override
-  Future<void> saveAddressesInBox() async {}
-}
-
-Future<_Addresses> _addresses(
+Future<TestBitcoinAddresses> _addresses(
   List<BitcoinAddressRecord> records, {
   BitcoinAddressType addressPageType = SegwitAddresType.p2wpkh,
   bool legacyIsSameChain = false,
 }) async {
-  final WalletInfo walletInfo = WalletInfo.external(
-    id: "address_index_test",
-    name: "address_index_test",
-    type: WalletType.bitcoin,
-    isRecovery: false,
-    restoreHeight: 0,
-    date: DateTime(2026),
-    dirPath: "",
-    path: "",
-    address: "",
-  )..addressPageType = addressPageType.toString();
-
-  final _Addresses addresses = _Addresses(
+  final walletInfo = testWalletInfo("address_index_test", addressPageType: addressPageType);
+  final addresses = TestBitcoinAddresses(
     walletInfo,
     records: records,
-    legacyAccountHd: legacyIsSameChain ? _hd("m/84'/0'/0'") : _hd("m/0'"),
+    accounts: testBitcoinAccounts(
+      primaryTypes: [SegwitAddresType.p2wpkh, P2pkhAddressType.p2pkh],
+      accountHd: legacyIsSameChain ? testHd("m/84'/0'/0'") : testHd("m/0'"),
+    ),
   );
   await walletInfo.getManualAddresses();
   return addresses;
@@ -132,15 +84,7 @@ List<int> _indexes(Iterable<BaseBitcoinAddressRecord> records) =>
     records.map((record) => record.index).toList();
 
 void main() {
-  setUpAll(() async {
-    sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
-    await db!.execute(
-      "CREATE TABLE IF NOT EXISTS walletInfoAddress "
-      "(walletInfoAddressId INTEGER PRIMARY KEY, walletInfoId INTEGER, type INTEGER, "
-      "address TEXT)",
-    );
-  });
+  setUpAll(openTestDatabase);
 
   group("nextIndexOf", () {
     test("is 0 for an empty branch", () {
@@ -184,7 +128,7 @@ void main() {
 
   group("generateNewAddress", () {
     test("ignores legacy records that derive different keys", () async {
-      final _Addresses addresses = await _addresses(
+      final TestBitcoinAddresses addresses = await _addresses(
         [
           ..._range(0, 22, type: P2pkhAddressType.p2pkh),
           ..._range(0, 22, type: P2pkhAddressType.p2pkh, isLegacyDerivation: true),
@@ -202,7 +146,7 @@ void main() {
     });
 
     test("counts legacy records that derive the same keys", () async {
-      final _Addresses addresses = await _addresses(
+      final TestBitcoinAddresses addresses = await _addresses(
         [
           ..._range(0, 3),
           ..._range(0, 5, isLegacyDerivation: true),
@@ -214,7 +158,7 @@ void main() {
     });
 
     test("fills a hole left on the branch", () async {
-      final _Addresses addresses = await _addresses([..._range(0, 22), _record(44)]);
+      final TestBitcoinAddresses addresses = await _addresses([..._range(0, 22), _record(44)]);
 
       expect(addresses.generateNewAddress().index, 22);
       await Future<void>.delayed(Duration.zero);
@@ -222,7 +166,7 @@ void main() {
     });
 
     test("ignores change records and other address types", () async {
-      final _Addresses addresses = await _addresses([
+      final TestBitcoinAddresses addresses = await _addresses([
         ..._range(0, 2),
         ..._range(0, 10, isHidden: true),
         ..._range(0, 10, type: P2pkhAddressType.p2pkh),
@@ -232,7 +176,7 @@ void main() {
     });
 
     test("ignores records of other accounts", () async {
-      final _Addresses addresses = await _addresses([
+      final TestBitcoinAddresses addresses = await _addresses([
         ..._range(0, 2),
         ..._range(0, 10, accountIndex: 1),
       ]);
@@ -241,7 +185,7 @@ void main() {
     });
 
     test("starts at 0 on an empty branch", () async {
-      final _Addresses addresses = await _addresses(<BitcoinAddressRecord>[]);
+      final TestBitcoinAddresses addresses = await _addresses(<BitcoinAddressRecord>[]);
 
       expect(addresses.generateNewAddress().index, 0);
     });
@@ -249,7 +193,7 @@ void main() {
 
   group("getChangeAddress", () {
     test("creates new change addresses from the lowest free index", () async {
-      final _Addresses addresses = await _addresses([
+      final TestBitcoinAddresses addresses = await _addresses([
         ..._range(0, 30),
         ..._range(0, 3, isHidden: true, isUsed: true),
         _record(5, isHidden: true, isUsed: true),
@@ -268,7 +212,7 @@ void main() {
 
   group("discoverAddressesBatch", () {
     test("starts at 0 on an empty branch", () async {
-      final _Addresses addresses = await _addresses(<BitcoinAddressRecord>[]);
+      final TestBitcoinAddresses addresses = await _addresses(<BitcoinAddressRecord>[]);
 
       final List<BitcoinAddressRecord> discovered = await addresses.discoverAddressesBatch(
         <BitcoinAddressRecord>[],
@@ -282,7 +226,7 @@ void main() {
 
     test("continues at the length of a contiguous branch", () async {
       final List<BitcoinAddressRecord> branch = _range(0, 22);
-      final _Addresses addresses = await _addresses(branch);
+      final TestBitcoinAddresses addresses = await _addresses(branch);
 
       final List<BitcoinAddressRecord> discovered = await addresses.discoverAddressesBatch(
         branch,
@@ -296,7 +240,7 @@ void main() {
 
     test("continues after the highest index of a branch with a hole", () async {
       final List<BitcoinAddressRecord> branch = [..._range(0, 22), _record(44)];
-      final _Addresses addresses = await _addresses(branch);
+      final TestBitcoinAddresses addresses = await _addresses(branch);
 
       final List<BitcoinAddressRecord> discovered = await addresses.discoverAddressesBatch(
         branch,
@@ -310,7 +254,7 @@ void main() {
 
     test("keeps going from the highest index while the gap has a used address", () async {
       final List<BitcoinAddressRecord> branch = [..._range(0, 22), _record(44)];
-      final _Addresses addresses = await _addresses(branch);
+      final TestBitcoinAddresses addresses = await _addresses(branch);
       final String usedAddress =
           generateP2WPKHAddress(hd: _p2wpkhReceiveHd, index: 50, network: BitcoinNetwork.mainnet);
 
@@ -329,7 +273,7 @@ void main() {
         ..._range(0, 3, isHidden: true),
         _record(9, isHidden: true),
       ];
-      final _Addresses addresses = await _addresses(branch);
+      final TestBitcoinAddresses addresses = await _addresses(branch);
 
       final List<BitcoinAddressRecord> discovered = await addresses.discoverAddressesBatch(
         branch,
@@ -346,7 +290,7 @@ void main() {
   group("discoverAddresses", () {
     test("continues after the highest index of a branch with a hole", () async {
       final List<BitcoinAddressRecord> branch = [..._range(0, 22), _record(44)];
-      final _Addresses addresses = await _addresses(branch);
+      final TestBitcoinAddresses addresses = await _addresses(branch);
 
       await addresses.discoverAddresses(
         branch,

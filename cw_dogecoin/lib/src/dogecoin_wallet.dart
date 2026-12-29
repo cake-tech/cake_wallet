@@ -27,7 +27,6 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
     required String password,
     required WalletInfo walletInfo,
     required DerivationInfo derivationInfo,
-    required Box<UnspentCoinsInfo> unspentCoinsInfo,
     required Uint8List seedBytes,
     required EncryptionFileUtils encryptionFileUtils,
     String? passphrase,
@@ -41,7 +40,6 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
             password: password,
             walletInfo: walletInfo,
             derivationInfo: derivationInfo,
-            unspentCoinsInfo: unspentCoinsInfo,
             network: DogecoinNetwork.mainnet,
             initialAddresses: initialAddresses,
             initialBalance: initialBalance,
@@ -64,8 +62,11 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
     });
   }
 
+  // Dogecoin Core's wallet dust limit since 1.14.6 is 0.01 DOGE (1e6 koinu), see
+  // doc/fee-recommendation.md in dogecoin/dogecoin. It is also the soft dust limit of
+  // relay nodes, so outputs above it need no extra fee.
   @override
-  BigInt get networkDustAmount => BigInt.from(100000000); // 1 DOGE = 1e8 koinu
+  BigInt get networkDustAmount => BigInt.from(1000000);
 
   static int estimatedDogeCoinTransactionSize(int inputsCount, int outputsCounts) =>
       inputsCount * 180 + outputsCounts * 34 + 10;
@@ -84,7 +85,6 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
       required String password,
       required WalletInfo walletInfo,
       required DerivationInfo derivationInfo,
-      required Box<UnspentCoinsInfo> unspentCoinsInfo,
       required EncryptionFileUtils encryptionFileUtils,
       String? passphrase,
       String? addressPageType,
@@ -97,7 +97,6 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
       password: password,
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfo,
       initialAddresses: initialAddresses,
       initialBalance: initialBalance,
       seedBytes: MnemonicBip39.toSeed(mnemonic, passphrase: passphrase),
@@ -112,7 +111,6 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
   static Future<DogeCoinWallet> open({
     required String name,
     required WalletInfo walletInfo,
-    required Box<UnspentCoinsInfo> unspentCoinsInfo,
     required String password,
     required EncryptionFileUtils encryptionFileUtils,
   }) async {
@@ -151,7 +149,6 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
       password: password,
       walletInfo: walletInfo,
       derivationInfo: await walletInfo.getDerivationInfo(),
-      unspentCoinsInfo: unspentCoinsInfo,
       initialAddresses: snp?.addresses,
       initialBalance: snp?.balance,
       seedBytes: await MnemonicBip39.toSeed(keysData.mnemonic!, passphrase: keysData.passphrase),
@@ -171,4 +168,7 @@ abstract class DogeCoinWalletBase extends ElectrumWallet with Store {
     );
     return priv.signMessage(StringUtils.encode(message));
   }
+
+  @override
+  Uri coinControlUrl(String txId) => Uri.https("dogechain.info", "/tx/${txId}");
 }

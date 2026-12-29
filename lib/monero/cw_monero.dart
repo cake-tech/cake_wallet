@@ -1,60 +1,5 @@
 part of 'monero.dart';
 
-class CWMoneroAccountList extends MoneroAccountList {
-  CWMoneroAccountList(this._wallet);
-
-  final Object _wallet;
-
-  @override
-  @computed
-  ObservableList<Account> get accounts {
-    final moneroWallet = _wallet as MoneroWallet;
-    final accounts = moneroWallet.walletAddresses.accountList.accounts
-        .map((acc) => Account(id: acc.id, label: acc.label, balance: acc.balance))
-        .toList();
-    return ObservableList<Account>.of(accounts);
-  }
-
-  @override
-  void update(Object wallet) {
-    final moneroWallet = wallet as MoneroWallet;
-    moneroWallet.walletAddresses.accountList.update();
-  }
-
-  @override
-  void refresh(Object wallet) {
-    final moneroWallet = wallet as MoneroWallet;
-    moneroWallet.walletAddresses.accountList.refresh();
-  }
-
-  @override
-  List<Account> getAll(Object wallet) {
-    final moneroWallet = wallet as MoneroWallet;
-    return moneroWallet.walletAddresses.accountList
-        .getAll()
-        .map((acc) => Account(id: acc.id, label: acc.label, balance: acc.balance))
-        .toList();
-  }
-
-  @override
-  Future<void> addAccount(Object wallet, {required String label}) async {
-    final moneroWallet = wallet as MoneroWallet;
-    moneroWallet.walletAddresses.accountList.addAccount(label: label);
-  }
-
-  @override
-  Future<void> setLabelAccount(Object wallet,
-      {required int accountIndex, required String label}) async {
-    final moneroWallet = wallet as MoneroWallet;
-    moneroWallet.walletAddresses.accountList
-        .setLabelAccount(accountIndex: accountIndex, label: label);
-    if (accountIndex == moneroWallet.walletAddresses.account?.id) {
-      moneroWallet.walletAddresses.account = monero_account.Account(
-          id: accountIndex, label: label, balance: moneroWallet.walletAddresses.account!.balance);
-    }
-  }
-}
-
 class CWMoneroSubaddressList extends MoneroSubaddressList {
   CWMoneroSubaddressList(this._wallet);
 
@@ -143,13 +88,6 @@ class CWMoneroWalletDetails extends MoneroWalletDetails {
 }
 
 class CWMonero extends Monero {
-  @override
-  MoneroAccountList getAccountList(Object wallet) => CWMoneroAccountList(wallet);
-
-  @override
-  Money getAccountFullBalance(int accountIndex) =>
-      monero_wallet_api.getFullBalance(accountIndex: accountIndex);
-
   @override
   MoneroSubaddressList getSubaddressList(Object wallet) => CWMoneroSubaddressList(wallet);
 
@@ -323,7 +261,9 @@ class CWMonero extends Monero {
 
   @override
   Object createMoneroTransactionCreationCredentials(
-          {required List<Output> outputs, required TransactionPriority priority}) =>
+          {required List<Output> outputs,
+          required TransactionPriority priority,
+          CoinSelection coinSelection = const AllCoinSelection()}) =>
       MoneroTransactionCreationCredentials(
           outputs: outputs
               .map((out) => OutputInfo(
@@ -336,7 +276,8 @@ class CWMonero extends Monero {
                     isParsedAddress: out.isParsedAddress,
                   ))
               .toList(),
-          priority: priority as MoneroTransactionPriority);
+          priority: priority as MoneroTransactionPriority,
+          coinSelection: coinSelection);
 
   @override
   Object createMoneroTransactionCreationCredentialsRaw(
@@ -356,20 +297,6 @@ class CWMonero extends Monero {
   int formatterMoneroParseAmount({required String amount}) => moneroParseAmount(amount: amount);
 
   @override
-  Account getCurrentAccount(Object wallet) {
-    final moneroWallet = wallet as MoneroWallet;
-    final acc = moneroWallet.walletAddresses.account;
-    return Account(id: acc!.id, label: acc.label, balance: acc.balance);
-  }
-
-  @override
-  void setCurrentAccount(Object wallet, int id, String label, String? balance) {
-    final moneroWallet = wallet as MoneroWallet;
-    moneroWallet.walletAddresses.account =
-        monero_account.Account(id: id, label: label, balance: balance);
-  }
-
-  @override
   void onStartup() => monero_wallet_api.onStartup();
 
   @override
@@ -379,8 +306,7 @@ class CWMonero extends Monero {
   }
 
   @override
-  WalletService createMoneroWalletService(Box<UnspentCoinsInfo> unspentCoinSource) =>
-      MoneroWalletService(unspentCoinSource);
+  WalletService createMoneroWalletService() => MoneroWalletService();
 
   @override
   String getTransactionAddress(Object wallet, int accountIndex, int addressIndex) {
@@ -406,11 +332,6 @@ class CWMonero extends Monero {
     return moneroWallet.unspentCoins;
   }
 
-  @override
-  Future<void> updateUnspents(Object wallet) async {
-    final moneroWallet = wallet as MoneroWallet;
-    await moneroWallet.updateUnspent();
-  }
 
   @override
   Future<int> getCurrentHeight() async {
@@ -496,23 +417,4 @@ class CWMonero extends Monero {
 
   @override
   Map<String, dynamic> getWalletCacheDebug() => monero_wallet_api.getWalletCacheDebug();
-
-  @override
-  Future<Money> getSendingBalance(WalletBase wallet) async {
-    await updateUnspents(wallet);
-
-    Money total = Money.zero(CryptoCurrency.xmr);
-    Set<String> seen = {};
-    for (final item in getUnspents(wallet)) {
-      if (seen.contains(item.toString())) {
-        continue;
-      }
-      seen.add(item.toString());
-      if (item.isFrozen || !item.isSending || !item.isUnlocked) {
-        continue;
-      }
-      total += Money.fromInt(item.value, CryptoCurrency.xmr);
-    }
-    return total;
-  }
 }

@@ -3,6 +3,7 @@ import 'package:mobx/mobx.dart';
 import 'package:cw_core/balance.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/transaction_history.dart';
+import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/wallet_addresses.dart';
 import 'package:flutter/foundation.dart';
@@ -75,6 +76,8 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
 
   bool get hasRescan => false;
 
+  bool get hasBlockSync => false;
+
   Future<void> connectToNode({required Node node});
 
   // there is a default definition here because only coins with a pow node (nano based) need to override this
@@ -90,9 +93,17 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
 
   Future<void> stopSync() async {}
 
+  void pauseUpdates() {}
+
+  Future<void> resumeUpdates() async {}
+
   Future<PendingTransaction> createTransaction(Object credentials);
 
-  int calculateEstimatedFee(TransactionPriority priority, int? amount);
+  Future<int> calculateEstimatedFee(
+    TransactionPriority priority,
+    int? amount, {
+    CoinSelection selection = const AllCoinSelection(),
+  });
 
   Future<void> updateEstimatedFeesParams(TransactionPriority? priority) async {}
 
@@ -146,6 +157,8 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
   bool get hasAccountsSupport => false;
   bool get hasNativeAccounts => false;
   bool get canToggleMultiAccounts => hasAccountsSupport && !hasNativeAccounts;
+
+  int get currentAccountIndex => 0;
 
   // hardware wallet - bitbox, ledger, trezor.
   // we also have airgap wallets but those can't sign messages

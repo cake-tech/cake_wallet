@@ -1,5 +1,6 @@
 import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
@@ -46,6 +47,10 @@ final _btcTrailing = Money.fromInt(12000000, CryptoCurrency.btc); // 0.12 BTC
 final _btcGrouping = Money.fromInt(123450000000, CryptoCurrency.btc); // 1234.5 BTC
 final _xmrHalf = Money.fromInt(500000000000, CryptoCurrency.xmr); // 0.5 XMR
 final _btclnAmount = Money.fromInt(12345678, CryptoCurrency.btcln); // 0.12345678 BTC (LN)
+final _btcOneSat = Money.fromInt(1, CryptoCurrency.btc); // 0.00000001 BTC
+final _btcThousandSats = Money.fromInt(1000, CryptoCurrency.btc); // 0.00001 BTC
+final _btcSubSat = Money(BigInt.one, CryptoCurrency.btc, 9); // 0.000000001 BTC
+final _btcNegativeSubSat = Money(BigInt.from(-1), CryptoCurrency.btc, 9); // -0.000000001 BTC
 
 const _hidden = "●●●●●●";
 
@@ -111,6 +116,49 @@ void main() {
 
       expect(find.text("0.12345678"), findsOneWidget);
       expect(find.text("0.12345678 BTC"), findsNothing);
+    });
+  });
+
+  group("fiat currency", () {
+    testWidgets("shows the sign the way FiatCurrency formats it", (tester) async {
+      await _pump(tester, MoneyText(Money.parse("1234.5", FiatCurrency.eur)), _visibleBtc);
+
+      expect(find.text("\u20661,234.5 €\u2069"), findsOneWidget);
+      expect(find.textContaining("EUR"), findsNothing);
+    });
+
+    testWidgets("shows the code in front when the format is ISO codes", (tester) async {
+      await _pump(
+        tester,
+        MoneyText(Money.parse("1234.5", FiatCurrency.eur)),
+        _visibleBtc.copyWith(showFiatIsoCode: true),
+      );
+
+      expect(find.text("\u2066EUR 1,234.5\u2069"), findsOneWidget);
+    });
+
+    testWidgets("redraws when the currency format changes", (tester) async {
+      final cubit = await _pump(
+        tester,
+        MoneyText(Money.parse("12.34", FiatCurrency.usd)),
+        _visibleBtc,
+      );
+      expect(find.text("\u2066\$12.34\u2069"), findsOneWidget);
+
+      cubit.setState(_visibleBtc.copyWith(showFiatIsoCode: true));
+      await tester.pump();
+
+      expect(find.text("\u2066USD 12.34\u2069"), findsOneWidget);
+    });
+
+    testWidgets("keeps < inside the amount", (tester) async {
+      await _pump(
+        tester,
+        MoneyText(Money.parse("0.5", FiatCurrency.usd), fractionalDigits: 0),
+        _visibleBtc,
+      );
+
+      expect(find.text("\u2066< \$1\u2069"), findsOneWidget);
     });
   });
 
@@ -249,6 +297,94 @@ void main() {
       );
 
       expect(find.text("1.234,5 BTC"), findsOneWidget);
+    });
+  });
+
+  group("withComparisonPrefix", () {
+    test("defaults to true on the constructor", () {
+      expect(MoneyText(_btc012).withComparisonPrefix, true);
+    });
+
+    test("defaults to true via optional", () {
+      expect((MoneyText.optional(_btc012) as MoneyText).withComparisonPrefix, true);
+    });
+
+    testWidgets("prefixes sub-minimum amounts with <", (tester) async {
+      await _pump(tester, MoneyText(_btcSubSat), _visibleBtc);
+
+      expect(find.text("< 0.00000001 BTC"), findsOneWidget);
+    });
+
+    testWidgets("does not prefix the smallest displayable amount", (tester) async {
+      await _pump(tester, MoneyText(_btcOneSat), _visibleBtc);
+
+      expect(find.text("0.00000001 BTC"), findsOneWidget);
+      expect(find.text("< 0.00000001 BTC"), findsNothing);
+    });
+
+    testWidgets("withComparisonPrefix:false shows the truncated amount", (tester) async {
+      await _pump(tester, MoneyText(_btcSubSat, withComparisonPrefix: false), _visibleBtc);
+
+      expect(find.text("0 BTC"), findsOneWidget);
+      expect(find.text("< 0.00000001 BTC"), findsNothing);
+    });
+
+    testWidgets("negative sub-minimum amounts are treated symmetrically", (tester) async {
+      await _pump(tester, MoneyText(_btcNegativeSubSat), _visibleBtc);
+
+      expect(find.text("< -0.00000001 BTC"), findsOneWidget);
+    });
+
+    testWidgets("regular negative amounts are not prefixed", (tester) async {
+      await _pump(tester, MoneyText(-_btcTrailing), _visibleBtc);
+
+      expect(find.text("-0.12 BTC"), findsOneWidget);
+      expect(find.text("< -0.00000001 BTC"), findsNothing);
+    });
+
+    testWidgets("zero is never prefixed", (tester) async {
+      await _pump(tester, MoneyText(Money.zero(CryptoCurrency.btc)), _visibleBtc);
+
+      expect(find.text("0 BTC"), findsOneWidget);
+      expect(find.text("< 0 BTC"), findsNothing);
+    });
+
+    testWidgets("whole sats in base unit are not prefixed for small fractionalDigits",
+        (tester) async {
+      await _pump(
+        tester,
+        MoneyText(_btcThousandSats, useBaseUnit: true, fractionalDigits: 2),
+        _visibleBtc,
+      );
+
+      expect(find.text("1,000 sats"), findsOneWidget);
+      expect(find.text("< 1,000 sats"), findsNothing);
+    });
+
+    testWidgets("fractionalDigits above currency decimals still prefixes sub-decimal amounts",
+        (tester) async {
+      await _pump(tester, MoneyText(_btcSubSat, fractionalDigits: 12), _visibleBtc);
+
+      expect(find.text("< 0.00000001 BTC"), findsOneWidget);
+    });
+
+
+    testWidgets("showSymbol:false suppresses the symbol on prefixed amounts", (tester) async {
+      await _pump(
+        tester,
+        MoneyText(_btcSubSat, showSymbol: false, withSymbolPrefix: true),
+        _visibleBtc,
+      );
+
+      expect(find.text("< 0.00000001"), findsOneWidget);
+      expect(find.text("BTC < 0.00000001"), findsNothing);
+    });
+
+    testWidgets("base unit amounts are never prefixed", (tester) async {
+      await _pump(tester, MoneyText(_btcSubSat, useBaseUnit: true), _visibleBtc);
+
+      expect(find.text("0 sats"), findsOneWidget);
+      expect(find.text("< 0 sats"), findsNothing);
     });
   });
 

@@ -237,6 +237,11 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
 
   Future<void> _applyAddressForCurrentType() async {
     if (_addressPageType == ZcashAddressType.transparentRotated && canRotateTransparentAddress) {
+      final all = await ZcashTaddressRotation.allAddressesForAccount(accountId);
+      final used = await ZcashTaddressRotation.usedAddressesForAccount(accountId);
+      if (all.contains(address) && !used.contains(address)) {
+        return;
+      }
       final addr = await ZcashTaddressRotation.addressForAccount(accountId);
       if (addr != null) {
         address = addr;

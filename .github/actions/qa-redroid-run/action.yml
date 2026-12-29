@@ -1,0 +1,88 @@
+name: QA Redroid Run
+description: Thin shim delegating Redroid boot, APK install, retry classification, and suite execution to cake-qa/scripts/ci/redroid-run.sh
+
+inputs:
+  apk_path:
+    description: "Path to arm64 APK"
+    required: false
+    default: apk/app-release.apk
+  suite:
+    description: "Test file to run"
+    required: true
+  shard:
+    description: "Shard spec (e.g. 1/4 or 1/1; empty omits --shard)"
+    required: false
+    default: "1/1"
+  grep:
+    description: "Optional grep filter"
+    required: false
+    default: ""
+  session:
+    description: "Android harness session name (empty = derive per-serial session in e2e.config.ts)"
+    required: false
+    default: ""
+  base_port:
+    description: "Redroid ADB base port (empty = derive 5555+(shard-1) or 5555)"
+    required: false
+    default: ""
+  shadow_build:
+    description: "SHADOW_BUILD identifier"
+    required: true
+  llm_base_url:
+    description: "LLM router base URL (default: https://llm.cakewallet.com/v1)"
+    required: false
+    default: ""
+  llm_api_key:
+    description: "LLM router API key"
+    required: false
+    default: ""
+  glm_base_url:
+    description: "Deprecated alias for llm_base_url"
+    required: false
+    default: ""
+  glm_api_key:
+    description: "Deprecated alias for llm_api_key"
+    required: false
+    default: ""
+  seed_btc:
+    required: false
+    default: ""
+  seed_sol:
+    required: false
+    default: ""
+  seed_xmr:
+    required: false
+    default: ""
+  seed_nano:
+    required: false
+    default: ""
+  wallet_passphrase:
+    required: false
+    default: ""
+  max_infra_retries:
+    description: "Max in-job Redroid container retries on pure infra death (0 or 1)"
+    required: false
+    default: "1"
+
+runs:
+  using: composite
+  steps:
+    - name: Run e2e suite on Redroid
+      shell: bash
+      env:
+        APK_PATH: ${{ inputs.apk_path }}
+        SUITE: ${{ inputs.suite }}
+        SHARD: ${{ inputs.shard }}
+        GREP: ${{ inputs.grep }}
+        CW_ANDROID_SESSION: ${{ inputs.session }}
+        BASE_PORT: ${{ inputs.base_port }}
+        SHADOW_BUILD: ${{ inputs.shadow_build }}
+        LLM_BASE_URL: ${{ inputs.llm_base_url || inputs.glm_base_url }}
+        LLM_API_KEY: ${{ inputs.llm_api_key || inputs.glm_api_key }}
+        E2E_SECRET_SEED_BTC: ${{ inputs.seed_btc }}
+        E2E_SECRET_SEED_SOL: ${{ inputs.seed_sol }}
+        E2E_SECRET_SEED_XMR: ${{ inputs.seed_xmr }}
+        E2E_SECRET_SEED_NANO: ${{ inputs.seed_nano }}
+        E2E_SECRET_WALLET_PASSPHRASE: ${{ inputs.wallet_passphrase }}
+        MAX_INFRA_RETRIES: ${{ inputs.max_infra_retries }}
+      run: bash cake-qa/scripts/ci/redroid-run.sh

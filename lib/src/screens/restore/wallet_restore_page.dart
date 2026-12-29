@@ -22,13 +22,13 @@ import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:mobx/mobx.dart';
 
 class WalletRestorePage extends BasePage {
-  WalletRestorePage(this.walletRestoreViewModel, this.seedSettingsViewModel)
+  WalletRestorePage(this.walletRestoreViewModel)
       : walletRestoreFromSeedFormKey = GlobalKey<WalletRestoreFromSeedFormState>(),
         walletRestoreFromKeysFormKey = GlobalKey<WalletRestoreFromKeysFormState>(),
         _blockHeightFocusNode = FocusNode();
 
   final WalletRestoreViewModel walletRestoreViewModel;
-  final SeedSettingsViewModel seedSettingsViewModel;
+  SeedSettingsViewModel get seedSettingsViewModel => walletRestoreViewModel.seedSettingsViewModel;
   final GlobalKey<WalletRestoreFromSeedFormState> walletRestoreFromSeedFormKey;
   final GlobalKey<WalletRestoreFromKeysFormState> walletRestoreFromKeysFormKey;
   final FocusNode _blockHeightFocusNode;
@@ -126,6 +126,7 @@ class WalletRestorePage extends BasePage {
                             'toggleTestnet': walletRestoreViewModel.toggleUseTestnet,
                             'zcashNetwork': walletRestoreViewModel.zcashNetwork,
                             'setZcashNetwork': walletRestoreViewModel.setZcashNetwork,
+                            'seedSettingsViewModel': seedSettingsViewModel,
                           },
                         );
                       },
@@ -139,7 +140,7 @@ class WalletRestorePage extends BasePage {
                         return LoadingPrimaryButton(
                           key: ValueKey('wallet_restore_seed_or_key_restore_button_key'),
                           onPressed: () async {
-                            if (walletRestoreViewModel.hasPassphrase) {
+                            if (walletRestoreViewModel.usePassphrase) {
                               await showModalBottomSheet<void>(
                                 context: context,
                                 isDismissible: false,
@@ -165,7 +166,7 @@ class WalletRestorePage extends BasePage {
                               await _confirmForm(context);
                             }
                           },
-                          text: walletRestoreViewModel.hasPassphrase
+                          text: walletRestoreViewModel.usePassphrase
                               ? S.of(context).add_passphrase
                               : S.of(context).restore_recover,
                           color: Theme.of(context).colorScheme.primary,

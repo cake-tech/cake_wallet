@@ -71,6 +71,7 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
         availableModes = [];
     }
     walletCreationService.changeWalletType(type: type);
+
     if (restoredWallet != null) {
       if (restoredWallet!.restoreMode == WalletRestoreMode.seed) {
         seedSettingsViewModel.setPassphrase(restoredWallet!.passphrase);
@@ -117,10 +118,14 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
   WalletRestoreMode mode;
 
   @computed
-  bool get passphraseAvailable => mode == WalletRestoreMode.seed;
+  bool get passphraseAvailable =>
+      mode == WalletRestoreMode.seed &&
+      !(type == WalletType.nano && seedSettingsViewModel.nanoSeedType.type == DerivationType.nano);
 
   @observable
   bool hasPassphrase;
+
+  bool get usePassphrase => passphraseAvailable && hasPassphrase;
 
   @observable
   bool isButtonEnabled;
@@ -374,6 +379,7 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
         return nanoUtil!.getDerivationsFromMnemonic(
           mnemonic: mnemonic,
           seedKey: seedKey,
+          passphrase: credentials["passphrase"] as String?,
           node: node,
         );
       case WalletType.zano:

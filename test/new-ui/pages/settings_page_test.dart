@@ -9,10 +9,11 @@ import "package:cake_wallet/new-ui/widgets/modern_button.dart";
 import "package:cake_wallet/routes.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
-import "package:cake_wallet/view_model/wallet_account_list/monero_account_list/monero_account_list_view_model.dart";
+import "package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/wallet_types.g.dart";
+import "package:cw_core/account_wallet.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/db/sqlite.dart" as sqlite;
@@ -33,7 +34,7 @@ class MockDashboardViewModel extends Mock implements DashboardViewModel {}
 
 class _MockAccountEditOrCreateViewModel extends Mock implements WalletAccountEditOrCreateViewModel {}
 
-class _MockAccountListViewModel extends Mock implements MoneroAccountListViewModel {}
+class _MockAccountListViewModel extends Mock implements WalletAccountListViewModel {}
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -42,7 +43,9 @@ class _MockSettingsStore extends Mock implements SettingsStore {}
 class _MockDatabase extends Mock implements Database {}
 
 class _MockWallet extends Mock
-    implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
+    implements
+        WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>,
+        AccountWallet<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
 
 class _MockWalletInfo extends Mock implements WalletInfo {}
 
@@ -84,6 +87,7 @@ void main() {
     when(() => dashboardViewModel.hasSilentPayments).thenReturn(false);
     when(() => dashboardViewModel.hasMweb).thenReturn(false);
     when(() => dashboardViewModel.hasWalletConnect).thenReturn(false);
+    when(() => dashboardViewModel.hasPayjoin).thenReturn(false);
     when(() => wallet.hasAccountsSupport).thenReturn(false);
     when(() => wallet.hasCoinControl).thenReturn(false);
     when(() => wallet.name).thenReturn("My Cake Wallet");
@@ -172,6 +176,7 @@ void main() {
     when(() => wallet.type).thenReturn(WalletType.bitcoin);
     when(() => wallet.hasCoinControl).thenReturn(true);
     when(() => dashboardViewModel.hasLightning).thenReturn(true);
+    when(() => dashboardViewModel.hasPayjoin).thenReturn(true);
 
     final sections = const WalletSettingsResolver().resolveSections(dashboardViewModel);
     final routes = sections.expand((section) => section).map((item) => item.route);
@@ -179,6 +184,7 @@ void main() {
     expect(routes, contains(Routes.manageNodes));
     expect(routes, contains(Routes.unspentCoinsList));
     expect(routes, contains(Routes.lightningUsernamePage));
+    expect(routes, contains(Routes.payjoinSettings));
     expect(routes, isNot(contains(Routes.walletAccountsPage)));
     expect(routes, isNot(contains(Routes.silentPaymentsSettings)));
   });

@@ -1,3 +1,6 @@
+import "dart:math";
+
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cw_core/amount/money.dart";
@@ -29,6 +32,7 @@ class MoneyText extends StatelessWidget {
     this.showSymbol = true,
     this.withSymbolPrefix = false,
     this.trimZeros = true,
+    this.withComparisonPrefix = true,
   });
 
   /// The [MoneyText.optional] returns a widget displaying [Money] as a
@@ -56,6 +60,7 @@ class MoneyText extends StatelessWidget {
     bool showSymbol = true,
     bool withSymbolPrefix = false,
     bool trimZeros = true,
+    bool withComparisonPrefix = true,
   }) =>
       amount != null
           ? MoneyText(
@@ -81,6 +86,7 @@ class MoneyText extends StatelessWidget {
               showSymbol: showSymbol,
               withSymbolPrefix: withSymbolPrefix,
               trimZeros: trimZeros,
+              withComparisonPrefix: withComparisonPrefix,
             )
           : const SizedBox.shrink();
 
@@ -210,31 +216,80 @@ class MoneyText extends StatelessWidget {
   /// Show the currency symbol
   final bool showSymbol;
 
-  /// Prefix the amount with the currency symbol if [showSymbol] is true
+  /// Prefix the amount with the currency symbol if [showSymbol] is true.
+  /// Ignored for fiat: [FiatCurrency] places its own sign.
   final bool withSymbolPrefix;
 
   /// Trim the zeros at the end of an amount
   final bool trimZeros;
 
+  /// Prefix the amount with < if it is below the smallest amount displayable with [fractionalDigits]
+  final bool withComparisonPrefix;
+
+  String _format(BuildContext context, MoneySettingsState state) {
+    final baseUnit = useBaseUnit ?? state.useBaseUnit(amount.currency);
+
+    final displayDecimals = min(fractionalDigits, amount.currency.decimals);
+    final smallestUnit = Money(BigInt.one, amount.currency, displayDecimals);
+    final minAmount = amount.isNegative ? -smallestUnit : smallestUnit;
+
+    final requirePrefix =
+        withComparisonPrefix && !baseUnit && !amount.isZero && amount.abs() < smallestUnit;
+
+    final currency = amount.currency;
+    if (showSymbol && currency is FiatCurrency) {
+      final number = (requirePrefix ? minAmount : amount).toLocalStringWithPrecision(
+        fractionalDigits: fractionalDigits,
+        trimZeros: trimZeros,
+        useBaseUnit: baseUnit,
+        locale: (locale ?? Localizations.localeOf(context)).toString(),
+      );
+
+      return currency.formatFor(
+        requirePrefix ? "< $number" : number,
+        isoCode: state.showFiatIsoCode,
+      );
+    }
+
+    if (requirePrefix) {
+      final minAmountString = showSymbol
+          ? minAmount.toLocalStringWithSymbol(
+              fractionalDigits: fractionalDigits,
+              trimZeros: trimZeros,
+              useBaseUnit: baseUnit,
+              withSymbolPrefix: withSymbolPrefix,
+              locale: (locale ?? Localizations.localeOf(context)).toString(),
+            )
+          : minAmount.toLocalStringWithPrecision(
+              fractionalDigits: fractionalDigits,
+              trimZeros: trimZeros,
+              useBaseUnit: baseUnit,
+              locale: (locale ?? Localizations.localeOf(context)).toString(),
+            );
+
+      return "< $minAmountString";
+    }
+
+    return showSymbol
+        ? amount.toLocalStringWithSymbol(
+            fractionalDigits: fractionalDigits,
+            trimZeros: trimZeros,
+            useBaseUnit: baseUnit,
+            withSymbolPrefix: withSymbolPrefix,
+            locale: (locale ?? Localizations.localeOf(context)).toString(),
+          )
+        : amount.toLocalStringWithPrecision(
+            fractionalDigits: fractionalDigits,
+            trimZeros: trimZeros,
+            useBaseUnit: baseUnit,
+            locale: (locale ?? Localizations.localeOf(context)).toString(),
+          );
+  }
+
   @override
   Widget build(BuildContext context) => BlocBuilder<MoneySettingsCubit, MoneySettingsState>(
         builder: (context, state) => Text(
-          isHiddenAmount ?? state.isHidden
-              ? "●●●●●●"
-              : showSymbol
-                  ? amount.toLocalStringWithSymbol(
-                      fractionalDigits: fractionalDigits,
-                      trimZeros: trimZeros,
-                      useBaseUnit: useBaseUnit ?? state.useBaseUnit(amount.currency),
-                      withSymbolPrefix: withSymbolPrefix,
-                      locale: (locale ?? Localizations.localeOf(context)).toString(),
-                    )
-                  : amount.toLocalStringWithPrecision(
-                      fractionalDigits: fractionalDigits,
-                      trimZeros: trimZeros,
-                      useBaseUnit: useBaseUnit ?? state.useBaseUnit(amount.currency),
-                      locale: (locale ?? Localizations.localeOf(context)).toString(),
-                    ),
+          isHiddenAmount ?? state.isHidden ? "●●●●●●" : _format(context, state),
           style: style,
           strutStyle: strutStyle,
           textAlign: textAlign,

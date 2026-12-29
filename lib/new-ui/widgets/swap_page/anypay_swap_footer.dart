@@ -1,8 +1,10 @@
 import "package:auto_size_text/auto_size_text.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/rates/rate_cubit.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/swap_page/provider_selector_page.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/utils/list_extension.dart";
@@ -52,6 +54,11 @@ class AnyPaySwapFooter extends StatelessWidget {
           final provider = rate?.provider;
           final depositAmount = state.depositAmount;
           final depositFiat = state.depositAmount.fiatAmount;
+          final depositFiatCurrency = depositFiat.currency as FiatCurrency;
+          final depositFiatText = depositFiatCurrency.formatFor(
+            "≈ ${depositFiat.toStringWithPrecision(fractionalDigits: 2)}",
+            isoCode: BaseUnit.settingsFor(context, depositFiatCurrency).showFiatIsoCode,
+          );
           return Row(
             children: [
               Expanded(
@@ -68,7 +75,7 @@ class AnyPaySwapFooter extends StatelessWidget {
                       children: [
                         TextSpan(text: "${depositAmount.cryptoAmount.toStringWithSymbol()}"),
                         TextSpan(
-                          text: "  ≈ ${depositFiat.toStringWithSymbol(fractionalDigits: 2)}",
+                          text: "  $depositFiatText",
                           style: TextStyle(color: colors.onSurfaceVariant),
                         ),
                       ],
