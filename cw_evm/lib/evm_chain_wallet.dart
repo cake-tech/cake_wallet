@@ -530,7 +530,7 @@ abstract class EVMChainWalletBase
     final defaultSymbolsUpper =
         EVMChainDefaultTokens.getDefaultTokenSymbols(selectedChainId).toSet();
 
-    for (var token in erc20Currencies) {
+    for (var token in getTokens()) {
       final suspicious = isTokenPropertiesSuspicious(
         token,
         cachedWhitelistLower: whitelistLower,
@@ -1427,7 +1427,8 @@ abstract class EVMChainWalletBase
   @override
   Future<void> updateTransactionsHistory() async => await _updateTransactions();
 
-  List<Erc20Token> get erc20Currencies => _erc20Tokens.toList();
+  @override
+  List<Erc20Token> getTokens() => _erc20Tokens.toList();
 
   Future<void> addErc20Token(Erc20Token token) async {
     final isSuspicious = isTokenPropertiesSuspicious(token);

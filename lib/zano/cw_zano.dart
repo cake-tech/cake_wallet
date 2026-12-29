@@ -1,9 +1,6 @@
 part of 'zano.dart';
 
 class CWZano extends Zano {
-  List<ZanoAsset> getZanoAssets(WalletBase wallet) =>
-      (wallet as ZanoWallet).zanoAssets.values.toList();
-
   @override
   Future<CryptoCurrency> addZanoAssetById(WalletBase wallet, String assetId) async =>
       await (wallet as ZanoWallet).addZanoAssetById(assetId);

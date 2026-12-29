@@ -83,7 +83,7 @@ class CWSolana extends Solana {
   @override
   List<SPLToken> getSPLTokenCurrencies(WalletBase wallet) {
     final solanaWallet = wallet as SolanaWallet;
-    return solanaWallet.splTokenCurrencies;
+    return solanaWallet.getTokens();
   }
 
   @override
@@ -196,7 +196,7 @@ class CWSolana extends Solana {
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
     final solanaWallet = wallet as SolanaWallet;
-    return solanaWallet.splTokenCurrencies.any((element) => element.mintAddress == contractAddress);
+    return solanaWallet.getTokens().any((element) => element.mintAddress == contractAddress);
   }
 
   @override

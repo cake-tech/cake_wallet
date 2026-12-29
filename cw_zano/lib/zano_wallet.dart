@@ -680,6 +680,9 @@ abstract class ZanoWalletBase
     }
   }
 
+  @override
+  List<ZanoAsset> getTokens() => zanoAssets.values.toList();
+
   Future<CryptoCurrency> addZanoAssetById(String assetId) async {
     if (zanoAssets.containsKey(assetId)) {
       throw ZanoWalletException('zano asset with id $assetId already added');

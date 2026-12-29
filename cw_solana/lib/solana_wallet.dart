@@ -821,7 +821,8 @@ abstract class SolanaWalletBase
     }
   }
 
-  List<SPLToken> get splTokenCurrencies => _splTokens.toList();
+  @override
+  List<SPLToken> getTokens() => _splTokens.toList();
 
   SPLToken? splTokenBySymbol(String symbol) {
     for (final token in _splTokens) {

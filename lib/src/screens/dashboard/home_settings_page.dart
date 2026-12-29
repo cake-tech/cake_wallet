@@ -11,7 +11,6 @@ import "package:cake_wallet/src/screens/dashboard/token_list_page.dart";
 import "package:cake_wallet/src/screens/dashboard/widgets/token_list_section.dart";
 import 'package:cake_wallet/src/widgets/base_text_form_field.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
-import 'package:cw_core/crypto_currency.dart';
 import "package:flutter/cupertino.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -53,8 +52,8 @@ class _HomeSettingsPageBodyState extends State<_HomeSettingsPageBody> {
   Future<void> _push(Widget page) =>
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: (_) => page));
 
-  Future<void> _openSeeAll(String title, List<CryptoCurrency> Function() tokens) async {
-    await _push(TokenListPage(_homeSettingsViewModel, title: title, tokens: tokens));
+  Future<void> _openSeeAll({required bool showPopular}) async {
+    await _push(TokenListPage(_homeSettingsViewModel, showPopular: showPopular));
     _homeSettingsViewModel.clearToggledOff();
   }
 
@@ -179,10 +178,7 @@ class _HomeSettingsPageBodyState extends State<_HomeSettingsPageBody> {
                           title: S.of(context).popular_assets,
                           tokens: visiblePopular,
                           onSeeAll: sections.popular.length > visiblePopular.length
-                              ? () => _openSeeAll(
-                                    S.of(context).popular_assets,
-                                    () => _homeSettingsViewModel.tokenSections.popular,
-                                  )
+                              ? () => _openSeeAll(showPopular: true)
                               : null,
                         ),
                       if (sections.other.isNotEmpty)
@@ -191,10 +187,7 @@ class _HomeSettingsPageBodyState extends State<_HomeSettingsPageBody> {
                           title: S.of(context).other_assets,
                           tokens: visibleOther,
                           onSeeAll: sections.other.length > visibleOther.length
-                              ? () => _openSeeAll(
-                                    S.of(context).other_assets,
-                                    () => _homeSettingsViewModel.tokenSections.other,
-                                  )
+                              ? () => _openSeeAll(showPopular: false)
                               : null,
                         ),
                     ],

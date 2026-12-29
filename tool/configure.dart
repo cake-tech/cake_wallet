@@ -1245,7 +1245,6 @@ abstract class Zano {
   int formatterParseAmount({required String amount, required CryptoCurrency currency});
   WalletService createZanoWalletService(bool isDirect);
   CryptoCurrency? assetOfTransaction(WalletBase wallet, TransactionInfo tx);
-  List<ZanoAsset> getZanoAssets(WalletBase wallet);
   String getZanoAssetAddress(CryptoCurrency asset);
   Future<void> changeZanoAssetAvailability(WalletBase wallet, CryptoCurrency token);
   Future<CryptoCurrency> addZanoAssetById(WalletBase wallet, String assetId);

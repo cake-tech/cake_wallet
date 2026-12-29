@@ -1,37 +1,22 @@
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_search_field.dart";
-import "package:cake_wallet/src/screens/base_page.dart";
+import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/screens/dashboard/widgets/token_list_section.dart";
 import "package:cake_wallet/view_model/dashboard/home_settings_view_model.dart";
-import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
 import "package:flutter_mobx/flutter_mobx.dart";
 
-class TokenListPage extends BasePage {
-  TokenListPage(this._homeSettingsViewModel, {required this.title, required this.tokens});
-
-  final HomeSettingsViewModel _homeSettingsViewModel;
-
-  @override
-  final String title;
-
-  final List<CryptoCurrency> Function() tokens;
-
-  @override
-  Widget body(BuildContext context) => _TokenListPageBody(_homeSettingsViewModel, tokens);
-}
-
-class _TokenListPageBody extends StatefulWidget {
-  const _TokenListPageBody(this.viewModel, this.tokens);
+class TokenListPage extends StatefulWidget {
+  const TokenListPage(this.viewModel, {required this.showPopular, super.key});
 
   final HomeSettingsViewModel viewModel;
-  final List<CryptoCurrency> Function() tokens;
+  final bool showPopular;
 
   @override
-  State<_TokenListPageBody> createState() => _TokenListPageBodyState();
+  State<TokenListPage> createState() => _TokenListPageState();
 }
 
-class _TokenListPageBodyState extends State<_TokenListPageBody> {
+class _TokenListPageState extends State<TokenListPage> {
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -41,33 +26,49 @@ class _TokenListPageBodyState extends State<_TokenListPageBody> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<TextEditingValue>(
-        valueListenable: _searchController,
-        builder: (_, search, __) => Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Observer(
-                  builder: (_) => TokenListSection(
-                    viewModel: widget.viewModel,
-                    tokens: widget
-                        .tokens()
-                        .where((token) => widget.viewModel.matchesSearch(token, search.text))
-                        .toList(),
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: SafeArea(
+          bottom: false,
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _searchController,
+            builder: (_, search, __) => Column(
+              children: [
+                ModalTopBar(
+                  testId: "token_list_page_top_bar",
+                  title: widget.showPopular
+                      ? S.of(context).popular_assets
+                      : S.of(context).other_assets,
+                  leadingIcon: const Icon(Icons.arrow_back_ios_new),
+                  leadingSemanticLabel: S.of(context).seed_alert_back,
+                  onLeadingPressed: Navigator.of(context).pop,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Observer(
+                      builder: (_) => TokenListSection(
+                        viewModel: widget.viewModel,
+                        tokens: (widget.showPopular
+                                ? widget.viewModel.tokenSections.popular
+                                : widget.viewModel.tokenSections.other)
+                            .where((token) => widget.viewModel.matchesSearch(token, search.text))
+                            .toList(),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: 22),
+                  child: CurrencyPickerSearchField(
+                    controller: _searchController,
+                    hintText: S.of(context).search,
+                  ),
+                ),
+              ],
             ),
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.only(bottom: 22),
-              child: CurrencyPickerSearchField(
-                controller: _searchController,
-                hintText: S.of(context).search,
-              ),
-            ),
-          ],
+          ),
         ),
       );
 }

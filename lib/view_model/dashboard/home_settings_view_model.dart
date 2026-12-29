@@ -42,7 +42,7 @@ abstract class HomeSettingsViewModelBase with Store {
     _updateLocalFavoriteToken();
 
     _walletTokensReaction = reaction(
-      (_) => _walletTokens(),
+      (_) => _balanceViewModel.wallet.getTokens(),
       (_) {
         _updateTokensList();
         unawaited(_loadTokenBalances());
@@ -522,23 +522,6 @@ abstract class HomeSettingsViewModelBase with Store {
     _refreshTokensList();
   }
 
-  List<CryptoCurrency> _walletTokens() {
-    final wallet = _balanceViewModel.wallet;
-    if (isEVMCompatibleChain(wallet.type)) {
-      return evm!.getERC20Currencies(wallet);
-    }
-    if (wallet.type == WalletType.solana) {
-      return solana!.getSPLTokenCurrencies(wallet);
-    }
-    if (wallet.type == WalletType.tron) {
-      return tron!.getTronTokenCurrencies(wallet);
-    }
-    if (wallet.type == WalletType.zano) {
-      return zano!.getZanoAssets(wallet);
-    }
-    return [];
-  }
-
   @action
   void _updateTokensList() {
     _defaultTokenRanks = {
@@ -561,7 +544,7 @@ abstract class HomeSettingsViewModelBase with Store {
     }
 
     tokens.clear();
-    tokens.addAll(_walletTokens()..sort(byPopularity));
+    tokens.addAll(_balanceViewModel.wallet.getTokens()..sort(byPopularity));
   }
 
   @action

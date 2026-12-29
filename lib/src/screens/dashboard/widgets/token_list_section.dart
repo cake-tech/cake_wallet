@@ -58,9 +58,13 @@ class TokenListSection extends StatelessWidget {
                 Routes.editToken,
                 arguments: {"homeSettingsViewModel": viewModel, "token": token},
               ),
-              trailing: StandardSwitch(
-                value: token.enabled,
-                onTapped: () => viewModel.changeTokenAvailability(token, !token.enabled),
+              trailing: Semantics(
+                container: true,
+                label: token.fullName ?? token.name,
+                child: StandardSwitch(
+                  value: token.enabled,
+                  onTapped: () => viewModel.changeTokenAvailability(token, !token.enabled),
+                ),
               ),
             ),
           if (onSeeAll != null)

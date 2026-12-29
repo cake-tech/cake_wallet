@@ -72,7 +72,7 @@ class CWTron extends Tron {
 
   @override
   List<TronToken> getTronTokenCurrencies(WalletBase wallet) =>
-      (wallet as TronWallet).tronTokenCurrencies;
+      (wallet as TronWallet).getTokens();
 
   @override
   Future<void> addTronToken(WalletBase wallet, CryptoCurrency token, String contractAddress) async {
@@ -104,7 +104,7 @@ class CWTron extends Tron {
     }
 
     wallet as TronWallet;
-    return wallet.tronTokenCurrencies.firstWhere((element) =>
+    return wallet.getTokens().firstWhere((element) =>
         transaction.amount.currency.symbol.toLowerCase() == element.symbol.toLowerCase());
   }
 
@@ -143,7 +143,7 @@ class CWTron extends Tron {
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
     final tronWallet = wallet as TronWallet;
-    return tronWallet.tronTokenCurrencies
+    return tronWallet.getTokens()
         .any((element) => element.contractAddress == contractAddress);
   }
 

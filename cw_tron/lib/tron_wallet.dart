@@ -683,7 +683,8 @@ abstract class TronWalletBase
     }
   }
 
-  List<TronToken> get tronTokenCurrencies => _tronTokens.toList();
+  @override
+  List<TronToken> getTokens() => _tronTokens.toList();
 
   Future<void> addTronToken(TronToken token) async {
     String? iconPath;
