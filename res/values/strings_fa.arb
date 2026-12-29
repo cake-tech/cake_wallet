@@ -918,6 +918,7 @@
   "proceed_after_one_minute": "اگر صفحه بعد از ۱ دقیقه ادامه پیدا نکرد، ایمیل خود را بررسی کنید.",
   "proceed_on_device": "در دستگاه خود ادامه دهید",
   "proceed_on_device_description": "لطفاً دستورالعمل‌هایی را که روی کیف پول سخت‌افزاری شما نمایش داده می‌شود دنبال کنید",
+  "proceed_to_multisig": "ادامه با Multi-sig",
   "processing": "در حال پردازش",
   "processing_signed_tx": "در حال پردازش تراکنش امضاشده",
   "profile": "پروفایل",

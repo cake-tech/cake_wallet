@@ -155,10 +155,14 @@ class SendConfirmBottomWidget extends StatelessWidget {
             key: const ValueKey("send_page_proceed_to_multisig_button_key"),
             onPressed: () => _showConfirmMultisigSheet(context, pendingTransaction),
             text: "Proceed to Multi-sig",
-            image: Icon(
-              Icons.group_work_outlined,
-              size: 20,
-              color: Theme.of(context).colorScheme.onPrimary,
+            image: CakeImageWidget(
+              imageUrl: "assets/new-ui/multisig-mono.svg",
+              width: 20,
+              height: 20,
+              colorFilter: ColorFilter.mode(
+                Theme.of(context).colorScheme.onPrimary,
+                BlendMode.srcIn,
+              ),
             ),
             color: Theme.of(context).colorScheme.primary,
             textColor: Theme.of(context).colorScheme.onPrimary,

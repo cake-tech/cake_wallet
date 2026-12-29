@@ -919,6 +919,7 @@
   "proceed_after_one_minute": "Se la schermata non prosegue dopo 1 minuto, controlla la tua email.",
   "proceed_on_device": "Procedi sul tuo dispositivo",
   "proceed_on_device_description": "Segui le istruzioni visualizzate sul tuo hardware wallet",
+  "proceed_to_multisig": "Continua con Multi-sig",
   "processing": "Elaborazione",
   "processing_signed_tx": "Elaborazione della transazione firmata",
   "profile": "Profilo",

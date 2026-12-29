@@ -918,6 +918,7 @@
   "proceed_after_one_minute": "Ako se zaslon ne nastavi nakon 1 minute, provjerite svoju e-poštu.",
   "proceed_on_device": "Nastavite na svom uređaju",
   "proceed_on_device_description": "Molimo slijedite upute prikazane na vašem hardverskom novčaniku",
+  "proceed_to_multisig": "Nastavi s Multi-sig",
   "processing": "Obrada",
   "processing_signed_tx": "Obrada potpisane transakcije",
   "profile": "Profil",

@@ -918,6 +918,7 @@
   "proceed_after_one_minute": "Ekran 1 dakika içinde ilerlemezse e-postanızı kontrol edin.",
   "proceed_on_device": "Cihazınızda devam edin",
   "proceed_on_device_description": "Lütfen donanım cüzdanınızda görüntülenen talimatları izleyin",
+  "proceed_to_multisig": "Multi-sig ile devam et",
   "processing": "İşleniyor",
   "processing_signed_tx": "İmzalı işlem işleniyor",
   "profile": "Profil",

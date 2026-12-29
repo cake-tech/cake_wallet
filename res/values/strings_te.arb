@@ -954,6 +954,7 @@
   "proceed_after_one_minute": "1 నిమిషం తర్వాత స్క్రీన్ ముందుకు సాగకపోతే, మీ ఇమెయిల్ను తనిఖీ చేయండి.",
   "proceed_on_device": "మీ పరికరంలో కొనసాగించండి",
   "proceed_on_device_description": "మీ హార్డ్వేర్ వాలెట్లో సూచించిన సూచనలను అనుసరించండి",
+  "proceed_to_multisig": "Multi-sigతో కొనసాగించండి",
   "processing": "ప్రాసెస్ అవుతోంది",
   "processing_signed_tx": "సంతకం చేసిన లావాదేవీ ప్రాసెస్ అవుతోంది",
   "profile": "ప్రొఫైల్",

@@ -918,6 +918,7 @@
   "proceed_after_one_minute": "Ако екранът не продължи след 1 минута, проверете имейла си.",
   "proceed_on_device": "Продължете на устройството си",
   "proceed_on_device_description": "Моля, следвайте инструкциите, показани на вашия хардуерен портфейл",
+  "proceed_to_multisig": "Продължи с Multi-sig",
   "processing": "Обработва се",
   "processing_signed_tx": "Обработва се подписаната транзакция",
   "profile": "Профил",

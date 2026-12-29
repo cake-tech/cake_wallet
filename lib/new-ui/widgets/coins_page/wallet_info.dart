@@ -79,23 +79,20 @@ class _WalletTypeIcon extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: isMultiSigWallet
-            ? Icon(
-                Icons.group_work_outlined,
-                key: const ValueKey("multisig_wallet_icon"),
-                size: 24,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              )
-            : CakeImageWidget(
-                imageUrl: hardwareWalletType?.hardwareWalletIcon,
-                key: const ValueKey("hardware_wallet_icon"),
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).colorScheme.onSurfaceVariant,
-                  BlendMode.srcIn,
-                ),
-              ),
+        child: CakeImageWidget(
+          imageUrl: isMultiSigWallet
+              ? "assets/new-ui/multisig-mono.svg"
+              : hardwareWalletType?.hardwareWalletIcon,
+          key: isMultiSigWallet
+              ? const ValueKey("multisig_wallet_icon")
+              : const ValueKey("hardware_wallet_icon"),
+          width: 24,
+          height: 24,
+          colorFilter: ColorFilter.mode(
+            Theme.of(context).colorScheme.onSurfaceVariant,
+            BlendMode.srcIn,
+          ),
+        ),
       ),
     );
   }

@@ -920,6 +920,7 @@
   "proceed_after_one_minute": "Idan allon bai ci gaba ba bayan minti 1, duba imel ɗinka.",
   "proceed_on_device": "Ci gaba a kan na'urarka",
   "proceed_on_device_description": "Da fatan za a bi umarnin da aka nuna a kan walat ɗin kayan aiki",
+  "proceed_to_multisig": "Ci gaba da Multi-sig",
   "processing": "Ana sarrafawa",
   "processing_signed_tx": "Ana sarrafa ma'amala da aka sa hannu",
   "profile": "Bayanan martaba",

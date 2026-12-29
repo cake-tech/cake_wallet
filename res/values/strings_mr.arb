@@ -954,6 +954,7 @@
   "proceed_after_one_minute": "जर 1 मिनिटानंतर स्क्रीन पुढे जात नसेल, तर तुमचा ईमेल तपासा.",
   "proceed_on_device": "तुमच्या डिव्हाइसवर पुढे जा",
   "proceed_on_device_description": "कृपया तुमच्या हार्डवेअर वॉलेटवर दर्शविलेल्या सूचनांचे पालन करावे.",
+  "proceed_to_multisig": "Multi-sigसह पुढे जा",
   "processing": "प्रक्रिया सुरू आहे",
   "processing_signed_tx": "स्वाक्षरीत व्यवहारावर प्रक्रिया सुरू आहे",
   "profile": "प्रोफाइल",

@@ -918,6 +918,7 @@
   "proceed_after_one_minute": "Als het scherm na 1 minuut niet verder gaat, controleer dan je e-mail.",
   "proceed_on_device": "Ga verder met je apparaat",
   "proceed_on_device_description": "Volg de instructies die worden weergegeven op je hardware-wallet",
+  "proceed_to_multisig": "Doorgaan met Multi-sig",
   "processing": "Verwerking",
   "processing_signed_tx": "Verwerking ondertekende transactie",
   "profile": "Profiel",
