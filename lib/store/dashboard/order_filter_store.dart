@@ -31,19 +31,16 @@ abstract class OrderFilterStoreBase with Store {
     required List<OrderListItem> orders,
     required WalletBase wallet,
   }) {
-    if (!displayCakePay) return <OrderListItem>[];
+    if (!displayCakePay) {
+      return <OrderListItem>[];
+    }
 
     return orders.where((item) {
       final order = item.order;
       return order.walletId == wallet.id &&
           order.source == OrderSourceDescription.order &&
           order.orderProvider == OrderProviderDescription.cakePay &&
-          _isOrderInAccount(order, wallet);
+          order.accountIndex == wallet.currentAccountIndex;
     }).toList();
   }
-
-  bool _isOrderInAccount(Order order, WalletBase wallet) => switch (wallet.type) {
-        .monero || .bitcoin => order.accountIndex == wallet.currentAccountIndex,
-        _ => true,
-      };
 }

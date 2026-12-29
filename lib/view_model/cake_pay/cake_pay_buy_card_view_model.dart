@@ -226,10 +226,8 @@ abstract class CakePayBuyCardViewModelBase with Store {
           source: OrderSourceDescription.order,
           giftCardProvider: OrderProviderDescription.cakePay,
           walletId: sendViewModel.wallet.id,
-          accountIndex: switch (walletType) {
-                .monero || .bitcoin => sendViewModel.wallet.currentAccountIndex,
-            _ => 0,
-          });
+          accountIndex: sendViewModel.wallet.currentAccountIndex,
+      );
       orders.add(orderRecord);
       updateRemainingTime();
       _startExpirationTimer();
