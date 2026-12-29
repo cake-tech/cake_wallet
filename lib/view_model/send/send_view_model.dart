@@ -70,6 +70,7 @@ import 'package:cw_core/coin_control/coin_control_wallet.dart';
 import 'package:cw_core/coin_control/coin_selection.dart';
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import 'package:cw_monero/exceptions/monero_multiple_destinations_payment_id_exception.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
@@ -1423,6 +1424,10 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       return error.maxLength == 0
           ? S.current.lightning_memo_not_accepted
           : S.current.lightning_memo_too_long(error.maxLength.toString());
+    }
+
+    if (error is MoneroMultipleDestinationsPaymentIdException) {
+      return S.current.error_text_payment_id_multiple_recipients;
     }
 
     if (wallet.type == WalletType.bitcoin) {
