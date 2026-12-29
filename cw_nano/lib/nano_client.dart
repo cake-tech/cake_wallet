@@ -31,6 +31,23 @@ class NanoClient {
   }
 
   late SharedPreferences prefs;
+
+  /// Blocks of our own account are built one at a time, so a receive cannot move the frontier
+  /// while a send waits for its work (which can take a while when it is computed locally).
+  Future<void> _accountChain = Future<void>.value();
+
+  /// The receive pass in flight, if any.
+  Future<int>? _receivePass;
+
+  /// Completed by [stop] to end any proof of work being computed on this device.
+  Completer<void> _workCancel = Completer<void>();
+
+  Future<T> _onAccountChain<T>(Future<T> Function() task) {
+    final result = _accountChain.then((_) => task());
+    _accountChain = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   Node? _node;
   Node? _powNode;
   static const String _defaultDefaultRepresentative =
@@ -199,7 +216,7 @@ class NanoClient {
       return await _requestRemoteWork(hash, threshold);
     } catch (e) {
       printV("PoW node gave no work ($e), computing it on this device");
-      return await NanoPow.compute(hash, threshold);
+      return await NanoPow.compute(hash, threshold, cancel: _workCancel.future);
     }
   }
 
@@ -269,6 +286,21 @@ class NanoClient {
   }
 
   Future<Map<String, String>> constructSendBlock({
+    required String privateKey,
+    required String amountRaw,
+    required String destinationAddress,
+    BigInt? balanceAfterTx,
+    String? previousHash,
+  }) =>
+      _onAccountChain(() => _constructSendBlock(
+            privateKey: privateKey,
+            amountRaw: amountRaw,
+            destinationAddress: destinationAddress,
+            balanceAfterTx: balanceAfterTx,
+            previousHash: previousHash,
+          ));
+
+  Future<Map<String, String>> _constructSendBlock({
     required String privateKey,
     required String amountRaw,
     required String destinationAddress,
@@ -469,6 +501,27 @@ class NanoClient {
     required String destinationAddress,
     required String privateKey,
   }) async {
+    // A pass is still running (its work may be computed locally and outlast the poll
+    // interval): it receives these blocks too, so do not start a second one.
+    if (_receivePass != null) {
+      return 0;
+    }
+    final pass = _onAccountChain(() => _confirmAllReceivable(
+          destinationAddress: destinationAddress,
+          privateKey: privateKey,
+        ));
+    _receivePass = pass;
+    try {
+      return await pass;
+    } finally {
+      _receivePass = null;
+    }
+  }
+
+  Future<int> _confirmAllReceivable({
+    required String destinationAddress,
+    required String privateKey,
+  }) async {
     try {
       final receivableResponse = await ProxyWrapper().post(
         clearnetUri: _node!.uri,
@@ -517,7 +570,12 @@ class NanoClient {
     }
   }
 
-  void stop() {}
+  void stop() {
+    if (!_workCancel.isCompleted) {
+      _workCancel.complete();
+    }
+    _workCancel = Completer<void>();
+  }
 
   Future<List<NanoTransactionModel>> fetchTransactions(String address) async {
     try {

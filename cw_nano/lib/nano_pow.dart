@@ -9,6 +9,12 @@ import "dart:typed_data";
 /// A block's work is an 8-byte nonce such that BLAKE2b-64(nonce (little-endian) || root), read as
 /// a little-endian unsigned 64-bit number, is at least the block type's threshold. The `work`
 /// field of a block is that nonce in big-endian hex.
+/// Thrown by [NanoPow.compute] when its search was cancelled.
+class NanoPowCancelled implements Exception {
+  @override
+  String toString() => "Nano proof of work cancelled";
+}
+
 class NanoPow {
   /// Send and change blocks.
   static const String sendThreshold = "fffffff800000000";
@@ -18,7 +24,9 @@ class NanoPow {
 
   /// Finds a nonce for [rootHex] (the previous block's hash, or the public key for an open
   /// block) whose work value reaches [thresholdHex], using one isolate per processor.
-  static Future<String> compute(String rootHex, String thresholdHex, {int? workers}) async {
+  /// When [cancel] completes first, the search stops and [NanoPowCancelled] is thrown.
+  static Future<String> compute(String rootHex, String thresholdHex,
+      {int? workers, Future<void>? cancel}) async {
     final root = _rootWords(rootHex);
     final threshold = _parseU64(thresholdHex);
     final count = max(1, workers ?? Platform.numberOfProcessors);
@@ -32,7 +40,13 @@ class NanoPow {
         final args = <Object>[results.sendPort, root, threshold, seed];
         isolates.add(await Isolate.spawn(_search, args, errorsAreFatal: true));
       }
-      final nonce = await results.first as int;
+      final found = results.first.then<int?>((nonce) => nonce as int);
+      final nonce = cancel == null
+          ? await found
+          : await Future.any<int?>([found, cancel.then<int?>((_) => null)]);
+      if (nonce == null) {
+        throw NanoPowCancelled();
+      }
       return _u64ToHex(nonce);
     } finally {
       for (final isolate in isolates) {

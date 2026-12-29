@@ -75,6 +75,16 @@ void main() {
     expect(NanoPow.isValid(root, work, threshold), isTrue);
   });
 
+  test("stops when cancelled", () async {
+    const root = "991CF190094C00F0B68E2E5F75F6BEE95A2E0BD93CEAA4A6734DB9F19B728948";
+    // A threshold no nonce is expected to reach in the test's lifetime.
+    final cancel = Future<void>.delayed(const Duration(milliseconds: 200));
+    await expectLater(
+      NanoPow.compute(root, "ffffffffffffffff", workers: 2, cancel: cancel),
+      throwsA(isA<NanoPowCancelled>()),
+    );
+  });
+
   test("rejects malformed input", () {
     expect(() => NanoPow.value("00", "0000000000000000"), throwsArgumentError);
     expect(() => NanoPow.value("00" * 32, "123"), throwsArgumentError);
