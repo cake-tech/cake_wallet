@@ -109,6 +109,9 @@ class TransactionListItem extends ActionListItem with Keyable {
       }
       return S.current.shielding;
     }
+    if (transaction.additionalInfo["isSelfSend"] == true) {
+      return transaction.isPending ? "${S.current.self_transfer}..." : S.current.self_transfer;
+    }
     if (transaction.isPending) {
       final status = formattedStatus;
       final baseString = displayDirection == TransactionDirection.incoming
@@ -122,8 +125,9 @@ class TransactionListItem extends ActionListItem with Keyable {
     }
 
     if (isPayjoin) {
-      final baseString =
-          displayDirection == TransactionDirection.incoming ? S.current.received : S.current.sent;
+      final baseString = displayDirection == TransactionDirection.incoming
+          ? S.current.received
+          : S.current.sent;
       return "$baseString Payjoin";
     }
 
