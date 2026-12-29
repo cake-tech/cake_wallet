@@ -129,7 +129,7 @@ dependencies:
   bitbox_flutter:
     git:
       url: https://github.com/cake-tech/bitbox_flutter.git
-      ref: 0b7b3a48083745a8ed167145cb4e44d5fce716c2
+      ref: badc78dd579752f5fc5260b225480b2a1208ac12
   hashlib: 1.19.2
   on_chain:
     git:
