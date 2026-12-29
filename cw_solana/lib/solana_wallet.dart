@@ -698,6 +698,8 @@ abstract class SolanaWalletBase
   }
 
   Future<void> updateTokenBalance({List<String>? tokenMints}) async {
+    final previousBalance = balance[currency]!.available;
+
     // Fetch SOL and SPL token balances in parallel for better performance
     await Future.wait([
       _fetchSOLBalance().then((solBalance) {
@@ -708,7 +710,11 @@ abstract class SolanaWalletBase
       _updateSplTokenBalancesInternal(tokenMints: tokenMints),
     ]);
 
-    await save();
+    // This runs on every poll and saving re-encrypts the wallet files, so only save if there is a
+    // change. The native balance is the only balance stored in the wallet file.
+    if (balance[currency]!.available != previousBalance) {
+      await save();
+    }
   }
 
   Future<SolanaBalance?> _fetchSOLBalance() async {
