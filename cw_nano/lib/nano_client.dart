@@ -10,6 +10,7 @@ import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_nano/nano_block_info_response.dart';
 import 'package:cw_core/n2_node.dart';
 import 'package:cw_nano/nano_balance.dart';
+import 'package:cw_nano/nano_account_chain.dart';
 import 'package:cw_nano/nano_pow.dart';
 import "package:cw_nano/nano_exceptions.dart";
 import 'package:cw_nano/nano_transaction_model.dart';
@@ -34,7 +35,7 @@ class NanoClient {
 
   /// Blocks of our own account are built one at a time, so a receive cannot move the frontier
   /// while a send waits for its work (which can take a while when it is computed locally).
-  Future<void> _accountChain = Future<void>.value();
+  final NanoAccountChain _chain = NanoAccountChain();
 
   /// The receive pass in flight, if any.
   Future<int>? _receivePass;
@@ -42,11 +43,9 @@ class NanoClient {
   /// Completed by [stop] to end any proof of work being computed on this device.
   Completer<void> _workCancel = Completer<void>();
 
-  Future<T> _onAccountChain<T>(Future<T> Function() task) {
-    final result = _accountChain.then((_) => task());
-    _accountChain = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
-  }
+  /// Runs [task] after every earlier task that builds blocks of this account; see
+  /// [NanoAccountChain.run].
+  Future<T> onAccountChain<T>(Future<T> Function() task) => _chain.run(task);
 
   Node? _node;
   Node? _powNode;
@@ -212,11 +211,17 @@ class NanoClient {
   /// NanoPow.receiveThreshold): asked of the PoW node first, computed on this device when the
   /// node refuses, fails or returns work that does not reach the threshold.
   Future<String> requestWork(String hash, String threshold) async {
+    // Taken before the node is asked, so a [stop] during that request also ends the local search.
+    final cancel = _workCancel.future;
+    final generation = _chain.generation;
     try {
       return await _requestRemoteWork(hash, threshold);
     } catch (e) {
+      if (generation != _chain.generation) {
+        throw NanoPowCancelled();
+      }
       printV("PoW node gave no work ($e), computing it on this device");
-      return await NanoPow.compute(hash, threshold, cancel: _workCancel.future);
+      return await NanoPow.compute(hash, threshold, cancel: cancel);
     }
   }
 
@@ -292,7 +297,7 @@ class NanoClient {
     BigInt? balanceAfterTx,
     String? previousHash,
   }) =>
-      _onAccountChain(() => _constructSendBlock(
+      onAccountChain(() => _constructSendBlock(
             privateKey: privateKey,
             amountRaw: amountRaw,
             destinationAddress: destinationAddress,
@@ -506,13 +511,15 @@ class NanoClient {
     if (_receivePass != null) {
       return 0;
     }
-    final pass = _onAccountChain(() => _confirmAllReceivable(
+    final pass = onAccountChain(() => _confirmAllReceivable(
           destinationAddress: destinationAddress,
           privateKey: privateKey,
         ));
     _receivePass = pass;
     try {
       return await pass;
+    } on NanoPowCancelled {
+      return 0;
     } finally {
       _receivePass = null;
     }
@@ -571,6 +578,7 @@ class NanoClient {
   }
 
   void stop() {
+    _chain.cancelQueued();
     if (!_workCancel.isCompleted) {
       _workCancel.complete();
     }
