@@ -243,8 +243,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "3d1c607f14c6d5bace2971ec4c10b5201053cc56"
-      resolved-ref: "3d1c607f14c6d5bace2971ec4c10b5201053cc56"
+      ref: "0b7b3a48083745a8ed167145cb4e44d5fce716c2"
+      resolved-ref: "0b7b3a48083745a8ed167145cb4e44d5fce716c2"
       url: "https://github.com/cake-tech/bitbox_flutter.git"
     source: git
     version: "0.1.0"

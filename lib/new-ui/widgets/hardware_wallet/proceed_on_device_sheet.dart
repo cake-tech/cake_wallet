@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/hardware_wallet/hardware_wallet_device.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import "package:cake_wallet/src/screens/connect_device/monero_hardware_wallet_passphrase_input.dart";
@@ -173,7 +174,7 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<HardwareWalletProce
             pinLength: pinLength,
             isAwaitingPin: _isAwaitingPin,
             controller: _controller,
-            iconPath: hardwareWalletIcon ?? "",
+            iconPath: widget.hardwareWalletType.hardwareWalletIcon,
             key: const ValueKey(0),
           ),
         VerifyingPinTrezorParingState() => const VerifyingProgressIndicator(
@@ -186,7 +187,7 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<HardwareWalletProce
           ),
         AwaitingSettingsTrezorParingState(:final isAutoPairingAvailable) => WalletOptionsScreen(
             trezorConnectVM: widget.trezorConnectVM,
-            iconPath: hardwareWalletIcon ?? "",
+            iconPath: widget.hardwareWalletType.hardwareWalletIcon,
             isAutoPairingAvailable: isAutoPairingAvailable,
             key: const ValueKey(3),
           ),
@@ -197,7 +198,7 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<HardwareWalletProce
             pinLength: pinLength,
             isAwaitingPin: false,
             controller: _controller,
-            iconPath: hardwareWalletIcon ?? "",
+            iconPath: widget.hardwareWalletType.hardwareWalletIcon,
             key: const ValueKey(4),
           ),
         _ => const SizedBox.shrink(
@@ -231,23 +232,6 @@ class _HardwareWalletProceedOnDeviceSheetState extends State<HardwareWalletProce
   }
 
   bool get hasFullPin => _controller.text.length == pinLength && _isAwaitingPin;
-
-  String? get hardwareWalletIcon {
-    switch (widget.hardwareWalletType) {
-      case HardwareWalletType.bitbox:
-        return "assets/new-ui/hardware_wallets/device_bitbox.svg";
-      case HardwareWalletType.ledger:
-        return "assets/new-ui/hardware_wallets/device_ledger_nano_x.svg";
-      case HardwareWalletType.trezor:
-        return "assets/new-ui/hardware_wallets/device_trezor_safe_7.svg";
-      case HardwareWalletType.cupcake:
-        return "assets/images/cupcake.svg";
-      case HardwareWalletType.coldcard:
-      case HardwareWalletType.seedsigner:
-      case HardwareWalletType.keystone:
-        return "assets/images/hardware_wallet/device_qr.svg";
-    }
-  }
 }
 
 class ConnectionErrorWidget extends StatelessWidget {

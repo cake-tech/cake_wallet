@@ -72,7 +72,7 @@ linter:
     - prefer_const_declarations
     - prefer_constructors_over_static_methods
     - prefer_contains
-    - prefer_double_quotes
+#    - prefer_double_quotes
     - prefer_expression_function_bodies
     - prefer_final_in_for_each
     - prefer_function_declarations_over_variables

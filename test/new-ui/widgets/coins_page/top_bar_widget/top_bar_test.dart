@@ -23,7 +23,11 @@ import "package:mobx/mobx.dart" show Observable, runInAction;
 import "package:mocktail/mocktail.dart";
 
 class _MockWallet extends Mock
-    implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {}
+    implements WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo> {
+
+  @override
+  bool get isMultiSigWallet => false;
+}
 
 class _ObservableDashboardViewModel extends Mock implements DashboardViewModel {
   _ObservableDashboardViewModel(SyncStatus initialStatus)

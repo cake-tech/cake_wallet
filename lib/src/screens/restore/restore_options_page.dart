@@ -2,6 +2,7 @@ import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/base_page.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
+import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import 'package:cake_wallet/src/widgets/option_tile.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
 import 'package:cake_wallet/utils/device_info.dart';
@@ -60,6 +61,8 @@ class _RestoreOptionsBodyState extends State<_RestoreOptionsBody> {
   String get imageRestoreBackupPath => widget.themeType == ThemeType.dark
       ? 'assets/images/restore_backup_dark.png'
       : 'assets/images/restore_backup.png';
+
+  String get imageRestoreMultiSigPath => 'assets/new-ui/multisig-color.svg';
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +129,17 @@ class _RestoreOptionsBodyState extends State<_RestoreOptionsBody> {
                     image: imageRestoreQR,
                     title: S.of(context).scan_qr_code,
                     description: S.of(context).cold_or_recover_wallet,
+                  ),
+                ),
+              if (DeviceInfo.instance.isMobile)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: OptionTile(
+                    key: const ValueKey("restore_options_multisig_key"),
+                    onPressed: () => Navigator.pushNamed(context, Routes.restoreMultiSigWallet),
+                    image: CakeImageWidget(imageUrl: imageRestoreMultiSigPath, width: 55),
+                    title: S.of(context).multisig_wallet,
+                    description: S.of(context).multisig_wallet_description,
                   ),
                 ),
             ],
