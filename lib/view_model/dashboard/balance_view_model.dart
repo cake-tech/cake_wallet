@@ -270,14 +270,14 @@ abstract class BalanceViewModelBase with Store {
       //   throw Exception('Price is null for: $key');
       // }
 
-      final exchangeRate = isFiatDisabled ? null : _fiatExchangeRate(key, price);
+      final exchangeRate = isFiatDisabled || value.isUnknown ? null : _fiatExchangeRate(key, price);
 
       return MapEntry(
         key,
         BalanceRecord(
           raw: value,
           exchangeRate: exchangeRate,
-          availableBalance: _getFormattedCryptoAmount(value.available),
+          availableBalance: value.isUnknown ? "—" : _getFormattedCryptoAmount(value.available),
           secondAvailableBalance: _getFormattedCryptoAmount(value.secondAvailable),
           asset: key,
           secondAsset: secondAsset,
@@ -399,14 +399,16 @@ abstract class BalanceViewModelBase with Store {
       return formattedBalances.where((item) => item.asset == CryptoCurrency.btcln).firstOrNull;
     }
 
-    if (wallet.walletInfo.favoriteTokenAddress != null) {
-      return formattedBalances.firstWhereOrNull((item) =>
-              (getTokenAddressBasedOnWallet(item.asset) ==
-                  wallet.walletInfo.favoriteTokenAddress)) ??
-          formattedBalances.elementAtOrNull(0);
+    final knownBalances = formattedBalances.where((item) => !item.raw.isUnknown);
+    final favorite = wallet.walletInfo.favoriteTokenAddress;
+    if (favorite != null) {
+      return knownBalances.firstWhereOrNull(
+            (item) => getTokenAddressBasedOnWallet(item.asset) == favorite,
+          ) ??
+          knownBalances.firstOrNull;
     }
 
-    return formattedBalances.elementAtOrNull(0);
+    return knownBalances.firstOrNull;
   }
 
   String? getTokenAddressBasedOnWallet(CryptoCurrency asset) {

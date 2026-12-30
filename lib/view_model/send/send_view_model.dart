@@ -416,7 +416,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     final request = ++_sendAllAmountRequest;
     final amount = await _estimateSendAllAmount();
     if (request == _sendAllAmountRequest) {
-      sendAllAmount = amount;
+      sendAllAmount = wallet.balance[selectedCryptoCurrency]?.isUnknown == true ? null : amount;
     }
     return amount;
   }

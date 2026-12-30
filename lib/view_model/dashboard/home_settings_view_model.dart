@@ -125,8 +125,11 @@ abstract class HomeSettingsViewModelBase with Store {
 
   Balance? _balance(CryptoCurrency token) {
     final balances = _balanceViewModel.wallet.balance;
-    return balances[_balanceKey(token, balances.keys)] ??
-        _tokenBalances[_balanceKey(token, _tokenBalances.keys)];
+    final balance = balances[_balanceKey(token, balances.keys)];
+    if (balance != null && !balance.isUnknown) {
+      return balance;
+    }
+    return _tokenBalances[_balanceKey(token, _tokenBalances.keys)];
   }
 
   bool _isDefaultToken(CryptoCurrency token) =>

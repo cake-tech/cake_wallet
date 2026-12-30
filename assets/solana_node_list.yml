@@ -13,8 +13,3 @@
   useSSL: true
   isEnabledForAutoSwitching: true
   label: "Solana Beta"
--
-  uri: solana-rpc.publicnode.com:443
-  useSSL: true
-  isEnabledForAutoSwitching: true
-  label: "PublicNode"

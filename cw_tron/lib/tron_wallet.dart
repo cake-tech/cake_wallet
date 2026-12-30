@@ -5,6 +5,7 @@ import 'dart:developer';
 import 'package:cw_core/utils/bip39_seed.dart';
 import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/balance.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -346,7 +347,11 @@ abstract class TronWalletBase
 
     final transactionCurrency = resolveTransactionCurrency(tronCredentials.currency, balance.keys);
 
-    final walletBalanceForCurrency = balance[transactionCurrency]!.balance;
+    final tokenBalance = balance[transactionCurrency]!;
+    if (tokenBalance.isUnknown) {
+      throw ConnectionException("Could not fetch the ${transactionCurrency.title} balance.");
+    }
+    final walletBalanceForCurrency = tokenBalance.balance;
 
     var totalAmount = Money.zero(transactionCurrency);
     var shouldSendAll = false;
@@ -626,7 +631,9 @@ abstract class TronWalletBase
     final previousBalance = balance[currency]!.available;
     balance[currency] = await _fetchTronBalance();
 
-    await _fetchTronTokenBalances();
+    for (final token in _tronTokens.where((token) => token.enabled).toList()) {
+      await _updateTronTokenBalance(token);
+    }
 
     // This runs on every poll and saving re-encrypts the wallet files, so only save if there is a
     // change. The native balance is the only balance stored in the wallet file.
@@ -645,23 +652,28 @@ abstract class TronWalletBase
     }
   }
 
-  Future<void> _fetchTronTokenBalances() async {
-    for (var token in _tronTokens.toList()) {
-      try {
-        if (token.enabled) {
-          balance[token] = await _client.fetchTronTokenBalances(
-            _tronAddress,
-            token.contractAddress,
-            currency: token,
-            throwOnError: true,
-          );
-        } else {
-          balance.remove(token);
-        }
-      } catch (e) {
-        printV("Failed to fetch the ${token.symbol} balance: $e");
-        balance[token] ??= TronBalance(Money.zero(token));
+  Future<void> _updateTronTokenBalance(TronToken token) async {
+    if (!token.enabled) {
+      balance.remove(token);
+      return;
+    }
+
+    final previous = balance[token];
+    TronBalance fetched;
+    try {
+      fetched = await fetchTokenBalance(token);
+    } catch (e) {
+      printV("Failed to fetch the ${token.symbol} balance: $e");
+      if (!identical(balance[token], previous)) {
+        return;
       }
+      fetched = TronBalance(
+        previous?.available ?? Money.zero(token),
+        status: previous == null || previous.isUnknown ? BalanceStatus.unknown : BalanceStatus.stale,
+      );
+    }
+    if (identical(_findCachedToken(token.contractAddress), token)) {
+      balance[token] = fetched;
     }
   }
 
@@ -763,13 +775,7 @@ abstract class TronWalletBase
 
     await newToken.save();
     _upsertCachedToken(newToken);
-
-    if (newToken.enabled) {
-      balance[newToken] = await _client
-          .fetchTronTokenBalances(_tronAddress, newToken.contractAddress, currency: token);
-    } else {
-      balance.remove(newToken);
-    }
+    await _updateTronTokenBalance(newToken);
   }
 
   Future<void> deleteTronToken(TronToken token) async {

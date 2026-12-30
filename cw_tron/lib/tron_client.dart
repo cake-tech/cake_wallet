@@ -468,11 +468,10 @@ class TronClient {
         ),
       );
 
-      if (!request.isSuccess) {
+      final outputResult = request.outputResult?.first as BigInt?;
+      if (!request.isSuccess || outputResult == null) {
         throw ServerResponseException("Tron balance request failed: ${request.respose}");
       }
-
-      final outputResult = request.outputResult?.first as BigInt? ?? BigInt.zero;
 
       return TronBalance(Money(outputResult, currency));
     } catch (_) {

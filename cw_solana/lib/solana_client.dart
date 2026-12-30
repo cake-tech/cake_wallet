@@ -94,10 +94,8 @@ class SolanaWalletClient {
     }
   }
 
-  Future<List<TokenAccountResponse>?> getSPLTokenAccounts(
-      String mintAddress, String publicKey) async {
-    try {
-      final result = await _provider!.request(
+  Future<List<TokenAccountResponse>> getSPLTokenAccounts(String mintAddress, String publicKey) =>
+      _provider!.request(
         SolanaRPCGetTokenAccountsByOwner(
           account: SolAddress(publicKey),
           mint: SolAddress(mintAddress),
@@ -105,12 +103,6 @@ class SolanaWalletClient {
           encoding: SolanaRPCEncoding.base64,
         ),
       );
-
-      return result;
-    } catch (e) {
-      return null;
-    }
-  }
 
   Future<Set<String>> _mintsToWithholdFromTokenList(Set<String> mints) async {
     const batchSize = 10;
@@ -182,11 +174,6 @@ class SolanaWalletClient {
     try {
       // Fetch the token accounts (a token can have multiple accounts for various uses)
       final tokenAccounts = await getSPLTokenAccounts(token.mintAddress, walletAddress);
-
-      // Handle scenario where there is no token account
-      if (tokenAccounts == null || tokenAccounts.isEmpty) {
-        return null;
-      }
 
       final totalRaw = tokenAccounts.fold(
         BigInt.zero,

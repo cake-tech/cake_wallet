@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/balance.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -270,7 +271,11 @@ abstract class SolanaWalletBase
 
     final transactionCurrency = resolveTransactionCurrency(credentials.currency, balance.keys);
 
-    final walletBalanceForCurrency = balance[transactionCurrency]!.available;
+    final tokenBalance = balance[transactionCurrency]!;
+    if (tokenBalance.isUnknown) {
+      throw ConnectionException("Could not fetch the ${transactionCurrency.title} balance.");
+    }
+    final walletBalanceForCurrency = tokenBalance.available;
 
     final solBalance = balance[CryptoCurrency.sol]!.available;
 
@@ -778,22 +783,29 @@ abstract class SolanaWalletBase
         i + batchSize > tokens.length ? tokens.length : i + batchSize,
       );
 
-      final results = await Future.wait(batch.map((token) async {
-        try {
-          final fetched = await _client.getSplTokenBalance(token, solanaAddress);
-          return MapEntry(token, fetched);
-        } catch (e) {
-          printV('Error fetching spl token (${token.symbol}) balance ${e.toString()}');
-          return MapEntry<SPLToken, SolanaBalance?>(token, null);
-        }
-      }));
+      await Future.wait(batch.map(_updateSplTokenBalance));
+    }
+  }
 
-      for (final entry in results) {
-        final token = entry.key;
-        final fetchedBalance = entry.value;
-        final currentBalance = balance[token] ?? SolanaBalance.zero(token);
-        balance[token] = fetchedBalance ?? currentBalance;
-      }
+  Future<void> _updateSplTokenBalance(SPLToken token) async {
+    if (!token.enabled) {
+      balance.remove(token);
+      return;
+    }
+
+    final previous = balance[token];
+    final fetched = await _client.getSplTokenBalance(token, solanaAddress);
+    if (!identical(_findCachedToken(token.mintAddress), token)) {
+      return;
+    }
+
+    if (fetched != null) {
+      balance[token] = fetched;
+    } else if (identical(balance[token], previous)) {
+      balance[token] = SolanaBalance(
+        previous?.available ?? Money.zero(token),
+        status: previous == null || previous.isUnknown ? BalanceStatus.unknown : BalanceStatus.stale,
+      );
     }
   }
 
@@ -1016,16 +1028,7 @@ abstract class SolanaWalletBase
       await token.save();
     }
     _upsertCachedToken(token);
-
-    if (token.enabled) {
-      final tokenBalance = await _client.getSplTokenBalance(token, solanaAddress) ??
-          balance[token] ??
-          SolanaBalance.zero(token);
-
-      balance[token] = tokenBalance;
-    } else {
-      balance.remove(token);
-    }
+    await _updateSplTokenBalance(token);
   }
 
   Future<void> deleteSPLToken(SPLToken token) async {

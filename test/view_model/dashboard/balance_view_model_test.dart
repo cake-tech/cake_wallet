@@ -31,8 +31,8 @@ class _MockWallet extends Mock
 
 class _MockWalletInfo extends Mock implements WalletInfo {}
 
-class _XmrBalance extends Balance {
-  _XmrBalance(Money available) : super(available, Money.zero(CryptoCurrency.xmr));
+class _TestBalance extends Balance {
+  _TestBalance(Money available, {super.status}) : super(available, Money.zero(available.currency));
 }
 
 void main() {
@@ -57,7 +57,7 @@ void main() {
     when(() => wallet.currency).thenReturn(CryptoCurrency.xmr);
     when(() => wallet.walletInfo).thenReturn(walletInfo);
     when(() => wallet.balance).thenReturn(
-      ObservableMap.of({CryptoCurrency.xmr: _XmrBalance(Money.parse("2", CryptoCurrency.xmr))}),
+      ObservableMap.of({CryptoCurrency.xmr: _TestBalance(Money.parse("2", CryptoCurrency.xmr))}),
     );
 
     final appStore = _MockAppStore();
@@ -74,6 +74,20 @@ void main() {
   });
 
   String fiatBalance() => viewModel.balances[CryptoCurrency.xmr]!.fiatAvailableBalance;
+
+  test("distinguishes a failed first lookup from a confirmed zero", () {
+    const token = CryptoCurrency.usdttrc20;
+    final zero = Money.zero(token);
+    viewModel.fiatConversionStore.prices[token] = 1;
+    viewModel.wallet.balance[token] = _TestBalance(zero, status: BalanceStatus.unknown);
+
+    final missing = viewModel.balances[token]!;
+    expect(missing.availableBalance, "—");
+    expect(missing.fiatAvailableBalance, isEmpty);
+
+    viewModel.wallet.balance[token] = _TestBalance(zero);
+    expect(viewModel.balances[token]!.fiatAvailableBalance, ltr(r"$0.00"));
+  });
 
   test("fiat balances follow the currency format setting", () {
     final shown = <String>[];

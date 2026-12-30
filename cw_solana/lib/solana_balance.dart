@@ -5,7 +5,8 @@ import "package:cw_core/balance.dart";
 import "package:cw_core/currency.dart";
 
 class SolanaBalance extends Balance {
-  SolanaBalance(Money balance) : super(balance, balance.copyWith(amount: BigInt.zero));
+  SolanaBalance(Money balance, {super.status})
+      : super(balance, balance.copyWith(amount: BigInt.zero));
 
   factory SolanaBalance.zero(Currency currency) => SolanaBalance(Money.zero(currency));
 
