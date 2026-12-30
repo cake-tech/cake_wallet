@@ -1165,10 +1165,7 @@ abstract class EVMChainWalletBase
     for (var transaction in externalTransactions) {
       final evmSignatureName = analyzeTransaction(transaction.input);
 
-      final isTokenDeposit =
-          evmSignatureName == 'depositWithExpiry' && transaction.amount == BigInt.zero;
-
-      if (!isTokenDeposit && evmSignatureName != 'transfer') {
+      if (evmSignatureName != "transfer") {
         transaction.evmSignatureName = evmSignatureName;
         transactions.add(transaction);
       }

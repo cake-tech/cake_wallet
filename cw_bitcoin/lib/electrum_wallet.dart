@@ -2389,23 +2389,40 @@ abstract class ElectrumWalletBase
   }
 
   Future<bool> hasInputFromLargeTransaction(String transactionHex, int maxOutputs) async {
-    final hashes = BtcTransaction.fromRaw(transactionHex).inputs.map((input) => input.txId).toSet();
+    final hashes =
+    BtcTransaction.fromRaw(transactionHex).inputs.map((input) => input.txId).toSet().toList();
+    final counts = <String, int>{};
 
-    for (final hash in hashes) {
-      if (await _transactionOutputsCount(hash) > maxOutputs) return true;
+    Future<Map<String, T>> fetchEach<T>(List<String> items, Future<T> Function(String) fetch) async =>
+        Map.fromIterables(items, await Future.wait(items.map(fetch)));
+
+    try {
+      final verbose = shouldUseBatchFetching
+          ? await _getTransactionVerboseBatch(hashes)
+          : await fetchEach(hashes, (hash) => electrumClient.getTransactionVerbose(hash: hash));
+      for (final hash in hashes) {
+        if (verbose[hash]?["vout"] case final List<dynamic> outputs) counts[hash] = outputs.length;
+      }
+
+      final missing = hashes.where((hash) => !counts.containsKey(hash)).toList();
+      final hexes = shouldUseBatchFetching
+          ? await _getTransactionHexBatch(missing)
+          : await fetchEach(missing, (hash) => electrumClient.getTransactionHex(hash: hash));
+      for (final hash in missing) {
+        if (hexes[hash] case final hex? when hex.isNotEmpty) {
+          counts[hash] = BtcTransaction.fromRaw(hex).outputs.length;
+        }
+      }
+    } on electrum.RequestFailedTimeoutException {
+      counts.clear();
     }
-    return false;
-  }
 
-  Future<int> _transactionOutputsCount(String hash) async {
-    final verbose = await electrumClient.getTransactionVerbose(hash: hash);
-    if (verbose["vout"] case final List<dynamic> outputs) return outputs.length;
-
-    final hex = await electrumClient.getTransactionHex(hash: hash);
-    if (hex.isEmpty) {
-      throw const TransactionGenerationException("Couldn't check the coins for this swap, please try again");
+    if (counts.length != hashes.length) {
+      throw const TransactionGenerationException(
+        "Couldn't check the coins for this swap, please try again",
+      );
     }
-    return BtcTransaction.fromRaw(hex).outputs.length;
+    return counts.values.any((count) => count > maxOutputs);
   }
 
   int transactionVSize(String transactionHex) => BtcTransaction.fromRaw(transactionHex).getVSize();

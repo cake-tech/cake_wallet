@@ -37,7 +37,7 @@ class ThorChainExchangeProvider extends ExchangeProvider
         PreBroadcastCheckExchangeProvider,
         TransactionRegistrationExchangeProvider {
   ThorChainExchangeProvider({required SettingsStore settingsStore, super.proxyWrapper})
-      : _settingsStore = settingsStore;
+    : _settingsStore = settingsStore;
 
   final SettingsStore _settingsStore;
 
@@ -56,13 +56,13 @@ class ThorChainExchangeProvider extends ExchangeProvider
   static const _ethereumUsdt = "0xdac17f958d2ee523a2206206994597c13d831ec7";
 
   static final _affiliates = <ThorChainProvider, (String, int?)>{
-        .thorchain: (
-    secrets.thorChainAffiliate,
-    int.tryParse(secrets.thorChainAffiliateFee.toString()),
+    .thorchain: (
+      secrets.thorChainAffiliate,
+      int.tryParse(secrets.thorChainAffiliateFee.toString()),
     ),
-        .mayachain: (
-    secrets.mayaChainAffiliate,
-    int.tryParse(secrets.mayaChainAffiliateFee.toString()),
+    .mayachain: (
+      secrets.mayaChainAffiliate,
+      int.tryParse(secrets.mayaChainAffiliateFee.toString()),
     ),
   };
 
@@ -82,8 +82,6 @@ class ThorChainExchangeProvider extends ExchangeProvider
     headers: {"Accept": "application/json", "x-api-key": _apiKey},
     errorMessage: ThorChainErrorResponse.messageOf,
   );
-
-  late final _nodeApi = ProviderApi(proxyWrapper, authority: "gateway.liquify.com");
 
   @override
   ExchangeProviderDescription get description => ExchangeProviderDescription.thorChain;
@@ -266,8 +264,8 @@ class ThorChainExchangeProvider extends ExchangeProvider
       throw const TransactionGenerationException("THORChain deposit needs a memo");
     }
 
-    // the litecoin and bitcoin cash hardware wallet flows drop the memo
-    if (wallet.isHardwareWallet) {
+    // hardware and airgapped wallet flows don't support the memo output
+    if (!wallet.isSoftwareWallet) {
       throw TransactionGenerationException(
         "THORChain deposits aren't supported on ${wallet.currency.title} hardware wallets",
       );
@@ -277,11 +275,11 @@ class ThorChainExchangeProvider extends ExchangeProvider
   }
 
   Future<PendingTransaction> _createRouterTransaction(
-      WalletBase wallet,
-      RoutableTrade trade, {
-        String? tokenAddress,
-        BigInt? tokenAmount,
-      }) async {
+    WalletBase wallet,
+    RoutableTrade trade, {
+    String? tokenAddress,
+    BigInt? tokenAmount,
+  }) async {
     final transaction = await evm!.createRawCallDataTransaction(
       wallet,
       trade.fundingAddress,
@@ -321,7 +319,7 @@ class ThorChainExchangeProvider extends ExchangeProvider
     );
     final tokenAddress = (pair?.from.address ?? "").toLowerCase();
     final token = wallet.balance.keys.whereType<Erc20Token>().firstWhereOrNull(
-          (item) => item.contractAddress.toLowerCase() == tokenAddress,
+      (item) => item.contractAddress.toLowerCase() == tokenAddress,
     );
 
     if (token == null) {
@@ -410,16 +408,16 @@ class ThorChainExchangeProvider extends ExchangeProvider
   }
 
   Future<void> _waitForAllowance(
-      WalletBase wallet,
-      String tokenAddress,
-      String router,
-      bool Function(BigInt allowance) isReady,
-      ) async {
+    WalletBase wallet,
+    String tokenAddress,
+    String router,
+    bool Function(BigInt allowance) isReady,
+  ) async {
     for (var attempt = 0; attempt < 60; attempt++) {
       await Future<void>.delayed(const Duration(seconds: 2));
 
       if (await evm!.getAllowance(wallet, tokenAddress, router) case final allowance?
-      when isReady(allowance)) {
+          when isReady(allowance)) {
         return;
       }
     }
@@ -486,17 +484,6 @@ class ThorChainExchangeProvider extends ExchangeProvider
       mapError: (e) => ExchangeProviderResponseCodeException(e.message, e.statusCode),
     );
 
-    final isFinal = switch (data.status) {
-          .completed || .refunded || .failed => true,
-      _ => false,
-    };
-
-    if (!isFinal && provider == .thorchain) {
-      if (await _fetchNodeStatus(trade) case final updated?) {
-        return updated;
-      }
-    }
-
     final isCompleted = data.status == .completed;
     final toAmount = data.toAmount;
 
@@ -508,39 +495,6 @@ class ThorChainExchangeProvider extends ExchangeProvider
           ? Money.safeParse(toAmount, trade.payoutCurrency)
           : null,
     );
-  }
-
-  Future<Trade?> _fetchNodeStatus(Trade trade) async {
-    String normalize(String? address) => (address ?? "").toLowerCase().split(":").last;
-
-    try {
-      final hash = (trade.txId ?? trade.id).replaceFirst("0x", "").toUpperCase();
-      final status = await _nodeApi.send(ThorNodeTxStatusRequest(hash: hash));
-
-      for (final tx in status.outTxs) {
-        final memo = tx.memo ?? "";
-
-        if (memo.startsWith("REFUND:")) {
-          return trade.copyWith(state: TradeState.refunded, isRefund: true);
-        }
-
-        if (memo.startsWith("OUT:") && normalize(tx.toAddress) == normalize(trade.payoutAddress)) {
-          final amount = int.tryParse(tx.coins.firstOrNull?.amount ?? "");
-
-          return trade.copyWith(
-            state: TradeState.success,
-            outputTransaction: tx.id,
-            payoutAmount: amount == null
-                ? null
-                : Money.safeParse((amount / 100000000).toStringAsFixed(8), trade.payoutCurrency),
-          );
-        }
-      }
-    } catch (e) {
-      printV("THORNode status failed: $e");
-    }
-
-    return null;
   }
 
   Future<_ThorChainQuote> _fetchBestRoute({
@@ -642,10 +596,10 @@ class ThorChainExchangeProvider extends ExchangeProvider
   }
 
   Future<_ThorChainPair?> _findPair(
-      ThorChainProvider provider,
-      CryptoCurrency from,
-      CryptoCurrency to,
-      ) async {
+    ThorChainProvider provider,
+    CryptoCurrency from,
+    CryptoCurrency to,
+  ) async {
     final tokens = (await _getTokens())[provider] ?? const [];
 
     return switch ((_findToken(from, tokens), _findToken(to, tokens))) {
@@ -705,8 +659,8 @@ class ThorChainExchangeProvider extends ExchangeProvider
     final contractAddress = currency is Erc20Token ? currency.contractAddress.toLowerCase() : null;
 
     return tokens.firstWhereOrNull(
-          (token) =>
-      token.identifier.startsWith("$chain.") &&
+      (token) =>
+          token.identifier.startsWith("$chain.") &&
           token.ticker.toUpperCase() == currency.title.toUpperCase() &&
           (contractAddress == null || token.address?.toLowerCase() == contractAddress),
     );

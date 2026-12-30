@@ -22,12 +22,12 @@ extension ThorChainProviderId on ThorChainProvider {
   String get id => _$ThorChainProviderEnumMap[this]!;
 
   String get title => switch (this) {
-        .mayachain || .mayachainStreaming => "MAYAChain",
+    .mayachain || .mayachainStreaming => "MAYAChain",
     _ => "THORChain",
   };
 
   static ThorChainProvider fromId(String? id) => ThorChainProvider.values.firstWhere(
-        (provider) => provider.id == id,
+    (provider) => provider.id == id,
     orElse: () => .thorchain,
   );
 }
@@ -71,11 +71,11 @@ enum ThorChainStatus {
 
 extension StatusToState on ThorChainStatus {
   TradeState get toState => switch (this) {
-        .notStarted || .pending || .unknown => .pending,
-        .swapping => .processing,
-        .completed => .success,
-        .refunded => .refunded,
-        .failed => .failed,
+    .notStarted || .pending || .unknown => .pending,
+    .swapping => .processing,
+    .completed => .success,
+    .refunded => .refunded,
+    .failed => .failed,
   };
 }
 
@@ -482,57 +482,4 @@ class ThorChainTrackResponse extends ThorChainTrackLeg {
 
   @JsonKey(name: "legs")
   final List<ThorChainTrackLeg> legs;
-}
-
-class ThorNodeTxStatusRequest extends ApiRequest<ThorNodeTxStatus> {
-  const ThorNodeTxStatusRequest({required this.hash});
-
-  final String hash;
-
-  @override
-  String path() => "/chain/thorchain_api/thorchain/tx/status/$hash";
-
-  @override
-  Map<String, dynamic> toJson() => const {};
-
-  @override
-  ThorNodeTxStatus decode(Object json) =>
-      ThorNodeTxStatus.fromJson(json as Map<String, dynamic>);
-}
-
-@JsonSerializable(createToJson: false)
-class ThorNodeTxStatus {
-  const ThorNodeTxStatus({this.outTxs = const []});
-
-  factory ThorNodeTxStatus.fromJson(Map<String, dynamic> json) =>
-      _$ThorNodeTxStatusFromJson(json);
-
-  @JsonKey(name: "out_txs")
-  final List<ThorNodeTx> outTxs;
-}
-
-@JsonSerializable(createToJson: false)
-class ThorNodeTx {
-  const ThorNodeTx({this.id, this.toAddress, this.memo, this.coins = const []});
-
-  factory ThorNodeTx.fromJson(Map<String, dynamic> json) => _$ThorNodeTxFromJson(json);
-
-  @JsonKey(name: "id")
-  final String? id;
-  @JsonKey(name: "to_address")
-  final String? toAddress;
-  @JsonKey(name: "memo")
-  final String? memo;
-  @JsonKey(name: "coins")
-  final List<ThorNodeCoin> coins;
-}
-
-@JsonSerializable(createToJson: false)
-class ThorNodeCoin {
-  const ThorNodeCoin({required this.amount});
-
-  factory ThorNodeCoin.fromJson(Map<String, dynamic> json) => _$ThorNodeCoinFromJson(json);
-
-  @JsonKey(name: "amount")
-  final String amount;
 }
