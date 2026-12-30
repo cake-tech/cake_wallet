@@ -2397,20 +2397,22 @@ abstract class ElectrumWalletBase
         Map.fromIterables(items, await Future.wait(items.map(fetch)));
 
     try {
-      final verbose = shouldUseBatchFetching
-          ? await _getTransactionVerboseBatch(hashes)
-          : await fetchEach(hashes, (hash) => electrumClient.getTransactionVerbose(hash: hash));
-      for (final hash in hashes) {
-        if (verbose[hash]?["vout"] case final List<dynamic> outputs) counts[hash] = outputs.length;
-      }
+      for (final chunk in hashes.slices(transactionChunkSize)) {
+        final verbose = shouldUseBatchFetching
+            ? await _getTransactionVerboseBatch(chunk)
+            : await fetchEach(chunk, (hash) => electrumClient.getTransactionVerbose(hash: hash));
+        for (final hash in chunk) {
+          if (verbose[hash]?["vout"] case final List<dynamic> outputs) counts[hash] = outputs.length;
+        }
 
-      final missing = hashes.where((hash) => !counts.containsKey(hash)).toList();
-      final hexes = shouldUseBatchFetching
-          ? await _getTransactionHexBatch(missing)
-          : await fetchEach(missing, (hash) => electrumClient.getTransactionHex(hash: hash));
-      for (final hash in missing) {
-        if (hexes[hash] case final hex? when hex.isNotEmpty) {
-          counts[hash] = BtcTransaction.fromRaw(hex).outputs.length;
+        final missing = chunk.where((hash) => !counts.containsKey(hash)).toList();
+        final hexes = shouldUseBatchFetching
+            ? await _getTransactionHexBatch(missing)
+            : await fetchEach(missing, (hash) => electrumClient.getTransactionHex(hash: hash));
+        for (final hash in missing) {
+          if (hexes[hash] case final hex? when hex.isNotEmpty) {
+            counts[hash] = BtcTransaction.fromRaw(hex).outputs.length;
+          }
         }
       }
     } on electrum.RequestFailedTimeoutException {
