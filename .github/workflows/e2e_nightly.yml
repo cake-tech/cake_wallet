@@ -221,6 +221,7 @@ jobs:
           base_port: ${{ matrix.suite.base_port }}
           shadow_build: run-${{ github.run_id }}
           llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+          test_pin: ${{ secrets.E2E_SECRET_TEST_PIN }}
 
       - name: Redact seed-like word runs from the results
         id: redact
@@ -263,7 +264,6 @@ jobs:
         with:
           name: e2e-nightly-results-android-${{ matrix.suite.id }}
           path: |
-            cake-qa/.e2e/summary.md
             cake-qa/.e2e/pr-summary.json
             cake-qa/.e2e/qa-sha.txt
           include-hidden-files: true
@@ -496,6 +496,7 @@ jobs:
           E2E_SECRET_SEED_XMR: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_XMR || '' }}
           E2E_SECRET_SEED_NANO: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_SEED_NANO || '' }}
           E2E_SECRET_WALLET_PASSPHRASE: ${{ matrix.bucket.name == 'no-funds' && secrets.E2E_SECRET_WALLET_PASSPHRASE || '' }}
+          E2E_SECRET_TEST_PIN: ${{ secrets.E2E_SECRET_TEST_PIN }}
           CW_IOS_APP: ${{ github.workspace }}/app/Runner.app
           SHADOW_BUILD: run-${{ github.run_id }}
           TASKS_JSON: ${{ toJSON(matrix.bucket.tasks) }}
