@@ -3,6 +3,7 @@ import "dart:convert";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
 import "package:mutex/mutex.dart";
 import "package:trezor_flutter/trezor_flutter.dart";
+import "package:trezor_flutter/src/connect/coins/monero/sync_keyimages.dart";
 
 class MoneroTrezorService extends HardwareWalletService {
   MoneroTrezorService(this.client);
@@ -32,7 +33,7 @@ class Trezor {
     return MoneroTrezorWatchCredentials(credentials.$1, credentials.$2);
   }
 
-  Future<String> keyImageSync(String tdis) async {
+  Future<List<String>> keyImageSync(String tdis) async {
     final tdisMap = jsonDecode(tdis) as Map<String, dynamic>;
     final tdisList = tdisMap["tdis"] as List<dynamic>;
 
@@ -54,7 +55,24 @@ class Trezor {
       () => TrezorMonero(service.client).syncKeyImages(txIds),
     );
 
-    return jsonEncode(keyImages.toMap());
+    final chunks = <MoneroKeyImageResponse>[];
+    var offset = 0;
+
+    while (offset < keyImages.keyImages.length) {
+      final end =
+          offset + 100 > keyImages.keyImages.length ? keyImages.keyImages.length : offset + 100;
+
+      chunks.add(
+        MoneroKeyImageResponse(
+          keyImages.keyImages.sublist(offset, end).toList(),
+          keyImages.signature,
+        ),
+      );
+
+      offset = end;
+    }
+
+    return chunks.map((e) => jsonEncode(e.toMap())).toList();
   }
 
   Future<String> signTransaction(String json) => MoneroTrezorService.runBlocking(

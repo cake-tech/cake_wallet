@@ -46,7 +46,6 @@ import 'package:cw_monero/monero_unspent.dart';
 import "package:cw_monero/monero_frozen_coins_store.dart";
 import "package:cw_monero/monero_wallet_account.dart";
 import 'package:cw_monero/monero_wallet_addresses.dart';
-import 'package:cw_monero/monero_wallet_service.dart';
 import 'package:cw_monero/pending_monero_transaction.dart';
 import 'package:cw_monero/trezor.dart';
 import 'package:flutter/foundation.dart';
@@ -516,17 +515,24 @@ abstract class MoneroWalletBase
 
   MoneroTrezorService? trezorService;
 
-  Trezor _getTrezor() => Trezor(trezorService ?? (throw HardwareWalletNotConnectedException("Trezor not connected")));
+  Trezor _getTrezor() => Trezor(
+        trezorService ?? (throw const HardwareWalletNotConnectedException("Trezor not connected")),
+      );
 
   Future<void> syncTrezor() async {
-    if (trezorService == null) throw HardwareWalletNotConnectedException("Trezor not connected");
+    if (trezorService == null) {
+      throw const HardwareWalletNotConnectedException("Trezor not connected");
+    }
 
     final ptr = Pointer<Void>.fromAddress(currentWallet!.ffiAddress());
     final tdis = monero.Wallet_exportTrezorTdis(ptr);
     final response = await _getTrezor().keyImageSync(tdis);
-    final success = monero.Wallet_importTrezorEncryptedKeyImagesJson(ptr, response);
-
-    if (!success) throw MoneroWalletException(monero.Wallet_errorString(ptr));
+    for (final chunk in response) {
+      final success = monero.Wallet_importTrezorEncryptedKeyImagesJson(ptr, chunk);
+      if (!success) {
+        throw MoneroWalletException(monero.Wallet_errorString(ptr));
+      }
+    }
   }
 
   Future<String> signTrezorTransaction(String json) => _getTrezor().signTransaction(json);
