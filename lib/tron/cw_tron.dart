@@ -75,6 +75,10 @@ class CWTron extends Tron {
       (wallet as TronWallet).getTokens();
 
   @override
+  Future<Map<CryptoCurrency, Balance>?> discoverTokenBalances(WalletBase wallet) =>
+      (wallet as TronWallet).discoverTokenBalances();
+
+  @override
   Future<void> addTronToken(WalletBase wallet, CryptoCurrency token, String contractAddress) async {
     final tronToken = TronToken(
       name: token.name,

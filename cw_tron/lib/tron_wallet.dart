@@ -16,6 +16,7 @@ import "package:cw_core/periodic_updates.dart";
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/transaction_priority.dart';
+import "package:cw_core/utils/homoglyph_normalizer.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import 'package:cw_core/wallet_addresses.dart';
 import "package:cw_core/coin_control/coin_selection.dart";
@@ -74,6 +75,7 @@ abstract class TronWalletBase
   final EncryptionFileUtils encryptionFileUtils;
 
   final ObservableList<TronToken> _tronTokens = ObservableList<TronToken>();
+  Future<Map<CryptoCurrency, TronBalance>?>? _heldTokenBalancesInFlight;
 
   late final TronPrivateKey _tronPrivateKey;
 
@@ -685,6 +687,56 @@ abstract class TronWalletBase
 
   @override
   List<TronToken> getTokens() => _tronTokens.toList();
+
+  Future<Map<CryptoCurrency, TronBalance>?> discoverTokenBalances() =>
+      _heldTokenBalancesInFlight ??= _discoverTokenBalances().whenComplete(() {
+        _heldTokenBalancesInFlight = null;
+      });
+
+  Future<Map<CryptoCurrency, TronBalance>?> _discoverTokenBalances() async {
+    if (!await checkIfScanProviderIsEnabled()) {
+      return null;
+    }
+
+    final amounts = await _client.fetchHeldTokenAmounts(_tronAddress);
+    final known = _tronTokens.map((token) => token.contractAddress).toSet();
+    final missing = amounts.keys.where((address) => !known.contains(address)).toList();
+    final protectedSymbols = {
+      currency.title,
+      for (final token in DefaultTronTokens().initialTronTokens) token.title,
+    };
+
+    const batchSize = 5;
+    for (var i = 0; i < missing.length; i += batchSize) {
+      final batch = missing.skip(i).take(batchSize);
+      final tokens = await Future.wait(batch.map(getTronToken));
+      final discovered = <TronToken>[];
+      for (final token in tokens.whereType<TronToken>()) {
+        if (_findCachedToken(token.contractAddress) != null) {
+          continue;
+        }
+
+        // Show new contracts in Holdings until the user enables them on Home.
+        final newToken = TronToken(
+          name: token.name,
+          symbol: token.symbol,
+          contractAddress: token.contractAddress,
+          decimal: token.decimal,
+          enabled: false,
+          isPotentialScam: protectedSymbols.contains(normalizeHomoglyphs(token.title.trim())),
+          walletName: walletInfo.name,
+        );
+        await newToken.save();
+        discovered.add(newToken);
+      }
+      _tronTokens.addAll(discovered);
+    }
+
+    return {
+      for (final token in _tronTokens)
+        token: TronBalance(Money(amounts[token.contractAddress] ?? BigInt.zero, token)),
+    };
+  }
 
   Future<void> addTronToken(TronToken token) async {
     String? iconPath;

@@ -29,7 +29,7 @@ class TronClient {
   // This is an internal tracker, so we don't have to "refetch".
   int _nativeTxEstimatedFee = 0;
 
-  static const _historyRequestTimeout = Duration(seconds: 30);
+  static const _tronGridRequestTimeout = Duration(seconds: 30);
 
   Future<List<TronTransactionModel>> fetchTransactions(String address) async {
     final rows = await _fetchHistoryRows("/v1/accounts/$address/transactions");
@@ -47,32 +47,51 @@ class TronClient {
   }
 
   Future<List<Map<String, dynamic>>> _fetchHistoryRows(String path) async {
+    final response = await _fetchTronGrid(path, {"only_confirmed": "true"});
+    return (response["data"] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, BigInt>> fetchHeldTokenAmounts(String address) async {
+    final amounts = <String, BigInt>{};
+    final fingerprints = <String>{};
+    String? fingerprint;
+    do {
+      final response = await _fetchTronGrid("/v1/accounts/$address/trc20/balance", {
+        if (fingerprint != null) "fingerprint": fingerprint,
+      });
+      for (final row in (response["data"] as List).cast<Map<String, dynamic>>()) {
+        final entry = row.entries.single;
+        final amount = BigInt.parse(entry.value as String);
+        if (amount > BigInt.zero) {
+          amounts[entry.key] = amount;
+        }
+      }
+      fingerprint = response["meta"]?["fingerprint"] as String?;
+    } while (fingerprint != null && fingerprint.isNotEmpty && fingerprints.add(fingerprint));
+
+    return amounts;
+  }
+
+  Future<Map<String, dynamic>> _fetchTronGrid(String path, Map<String, String> params) async {
     final response = await client.get(
-      Uri.https(
-        "api.trongrid.io",
-        path,
-        {
-          "only_confirmed": "true",
-          "limit": "200",
-        },
-      ),
+      Uri.https("api.trongrid.io", path, {"limit": "200", ...params}),
       headers: {
         "Content-Type": "application/json",
         "TRON-PRO-API-KEY": secrets.tronGridApiKey,
       },
-    ).timeout(_historyRequestTimeout);
+    ).timeout(_tronGridRequestTimeout);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ServerResponseException("TronGrid history failed: ${response.statusCode}");
+      throw ServerResponseException("TronGrid request failed: ${response.statusCode}");
     }
 
     final jsonResponse = json.decode(response.body) as Map<String, dynamic>;
 
-    if (jsonResponse["status"] == false) {
-      throw const ServerResponseException("TronGrid history failed");
+    if (jsonResponse["status"] == false || jsonResponse["success"] == false) {
+      throw const ServerResponseException("TronGrid request failed");
     }
 
-    return (jsonResponse["data"] as List<dynamic>).cast<Map<String, dynamic>>();
+    return jsonResponse;
   }
 
   bool connect(Node node) {
@@ -479,11 +498,13 @@ class TronClient {
           (await getTokenDetail(contract, "symbol", ownerAddress, tokenAddress) as String?) ?? '';
 
       final decimal =
-          (await getTokenDetail(contract, "decimals", ownerAddress, tokenAddress) as BigInt?) ??
-              BigInt.zero;
+          await getTokenDetail(contract, "decimals", ownerAddress, tokenAddress) as BigInt?;
+      if (decimal == null || symbol.isEmpty) {
+        return null;
+      }
 
       return TronToken(
-        name: name,
+        name: name.isEmpty ? symbol : name,
         symbol: symbol,
         contractAddress: contractAddress,
         decimal: decimal.toInt(),
