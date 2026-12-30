@@ -147,8 +147,9 @@ class CWTron extends Tron {
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
     final tronWallet = wallet as TronWallet;
-    return tronWallet.getTokens()
-        .any((element) => element.contractAddress == contractAddress);
+    return tronWallet
+        .getTokens()
+        .any((token) => token.enabled && token.contractAddress == contractAddress);
   }
 
   @override

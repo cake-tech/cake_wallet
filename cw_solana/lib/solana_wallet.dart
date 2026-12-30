@@ -888,6 +888,9 @@ abstract class SolanaWalletBase
             existingToken.enabled = true;
             await existingToken.save();
             await addSPLToken(existingToken);
+          } else if (existingToken.id == 0 ||
+              (existingToken.isPotentialScam && !isTokenPropertiesSuspicious(existingToken))) {
+            newTokens.add(DiscoveredSPLToken(token: existingToken, balance: moralisToken.amount));
           }
           continue;
         }
@@ -1004,12 +1007,14 @@ abstract class SolanaWalletBase
         hasSuspiciousNonSolanaNativeSymbol;
   }
 
-  Future<void> addSPLToken(SPLToken token) async {
+  Future<void> addSPLToken(SPLToken token, {bool fromDiscovery = false}) async {
     final isSuspicious = isTokenPropertiesSuspicious(token);
     token.isPotentialScam = token.isPotentialScam || isSuspicious;
 
     token.walletName = walletInfo.name;
-    await token.save();
+    if (!fromDiscovery || token.id != 0 || token.enabled || token.isPotentialScam) {
+      await token.save();
+    }
     _upsertCachedToken(token);
 
     if (token.enabled) {

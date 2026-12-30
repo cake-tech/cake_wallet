@@ -115,10 +115,6 @@ void startCurrentWalletChangeReaction(
       if (wallet.type == WalletType.solana) {
         await solana!.discoverAndAddWalletTokens(wallet);
       }
-
-      if (wallet.type == WalletType.tron) {
-        await tron!.discoverTokenBalances(wallet);
-      }
     } catch (e) {
       printV(e.toString());
     }

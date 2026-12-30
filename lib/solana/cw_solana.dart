@@ -196,7 +196,9 @@ class CWSolana extends Solana {
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
     final solanaWallet = wallet as SolanaWallet;
-    return solanaWallet.getTokens().any((element) => element.mintAddress == contractAddress);
+    return solanaWallet
+        .getTokens()
+        .any((token) => token.enabled && token.mintAddress == contractAddress);
   }
 
   @override
@@ -376,10 +378,7 @@ class CWSolana extends Solana {
 
   static const _minTokenUsdValue = 0.1;
 
-  Future<({double usdValue, bool hasValidFiatPrice})> _getTokenUsdValueAndFiatCheck(
-    SPLToken token,
-    double balance,
-  ) async {
+  Future<double> _getTokenUsdValue(SPLToken token, double balance) async {
     try {
       final settingsStore = getIt.get<SettingsStore>();
       final torOnly = settingsStore.fiatApiMode == FiatApiMode.torOnly;
@@ -390,12 +389,9 @@ class CWSolana extends Solana {
         torOnly: torOnly,
       );
 
-      final hasValidFiatPrice = price > 0;
-      final usdValue = balance * price;
-
-      return (usdValue: usdValue, hasValidFiatPrice: hasValidFiatPrice);
+      return balance * price;
     } catch (e) {
-      return (usdValue: 0.0, hasValidFiatPrice: false);
+      return 0.0;
     }
   }
 
@@ -452,16 +448,14 @@ class CWSolana extends Solana {
         tokenChecks.add((() async {
           final token = item.token;
 
-          final isPropertiesSuspicious = wallet.isTokenPropertiesSuspicious(token);
+          final usdValue = await _getTokenUsdValue(token, item.balance);
+          if (token.isPotentialScam && usdValue < _minTokenUsdValue) {
+            return;
+          }
 
-          final fiatResult = await _getTokenUsdValueAndFiatCheck(token, item.balance);
-
-          final isSpam = isPropertiesSuspicious || !fiatResult.hasValidFiatPrice;
-
-          token.isPotentialScam = isSpam;
-          token.enabled = (fiatResult.usdValue >= _minTokenUsdValue) && !isSpam;
-
-          await wallet.addSPLToken(token);
+          token.isPotentialScam = wallet.isTokenPropertiesSuspicious(token);
+          token.enabled = !token.isPotentialScam && usdValue >= _minTokenUsdValue;
+          await wallet.addSPLToken(token, fromDiscovery: true);
         })());
       }
 

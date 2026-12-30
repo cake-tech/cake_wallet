@@ -716,7 +716,6 @@ abstract class TronWalletBase
           continue;
         }
 
-        // Show new contracts in Holdings until the user enables them on Home.
         final newToken = TronToken(
           name: token.name,
           symbol: token.symbol,
