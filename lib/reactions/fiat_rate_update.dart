@@ -1,4 +1,5 @@
 import 'dart:async';
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import 'package:cake_wallet/core/fiat_conversion_service.dart';
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/evm/evm.dart';
@@ -46,6 +47,11 @@ Future<void> startFiatRateUpdate(
       if (appStore.wallet!.type == WalletType.tron) {
         currencies =
             tron!.getTronTokenCurrencies(appStore.wallet!).where((element) => element.enabled);
+      }
+
+      if (appStore.wallet!.type == WalletType.bitcoinCash) {
+        currencies =
+            bitcoinCash!.getTokenCurrencies(appStore.wallet!).where((element) => element.enabled);
       }
 
       if (currencies != null) {

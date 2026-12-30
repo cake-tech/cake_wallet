@@ -45,6 +45,7 @@ import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/exceptions.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -75,8 +76,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     currencies = wallet.balance.keys.toList();
     selectedCryptoCurrency =
         coinTypeToSpendFrom == UnspentCoinType.lightning ? CryptoCurrency.btcln : wallet.currency;
-    hasMultipleTokens =
-        isEVMWallet || [WalletType.solana, WalletType.tron, WalletType.zano].contains(wallet.type);
+    hasMultipleTokens = isEVMWallet ||
+        [WalletType.solana, WalletType.tron, WalletType.zano, WalletType.bitcoinCash]
+            .contains(wallet.type);
 
     for (final output in outputs) {
       output.updateWallet(wallet);
@@ -104,7 +106,8 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
             ? CryptoCurrency.btcln
             : _appStore.wallet!.currency,
         hasMultipleTokens = isEVMCompatibleChain(_appStore.wallet!.type) ||
-            [WalletType.solana, WalletType.tron, WalletType.zano].contains(_appStore.wallet!.type),
+            [WalletType.solana, WalletType.tron, WalletType.zano, WalletType.bitcoinCash]
+                .contains(_appStore.wallet!.type),
         selectedChainId = _appStore.wallet!.chainId,
         outputs = ObservableList<Output>(),
         fiatFromSettings = _appStore.settingsStore.fiatCurrency,
@@ -268,6 +271,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       case WalletType.tron:
       case WalletType.solana:
       case WalletType.bitcoin:
+      case WalletType.bitcoinCash:
         return wallet.currency;
       default:
         return selectedCryptoCurrency;
@@ -397,7 +401,9 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
   }
 
   Future<Money> _estimateSendAllAmount() async =>
-      wallet is! CoinControlWallet || selectedCryptoCurrency == CryptoCurrency.btcln
+      wallet is! CoinControlWallet ||
+              selectedCryptoCurrency == CryptoCurrency.btcln ||
+              selectedCryptoCurrency is BitcoinCashToken
           ? availableBalance
           : (wallet as CoinControlWallet).estimateSendAllAmount(
               priority: feesViewModel.transactionPriority,

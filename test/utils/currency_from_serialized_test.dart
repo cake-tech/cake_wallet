@@ -1,8 +1,26 @@
+import "dart:io";
+
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/utils/currency_from_serialized.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/db/sqlite.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:path_provider_platform_interface/path_provider_platform_interface.dart";
+import "package:sqflite_common_ffi/sqflite_ffi.dart";
+
+class _FakePathProviderPlatform extends PathProviderPlatform {
+  _FakePathProviderPlatform(this.root);
+
+  final String root;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => root;
+}
 
 void main() {
   group("currencyFromSerialized", () {
@@ -22,6 +40,22 @@ void main() {
         CryptoCurrency.usdtOmni,
       ]) {
         expect(await currencyFromSerialized(currency.serialized), currency);
+      }
+    });
+
+    test("round trips the default CashTokens", () async {
+      final root = Directory.systemTemp.createTempSync("currency_from_serialized_");
+      PathProviderPlatform.instance = _FakePathProviderPlatform(root.path);
+      Directory("${root.path}/cake_wallet").createSync(recursive: true);
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await initDb();
+      addTearDown(() => db?.close());
+
+      final tokens = bitcoinCash!.getDefaultTokens();
+      expect(tokens.map((token) => token.title), ["MUSD", "PUSD"]);
+      for (final token in tokens) {
+        expect(await currencyFromSerialized(token.serialized), token);
       }
     });
 

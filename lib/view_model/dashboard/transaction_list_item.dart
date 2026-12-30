@@ -42,7 +42,8 @@ class TransactionListItem extends ActionListItem with Keyable {
   bool get hasTokens =>
       isEVMCompatibleChain(balanceViewModel.wallet.type) ||
       balanceViewModel.wallet.type == WalletType.solana ||
-      balanceViewModel.wallet.type == WalletType.tron;
+      balanceViewModel.wallet.type == WalletType.tron ||
+      balanceViewModel.wallet.type == WalletType.bitcoinCash;
 
   Money get displayAmount {
     final pjNetFlow = transaction.additionalInfo['pjNetFlow'];
@@ -234,6 +235,10 @@ class TransactionListItem extends ActionListItem with Keyable {
         final asset = tron!.assetOfTransaction(balanceViewModel.wallet, transaction);
         return asset;
       }
+
+      if (balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+        return transaction.amount.currency as CryptoCurrency;
+      }
     } catch (e) {
       return null;
     }
@@ -250,7 +255,6 @@ class TransactionListItem extends ActionListItem with Keyable {
       case WalletType.wownero:
       case WalletType.bitcoin:
       case WalletType.litecoin:
-      case WalletType.bitcoinCash:
       case WalletType.dogecoin:
       case WalletType.nano:
       case WalletType.decred:
@@ -265,6 +269,7 @@ class TransactionListItem extends ActionListItem with Keyable {
       case WalletType.arbitrum:
       case WalletType.bsc:
       case WalletType.robinhood:
+      case WalletType.bitcoinCash:
         final asset = assetOfTransaction;
         final price = balanceViewModel.fiatConversionStore.prices[asset];
         amount = calculateFiatAmountRaw(

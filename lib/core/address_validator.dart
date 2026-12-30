@@ -6,6 +6,7 @@ import 'package:cake_wallet/core/validator.dart';
 import 'package:cake_wallet/solana/solana.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash_network_type.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/erc20_token.dart';
 
@@ -95,6 +96,9 @@ class AddressValidator extends TextValidator {
     var pattern = "";
     if (type is Erc20Token) {
       pattern = '0x[0-9a-zA-Z]+';
+    }
+    if (type is BitcoinCashToken) {
+      return '$BEFORE_REGEX($tokenAwareCashAddressPattern)$AFTER_REGEX';
     }
     switch (type) {
       case CryptoCurrency.xmr:
@@ -277,6 +281,10 @@ class AddressValidator extends TextValidator {
       return [42];
     }
 
+    if (type is BitcoinCashToken) {
+      return [42, 54, 61, 73];
+    }
+
     if (solana != null) {
       final length = solana!.getValidationLength(type);
       if (length != null) return length;
@@ -457,6 +465,11 @@ class AddressValidator extends TextValidator {
   static String get zcashAddressPattern =>
       "t1[0-9A-Za-z]{33}|t3[0-9A-Za-z]{33}|zs[a-z0-9]{76}|u1[a-z0-9]{1,300}";
 
+  /// Only the addresses that tell the sender that their owner can use tokens. The longer ones pay
+  /// to a 32-byte script hash.
+  static const String tokenAwareCashAddressPattern =
+      '(?:bitcoincash:)?(?:[zr][0-9a-zA-Z]{41}|r[0-9a-zA-Z]{60})';
+
   static const String bolt11InvoiceMatcher = r'^(lightning:)?(lnbc|lntb|lnbs|lnbcrt)[a-z0-9]+$';
   static const String bolt12OfferMatcher = r'^(lightning:)?(lno1)[a-z0-9]+$';
   static const String lnurlMatcher = r'^(lightning:)?(lnurl)[a-z0-9]+$';
@@ -464,6 +477,10 @@ class AddressValidator extends TextValidator {
   // NOTE: not needed to check for network here as it's a general address catcher, validation is separate
   static String? getAddressFromStringPattern(CryptoCurrency type) {
     String? pattern = null;
+
+    if (type is BitcoinCashToken) {
+      return '($tokenAwareCashAddressPattern)';
+    }
 
     switch (type) {
       case CryptoCurrency.xmr:

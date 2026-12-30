@@ -1,6 +1,7 @@
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:cw_bitcoin/address_from_output.dart";
 import "package:cw_bitcoin/electrum_transaction_info.dart";
+import "package:cw_core/bitcoin_cash_token.dart";
 import "package:cw_core/wallet_type.dart";
 
 class AccountTransactionBuilder {
@@ -14,6 +15,7 @@ class AccountTransactionBuilder {
         required Map<int, Set<String>> addressesByAccount,
         required bool splitByAccount,
         int? height,
+        List<BitcoinCashToken> tokens = const [],
       }) {
     ElectrumTransactionInfo buildInfo(Set<String> addresses, int? accountIndex) {
       final info = ElectrumTransactionInfo.fromElectrumBundle(
@@ -22,6 +24,7 @@ class AccountTransactionBuilder {
         network,
         addresses: addresses,
         height: height,
+        tokens: tokens,
       );
       info.id = txId;
       info.accountIndex = accountIndex;

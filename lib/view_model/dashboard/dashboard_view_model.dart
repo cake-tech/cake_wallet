@@ -136,6 +136,7 @@ abstract class DashboardViewModelBase with Store {
     subname = _accountLabel(_wallet);
     _reloadTransactions();
     _setupAccountChangeReaction(_wallet);
+    _setupTokenHistoryReaction(_wallet);
 
     _walletChangeDisposer?.reaction.dispose();
     _walletChangeDisposer = reaction((_) => appStore.wallet, (wallet) {
@@ -1254,6 +1255,8 @@ abstract class DashboardViewModelBase with Store {
 
   ReactionDisposer? _onAccountChangeReaction;
 
+  ReactionDisposer? _onTokenHistoryReaction;
+
   ReactionDisposer? _transactionDisposer;
 
   ReactionDisposer? _walletChangeDisposer;
@@ -1365,6 +1368,7 @@ abstract class DashboardViewModelBase with Store {
 
     subname = _accountLabel(wallet);
     _setupAccountChangeReaction(wallet);
+    _setupTokenHistoryReaction(wallet);
     _reloadTransactions();
 
     _transactionDisposer?.reaction.dispose();
@@ -1418,6 +1422,25 @@ abstract class DashboardViewModelBase with Store {
         subname = _accountLabel(wallet);
         _reloadTransactions();
       },
+    );
+  }
+
+  /// A token that is added, corrected or deleted later changes what its earlier payments show
+  void _setupTokenHistoryReaction(WalletBase wallet) {
+    _onTokenHistoryReaction?.reaction.dispose();
+    _onTokenHistoryReaction = null;
+    if (wallet.type != WalletType.bitcoinCash) {
+      return;
+    }
+
+    _onTokenHistoryReaction = reaction(
+      (_) => Object.hashAllUnordered([
+        for (final tx in wallet.transactionHistory.transactions.values)
+          if (tx.amount.currency case final token when token != wallet.currency)
+            (tx.id, token.fullName, token.symbol, token.decimals),
+      ]),
+      (_) => _reloadTransactions(),
+      delay: 300,
     );
   }
 

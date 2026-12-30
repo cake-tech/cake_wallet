@@ -345,6 +345,7 @@ abstract class TransactionDetailsViewModelBase with Store {
       WalletType.solana => solana!.assetOfTransaction(wallet, transactionInfo),
       WalletType.tron => tron!.assetOfTransaction(wallet, transactionInfo),
       WalletType.zano => zano!.assetOfTransaction(wallet, transactionInfo) ?? CryptoCurrency.zano,
+      WalletType.bitcoinCash => transactionInfo.amount.currency as CryptoCurrency,
       _ => walletTypeToCryptoCurrency(wallet.type),
     };
   }

@@ -1,7 +1,9 @@
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import 'package:cake_wallet/reactions/wallet_connect.dart';
 import 'package:cake_wallet/evm/evm.dart';
 import 'package:cake_wallet/solana/solana.dart';
 import 'package:cake_wallet/tron/tron.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/erc20_token.dart';
@@ -78,6 +80,20 @@ class TokenUtilities {
       }
     }
     return unique;
+  }
+
+  static Future<List<BitcoinCashToken>> loadAllUniqueBitcoinCashTokens() async {
+    final allWi = await WalletInfo.getAll();
+    final bitcoinCashWallets = allWi.where(
+      (w) => w.type == WalletType.bitcoinCash,
+    );
+
+    final unique = <BitcoinCashToken>{};
+    for (final wallet in bitcoinCashWallets) {
+      final walletTokens = await BitcoinCashToken.getAllForWallet(wallet.name);
+      unique.addAll(walletTokens.where((t) => t.enabled));
+    }
+    return unique.toList();
   }
 
   static List<Erc20Token> loadDefaultEvmTokensForSwap() {
@@ -161,6 +177,7 @@ class TokenUtilities {
   /// - EVM chains: match by contractAddress
   /// - Solana: match by mintAddress
   /// - Tron: match by contractAddress
+  /// - Bitcoin Cash: match by category
   static Future<CryptoCurrency?> findTokenByAddress({
     required WalletType walletType,
     required String address,
@@ -178,6 +195,9 @@ class TokenUtilities {
         return t;
       }
       if (t is TronToken && t.contractAddress.toLowerCase() == lower) {
+        return t;
+      }
+      if (t is BitcoinCashToken && t.category == lower) {
         return t;
       }
     }
@@ -437,6 +457,11 @@ class TokenUtilities {
           }
         }
       }
+    } else if (network == WalletType.bitcoinCash) {
+      allTokens.addAll({
+        ...bitcoinCash?.getDefaultTokens() ?? <BitcoinCashToken>[],
+        ...await loadAllUniqueBitcoinCashTokens(),
+      });
     }
 
     return allTokens;

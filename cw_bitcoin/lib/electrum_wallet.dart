@@ -40,6 +40,7 @@ import 'package:cw_bitcoin/exceptions.dart';
 import 'package:cw_bitcoin/pending_bitcoin_transaction.dart';
 import 'package:cw_bitcoin/utils.dart';
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/get_height_by_date.dart';
@@ -550,6 +551,9 @@ abstract class ElectrumWalletBase
 
   @override
   bool get hasCoinControl => true;
+
+  /// The tokens that the transaction history shows by name, only Bitcoin Cash has any
+  List<BitcoinCashToken> get cashTokens => const [];
 
   @override
   bool get hasAccountsSupport =>
@@ -2825,6 +2829,7 @@ abstract class ElectrumWalletBase
         addressesByAccount: addressesSetByAccount,
         splitByAccount: hasAccountsSupport,
         height: height,
+        tokens: cashTokens,
       );
 
       for (final info in infos) {
@@ -3593,6 +3598,7 @@ abstract class ElectrumWalletBase
             addressesByAccount: addressesByAccount,
             splitByAccount: hasAccountsSupport,
             height: heightsByHash?[txId],
+            tokens: cashTokens,
           );
 
           for (final info in infos) {

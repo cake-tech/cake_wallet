@@ -2,6 +2,7 @@ import "package:cake_wallet/entities/new_ui_entities/list_item/list_item.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart";
+import "package:cake_wallet/new-ui/widgets/coins_page/token_initials_widget.dart";
 import "package:cake_wallet/new-ui/widgets/copy_wrapper.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/routes.dart";
@@ -81,6 +82,11 @@ class _TransactionDetailsModalState extends State<TransactionDetailsModal> {
                             imageUrl:
                                 widget.transactionDetailsViewModel.transactionAsset.iconPath ?? "",
                             size: 64,
+                            errorWidget: TokenInitialsWidget(
+                              name: widget.transactionDetailsViewModel.transactionAsset.name,
+                              size: 64,
+                              fontSize: 26,
+                            ),
                           ),
                           const SizedBox(height: 10),
                           Text(
