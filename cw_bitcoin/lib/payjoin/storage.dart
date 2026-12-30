@@ -336,18 +336,34 @@ class PayjoinStorage {
     return rows.map((row) => MapEntry(row["sessionId"]! as String, _fromRow(row))).toList();
   }
 
-  /// Finds a non-sender session in [walletId] whose [PayjoinSession.recipientAddress]
-  /// appears in [addresses]. Used to retroactively associate a broadcast tx
-  /// with a receiver session whose worker never reached the
-  /// `markReceiverSessionComplete` path (e.g. wallet-switch killed the worker
-  /// mid-flight, or replay landed in a terminal FFI state that threw before
-  /// the psbt was returned).
-  ///
-  /// The same script address can back multiple receiver sessions (one per
-  /// receive-page visit), so only sessions that can still be pending are
-  /// eligible (never a success/cancelled one, never one already tied to a
-  /// txId) and the most recent one wins — older stale sessions must never
-  /// absorb the outcome of a newer request.
+  /// Receiver sessions in [walletId] that the sender's original payload
+  /// reached but that aren't tied to a broadcast transaction yet. The payjoin
+  /// library can only tell which transaction resolves a session once the
+  /// wallet sees it, so these are matched against new transactions with
+  /// `classifyReceiverTx`. Sessions still waiting for a sender (no original
+  /// to classify against) and cancelled or unrecoverable ones (which
+  /// `classifyReceiverTx` can't resolve) are left out.
+  Future<List<PayjoinSession>> readUnresolvedReceiverSessions(String walletId) async {
+    final rows = await _db.query(
+      _tableName,
+      where: "walletId = ? AND sender IS NULL "
+          "AND (txId IS NULL OR txId = '') "
+          "AND status IN (?, ?)",
+      whereArgs: [
+        walletId,
+        PayjoinSessionStatus.inProgress.name,
+        PayjoinSessionStatus.success.name,
+      ],
+      orderBy: "rowid ASC",
+    );
+    return rows.map(_fromRow).toList();
+  }
+
+  /// Most recent receiver session in [walletId] that the sender's original
+  /// reached, isn't tied to a transaction yet and whose recipient address is
+  /// one of [addresses]. A last resort for linking a payjoin transaction when
+  /// the session can no longer be classified (e.g. it expired after its
+  /// proposal was posted).
   Future<PayjoinSession?> findReceiverSessionByRecipientAddress(
     String walletId,
     Set<String> addresses,
@@ -355,43 +371,23 @@ class PayjoinStorage {
     if (addresses.isEmpty) {
       return null;
     }
-    PayjoinSession? best;
-    for (final session in await _pendingReceiverSessions(walletId)) {
-      // Only sessions with evidence of a submitted original payload are
-      // eligible: a plain (non-payjoin) payment to the recipient address
-      // must not be claimed as the session's outcome.
-      final hasProposalEvidence = (session.originalPsbt?.isNotEmpty ?? false) ||
-          (BigInt.tryParse(session.rawAmount ?? "") ?? BigInt.zero) > BigInt.zero;
-      if (!hasProposalEvidence) {
-        continue;
-      }
-      final recipient = session.recipientAddress;
-      if (recipient == null || recipient.isEmpty || !addresses.contains(recipient)) {
-        continue;
-      }
-      final bestSince = best?.inProgressSince;
-      final since = session.inProgressSince;
-      if (best == null || (since != null && (bestSince == null || since.isAfter(bestSince)))) {
-        best = session;
-      }
-    }
-    return best;
-  }
-
-  Future<List<PayjoinSession>> _pendingReceiverSessions(String walletId) async {
     final rows = await _db.query(
       _tableName,
       where: "walletId = ? AND sender IS NULL "
           "AND (txId IS NULL OR txId = '') "
-          "AND status NOT IN (?, ?)",
-      whereArgs: [
-        walletId,
-        PayjoinSessionStatus.success.name,
-        PayjoinSessionStatus.cancelled.name,
-      ],
-      orderBy: "rowid ASC",
+          "AND status != ?",
+      whereArgs: [walletId, PayjoinSessionStatus.cancelled.name],
+      orderBy: "rowid DESC",
     );
-    return rows.map(_fromRow).toList();
+    for (final session in rows.map(_fromRow)) {
+      // A plain payment to the same address must not be claimed.
+      final hasProposalEvidence = (session.originalPsbt?.isNotEmpty ?? false) ||
+          (BigInt.tryParse(session.rawAmount ?? "") ?? BigInt.zero) > BigInt.zero;
+      if (hasProposalEvidence && addresses.contains(session.recipientAddress)) {
+        return session;
+      }
+    }
+    return null;
   }
 
   Future<bool> hasActiveReceiverSession(String walletId) async {

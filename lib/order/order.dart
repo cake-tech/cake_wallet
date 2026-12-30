@@ -22,6 +22,7 @@ class Order extends HiveObject {
     required this.walletId,
     this.from,
     this.to,
+    this.accountIndex = 0,
     TradeState? state,
     OrderSourceDescription source = OrderSourceDescription.buy,
     BuyProviderDescription? buyProvider,
@@ -77,6 +78,9 @@ class Order extends HiveObject {
 
   // @HiveField(12, defaultValue: '')
   String? quantity;
+
+  // @HiveField(13, defaultValue: 0)
+  int accountIndex;
 
   OrderSourceDescription get source => OrderSourceDescription.deserialize(raw: sourceRaw ?? 0);
 

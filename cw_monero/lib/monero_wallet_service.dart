@@ -6,6 +6,7 @@ import 'package:cw_core/get_height_by_date.dart';
 import 'package:cw_core/hardware/hardware_wallet_service.dart';
 import 'package:cw_core/monero_wallet_utils.dart';
 import 'package:cw_core/pathForWallet.dart';
+import 'package:cw_core/coin_control/coin_notes_store.dart';
 import 'package:cw_core/unspent_coins_info.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_base.dart';
@@ -101,9 +102,8 @@ class MoneroWalletService extends WalletService<
     MoneroRestoreWalletFromSeedCredentials,
     MoneroRestoreWalletFromKeysCredentials,
     MoneroRestoreWalletFromHardwareCredentials> {
-  MoneroWalletService(this.unspentCoinsInfoSource);
+  MoneroWalletService();
 
-  final Box<UnspentCoinsInfo> unspentCoinsInfoSource;
 
   static bool walletFilesExist(String path) =>
       !File(path).existsSync() && !File('$path.keys').existsSync();
@@ -148,7 +148,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -188,7 +187,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: walletInfo,
           derivationInfo: await walletInfo.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: password);
 
       if (wallet.hardwareWalletType == HardwareWalletType.ledger) {
@@ -241,6 +239,7 @@ class MoneroWalletService extends WalletService<
       throw WalletNotFoundException(name: wallet, type: getType());
     }
     await WalletInfo.delete(walletInfo);
+    await CoinNotesStore.instance.deleteWallet(walletInfo.internalId);
   }
 
   @override
@@ -252,7 +251,6 @@ class MoneroWalletService extends WalletService<
     final currentWallet = MoneroWallet(
       walletInfo: currentWalletInfo,
       derivationInfo: await currentWalletInfo.getDerivationInfo(),
-      unspentCoinsInfo: unspentCoinsInfoSource,
       password: password,
     );
 
@@ -281,7 +279,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -332,7 +329,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -387,7 +383,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -434,7 +429,6 @@ class MoneroWalletService extends WalletService<
     final wallet = MoneroWallet(
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfoSource,
       password: password,
     );
     await wallet.init();
@@ -478,7 +472,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
-        unspentCoinsInfo: unspentCoinsInfoSource,
         password: password,
       );
       await wallet.init();
@@ -510,7 +503,6 @@ class MoneroWalletService extends WalletService<
     final wallet = MoneroWallet(
       walletInfo: walletInfo,
       derivationInfo: await walletInfo.getDerivationInfo(),
-      unspentCoinsInfo: unspentCoinsInfoSource,
       password: password,
     );
     await wallet.init();
@@ -560,7 +552,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
-        unspentCoinsInfo: unspentCoinsInfoSource,
         password: password,
       );
       return wallet.seed;

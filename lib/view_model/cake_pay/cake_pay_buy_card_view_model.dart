@@ -225,7 +225,9 @@ abstract class CakePayBuyCardViewModelBase with Store {
           receiveAddress: paymentData.address,
           source: OrderSourceDescription.order,
           giftCardProvider: OrderProviderDescription.cakePay,
-          walletId: sendViewModel.wallet.id);
+          walletId: sendViewModel.wallet.id,
+          accountIndex: sendViewModel.wallet.currentAccountIndex,
+      );
       orders.add(orderRecord);
       updateRemainingTime();
       _startExpirationTimer();

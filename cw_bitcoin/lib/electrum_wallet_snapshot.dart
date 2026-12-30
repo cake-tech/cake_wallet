@@ -119,7 +119,7 @@ class ElectrumWalletSnapshot {
           frozen: Money.zero(currency),
         );
     final lightningBalance =
-        ElectrumBalance.fromJSON(data['lightningBalance'] as String?, currency);
+        ElectrumBalance.fromJSON(data['lightningBalance'] as String?, CryptoCurrency.btcln);
     final accountBalancesJson = data["accountBalances"];
     final accountBalances = accountBalancesJson is Map<String, dynamic>
         ? _balancesFromJson(accountBalancesJson, currency)

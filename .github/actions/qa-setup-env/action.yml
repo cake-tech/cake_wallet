@@ -26,6 +26,16 @@ runs:
         ssh-key: ${{ inputs.deploy_key }}
         persist-credentials: false
 
+    - name: Verify cake-qa/scripts/ci compatibility
+      shell: bash
+      env:
+        QA_REF_LABEL: ${{ inputs.qa_ref || 'main' }}
+      run: |
+        if [ ! -d cake-qa/scripts/ci ]; then
+          echo "::error::Checked-out cake-qa ref (${QA_REF_LABEL}) is missing scripts/ci/ (requires cake-tech/cake-qa#75 or newer)."
+          exit 1
+        fi
+
     - name: Node (cached)
       if: inputs.use_npm_cache == 'true'
       uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

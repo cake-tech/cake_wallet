@@ -1,5 +1,6 @@
 import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -164,6 +165,19 @@ void main() {
 
       // "SUPERLONGTOKEN" -> first 8 chars.
       expect(find.text("SUPERLON"), findsOneWidget);
+    });
+  });
+
+  group("fiat currencies", () {
+    testWidgets("show the symbol, or the ISO code when that format is on", (tester) async {
+      final cubit = await _pump(tester, const CurrencySymbolText(FiatCurrency.eur), _bitcoinMode);
+      expect(find.text("€"), findsOneWidget);
+
+      cubit.setState(_bitcoinMode.copyWith(showFiatIsoCode: true));
+      await tester.pump();
+
+      expect(find.text("€"), findsNothing);
+      expect(find.text("EUR"), findsOneWidget);
     });
   });
 

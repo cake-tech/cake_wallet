@@ -93,7 +93,7 @@ abstract class SupportViewModelBase with Store {
                 title: 'MoonPay',
                 icon: 'assets/images/moonpay.png',
                 linkTitle: S.current.submit_request,
-                link: 'https://support.moonpay.com/hc/en-gb/requests/new'),
+                link: 'https://support.moonpay.com/en/'),
             LinkListItem(
                 title: 'Robinhood Connect',
                 icon: 'assets/images/robinhood_dark.png',
