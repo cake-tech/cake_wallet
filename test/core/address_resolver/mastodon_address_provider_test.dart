@@ -12,6 +12,9 @@ const _xmr1 =
     "888tNkZrPN6JsEgekjMnABU4TBzc2Dt29EPAvkRxbANsAnjyPbb3iQ1YBRk1UXcdRsiKc9dhwMVgN5S9cQUiyoogDavup3H";
 const _xmr2 =
     "85s6zfxGAkdCN21h566R8EFDSfThxCrFiEkhw3JEtaXN2DDfahABLXTjRj385Ro7om5saGWJG7iuE6EyW5MYcoz93DLvNqh";
+const _btc = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+const _ltc = "LfWAqhkk8oqngcTbqajsDixQ17VHLXnTKq";
+const _sol = "7ZmvpTUhQ4JmZVCkYkUDa8qg3hkTJ6dQ5mY2yq4CMK2z";
 
 /// Sends every request to the local server on [port], whatever host it was meant for.
 class _LocalServer extends HttpOverrides {
@@ -22,14 +25,17 @@ class _LocalServer extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) =>
       super.createHttpClient(context)
-        ..connectionFactory = (uri, proxyHost, proxyPort) =>
-            Socket.startConnect(InternetAddress.loopbackIPv4, port);
+        ..connectionFactory = ((uri, proxyHost, proxyPort) =>
+            Socket.startConnect(InternetAddress.loopbackIPv4, port))
+        // Connect straight to the local server, even when a proxy is set in the environment.
+        ..findProxy = ((_) => "DIRECT");
 }
 
 class _Wallet extends Fake implements WalletBase {}
 
-/// Looks up the Monero address of a Mastodon account with the given profile.
-Future<String?> _resolveXmr({
+/// Looks up the [currency] address of a Mastodon account with the given profile.
+Future<String?> _resolve({
+  CryptoCurrency currency = CryptoCurrency.xmr,
   String bio = "<p>Hello!</p>",
   List<Map<String, String?>>? fields,
   String? pinnedPost,
@@ -50,12 +56,12 @@ Future<String?> _resolveXmr({
   final parsed = await HttpOverrides.runWithHttpOverrides(
     () => MastodonAddressProvider().resolve(
       query: "@alice@mastodon.example",
-      currencies: [CryptoCurrency.xmr],
+      currencies: [currency],
       wallet: _Wallet(),
     ),
     _LocalServer(server.port),
   );
-  return parsed.isEmpty ? null : parsed.single.parsedAddressByCurrencyMap[CryptoCurrency.xmr];
+  return parsed.isEmpty ? null : parsed.single.parsedAddressByCurrencyMap[currency];
 }
 
 Map<String, String?> _field(String name, String value) => {
@@ -70,19 +76,41 @@ void main() {
   test("finds an address in the profile fields", () async {
     final blog = _field("Blog", '<a href="https://example.com/" rel="me">example.com</a>');
 
-    expect(await _resolveXmr(fields: [blog, _field("Donate XMR", _xmr1)]), _xmr1);
-    expect(await _resolveXmr(fields: [_field("XMR", "<span>$_xmr1</span>"), blog]), _xmr1);
-    expect(await _resolveXmr(fields: [blog]), isNull);
+    expect(await _resolve(fields: [blog, _field("Donate XMR", _xmr1)]), _xmr1);
+    expect(await _resolve(fields: [_field("XMR", "<span>$_xmr1</span>"), blog]), _xmr1);
+    expect(await _resolve(fields: [blog]), isNull);
   });
 
   test("prefers an address in the bio or a pinned post over one in the fields", () async {
     final fields = [_field("XMR", _xmr1)];
 
-    expect(await _resolveXmr(fields: fields, bio: "<p>XMR: $_xmr2</p>"), _xmr2);
-    expect(await _resolveXmr(fields: fields, pinnedPost: "<p>XMR<br />$_xmr2</p>"), _xmr2);
+    expect(await _resolve(fields: fields, bio: "<p>XMR: $_xmr2</p>"), _xmr2);
+    expect(await _resolve(fields: fields, pinnedPost: "<p>XMR<br />$_xmr2</p>"), _xmr2);
   });
 
   test("still reads the bio when the server sends no fields", () async {
-    expect(await _resolveXmr(bio: "<p>XMR: $_xmr2</p>"), _xmr2);
+    expect(await _resolve(bio: "<p>XMR: $_xmr2</p>"), _xmr2);
+  });
+
+  test("reads a field only for the coin its label names", () async {
+    final ltc = _field("LTC", _ltc);
+    final btc = _field("Bitcoin", _btc);
+
+    expect(await _resolve(currency: CryptoCurrency.btc, fields: [ltc, btc]), _btc);
+    expect(await _resolve(currency: CryptoCurrency.btc, fields: [ltc]), isNull);
+    expect(await _resolve(currency: CryptoCurrency.ltc, fields: [ltc, btc]), _ltc);
+    expect(await _resolve(currency: CryptoCurrency.btc, fields: [_field("Bitcoin Cash", _btc)]),
+        isNull);
+  });
+
+  test("does not take an ordinary word for a Solana address", () async {
+    final words = [_field("Pronouns", "they"), _field("Location", "Germany")];
+
+    expect(await _resolve(currency: CryptoCurrency.sol, fields: words), isNull);
+    expect(await _resolve(currency: CryptoCurrency.sol, fields: [_field("Solana", "Rust")]), isNull);
+    expect(
+      await _resolve(currency: CryptoCurrency.sol, fields: [...words, _field("SOL", _sol)]),
+      _sol,
+    );
   });
 }

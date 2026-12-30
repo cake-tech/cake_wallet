@@ -5,8 +5,8 @@ class MastodonUser {
   String acct;
   String note;
 
-  /// Values of the name/value pairs shown on the profile, as HTML.
-  List<String> fieldValues;
+  /// The name/value pairs shown on the profile.
+  List<MastodonProfileField> fields;
 
   MastodonUser({
     required this.id,
@@ -14,7 +14,7 @@ class MastodonUser {
     required this.profileImageUrl,
     required this.acct,
     required this.note,
-    required this.fieldValues,
+    required this.fields,
   });
 
   factory MastodonUser.fromJson(Map<String, dynamic> json) {
@@ -23,12 +23,27 @@ class MastodonUser {
         username: json['username'] as String? ?? '',
         acct: json['acct'] as String,
         note: json['note'] as String,
-        fieldValues: [
+        fields: [
           for (final field in json["fields"] as List<dynamic>? ?? [])
-            (field as Map<String, dynamic>)["value"] as String? ?? "",
+            MastodonProfileField.fromJson(field as Map<String, dynamic>),
         ],
         profileImageUrl: json['avatar'] as String? ?? '');
   }
+}
+
+class MastodonProfileField {
+  MastodonProfileField({required this.name, required this.value});
+
+  factory MastodonProfileField.fromJson(Map<String, dynamic> json) => MastodonProfileField(
+        name: json["name"] as String? ?? "",
+        value: json["value"] as String? ?? "",
+      );
+
+  /// The label, as plain text.
+  final String name;
+
+  /// The value, as HTML.
+  final String value;
 }
 
 class PinnedPost {
