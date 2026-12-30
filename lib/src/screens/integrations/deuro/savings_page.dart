@@ -358,7 +358,7 @@ class DEuroSavingsPage extends BasePage {
     context,
     title: S.of(context).deuro_savings_balance,
     content: S.of(context).deuro_savings_balance_tooltip,
-    valueKey: "savings_tooltip",
+    tooltipId: "savings_tooltip",
     onLearnMorePressed: () => launchUrlString("https://deuro.com/#faq"),
   );
 
@@ -366,7 +366,7 @@ class DEuroSavingsPage extends BasePage {
     context,
     title: S.of(context).deuro_savings_collect_interest,
     content: S.of(context).deuro_savings_collect_interest_tooltip,
-    valueKey: "interest_tooltip",
+    tooltipId: "interest_tooltip",
     onLearnMorePressed: () => launchUrlString("https://deuro.com/#faq"),
   );
 
@@ -374,7 +374,7 @@ class DEuroSavingsPage extends BasePage {
     BuildContext context, {
     required String title,
     required String content,
-    required String valueKey,
+    required String tooltipId,
     required VoidCallback onLearnMorePressed,
   }) {
     if (!context.mounted) {
@@ -389,10 +389,10 @@ class DEuroSavingsPage extends BasePage {
         tooltip: content,
         footerType: FooterType.doubleActionButton,
         doubleActionRightButtonText: S.of(context).close,
-        rightActionButtonKey: ValueKey("deuro_page_tooltip_dialog_${valueKey}_ok_button_key"),
+        rightActionButtonKey: ValueKey("deuro_page_tooltip_dialog_${tooltipId}_ok_button_key"),
         onRightActionButtonPressed: () => Navigator.of(bottomSheetContext).pop(),
         doubleActionLeftButtonText: S.of(context).learn_more,
-        leftActionButtonKey: ValueKey("deuro_page_tooltip_dialog_${valueKey}_learn_more_button_key"),
+        leftActionButtonKey: ValueKey("deuro_page_tooltip_dialog_${tooltipId}_learn_more_button_key"),
         onLeftActionButtonPressed: onLearnMorePressed,
       ),
     );

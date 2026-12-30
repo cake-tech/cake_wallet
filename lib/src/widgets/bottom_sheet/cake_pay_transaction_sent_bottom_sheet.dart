@@ -255,11 +255,17 @@ class _StandardTile extends StatelessWidget {
               children: [
                 MoneyText.optional(
                   itemValue,
-                  style: itemValueStyle.copyWith(height: 1.0),
-                  trimZeros: !(itemValue?.currency is FiatCurrency),
+                  style: itemValueStyle.copyWith(height: 1),
+                  trimZeros: itemValue?.currency is! FiatCurrency,
+                  isHiddenAmount: false,
                 ),
                 if (itemSubTitle != null) Text(itemSubTitle!, style: itemSubTitleStyle),
-                MoneyText.optional(itemSubValue, style: itemSubTitleStyle, trimZeros: false),
+                MoneyText.optional(
+                  itemSubValue,
+                  style: itemSubTitleStyle,
+                  trimZeros: false,
+                  isHiddenAmount: false,
+                ),
               ],
             ),
           ],
