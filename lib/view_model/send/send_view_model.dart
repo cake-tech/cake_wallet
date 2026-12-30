@@ -45,7 +45,6 @@ import 'package:cake_wallet/wownero/wownero.dart';
 import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
 import 'package:cw_core/amount/money.dart';
-import "package:cw_core/amount/money_local.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/exceptions.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
@@ -221,7 +220,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @computed
   Money? get pendingTransactionFiatAmount {
-    if (pendingTransaction == null) {
+    if (pendingTransaction == null || isFiatDisabled) {
       return null;
     }
 
@@ -243,7 +242,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @computed
   Money? get pendingTransactionFeeFiatAmount {
-    if (pendingTransaction == null) {
+    if (pendingTransaction == null || isFiatDisabled) {
       return null;
     }
 
@@ -274,8 +273,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         return selectedCryptoCurrency;
     }
   }
-
-  FiatCurrency get fiat => _settingsStore.fiatCurrency;
 
   CryptoCurrency get currency =>
       selectedCryptoCurrency == CryptoCurrency.btcln ? CryptoCurrency.btcln : wallet.currency;
@@ -390,6 +387,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     final amount = await _estimateSendAllAmount();
     if (request == _sendAllAmountRequest) {
       sendAllAmount = amount;
+      for (final output in outputs) {
+        if (output.sendAll) {
+          output.setSendAll(amount);
+        }
+      }
     }
     return amount;
   }
@@ -406,22 +408,6 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
 
   @computed
   bool get isFiatDisabled => balanceViewModel.isFiatDisabled;
-
-  String _formatFiat(Money amount) => amount.toLocalStringWithPrecision(
-        fractionalDigits: 2,
-        trimZeros: false,
-        locale: languageCode,
-      );
-
-  @computed
-  String get pendingTransactionFiatAmountFormatted => isFiatDisabled
-      ? ''
-      : fiat.formatFor(_formatFiat(pendingTransactionFiatAmount!), isoCode: _settingsStore.showFiatIsoCode);
-
-  @computed
-  String get pendingTransactionFeeFiatAmountFormatted => isFiatDisabled
-      ? ''
-      : fiat.formatFor(_formatFiat(pendingTransactionFeeFiatAmount!), isoCode: _settingsStore.showFiatIsoCode);
 
   @computed
   bool get canSendWithoutSync => [...electrumWalletTypes, ...evmWalletTypes, WalletType.solana, WalletType.tron].contains(wallet.type);

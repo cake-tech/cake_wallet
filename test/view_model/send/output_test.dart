@@ -681,4 +681,46 @@ void main() {
       expect(output.cryptoAmount, Money.parse("0.0000000000000000000123", CryptoCurrency.nano));
     });
   });
+
+  group("cryptoAmountMoney currency mismatch", () {
+    ({Output output, void Function(CryptoCurrency) setCurrency}) buildSwitchable(
+      CryptoCurrency initial,
+    ) {
+      var current = initial;
+
+      return (
+        output: Output(wallet, appStore, fiatStore, () => current),
+        setCurrency: (c) => current = c,
+      );
+    }
+
+    test("returns the full balance when the currency still matches", () {
+      final (:output, setCurrency: _) = buildSwitchable(CryptoCurrency.btc);
+
+      output.setSendAll(Money.parse("1.5", CryptoCurrency.btc));
+
+      expect(output.cryptoAmountMoney, Money.parse("1.5", CryptoCurrency.btc));
+    });
+
+    test("falls back to cryptoAmount when the full balance is in another currency", () {
+      final (:output, :setCurrency) = buildSwitchable(CryptoCurrency.btc);
+
+      output.setSendAll(Money.parse("1.5", CryptoCurrency.btc));
+
+      setCurrency(CryptoCurrency.eth);
+      output.cryptoAmount = Money.parse("2", CryptoCurrency.eth);
+
+      expect(output.cryptoAmountMoney, Money.parse("2", CryptoCurrency.eth));
+    });
+
+    test("returns zero in the new currency when nothing matches", () {
+      final (:output, :setCurrency) = buildSwitchable(CryptoCurrency.btc);
+
+      output.setSendAll(Money.parse("1.5", CryptoCurrency.btc));
+
+      setCurrency(CryptoCurrency.eth);
+
+      expect(output.cryptoAmountMoney, Money.zero(CryptoCurrency.eth));
+    });
+  });
 }

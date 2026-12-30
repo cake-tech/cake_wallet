@@ -71,7 +71,7 @@ abstract class OutputBase with Store {
       fiatAmount?.toStringWithPrecision(fractionalDigits: fiatAmount?.currency.decimals ?? 2) ?? "";
 
   @observable
-  Money? cryptoFullBalance;
+  Money? _cryptoFullBalance;
 
   @observable
   String address;
@@ -101,11 +101,15 @@ abstract class OutputBase with Store {
   String? stealthAddress;
 
   @computed
-  Money get cryptoAmountMoney => sendAll && cryptoFullBalance != null
-      ? cryptoFullBalance!
-      : cryptoAmount != null
+  Money get cryptoAmountMoney {
+    final currentCurrency = cryptoCurrencyHandler();
+    if (sendAll && _cryptoFullBalance != null && _cryptoFullBalance!.currency == currentCurrency) {
+      return _cryptoFullBalance!;
+    }
+    return cryptoAmount != null && cryptoAmount!.currency == currentCurrency
         ? cryptoAmount!
-        : Money.zero(cryptoCurrencyHandler());
+        : Money.zero(currentCurrency);
+  }
 
   @observable
   Money estimatedFee;
@@ -240,7 +244,7 @@ abstract class OutputBase with Store {
 
   @action
   void setSendAll(Money fullBalance) {
-    cryptoFullBalance = fullBalance;
+    _cryptoFullBalance = fullBalance;
     sendAll = true;
     _updateFiatAmount();
   }
@@ -255,7 +259,7 @@ abstract class OutputBase with Store {
   @action
   void reset() {
     sendAll = false;
-    cryptoFullBalance = null;
+    _cryptoFullBalance = null;
     cryptoAmount = null;
     fiatAmount = null;
     address = '';
@@ -288,6 +292,7 @@ abstract class OutputBase with Store {
   void setCanonicalCryptoAmount(String amount) {
     if (amount.toUpperCase() != S.current.all) {
       sendAll = false;
+      _cryptoFullBalance = null;
     }
 
     final newAmount = cryptoCurrencyHandler().tryParseAmount(amount);
@@ -304,6 +309,7 @@ abstract class OutputBase with Store {
   void setCryptoAmount(String amount) {
     if (amount.toUpperCase() != S.current.all) {
       sendAll = false;
+      _cryptoFullBalance = null;
     }
 
     final newAmount = _appStore.amountParsingProxy.tryParseCryptoString(
@@ -326,10 +332,6 @@ abstract class OutputBase with Store {
   @action
   void _updateFiatAmount() {
     try {
-      final cryptoAmount_ = sendAll && cryptoFullBalance != null
-          ? cryptoFullBalance!
-          : cryptoAmountMoney;
-
       final cryptoCurrency = cryptoCurrencyHandler() == CryptoCurrency.btcln
           ? CryptoCurrency.btc
           : cryptoCurrencyHandler();
@@ -338,7 +340,7 @@ abstract class OutputBase with Store {
         cryptoCurrencyHandler(),
         _fiatConversationStore.prices[cryptoCurrency]!,
         _settingsStore.fiatCurrency,
-      ).convert(cryptoAmount_);
+      ).convert(cryptoAmountMoney);
 
       if (fiatAmount != fiat) {
         fiatAmount = fiat;
@@ -416,7 +418,7 @@ extension OutputCopyWith on Output {
 
     clone
       ..cryptoAmount = cryptoAmount
-      ..cryptoFullBalance = cryptoFullBalance
+      .._cryptoFullBalance = _cryptoFullBalance
       ..note = note
       ..sendAll = sendAll
       ..memo = memo
