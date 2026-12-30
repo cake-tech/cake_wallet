@@ -25,9 +25,9 @@ cleanup() {
 trap cleanup EXIT
 
 build_models() {
-    dart run build_runner build || {
-        dart run build_runner clean
-        dart run build_runner build
+    flutter pub run build_runner build || {
+        flutter pub run build_runner clean
+        flutter pub run build_runner build
     }
 }
 
