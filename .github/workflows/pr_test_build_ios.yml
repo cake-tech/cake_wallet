@@ -265,6 +265,11 @@ jobs:
       - name: Install Flutter dependencies
         run: ./scripts/pub_get.sh
 
+      # The runner resolves git dependencies from its pub cache, so ask the remotes directly: fails when a
+      # pinned repository or commit is gone, only warns when the network is.
+      - name: Check pinned git dependencies still exist upstream
+        run: ./scripts/check_git_deps.sh
+
       - name: Build mwebd
         run: |
           ./scripts/pub_get.sh cw_mweb
