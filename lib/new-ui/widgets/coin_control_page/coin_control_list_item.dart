@@ -113,6 +113,7 @@ class CoinControlListItem extends StatelessWidget {
                 children: [
                   MoneyText.optional(
                     fiatAmount,
+                    trimZeros: false,
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w400,

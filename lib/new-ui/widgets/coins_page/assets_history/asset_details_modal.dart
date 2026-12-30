@@ -145,6 +145,7 @@ class AssetDetailsModal extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4),
                                   child: CurrencySymbolText(
                                     asset!,
+                                    useBaseUnit: false,
                                     style: TextStyle(
                                         color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   ),
