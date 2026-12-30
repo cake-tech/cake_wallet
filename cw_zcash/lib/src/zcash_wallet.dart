@@ -39,6 +39,7 @@ import 'package:zkool/src/rust/api/coin.dart' as zkool_coin;
 import 'package:zkool/src/rust/api/mempool.dart' as zkool_mempool;
 import 'package:zkool/src/rust/api/sync.dart' as zkool_sync;
 import 'package:zkool/src/rust/api/pay.dart' as zkool_pay;
+import 'package:zkool/src/rust/api/sapling.dart' as zkool_sapling;
 import 'package:zkool/src/rust/api/migrate.dart' as zkool_migrate;
 import 'package:zkool/src/rust/api/network.dart' as zkool_network;
 import 'package:zkool/src/rust/pay.dart' as zkool_paydart;
@@ -75,6 +76,10 @@ abstract class ZcashWalletBase
 
   bool get canUseLegacyShielded => isSoftwareWallet;
 
+  bool get canUseBonsaiAddress =>
+      isSoftwareWallet &&
+      !ZcashWalletAddressesBase.isPlaceholderAddress(walletAddresses.bonsaiAddress);
+
   @override
   bool receiveOptionAvailable(ReceivePageOption option) {
     if (option == ZcashReceivePageOption.transparentRotated) {
@@ -82,6 +87,9 @@ abstract class ZcashWalletBase
     }
     if (option == ZcashReceivePageOption.shieldedSapling) {
       return canUseLegacyShielded;
+    }
+    if (option == ZcashReceivePageOption.bonsai) {
+      return canUseBonsaiAddress;
     }
     return true;
   }
@@ -182,7 +190,7 @@ abstract class ZcashWalletBase
         lwdUrl = '$protocol$lwdUrl';
       }
       printV("Setting LWD URL to: $lwdUrl");
-      c = c.setLwd(url: lwdUrl, serverType: 0);
+      c = c.setLwd(url: lwdUrl, serverType: 0).setTransport(transport: 0);
       _hasLwdUrl = true;
       syncStatus = ConnectedSyncStatus();
       unawaited(ZcashMempoolService.instance.ensureRunning(c, url: lwdUrl));
@@ -318,6 +326,13 @@ abstract class ZcashWalletBase
         return syncStatus is SyncedSyncStatus;
       }
       isSyncing = true;
+      if (!zkool_sapling.checkSaplingParams().downloaded) {
+        try {
+          await zkool_sapling.downloadSaplingParams(c: c);
+        } catch (e) {
+          printV("sapling params download: $e");
+        }
+      }
       late final int currentHeight;
       late final int walletDbHeight;
       await withSharedCoinLock(() async {
@@ -350,42 +365,54 @@ abstract class ZcashWalletBase
         checkpointAge: 200,
         c: c,
         fast: false,
+        publicLookup: true,
       );
       final randInt = CRC32.compute("${DateTime.now().microsecondsSinceEpoch}").toRadixString(16);
       oneshotSyncCount++;
       final completer = Completer<void>();
       var lastLoggedHeight = walletDbHeight;
       var chainTip = currentHeight;
+      var syncFailed = false;
       late final StreamSubscription<zkool_sync.SyncEvent> subscription;
       subscription = sync.listen(
         (final syncEvent) {
-          final height = switch (syncEvent) {
-            zkool_sync.SyncEvent_Progress(:final height) => height,
-            zkool_sync.SyncEvent_Finished() => null,
-          };
-          if (height == null) {
-            return;
+          switch (syncEvent) {
+            case zkool_sync.SyncEvent_Progress(:final height):
+              if (height > chainTip) {
+                chainTip = height;
+              }
+              if (height >= lastLoggedHeight + 5000) {
+                lastLoggedHeight = height;
+                printV(
+                  "[$accountId ($accountList)] [$oneshotSyncCount/$randInt] sync: $height",
+                );
+                unawaited(
+                  zkool_network.getCurrentHeight(c: c).then((final tip) {
+                    if (tip > chainTip) {
+                      chainTip = tip;
+                      _onSyncCheckpoint(chainTip, height);
+                    }
+                  }),
+                );
+              }
+              _onSyncCheckpoint(chainTip, height);
+            case zkool_sync.SyncEvent_PrivateLookup():
+              return;
+            case zkool_sync.SyncEvent_PrivateLookupFailed(:final reason):
+              syncFailed = true;
+              printV(
+                "[$accountId ($accountList)] [$oneshotSyncCount/$randInt] private lookup failed: $reason",
+              );
+              runInAction(() {
+                syncStatus = FailedSyncStatus(error: reason);
+              });
+              isSyncing = false;
+            case zkool_sync.SyncEvent_Finished():
+              return;
           }
-          if (height > chainTip) {
-            chainTip = height;
-          }
-          if (height >= lastLoggedHeight + 5000) {
-            lastLoggedHeight = height;
-            printV(
-              "[$accountId ($accountList)] [$oneshotSyncCount/$randInt] sync: $height",
-            );
-            unawaited(
-              zkool_network.getCurrentHeight(c: c).then((final tip) {
-                if (tip > chainTip) {
-                  chainTip = tip;
-                  _onSyncCheckpoint(chainTip, height);
-                }
-              }),
-            );
-          }
-          _onSyncCheckpoint(chainTip, height);
         },
         onError: (final e) {
+          syncFailed = true;
           printV("[$accountId ($accountList)] [$oneshotSyncCount/$randInt] error syncing: $e");
           runInAction(() {
             syncStatus = FailedSyncStatus(
@@ -400,9 +427,16 @@ abstract class ZcashWalletBase
           }
         },
         onDone: () async {
-          printV("[$accountId ($accountList)] [$oneshotSyncCount/$randInt] synchronized");
           oneshotSyncCount--;
           isSyncing = false;
+          if (syncFailed) {
+            printV("[$accountId ($accountList)] [$oneshotSyncCount/$randInt] sync stopped");
+            if (!completer.isCompleted) {
+              completer.complete();
+            }
+            return;
+          }
+          printV("[$accountId ($accountList)] [$oneshotSyncCount/$randInt] synchronized");
           try {
             await withSharedCoinLock(() async {
               if (await _anyAccountNeedsSyncUnlocked(currentHeight)) {
@@ -1042,6 +1076,7 @@ abstract class ZcashWalletBase
       await zkool_sync.cancelSync(c: c);
       isSyncing = false;
 
+      final roundedHeight = zkool_account.roundBirthHeight(height: height);
       await runWithCoin(
         accountId: accountId,
         func: (final coin) async {
@@ -1049,7 +1084,7 @@ abstract class ZcashWalletBase
             update: zkool_account.AccountUpdate(
               coin: coin.coin,
               id: accountId,
-              birth: height,
+              birth: roundedHeight,
               folder: 0,
             ),
             c: coin,
@@ -1061,9 +1096,9 @@ abstract class ZcashWalletBase
           if (updated == null) {
             throw UpdateException('account $accountId not found after update');
           }
-          if (updated.birth != height) {
+          if (updated.birth != roundedHeight) {
             throw UpdateException(
-              'birth height did not persist: wanted $height, '
+              'birth height did not persist: wanted $roundedHeight, '
               'database still has ${updated.birth}',
             );
           }
@@ -1073,14 +1108,14 @@ abstract class ZcashWalletBase
             await ZcashTaddressRotation.rewindForRescan(
               mainAccountId: accountId,
               accountId: rotationAccountId,
-              height: height,
+              height: roundedHeight,
               coin: coin,
             );
           }
         },
       );
 
-      lastKnownRestoreHeight = height;
+      lastKnownRestoreHeight = roundedHeight;
       await save();
 
       syncStatus = ConnectedSyncStatus();
@@ -1260,22 +1295,8 @@ abstract class ZcashWalletBase
     }
   }
 
-  /// Total of transparent + sapling notes at or above the per-note spendable floor.
-  static Future<BigInt> _sweepableTotal(final zkool_coin.Coin coin, final int account) async {
-    final notes = await zkool_account.listNotes(account: account, c: coin);
-    BigInt sweepable = BigInt.zero;
-    for (int i = 0; i < notes.length; i++) {
-      final note = notes[i];
-      if (note.pool < 0 || note.pool >= NotePool.values.length) {
-        continue;
-      }
-      final noteType = NotePool.values[note.pool];
-      if ((noteType == NotePool.transparent || noteType == NotePool.sapling) &&
-          note.value >= BigInt.from(ZcashTaddressRotation.minSpendableNote)) {
-        sweepable += note.value;
-      }
-    }
-    return sweepable;
+  static Future<BigInt> _sweepableTotal(final zkool_coin.Coin coin, final int account) {
+    return zkool_account.maxSpendable(pools: 3, account: account, c: coin);
   }
 
   /// Orchard notes that migration will actually split or move to Ironwood.

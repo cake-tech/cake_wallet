@@ -58,7 +58,7 @@ class ZcashMeAddressProvider extends AddressLookupProvider {
 
       if (response.statusCode == 200) {
         final addressRegex = RegExp(
-          r'(t1[0-9A-Za-z]{33}|t3[0-9A-Za-z]{33}|zs[a-z0-9]{76}|u1[a-z0-9]{1,300})',
+          r'(t1[0-9A-Za-z]{33}|t3[0-9A-Za-z]{33}|zs[a-z0-9]{76}|(?:tu|zu|u)1[a-z0-9]{1,300})',
           caseSensitive: true,
         );
 

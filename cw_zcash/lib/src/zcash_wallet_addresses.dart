@@ -41,6 +41,9 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
   String? unifiedAddress;
 
   @observable
+  String? bonsaiAddress;
+
+  @observable
   bool ironwoodActive = false;
 
   @action
@@ -82,6 +85,8 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
         return orchardAddress ?? "unknown orchardAddress";
       case ZcashAddressType.unifiedType:
         return unifiedAddress ?? "unknown unifiedAddress";
+      case ZcashAddressType.bonsai:
+        return bonsaiAddress ?? "unknown bonsaiAddress";
     }
   }
 
@@ -178,6 +183,7 @@ abstract class ZcashWalletAddressesBase extends WalletAddresses with Store {
     saplingAddress = addr.saddr ?? 'unknown addr.saddr';
     orchardAddress = addr.oaddr ?? 'unknown addr.oaddr';
     unifiedAddress = addr.ua ?? 'unknown addr.ua';
+    bonsaiAddress = addr.pq;
     if (canRotateTransparentAddress) {
       _transparentObservableAddress = await ZcashTaddressRotation.addressForAccount(accountId);
       final rotationAddrs = await ZcashTaddressRotation.allAddressesForAccount(accountId);

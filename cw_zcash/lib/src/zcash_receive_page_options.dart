@@ -7,6 +7,7 @@ enum ZcashAddressType {
   shieldedSapling,
   shieldedOrchard,
   unifiedType,
+  bonsai,
 }
 
 class ZcashReceivePageOption implements ReceivePageOption {
@@ -22,6 +23,8 @@ class ZcashReceivePageOption implements ReceivePageOption {
         return shieldedOrchard();
       case ZcashAddressType.unifiedType:
         return unified;
+      case ZcashAddressType.bonsai:
+        return bonsai;
     }
   }
   const ZcashReceivePageOption._(
@@ -76,6 +79,12 @@ class ZcashReceivePageOption implements ReceivePageOption {
     iconPath: "assets/new-ui/address-type-picker-icons/zec/unified.svg",
     isCommon: true,
   );
+  static const bonsai = ZcashReceivePageOption._(
+    ZcashAddressType.bonsai,
+    "Bonsai",
+    description: "Post-quantum transparent address",
+    iconPath: "assets/new-ui/address-type-picker-icons/zec/public.svg",
+  );
 
   final ZcashAddressType type;
 
@@ -89,6 +98,7 @@ class ZcashReceivePageOption implements ReceivePageOption {
         unified,
         transparentRotated,
         transparent,
+        bonsai,
       ];
 
   static List<ZcashReceivePageOption> get allOptions => allOptionsFor();

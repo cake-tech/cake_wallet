@@ -1250,7 +1250,7 @@ dependency_overrides:
   rlz:
     git:
       url: https://github.com/cake-tech/zkool2.git
-      ref: 69a83bb52637f6032739d7b55cdb53223cc66351
+      ref: db6977cf494bcace7e4985b4a96aceec1da2da07
       path: ./rust_builder
   rxdart:
     git:
@@ -1695,4 +1695,4 @@ dependency_overrides:
   zkool:
     git:
       url: https://github.com/cake-tech/zkool2.git
-      ref: 69a83bb52637f6032739d7b55cdb53223cc66351
+      ref: 6eaf94d2fe3f2739c725056b7e7fc0b21559d7d3
