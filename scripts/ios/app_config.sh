@@ -36,8 +36,21 @@ case $APP_IOS_TYPE in
 esac
 
 cp -rf pubspec_description.yaml pubspec.yaml
+# The first pub get resolves pubspec_description.yaml, which has none of the
+# wallet packages, and so drops their entries from pubspec.lock. Without those
+# entries the second pub get has to "git fetch" every wallet git dependency
+# again, even with --offline. Keep the committed lockfile and put it back.
+LOCK_BACKUP=""
+if [ -f pubspec.lock ]; then
+	LOCK_BACKUP=$(mktemp)
+	cp pubspec.lock "$LOCK_BACKUP"
+fi
 ./scripts/pub_get.sh
 dart run tool/generate_pubspec.dart
+if [ -n "$LOCK_BACKUP" ]; then
+	cp "$LOCK_BACKUP" pubspec.lock
+	rm -f "$LOCK_BACKUP"
+fi
 ./scripts/pub_get.sh
 dart run tool/configure.dart $CONFIG_ARGS
 cd $DIR
