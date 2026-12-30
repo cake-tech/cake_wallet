@@ -1,44 +1,61 @@
 import 'package:cake_wallet/core/address_validator.dart';
 import 'package:cw_core/crypto_currency.dart';
 
+enum AddressSourceCategory { social, cryptoDomain, traditionalDomain, other }
+
 enum AddressSource {
-  twitter(label: 'X', iconPath: 'assets/new-ui/address_sources/x.svg', alias: '@username'),
+  twitter(
+      label: 'X',
+      iconPath: 'assets/new-ui/address_sources/x.svg',
+      alias: '@username',
+      category: AddressSourceCategory.social),
   unstoppableDomains(
       label: 'Unstoppable Domains',
       iconPath: 'assets/new-ui/address_sources/unstoppable.svg',
-      alias: 'domain.tld'),
+      alias: 'domain.tld',
+      category: AddressSourceCategory.cryptoDomain),
   openAlias(
       label: 'OpenAlias',
       iconPath: 'assets/new-ui/address_sources/openalias.svg',
-      alias: 'name.domain.tld'),
+      alias: 'name.domain.tld',
+      category: AddressSourceCategory.traditionalDomain),
   yatRecord(label: 'Yat', iconPath: 'assets/new-ui/address_sources/yat.svg', alias: '🎂🎂🎂'),
-  fio(label: 'FIO', iconPath: 'assets/new-ui/address_sources/fio.svg', alias: 'user@domain'),
+  fio(
+      label: 'FIO',
+      iconPath: 'assets/new-ui/address_sources/fio.svg',
+      alias: 'user@domain',
+      category: AddressSourceCategory.cryptoDomain),
   ens(
-      label: 'Ethereum Name Service',
+      label: 'ENS',
       iconPath: 'assets/new-ui/address_sources/ens.svg',
-      alias: 'domain.eth'),
+      alias: 'domain.eth',
+      category: AddressSourceCategory.cryptoDomain),
   mastodon(
       label: 'Mastodon',
       iconPath: 'assets/new-ui/address_sources/mastodon.svg',
-      alias: '@username@domain.tld'),
+      alias: '@username@domain.tld',
+      category: AddressSourceCategory.social),
   nostr(
       label: 'Nostr',
       iconPath: 'assets/new-ui/address_sources/nostr.svg',
-      alias: 'user@domain.tld'),
+      alias: 'user@domain.tld',
+      category: AddressSourceCategory.social),
   thorChain(
       label: 'ThorChain',
       iconPath: 'assets/new-ui/address_sources/icon-thorchain.svg',
       alias: 'name'),
   wellKnown(
-      label: '.wellknown',
+      label: '.well-known',
       iconPath: 'assets/new-ui/address_sources/wellknown.svg',
-      alias: 'domain.tld'),
+      alias: 'domain.tld',
+      category: AddressSourceCategory.traditionalDomain),
   zanoAlias(
-      label: 'Zano Alias', iconPath: 'assets/new-ui/address_sources/zano.svg', alias: '@alias'),
+      label: 'Zano Aliases', iconPath: 'assets/new-ui/address_sources/zano.svg', alias: '@alias'),
   bip353(
-      label: 'BIP353',
+      label: 'BIP 353',
       iconPath: 'assets/new-ui/address_sources/bip353.svg',
-      alias: 'user@domain.com'),
+      alias: 'user@domain.com',
+      category: AddressSourceCategory.traditionalDomain),
   zcashAddress(
       label: 'Zcash.me',
       iconPath: 'assets/new-ui/address_sources/icon-zcash-me.svg',
@@ -59,11 +76,13 @@ enum AddressSource {
     required this.label,
     required this.iconPath,
     this.alias = '',
+    this.category = AddressSourceCategory.other,
   });
 
   final String label;
   final String iconPath;
   final String alias;
+  final AddressSourceCategory category;
 }
 
 extension AddressSourceIndex on AddressSource {

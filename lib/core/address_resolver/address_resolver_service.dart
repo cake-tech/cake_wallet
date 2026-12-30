@@ -28,21 +28,21 @@ class AddressResolverService {
 
 // Sources available for address resolution and lookup settings.
   static const supportedSources = [
-    AddressSource.lnurlPay,
     AddressSource.twitter,
     AddressSource.mastodon,
-    AddressSource.yatRecord,
-    AddressSource.unstoppableDomains,
-    AddressSource.openAlias,
+    AddressSource.nostr,
     AddressSource.ens,
+    AddressSource.unstoppableDomains,
+    AddressSource.fio,
+    AddressSource.openAlias,
+    AddressSource.bip353,
+    AddressSource.wellKnown,
+    AddressSource.lnurlPay,
     AddressSource.zcashName,
     AddressSource.zcashAddress,
-    AddressSource.wellKnown,
     AddressSource.zanoAlias,
-    AddressSource.bip353,
-    AddressSource.fio,
+    AddressSource.yatRecord,
     AddressSource.thorChain,
-    AddressSource.nostr,
   ];
 
   List<AddressLookupProvider> _buildProviders() {

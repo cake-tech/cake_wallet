@@ -182,6 +182,13 @@ abstract class ConnectionSyncViewModelBase with Store {
     }
   }
 
+  @action
+  void setAllLookupValues(bool value) {
+    for (final source in domainLookupSources) {
+      setLookupValue(source, value);
+    }
+  }
+
   @computed
   bool get hasPowNodes => [WalletType.nano, WalletType.banano].contains(_wallet.type);
 
