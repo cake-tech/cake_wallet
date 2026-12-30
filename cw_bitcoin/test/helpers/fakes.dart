@@ -1,8 +1,10 @@
 import "dart:async";
+import "dart:io";
 
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
+import "package:cw_bitcoin/bitcoin_wallet.dart";
 import "package:cw_bitcoin/bitcoin_wallet_addresses.dart";
 import "package:cw_bitcoin/electrum.dart";
 import "package:cw_bitcoin/electrum_account.dart";
@@ -14,6 +16,7 @@ import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/encryption_file_utils.dart";
 import "package:cw_core/wallet_info.dart";
+import "package:path_provider_platform_interface/path_provider_platform_interface.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
@@ -27,6 +30,28 @@ Future<void> openTestDatabase() async {
     "(walletInfoAddressId INTEGER PRIMARY KEY, walletInfoId INTEGER, type INTEGER, "
     "address TEXT)",
   );
+}
+
+class FakePathProviderPlatform extends PathProviderPlatform {
+  FakePathProviderPlatform(this.root);
+
+  final String root;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => root;
+}
+
+/// The app's real schema, for tests that need more than wallet addresses.
+Future<void> openFullTestDatabase() async {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+  final root = Directory.systemTemp.createTempSync("cw_bitcoin_test_");
+  PathProviderPlatform.instance = FakePathProviderPlatform(root.path);
+  Directory("${root.path}/cake_wallet").createSync(recursive: true);
+  await initDb();
 }
 
 class NoPayjoin implements PayjoinManager {
@@ -115,6 +140,21 @@ ElectrumWallet testElectrumWallet({
       electrumClient: client,
       accountLabels: accountLabels,
     );
+
+BitcoinWallet testBitcoinWallet({
+  required WalletInfo walletInfo,
+  required ElectrumClient client,
+}) =>
+    BitcoinWallet(
+      password: "",
+      walletInfo: walletInfo,
+      derivationInfo: DerivationInfo(
+        derivationType: DerivationType.bip39,
+        derivationPath: "m/84'/0'/0'",
+      ),
+      encryptionFileUtils: encryptionFileUtilsFor(false),
+      seedBytes: testSeed,
+    )..electrumClient = client;
 
 class FakeElectrumClient extends ElectrumClient {
   final Map<String, BtcTransaction> transactions = {};

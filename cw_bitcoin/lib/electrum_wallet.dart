@@ -361,7 +361,7 @@ abstract class ElectrumWalletBase
   Future<WalletInfoAccount> loadCurrentAccount() async {
     final accountInfos = await walletInfo.getAccounts();
     final current = accountInfos.firstWhere(
-          (account) => account.accountIndex == currentAccountIndex,
+      (account) => account.accountIndex == currentAccountIndex,
       orElse: () => accountInfos.first,
     );
 
@@ -444,7 +444,7 @@ abstract class ElectrumWalletBase
       if (addr.type == SegwitAddresType.mweb) continue;
       (result[addr.accountIndex] ??= <String>{}).add(addr.address);
     }
-    for (final addr in _trackedSilentPaymentOutputs) {
+    for (final addr in extraWatchedAddresses) {
       (result[addr.accountIndex] ??= <String>{}).add(addr.address);
     }
     return result;
@@ -454,7 +454,7 @@ abstract class ElectrumWalletBase
         ...walletAddresses.allAddresses
             .where((element) => element.type != SegwitAddresType.mweb)
             .map((addr) => addr.address),
-        ..._trackedSilentPaymentOutputs.map((addr) => addr.address),
+        ...extraWatchedAddresses.map((addr) => addr.address),
       };
 
   List<String> get scriptHashes => walletAddresses.addressesByReceiveType
@@ -568,48 +568,47 @@ abstract class ElectrumWalletBase
   @observable
   bool silentPaymentsScanningActive = false;
 
-  // Off by default: asking the server about our silent payment outputs links them to one wallet.
-  bool recoverReusedSilentPaymentOutputs = false;
+  bool get recoverReusedSilentPaymentOutputs => false;
 
-  // Tweak scanning never finds a second payment to an output we already found, so when the
-  // setting is on those outputs are synced like regular addresses instead.
-  List<BitcoinSilentPaymentAddressRecord> get _trackedSilentPaymentOutputs =>
-      hasSilentPaymentsScanning && recoverReusedSilentPaymentOutputs
-          ? walletAddresses.silentPaymentOutputAddresses
-              .where((record) => record.silentPaymentTweak != null)
-              .toList()
-          : <BitcoinSilentPaymentAddressRecord>[];
+  @protected
+  List<BaseBitcoinAddressRecord> get extraWatchedAddresses => const [];
 
-  Future<void> setRecoverReusedSilentPaymentOutputs({required bool enabled}) async {
-    if (recoverReusedSilentPaymentOutputs == enabled) {
-      return;
-    }
+  @protected
+  bool shouldHandleUpdate(BaseBitcoinAddressRecord address) => true;
 
-    recoverReusedSilentPaymentOutputs = enabled;
+  @protected
+  bool needsAccountEntry(
+    BaseBitcoinAddressRecord address,
+    List<ElectrumTransactionInfo> storedTransactions,
+  ) =>
+      true;
 
-    if (!hasSilentPaymentsScanning || !electrumClient.isConnected) {
-      return;
-    }
+  /// Returns whether the transaction history changed and needs saving.
+  @protected
+  bool dropSpentStoredCoins(
+    List<BaseBitcoinAddressRecord> addresses,
+    List<List<BitcoinUnspent>?> fetchedCoins,
+  ) =>
+      false;
 
-    if (enabled) {
-      await subscribeForUpdates();
-      await _fetchTrackedSilentPaymentOutputHistory();
-    }
+  @protected
+  BitcoinUnspent buildUnspent(BaseBitcoinAddressRecord address, Map<String, dynamic> json) =>
+      BitcoinUnspent.fromJSON(address, json);
 
-    await updateAllUnspents();
-    await updateBalance();
-  }
-
-  Future<void> _fetchTrackedSilentPaymentOutputHistory([
+  @protected
+  Future<void> fetchExtraWatchedHistory([
     Map<String, ElectrumTransactionInfo>? historiesWithDetails,
   ]) async {
-    final outputs = _trackedSilentPaymentOutputs;
-    if (outputs.isEmpty) {
+    final addresses = extraWatchedAddresses;
+    if (addresses.isEmpty) {
       return;
     }
 
-    final result =
-        await _fetchAddressHistories(outputs, await getCurrentChainTip(), addressHistoryChunkSize);
+    final result = await _fetchAddressHistories(
+      addresses,
+      await getCurrentChainTip(),
+      addressHistoryChunkSize,
+    );
     historiesWithDetails?.addAll(result.transactions);
     await resolveQueuedTransactionDetails();
   }
@@ -932,7 +931,7 @@ abstract class ElectrumWalletBase
             if (syncOutputRecords) {
               await subscribeForUpdates();
               // Subscribing doesn't report payments that are already on-chain.
-              await _fetchTrackedSilentPaymentOutputHistory();
+              await fetchExtraWatchedHistory();
             }
 
             await updateAllUnspents();
@@ -1017,12 +1016,6 @@ abstract class ElectrumWalletBase
           Timer.periodic(const Duration(minutes: 1), (timer) async => await updateFeeRates());
 
       if (hasSilentPaymentsScanning) {
-        // Older wallets saved some scanned coins without adding their output to silentAddresses.
-        walletAddresses.addSilentAddresses(transactionHistory.transactions.values
-            .expand((tx) => tx.unspents ?? <BitcoinSilentPaymentsUnspent>[])
-            .map((unspent) => unspent.bitcoinAddressRecord)
-            .whereType<BitcoinSilentPaymentAddressRecord>());
-
         silentPaymentsScanningActive = alwaysScan ?? false;
         await _setInitialHeight();
 
@@ -2254,20 +2247,20 @@ abstract class ElectrumWalletBase
 
     List<BitcoinUnspent> updatedUnspentCoins = [];
 
-    final trackedOutputs = _trackedSilentPaymentOutputs;
-    final trackedOutputAddresses = trackedOutputs.map((record) => record.address).toSet();
+    final extraRecords = extraWatchedAddresses;
+    final extraAddresses = extraRecords.map((record) => record.address).toSet();
 
     final previousUnspentCoins = List<BitcoinUnspent>.from(unspentCoins.where((utxo) =>
         utxo.bitcoinAddressRecord.type != SegwitAddresType.mweb &&
         (utxo.bitcoinAddressRecord is! BitcoinSilentPaymentAddressRecord ||
-            trackedOutputAddresses.contains(utxo.address))));
+            extraAddresses.contains(utxo.address))));
 
     if (hasSilentPaymentsScanning) {
       // Update unspents stored from scanned silent payment transactions
       transactionHistory.transactions.values.forEach((tx) {
         tx.unspents?.forEach((unspent) {
-          // The server is the source for tracked outputs, and it also drops ones spent elsewhere.
-          if (!trackedOutputAddresses.contains(unspent.address)) updatedUnspentCoins.add(unspent);
+          // The server is the source for watched outputs, and it also drops ones spent elsewhere.
+          if (!extraAddresses.contains(unspent.address)) updatedUnspentCoins.add(unspent);
         });
       });
     }
@@ -2276,7 +2269,7 @@ abstract class ElectrumWalletBase
 
     final targetAddresses = <BaseBitcoinAddressRecord>[
       ...walletAddresses.allAddresses.where((element) => element.type != SegwitAddresType.mweb),
-      ...trackedOutputs,
+      ...extraRecords,
     ];
 
     final results = shouldUseBatchFetching
@@ -2287,7 +2280,7 @@ abstract class ElectrumWalletBase
       return;
     }
 
-    final prunedSpentCoins = _pruneSpentSilentPaymentCoins(targetAddresses, results);
+    final prunedSpentCoins = dropSpentStoredCoins(targetAddresses, results);
 
     final failedCount = results.where((result) => result == null).length;
 
@@ -2332,33 +2325,6 @@ abstract class ElectrumWalletBase
     }
   }
 
-  // Scanned coins for a tracked output stay in tx.unspents, and would count again if the setting is
-  // turned off, so drop the ones the server no longer lists as unspent.
-  bool _pruneSpentSilentPaymentCoins(
-    List<BaseBitcoinAddressRecord> addresses,
-    List<List<BitcoinUnspent>?> results,
-  ) {
-    final liveOutpointsByAddress = <String, Set<String>>{};
-    for (var i = 0; i < addresses.length; i++) {
-      final result = results[i];
-      if (addresses[i] is! BitcoinSilentPaymentAddressRecord || result == null) continue;
-      liveOutpointsByAddress[addresses[i].address] =
-          result.map((coin) => '${coin.hash}:${coin.vout}').toSet();
-    }
-    if (liveOutpointsByAddress.isEmpty) return false;
-
-    var pruned = false;
-    for (final tx in transactionHistory.transactions.values) {
-      final countBefore = tx.unspents?.length ?? 0;
-      tx.unspents?.removeWhere((unspent) =>
-          liveOutpointsByAddress[unspent.address]?.contains('${unspent.hash}:${unspent.vout}') ==
-          false);
-      if ((tx.unspents?.length ?? 0) != countBefore) pruned = true;
-    }
-
-    return pruned;
-  }
-
   Future<List<List<BitcoinUnspent>?>> _fetchUnspentsRegular(
     List<BaseBitcoinAddressRecord> addresses,
   ) async {
@@ -2395,7 +2361,7 @@ abstract class ElectrumWalletBase
         final coins = <BitcoinUnspent>[];
 
         for (final unspent in entry.value) {
-          final coin = _unspentFromElectrum(addressRecord, unspent);
+          final coin = buildUnspent(addressRecord, unspent);
           coin.isChange = addressRecord.isHidden;
           coins.add(coin);
           txHashes.add(coin.hash);
@@ -2461,22 +2427,6 @@ abstract class ElectrumWalletBase
     return updatedUnspentCoins;
   }
 
-  BitcoinUnspent _unspentFromElectrum(
-      BaseBitcoinAddressRecord addressRecord, Map<String, dynamic> json) {
-    if (addressRecord is! BitcoinSilentPaymentAddressRecord) {
-      return BitcoinUnspent.fromJSON(addressRecord, json);
-    }
-
-    return BitcoinSilentPaymentsUnspent(
-      addressRecord,
-      json['tx_hash'] as String,
-      json['value'] as int,
-      json['tx_pos'] as int,
-      silentPaymentTweak: addressRecord.silentPaymentTweak,
-      silentPaymentLabel: null,
-    );
-  }
-
   @action
   Future<void> updateUnspentsForAddress(BaseBitcoinAddressRecord address) async {
     final fetched = await fetchUnspent(address);
@@ -2500,7 +2450,7 @@ abstract class ElectrumWalletBase
 
     await Future.wait(unspents.map((unspent) async {
       try {
-        final coin = _unspentFromElectrum(address, unspent);
+        final coin = buildUnspent(address, unspent);
         final tx = await fetchTransactionInfo(hash: coin.hash);
         coin.isChange = address.isHidden;
         coin.confirmations = tx?.confirmations;
@@ -3009,7 +2959,7 @@ abstract class ElectrumWalletBase
             : fetchTransactionsForAddressType(historiesWithDetails, type)));
       }
 
-      await _fetchTrackedSilentPaymentOutputHistory(historiesWithDetails);
+      await fetchExtraWatchedHistory(historiesWithDetails);
 
       printV('[QUICK_SYNC] deferred ${_missingHistoryQueue.length} transactions to background');
 
@@ -3101,8 +3051,8 @@ abstract class ElectrumWalletBase
           BaseBitcoinAddressRecord addressRecord, int? currentHeight) =>
       _fetchAddressHistories([addressRecord], currentHeight, addressHistoryChunkSize);
 
-  Future<AddressHistoryResult> _fetchAddressHistories(
-      List<BaseBitcoinAddressRecord> addressRecords, int? currentHeight, int historyChunkSize) async {
+  Future<AddressHistoryResult> _fetchAddressHistories(List<BaseBitcoinAddressRecord> addressRecords,
+      int? currentHeight, int historyChunkSize) async {
     final scan = await _scanAddressHistories(addressRecords, historyChunkSize);
 
     final split = await _markUsedAndSplitHistory(scan, addressRecords, currentHeight);
@@ -3242,11 +3192,8 @@ abstract class ElectrumWalletBase
 
           final storedTxs = transactionHistory.entriesFor(txid).toList();
           final accountIndex = addressRecord.accountIndex;
-          // A tracked output's funding tx is already stored by the scan; an account copy would list it twice.
-          final isScannedOutputTx = addressRecord is BitcoinSilentPaymentAddressRecord &&
-              storedTxs.any((tx) => tx.isReceivedSilentPayment);
           final missesAccountEntry = hasAccountsSupport &&
-              !isScannedOutputTx &&
+              needsAccountEntry(addressRecord, storedTxs) &&
               !storedTxs.any((tx) => tx.accountIndex == accountIndex) &&
               (_missingAccountRetryCount["$txid:$accountIndex"] ?? 0) <
                   _maxUnresolvedAccountRetries;
@@ -4033,7 +3980,7 @@ abstract class ElectrumWalletBase
   Future<void> subscribeForUpdates() async {
     final unsubscribedScriptHashes = <BaseBitcoinAddressRecord>[
       ...walletAddresses.allAddresses.where((address) => address.type != SegwitAddresType.mweb),
-      ..._trackedSilentPaymentOutputs,
+      ...extraWatchedAddresses,
     ].where((address) => !_scripthashesUpdateSubject.containsKey(address.getScriptHash(network)));
 
     await Future.wait(unsubscribedScriptHashes.map((address) async {
@@ -4051,8 +3998,7 @@ abstract class ElectrumWalletBase
         printV("failed scripthashUpdate: $e");
       }
       _scripthashesUpdateSubject[sh]?.listen((event) async {
-        // The server keeps notifying until reconnect after the setting is turned off.
-        if (address is BitcoinSilentPaymentAddressRecord && !recoverReusedSilentPaymentOutputs) {
+        if (!shouldHandleUpdate(address)) {
           return;
         }
 
@@ -4124,13 +4070,13 @@ abstract class ElectrumWalletBase
   }
 
   Future<ElectrumBalance> fetchBalances() async {
-    final trackedOutputs = _trackedSilentPaymentOutputs;
-    final trackedOutputAddresses = trackedOutputs.map((record) => record.address).toSet();
+    final extraRecords = extraWatchedAddresses;
+    final extraAddresses = extraRecords.map((record) => record.address).toSet();
 
     final addresses = <BaseBitcoinAddressRecord>[
       ...walletAddresses.allAddresses.where((address) => address.address.isNotEmpty).where(
           (address) => RegexUtils.addressTypeFromStr(address.address, network) is! MwebAddress),
-      ...trackedOutputs,
+      ...extraRecords,
     ];
 
     List<Map<String, dynamic>> balances;
@@ -4174,7 +4120,7 @@ abstract class ElectrumWalletBase
     final frozen = await frozenIds();
     for (final coin in unspentCoins) {
       if (coin.bitcoinAddressRecord is BitcoinSilentPaymentAddressRecord &&
-          !trackedOutputAddresses.contains(coin.address)) continue;
+          !extraAddresses.contains(coin.address)) continue;
       if (!frozen.contains(coin.id)) continue;
       final account = coin.bitcoinAddressRecord.accountIndex;
       totalFrozen += coin.value;
@@ -4187,8 +4133,8 @@ abstract class ElectrumWalletBase
       transactionHistory.transactions.values.forEach((tx) {
         if (tx.unspents != null) {
           tx.unspents!.forEach((unspent) {
-            // Tracked outputs are already in the server balances below.
-            if (trackedOutputAddresses.contains(unspent.address)) return;
+            // Watched outputs are already in the server balances below.
+            if (extraAddresses.contains(unspent.address)) return;
 
             if (unspent.bitcoinAddressRecord is BitcoinSilentPaymentAddressRecord) {
               final account = unspent.bitcoinAddressRecord.accountIndex;

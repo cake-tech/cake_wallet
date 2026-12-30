@@ -420,6 +420,112 @@ abstract class BitcoinWalletBase extends ElectrumWallet
     return super.fetchTransactions();
   }
 
+  // Off by default: asking the server about our silent payment outputs links them to one wallet.
+  @override
+  bool recoverReusedSilentPaymentOutputs = false;
+
+  Future<void> setRecoverReusedSilentPaymentOutputs({required bool enabled}) async {
+    if (recoverReusedSilentPaymentOutputs == enabled) {
+      return;
+    }
+
+    recoverReusedSilentPaymentOutputs = enabled;
+
+    if (!hasSilentPaymentsScanning || !electrumClient.isConnected) {
+      return;
+    }
+
+    if (enabled) {
+      await subscribeForUpdates();
+      await fetchExtraWatchedHistory();
+    }
+
+    await updateAllUnspents();
+    await updateBalance();
+  }
+
+  @override
+  List<BaseBitcoinAddressRecord> get extraWatchedAddresses => recoverReusedSilentPaymentOutputs
+      ? (walletAddresses as BitcoinWalletAddresses)
+          .silentPaymentOutputAddresses
+          .where((record) => record.silentPaymentTweak != null)
+          .toList()
+      : const [];
+
+  // The server keeps notifying until reconnect after the setting is turned off.
+  @override
+  bool shouldHandleUpdate(BaseBitcoinAddressRecord address) =>
+      address is! BitcoinSilentPaymentAddressRecord || recoverReusedSilentPaymentOutputs;
+
+  // The scan already stored an output's funding tx; an account copy would list it twice.
+  @override
+  bool needsAccountEntry(
+    BaseBitcoinAddressRecord address,
+    List<ElectrumTransactionInfo> storedTransactions,
+  ) =>
+      address is! BitcoinSilentPaymentAddressRecord ||
+      !storedTransactions.any((tx) => tx.isReceivedSilentPayment);
+
+  // Spent coins left in tx.unspents would count again once the setting is turned off.
+  @override
+  bool dropSpentStoredCoins(
+    List<BaseBitcoinAddressRecord> addresses,
+    List<List<BitcoinUnspent>?> fetchedCoins,
+  ) {
+    final liveCoinIds = <String, Set<String>>{};
+    for (final (index, address) in addresses.indexed) {
+      final coins = fetchedCoins[index];
+      if (address is BitcoinSilentPaymentAddressRecord && coins != null) {
+        liveCoinIds[address.address] = coins.map((coin) => "${coin.hash}:${coin.vout}").toSet();
+      }
+    }
+    if (liveCoinIds.isEmpty) {
+      return false;
+    }
+
+    var hasDropped = false;
+    for (final tx in transactionHistory.transactions.values) {
+      final countBefore = tx.unspents?.length ?? 0;
+      tx.unspents?.removeWhere(
+        (coin) => liveCoinIds[coin.address]?.contains("${coin.hash}:${coin.vout}") == false,
+      );
+      hasDropped |= (tx.unspents?.length ?? 0) != countBefore;
+    }
+
+    return hasDropped;
+  }
+
+  @override
+  BitcoinUnspent buildUnspent(BaseBitcoinAddressRecord address, Map<String, dynamic> json) {
+    if (address is! BitcoinSilentPaymentAddressRecord) {
+      return super.buildUnspent(address, json);
+    }
+
+    return BitcoinSilentPaymentsUnspent(
+      address,
+      json["tx_hash"] as String,
+      json["value"] as int,
+      json["tx_pos"] as int,
+      silentPaymentTweak: address.silentPaymentTweak,
+      silentPaymentLabel: null,
+    );
+  }
+
+  @override
+  Future<void> startSync() {
+    if (hasSilentPaymentsScanning) {
+      // Older wallets saved some scanned coins without adding their output to silentAddresses.
+      walletAddresses.addSilentAddresses(
+        transactionHistory.transactions.values
+            .expand((tx) => tx.unspents ?? <BitcoinSilentPaymentsUnspent>[])
+            .map((unspent) => unspent.bitcoinAddressRecord)
+            .whereType<BitcoinSilentPaymentAddressRecord>(),
+      );
+    }
+
+    return super.startSync();
+  }
+
   LightningWallet? lightningWallet;
 
   late final PayjoinManager payjoinManager;

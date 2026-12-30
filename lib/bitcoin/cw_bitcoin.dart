@@ -580,7 +580,7 @@ class CWBitcoin extends Bitcoin {
 
   @override
   Future<void> setRecoverReusedSilentPaymentOutputs(Object wallet, {required bool enabled}) =>
-      (wallet as ElectrumWallet).setRecoverReusedSilentPaymentOutputs(enabled: enabled);
+      (wallet as BitcoinWallet).setRecoverReusedSilentPaymentOutputs(enabled: enabled);
 
   @override
   bool isTestnet(Object wallet) {

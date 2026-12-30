@@ -3,9 +3,10 @@ import "dart:async";
 import "package:bitcoin_base/bitcoin_base.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
 import "package:cw_bitcoin/bitcoin_unspent.dart";
-import "package:cw_bitcoin/electrum_wallet.dart";
+import "package:cw_bitcoin/bitcoin_wallet.dart";
 import "package:cw_core/coin_control/frozen_coins_store.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/db/sqlite.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -16,7 +17,7 @@ const _network = BitcoinNetwork.mainnet;
 
 void main() {
   late FakeElectrumClient client;
-  late ElectrumWallet wallet;
+  late BitcoinWallet wallet;
 
   final receive = testP2wpkhAddresses("m/84'/0'/0'/0", 1).single;
   final output = testSilentPaymentRecord();
@@ -24,7 +25,8 @@ void main() {
   final funding = testTransaction("11" * 32, {testSilentPaymentOutput: 100000});
   final repeat = testTransaction("22" * 32, {testSilentPaymentOutput: 5000});
 
-  setUpAll(openTestDatabase);
+  setUpAll(openFullTestDatabase);
+  tearDownAll(() => db?.close());
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -34,7 +36,7 @@ void main() {
       ..add(funding)
       ..add(repeat);
     final walletInfo = testWalletInfo("reused_sp_outputs_test");
-    wallet = testElectrumWallet(walletInfo: walletInfo, client: client);
+    wallet = testBitcoinWallet(walletInfo: walletInfo, client: client);
     wallet
       ..transactionHistory = InMemoryHistory(walletInfo)
       ..walletAddresses = TestBitcoinAddresses(
