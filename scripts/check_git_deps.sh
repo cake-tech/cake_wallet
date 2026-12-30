@@ -7,7 +7,8 @@
 #
 # It fails only on a definite answer: the remote says the repository does not exist (asked twice), or the
 # fetch worked and the commit is not reachable. Network trouble (timeouts, refused connections, 5xx) is
-# retried within a time budget and then reported as a warning, never as a failure.
+# retried within a time budget and then reported as a warning, never as a failure. If the first few
+# repositories all fail that way and none has answered, the rest are not tried.
 #
 # Usage: scripts/check_git_deps.sh [pubspec.lock]      (run after pub get)
 #   CHECK_GIT_DEPS_JOBS       repositories checked at once (default 16)
@@ -18,7 +19,7 @@ set -uo pipefail
 
 if [ "${1:-}" = --one ]; then
   # Worker: --one <url> <cache dir> <result file> <deadline> <sha>...
-  url=$2 dir=$3 out=$4 deadline=$5; shift 5
+  url=$2 dir=$3 out=$4 deadline=$5 state=$(dirname "$4"); shift 5
   export GIT_TERMINAL_PROMPT=0
   fetch() {
     # git leaves the transfer to a helper process, so the timeout has to end the whole process group.
@@ -27,7 +28,12 @@ if [ "${1:-}" = --one ]; then
              alarm $t; waitpid $p, 0; exit($? ? 1 : 0)' "${CHECK_GIT_DEPS_TIMEOUT:-20}" \
       git --git-dir="$dir" -c credential.helper= fetch --quiet --prune 2>&1
   }
-  gone_re='not found|could not read Username|terminal prompts disabled'
+  # What git says when the remote answers "no such repository" (GitHub asks for a login instead of saying so).
+  gone_re='not found|could not read (Username|Password)|terminal prompts disabled|unable to get (username|password) from user'
+  if [ ! -s "$state/answered" ] && [ "$(wc -l < "$state/netfail")" -ge 8 ]; then
+    echo "UNVERIFIED $url network looks down: not tried" > "$out"
+    exit 0
+  fi
   attempts=${CHECK_GIT_DEPS_ATTEMPTS:-4}
   n=0 gone=0 fetched=0 err=""
   while [ "$n" -lt "$attempts" ]; do
@@ -42,9 +48,14 @@ if [ "${1:-}" = --one ]; then
   done
   err=$(tr '\n' ' ' <<<"$err" | cut -c1-300)
   if [ "$fetched" != 1 ]; then
-    if [ "$gone" -ge 2 ]; then echo "GONE $url $err" > "$out"; else echo "UNVERIFIED $url $err" > "$out"; fi
+    if [ "$gone" -ge 2 ]; then
+      echo "GONE $url $err" > "$out"; echo >> "$state/answered"
+    else
+      echo "UNVERIFIED $url $err" > "$out"; echo >> "$state/netfail"
+    fi
     exit 0
   fi
+  echo >> "$state/answered"
   : > "$out"
   for sha in "$@"; do
     if git --git-dir="$dir" merge-base --is-ancestor "$sha" HEAD 2>/dev/null ||
@@ -79,6 +90,8 @@ deadline=$(( $(date +%s) + ${CHECK_GIT_DEPS_BUDGET:-120} ))
 i=0
 : > "$TMP/jobs"
 : > "$TMP/uncached"
+: > "$TMP/answered"
+: > "$TMP/netfail"
 while read -r url; do
   dir=$(awk -v u="$url" '$1 == u { print $2; exit }' "$TMP/dirs")
   if [ -z "$dir" ]; then echo "$url" >> "$TMP/uncached"; continue; fi
@@ -97,9 +110,15 @@ echo "check_git_deps.sh: $i repositories, $(wc -l < "$TMP/pins" | tr -d ' ') pin
   "$(count OK) ok, $(count UNREACHABLE) unreachable, $(count GONE) gone, $(count UNVERIFIED) unverified," \
   "$(wc -l < "$TMP/uncached" | tr -d ' ') not in the pub cache"
 
-while read -r _ url err; do
-  echo "::warning::check_git_deps.sh: could not verify $url (network): $err"
-done < <(grep '^UNVERIFIED ' "$TMP/results")
+# One warning per repository, or a single one when most of them failed the same way.
+unverified=$(count UNVERIFIED)
+if [ "$unverified" -gt 10 ]; then
+  echo "::warning::check_git_deps.sh: could not verify $unverified repositories (network); first error: $(grep -m1 '^UNVERIFIED ' "$TMP/results" | cut -d' ' -f2-)"
+else
+  while read -r _ url err; do
+    echo "::warning::check_git_deps.sh: could not verify $url (network): $err"
+  done < <(grep '^UNVERIFIED ' "$TMP/results")
+fi
 while read -r url; do
   echo "::warning::check_git_deps.sh: $url is in $LOCK but not in the pub cache; not checked"
 done < "$TMP/uncached"
