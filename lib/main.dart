@@ -9,6 +9,7 @@ import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/background_sync.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
 import 'package:cake_wallet/core/reset_service.dart';
+import 'package:cake_wallet/core/screen_privacy.dart';
 import 'package:cake_wallet/core/secure_storage.dart';
 import 'package:cake_wallet/core/trade_monitor.dart';
 import 'package:cake_wallet/di.dart';
@@ -387,6 +388,8 @@ class App extends StatefulWidget {
 }
 
 class AppState extends State<App> with SingleTickerProviderStateMixin {
+  late final AppRouteObserver _appRouteObserver = AppRouteObserver();
+
   @override
   Widget build(BuildContext context) {
     return Observer(
@@ -414,8 +417,6 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
             statusBarBrightness: statusBarBrightness,
             statusBarIconBrightness: statusBarIconBrightness));
 
-        final appRouteObserver = AppRouteObserver();
-
         return Root(
           key: widget.key ?? rootKey,
           appStore: appStore,
@@ -432,7 +433,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
           child: ThemeProvider(
             themeStore: appStore.themeStore,
             materialAppBuilder: (context, theme, darkTheme, themeMode) => MaterialApp(
-              navigatorObservers: [routeObserver, appRouteObserver],
+              navigatorObservers: [routeObserver, _appRouteObserver],
               navigatorKey: navigatorKey,
               debugShowCheckedModeBanner: false,
               builder: (context, child) => MediaQuery(
@@ -444,7 +445,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
                       navigatorKey: navigatorKey,
                       enabled: settingsStore.shouldShowCallScamWarning,
                       onDontShowAgain: () => settingsStore.shouldShowCallScamWarning = false,
-                      child: child!,
+                      child: ScreenPrivacyOverlay(child: child!),
                     ),
                   ),
                 ),
@@ -573,6 +574,7 @@ class AppRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
+    ScreenPrivacyController.instance.onRoutePush(route);
     if (route is PageRoute) {
       appStore.currentRouteName = route.settings.name;
     }
@@ -581,8 +583,21 @@ class AppRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
+    ScreenPrivacyController.instance.onRoutePop(route);
     if (previousRoute is PageRoute) {
       appStore.currentRouteName = previousRoute.settings.name;
     }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didRemove(route, previousRoute);
+    ScreenPrivacyController.instance.onRouteRemove(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    ScreenPrivacyController.instance.onRouteReplace(oldRoute, newRoute);
   }
 }

@@ -312,6 +312,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
       if (isSingleCoin) {
         return handleRouteWithPlatformAwareness(
           (context) => getIt.get<WalletRestorePage>(param1: availableWalletTypes.first),
+          settings: settings,
         );
       }
       return handleRouteWithPlatformAwareness(
@@ -324,6 +325,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
             isCreate: false,
           ),
         ),
+        settings: settings,
       );
 
     case Routes.restoreWalletFromHardwareWallet:
@@ -412,12 +414,14 @@ Route<dynamic> createRoute(RouteSettings settings) {
     case Routes.seed:
       return handleRouteWithPlatformAwareness(
         (context) => getIt.get<WalletSeedPage>(param1: settings.arguments as bool),
+        settings: settings,
       );
 
     case Routes.restoreWallet:
       final args = settings.arguments as Map<String, dynamic>?;
       final walletType = args?['walletType'] as WalletType;
       return MaterialPageRoute<void>(
+          settings: settings,
           builder: (_) => getIt.get<WalletRestorePage>(param1: walletType, param2: args));
 
     case Routes.restoreWalletChooseDerivation:
@@ -582,11 +586,13 @@ Route<dynamic> createRoute(RouteSettings settings) {
     case Routes.securityBackupPage:
       return handleRouteWithPlatformAwareness(
         (context) => getIt.get<SecurityBackupPage>(),
+        settings: settings,
       );
 
     case Routes.securityBackupDuressPin:
       return handleRouteWithPlatformAwareness(
         (context) => getIt.get<SecurityBackupPage>(),
+        settings: settings,
       );
 
     case Routes.privacyPage:
@@ -654,6 +660,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
     case Routes.showKeys:
       return handleRouteWithPlatformAwareness(
         (context) => getIt.get<WalletKeysPage>(),
+        settings: settings,
       );
 
     case Routes.showKeysDisclaimer:
@@ -698,10 +705,12 @@ Route<dynamic> createRoute(RouteSettings settings) {
     case Routes.backup:
       return handleRouteWithPlatformAwareness(
         (context) => getIt.get<BackupPage>(),
+        settings: settings,
       );
 
     case Routes.editBackupPassword:
-      return CupertinoPageRoute<void>(builder: (_) => getIt.get<EditBackupPasswordPage>());
+      return CupertinoPageRoute<void>(
+          settings: settings, builder: (_) => getIt.get<EditBackupPasswordPage>());
 
     case Routes.restoreFromBackup:
       return CupertinoPageRoute<void>(
@@ -734,6 +743,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
 
     case Routes.fullscreenQR:
       return MaterialPageRoute<void>(
+          settings: settings,
           builder: (_) => getIt.get<FullscreenQRPage>(
                 param1: settings.arguments as QrViewData,
               ));
@@ -816,7 +826,8 @@ Route<dynamic> createRoute(RouteSettings settings) {
       return MaterialPageRoute<void>(builder: (_) => getIt.get<Setup2FAPage>());
 
     case Routes.setup_2faQRPage:
-      return MaterialPageRoute<void>(builder: (_) => getIt.get<Setup2FAQRPage>());
+      return MaterialPageRoute<void>(
+          settings: settings, builder: (_) => getIt.get<Setup2FAQRPage>());
 
     case Routes.modify2FAPage:
       return MaterialPageRoute<void>(builder: (_) => getIt.get<Modify2FAPage>());
@@ -930,6 +941,7 @@ Route<dynamic> createRoute(RouteSettings settings) {
 
     case Routes.walletSeedVerificationPage:
       return MaterialPageRoute<void>(
+        settings: settings,
         fullscreenDialog: true,
         builder: (_) => getIt.get<SeedVerificationPage>(param1: settings.arguments as bool),
       );

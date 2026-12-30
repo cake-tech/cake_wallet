@@ -27,6 +27,7 @@ public class MainActivity extends FlutterFragmentActivity {
     final String UTILS_CHANNEL = "com.cake_wallet/native_utils";
     final String PHONE_CALL_STATUS_CHANNEL = "com.cake_wallet/phone_call_status";
     boolean isAppSecure = false;
+    boolean isSensitiveScreen = false;
 
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
@@ -56,11 +57,13 @@ public class MainActivity extends FlutterFragmentActivity {
                     break;
                 case "setIsAppSecure":
                     isAppSecure = call.argument("isAppSecure");
-                    if (isAppSecure) {
-                        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
-                    } else {
-                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-                    }
+                    updateSecureFlag();
+                    handler.post(() -> result.success(null));
+                    break;
+                case "setSensitiveScreen":
+                    isSensitiveScreen = call.argument("isSensitiveScreen");
+                    updateSecureFlag();
+                    handler.post(() -> result.success(null));
                     break;
                 case "disableBatteryOptimization":
                     disableBatteryOptimization();
@@ -79,6 +82,14 @@ public class MainActivity extends FlutterFragmentActivity {
             }
         } catch (Exception e) {
             handler.post(() -> result.error("UNCAUGHT_ERROR", e.getMessage(), null));
+        }
+    }
+
+    private void updateSecureFlag() {
+        if (isAppSecure || isSensitiveScreen) {
+            getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         }
     }
 
