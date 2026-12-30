@@ -15,6 +15,8 @@ const _xmr2 =
 const _btc = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 const _ltc = "LfWAqhkk8oqngcTbqajsDixQ17VHLXnTKq";
 const _sol = "7ZmvpTUhQ4JmZVCkYkUDa8qg3hkTJ6dQ5mY2yq4CMK2z";
+const _btcLegacy = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa";
+const _bch = "bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a";
 
 /// Sends every request to the local server on [port], whatever host it was meant for.
 class _LocalServer extends HttpOverrides {
@@ -112,5 +114,35 @@ void main() {
       await _resolve(currency: CryptoCurrency.sol, fields: [...words, _field("SOL", _sol)]),
       _sol,
     );
+  });
+
+  test("passes over an address of another coin that the label also names", () async {
+    expect(
+      await _resolve(currency: CryptoCurrency.btc, fields: [_field("BTC/LTC", _ltc)]),
+      isNull,
+    );
+    expect(await _resolve(currency: CryptoCurrency.ltc, fields: [_field("BTC/LTC", _ltc)]), _ltc);
+
+    final both = _field("BTC/LTC", "$_ltc $_btc");
+    expect(await _resolve(currency: CryptoCurrency.btc, fields: [both]), _btc);
+    expect(await _resolve(currency: CryptoCurrency.ltc, fields: [both]), _ltc);
+
+    expect(
+      await _resolve(currency: CryptoCurrency.sol, fields: [_field("Solana BTC", _btcLegacy)]),
+      isNull,
+    );
+    expect(
+      await _resolve(currency: CryptoCurrency.sol, fields: [_field("Solana BTC", _sol)]),
+      _sol,
+    );
+    expect(await _resolve(currency: CryptoCurrency.btc, fields: [_field("BTC", _btc)]), _btc);
+  });
+
+  test("reads a Bitcoin Cash address written in capitals", () async {
+    expect(
+      await _resolve(currency: CryptoCurrency.bch, fields: [_field("BCH", _bch.toUpperCase())]),
+      _bch,
+    );
+    expect(await _resolve(currency: CryptoCurrency.bch, fields: [_field("BCH", _bch)]), _bch);
   });
 }
