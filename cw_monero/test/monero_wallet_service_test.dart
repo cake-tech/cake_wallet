@@ -4,6 +4,7 @@ import 'package:cw_core/db/sqlite.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_type.dart';
+import 'package:cw_monero/bip39_seed.dart';
 import 'package:cw_monero/monero_wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart';
@@ -83,6 +84,20 @@ Future<void> main() async {
         final wallet = await walletService.restoreFromSeed(credentials);
         expect(wallet.walletAddresses.primaryAddress,
             '49MggvPosJugF8Zq7WAKbsSchz6vbyL6YiUxM4ryfGQDXphs6wiWiXLFWCSshnLPcceGTWUaKfWWMHQAAKESV3TQJVQsL9a');
+      });
+
+      test('Bip39 Seed from Trezor (SLIP-0010)', () async {
+        final credentials = _getTestRestoreCredentials(
+            name: 'Test Wallet TS',
+            mnemonic:
+                'alcohol woman abuse must during monitor noble actual mixed trade anger aisle');
+        final derivationInfo = await credentials.walletInfo!.getDerivationInfo();
+        derivationInfo.derivationPath = moneroSlip10DerivationPath;
+
+        final wallet = await walletService.restoreFromSeed(credentials);
+        expect(wallet.walletAddresses.primaryAddress,
+            '4Ahp23WfMrMFK3wYL2hLWQFGt87ZTeRkufS6JoQZu6MEFDokAQeGWmu9MA3GFq1yVLSJQbKJqVAn9F9DLYGpRzRAEXqAXKM');
+        expect(derivationInfo.derivationPath, moneroSlip10DerivationPath);
       });
     });
   });

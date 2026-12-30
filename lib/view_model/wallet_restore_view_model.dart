@@ -142,12 +142,14 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
       final seed = options['seed'] as String;
       switch (type) {
         case WalletType.monero:
-          return monero!.createMoneroRestoreWalletFromSeedCredentials(
+          final credentials = monero!.createMoneroRestoreWalletFromSeedCredentials(
               name: name,
               height: height,
               mnemonic: seed,
               password: password,
               passphrase: passphrase ?? '');
+          credentials.derivationInfo = derivationInfo;
+          return credentials;
         case WalletType.bitcoin:
         case WalletType.litecoin:
           return bitcoin!.createBitcoinRestoreWalletFromSeedCredentials(
@@ -381,6 +383,11 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
           seedKey: seedKey,
           passphrase: credentials["passphrase"] as String?,
           node: node,
+        );
+      case WalletType.monero:
+        return monero!.getDerivationsFromMnemonic(
+          mnemonic: credentials['seed'] as String? ?? '',
+          passphrase: credentials['passphrase'] as String?,
         );
       case WalletType.zano:
         final mnemonic = (credentials['seed'] as String?)?.trim() ?? '';

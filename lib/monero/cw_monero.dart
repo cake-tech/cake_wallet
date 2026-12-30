@@ -203,6 +203,15 @@ class CWMonero extends Monero {
           mnemonic: mnemonic);
 
   @override
+  List<DerivationInfo> getDerivationsFromMnemonic({required String mnemonic, String? passphrase}) {
+    if (!monero_bip39.isBip39Seed(mnemonic)) {
+      return [];
+    }
+
+    return monero_bip39.getBip39Derivations(mnemonic, passphrase: passphrase ?? '');
+  }
+
+  @override
   WalletCredentials createMoneroNewWalletCredentials({
     required String name,
     required String language,

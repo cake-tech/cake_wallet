@@ -403,11 +403,15 @@ class MoneroWalletService extends WalletService<
     int? overrideHeight,
   }) async {
     final derivationInfo = await walletInfo.getDerivationInfo();
+    final isSlip10 = derivationInfo.derivationPath == moneroSlip10DerivationPath;
     derivationInfo.derivationType = DerivationType.bip39;
-    derivationInfo.derivationPath = "m/44'/128'/0'/0/0";
+    derivationInfo.derivationPath =
+        isSlip10 ? moneroSlip10DerivationPath : moneroBip39DerivationPath;
     await derivationInfo.save();
 
-    final legacyMnemonic = getLegacySeedFromBip39(mnemonic, passphrase: passphrase ?? "");
+    final legacyMnemonic = isSlip10
+        ? getLegacySeedFromBip39Slip10(mnemonic, passphrase: passphrase ?? "")
+        : getLegacySeedFromBip39(mnemonic, passphrase: passphrase ?? "");
     final height = overrideHeight ?? getMoneroHeigthByDate(date: DateTime.now());
 
     walletInfo.isRecovery = true;
