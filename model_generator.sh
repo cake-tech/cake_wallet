@@ -24,6 +24,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
 build_models() {
     dart run build_runner build || {
         dart run build_runner clean
@@ -31,8 +33,10 @@ build_models() {
     }
 }
 
+# Offline-first with an online fallback that retries; seeds a missing subpackage pubspec.lock from the
+# root so pub reuses the locked git SHAs instead of re-fetching ~195 git repos per subpackage.
 pub_get() {
-    flutter pub get --offline || flutter pub get
+    "$ROOT_DIR/scripts/pub_get.sh" "$@"
 }
 
 wait_slot() {
@@ -59,14 +63,9 @@ run_wave() {
     done
 }
 
-# Seed missing subpackage pubspec.lock from root so pub reuses locked git SHAs
-# instead of re-fetching ~195 git repos per subpackage; keep pub get serial so
-# concurrent runs never race on PUB_CACHE git locks.
+# Keep pub get serial so concurrent runs never race on PUB_CACHE git locks.
 for cwcoin in cw_{mweb,core,evm,monero,bitcoin,nano,bitcoin_cash,solana,tron,wownero,zano,decred,dogecoin,zcash}; do
-    if [[ ! -f "$cwcoin/pubspec.lock" && -f pubspec.lock ]]; then
-        cp pubspec.lock "$cwcoin/pubspec.lock"
-    fi
-    (cd "$cwcoin" && pub_get)
+    pub_get "$cwcoin"
 done
 
 # Run build_runner in topological waves (cw_core first; cw_bitcoin_cash & cw_dogecoin depend on cw_bitcoin).

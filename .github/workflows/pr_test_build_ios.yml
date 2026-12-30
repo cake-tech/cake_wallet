@@ -263,22 +263,18 @@ jobs:
           } >> $GITHUB_OUTPUT
 
       - name: Install Flutter dependencies
-        run: flutter pub get
+        run: ./scripts/pub_get.sh
 
       - name: Build mwebd
         run: |
-          pushd cw_mweb
-            flutter pub get
-          popd
+          ./scripts/pub_get.sh cw_mweb
           pushd scripts/ios
             ./build_mwebd.sh
           popd
 
       - name: Build decred
         run: |
-          pushd cw_decred
-            flutter pub get
-          popd
+          ./scripts/pub_get.sh cw_decred
           pushd scripts/ios
             ./build_decred.sh
           popd

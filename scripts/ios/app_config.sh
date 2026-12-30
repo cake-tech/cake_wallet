@@ -36,9 +36,9 @@ case $APP_IOS_TYPE in
 esac
 
 cp -rf pubspec_description.yaml pubspec.yaml
-flutter pub get
+./scripts/pub_get.sh
 dart run tool/generate_pubspec.dart
-flutter pub get
+./scripts/pub_get.sh
 dart run tool/configure.dart $CONFIG_ARGS
 cd $DIR
 $DIR/app_icon.sh
