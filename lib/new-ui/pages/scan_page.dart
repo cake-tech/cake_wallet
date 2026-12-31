@@ -11,7 +11,6 @@ import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:fast_scanner/fast_scanner.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -81,12 +80,6 @@ class _ScanPageState extends State<ScanPage> {
     final double manualInputButtonBottom = cutoutLeavesNoRoomBelow
         ? max(defaultBottom, min(120.0, clearOfCutoutBottom))
         : 120.0;
-    final bool isIOSLandscape = defaultTargetPlatform == TargetPlatform.iOS &&
-        screenSize.width > screenSize.height;
-    final double scanTopBarRightPadding =
-        18 + (isIOSLandscape && mediaQuery.viewPadding.right > 0 ? 24 : 0);
-    final double scanTopBarTopInset =
-        isIOSLandscape && mediaQuery.viewPadding.top < 12 ? 24 : 0;
 
     return Material(
       child: Stack(
@@ -163,13 +156,11 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
           SafeArea(
-            minimum: EdgeInsets.only(top: scanTopBarTopInset),
             child: Column(
               children: [
                 ModalTopBar(
                   testId: "scan_page_top_bar",
                   title: "",
-                  padding: EdgeInsets.fromLTRB(18, 18, scanTopBarRightPadding, 18),
                   trailingWidget: AnimatedOpacity(
                     duration: textModeSwitchDuration,
                     opacity: _textInputMode ? 0 : 1,
@@ -373,20 +364,25 @@ class _ScanPageState extends State<ScanPage> {
                   ),
                 ),
               )),
-          AnimatedOpacity(
-            duration: Duration(milliseconds: 500),
-            opacity: isScanningURQR ? 1 : 0,
-            child: Center(
-              child: SegmentedCircularProgress(
-                  progress: URQrProgress(
-                    expectedPartCount: decoder.expectedPartCount() ?? 0,
-                    processedPartsCount: decoder.processedPartsCount(),
-                    receivedPartIndexes: decoder.receivedPartIndexes().toList(),
-                    percentage: decoder.estimatedPercentComplete(),
-                  ),
-                  size: cutoutSize + 20,
-                  activeColor: Theme.of(context).colorScheme.primary,
-                  inactiveColor: Colors.white.withAlpha(102)),
+          // The progress ring is decorative. Without IgnorePointer, its
+          // CustomPaint hit-tests its whole square, which covers the top-bar
+          // buttons on short landscape screens even while fully transparent.
+          IgnorePointer(
+            child: AnimatedOpacity(
+              duration: Duration(milliseconds: 500),
+              opacity: isScanningURQR ? 1 : 0,
+              child: Center(
+                child: SegmentedCircularProgress(
+                    progress: URQrProgress(
+                      expectedPartCount: decoder.expectedPartCount() ?? 0,
+                      processedPartsCount: decoder.processedPartsCount(),
+                      receivedPartIndexes: decoder.receivedPartIndexes().toList(),
+                      percentage: decoder.estimatedPercentComplete(),
+                    ),
+                    size: cutoutSize + 20,
+                    activeColor: Theme.of(context).colorScheme.primary,
+                    inactiveColor: Colors.white.withAlpha(102)),
+              ),
             ),
           ),
           Positioned(
