@@ -73,10 +73,15 @@ bool usesMobileThemeLayout(MediaQueryData mediaQuery) {
               hasSideInsets));
 }
 
+/// Width available between the left and right safe-area insets.
+double safeHorizontalWidth(BuildContext context) {
+  final viewPadding = MediaQuery.viewPaddingOf(context);
+  return MediaQuery.sizeOf(context).width - viewPadding.left - viewPadding.right;
+}
+
 /// Width for account balance cards that stays inside the horizontal safe area
 /// and uses the mobile or panel maximum for the current viewport.
 double safeCardWidth(BuildContext context, double fraction) {
-  final viewPadding = MediaQuery.viewPaddingOf(context);
-  final safeWidth = MediaQuery.sizeOf(context).width - viewPadding.left - viewPadding.right;
-  return min(safeWidth * fraction, responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
+  return min(safeHorizontalWidth(context) * fraction,
+      responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
 }

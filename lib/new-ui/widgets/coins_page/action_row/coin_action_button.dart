@@ -1,6 +1,7 @@
 import "dart:math";
 
 import "package:cake_wallet/themes/core/theme_extension.dart";
+import "package:cake_wallet/utils/responsive_layout_util.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
@@ -25,7 +26,7 @@ class CoinActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context).width * sizeFactor;
+    final size = safeHorizontalWidth(context) * sizeFactor;
     final double effectiveSize = min(size, 80);
 
     // The caption below the circle is the accessible name, so it is excluded
