@@ -617,10 +617,16 @@ abstract class TronWalletBase
       });
 
   Future<void> _updateBalance() async {
+    final previousBalance = balance[currency]!.available;
     balance[currency] = await _fetchTronBalance();
 
     await _fetchTronTokenBalances();
-    await save();
+
+    // This runs on every poll and saving re-encrypts the wallet files, so only save if there is a
+    // change. The native balance is the only balance stored in the wallet file.
+    if (balance[currency]!.available != previousBalance) {
+      await save();
+    }
   }
 
   Future<TronBalance> _fetchTronBalance() async {

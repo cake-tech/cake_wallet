@@ -62,13 +62,16 @@ class SilentPaymentsLogPage extends BasePage {
     );
   }
 
-  void onExportLogs(BuildContext context) {
+  Future<void> onExportLogs(BuildContext context) async {
+    final logPath = "${(await getApplicationSupportDirectory()).path}/logs/debug.log";
+    if (!File(logPath).existsSync()) return;
+    if (!context.mounted) return;
     if (Platform.isAndroid) {
       onExportAndroid(context);
     } else if (Platform.isIOS) {
-      share(context);
+      await share(context);
     } else {
-      _saveFile();
+      await _saveFile();
     }
   }
 
@@ -101,10 +104,14 @@ class SilentPaymentsLogPage extends BasePage {
 
   Future<void> share(BuildContext context) async {
     final inAppPath = "${(await getApplicationSupportDirectory()).path}/logs/debug.log";
+    if (!File(inAppPath).existsSync()) return;
+    if (!context.mounted) return;
     await ShareUtil.shareFile(filePath: inAppPath, fileName: "debug.log", context: context);
   }
 
   Future<void> _saveFile() async {
+    final filePath = "${(await getApplicationSupportDirectory()).path}/logs/debug.log";
+    if (!File(filePath).existsSync()) return;
     String? outputFile = await FilePicker.platform.saveFile(
         dialogTitle: 'Save Your File to desired location',
         fileName: "debug.log",
@@ -113,7 +120,6 @@ class SilentPaymentsLogPage extends BasePage {
     if (outputFile == null) return;
 
     try {
-      final filePath = (await getApplicationSupportDirectory()).path + "/debug.log";
       File debugLogFile = File(filePath);
       await debugLogFile.copy(outputFile);
     } catch (exception, stackTrace) {

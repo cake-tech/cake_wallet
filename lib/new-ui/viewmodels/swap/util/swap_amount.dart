@@ -43,30 +43,32 @@ class SwapAmountFactory {
               _appStore.wallet!.type);
 
   Future<Money> _getMaximumTransactionAmount(CryptoCurrency curr, CoinSelection coinSelection) async {
+    final wallet = _appStore.wallet!;
+
     if (curr == CryptoCurrency.btcln) {
-      return _appStore.wallet!.balance[CryptoCurrency.btcln]!.available - Money.fromInt(10, curr);
-    } else if (_appStore.wallet! is CoinControlWallet) {
-      return (_appStore.wallet! as CoinControlWallet).estimateSendAllAmount(
-        priority: _appStore.settingsStore.getPriority(_appStore.wallet!.type)!,
+      return wallet.balance[CryptoCurrency.btcln]!.available - Money.fromInt(10, curr);
+    } else if (wallet is CoinControlWallet) {
+      return wallet.estimateSendAllAmount(
+        priority: _appStore.settingsStore.getPriority(wallet.type)!,
         selection: coinSelection,
         coinType: UnspentCoinType.nonMweb,
         customFeeRate: _appStore.settingsStore.customBitcoinFeeRate,
       );
-    } else if (isEVMCompatibleChain(_appStore.wallet!.type)) {
-      final balances = _appStore.wallet!.balance;
+    } else if (isEVMCompatibleChain(wallet.type)) {
+      final balances = wallet.balance;
       final balanceCurrency = balances.keys.firstWhereOrNull(curr.isSameAsset);
       final balanceForCurrency = balances[balanceCurrency];
 
-      final isNative = curr == _appStore.wallet!.currency;
+      final isNative = curr == wallet.currency;
 
       if (!isNative) {
         return balanceForCurrency!.available;
       }
 
-        final priority = _appStore.settingsStore.getPriority(_appStore.wallet!.type, chainId: _appStore.wallet!.chainId);
-        await _appStore.wallet!.updateEstimatedFeesParams(priority);
+        final priority = _appStore.settingsStore.getPriority(wallet.type, chainId: wallet.chainId);
+        await wallet.updateEstimatedFeesParams(priority);
 
-        final  feeString = evm!.getEVMNativeEstimatedFee(_appStore.wallet!)!;
+        final  feeString = evm!.getEVMNativeEstimatedFee(wallet)!;
 
 
         return balanceForCurrency!.available - Money.parse(feeString, curr, isBaseUnit: true);

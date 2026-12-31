@@ -95,12 +95,89 @@ enum FlashnetDeliveryMode {
   unknown,
 }
 
+// null = transparent
+// shielded is the only real value
+enum FlashnetPaymentMode {
+  @JsonValue("shielded")
+  shielded,
+}
+
 /// what happens when the locked price moves before delivery
 enum FlashnetPriceLockMode {
   @JsonValue("strict_requote")
   strictRequote,
   @JsonValue("approval_required")
   approvalRequired,
+  unknown,
+}
+
+enum FlashnetFundingStatus {
+  @JsonValue("awaiting_payment")
+  awaitingPayment,
+  @JsonValue("detected")
+  detected,
+  @JsonValue("confirming")
+  confirming,
+  @JsonValue("ready")
+  ready,
+  @JsonValue("provider_funding")
+  providerFunding,
+  @JsonValue("provider_processing")
+  providerProcessing,
+  @JsonValue("settling")
+  settling,
+  @JsonValue("delivering")
+  delivering,
+  @JsonValue("completed")
+  completed,
+  @JsonValue("recovery_required")
+  recoveryRequired,
+  @JsonValue("refunding")
+  refunding,
+  @JsonValue("refunded")
+  refunded,
+  unknown,
+}
+
+extension StatusToState on FlashnetFundingStatus {
+  TradeState get toState => switch (this) {
+    .awaitingPayment => .pending,
+    .detected => .confirming,
+    .confirming => .confirming,
+    .ready => .confirming,
+    .providerFunding => .processing,
+    .providerProcessing => .processing,
+    .settling => .settling,
+    .delivering => .sending,
+    .completed => .completed,
+    .recoveryRequired => .refund,
+    .refunding => .refund,
+    .refunded => .refunded,
+    .unknown => .pending,
+  };
+}
+
+enum FlashnetRecoveryCode {
+  @JsonValue("allocation_reorg")
+  allocationReorg,
+  @JsonValue("excess_payment")
+  excessPayment,
+  @JsonValue("late_payment")
+  latePayment,
+  @JsonValue("funding_expired")
+  fundingExpired,
+  @JsonValue("too_many_notes")
+  tooManyNotes,
+  @JsonValue("mixed_pools")
+  mixedPools,
+  @JsonValue("provider_failed")
+  providerFailed,
+  @JsonValue("provider_released")
+  providerReleased,
+  @JsonValue("reconciliation_required")
+  reconciliationRequired,
+  @JsonValue("additional_payment")
+  additionalPayment,
   unknown,
 }
 
@@ -238,6 +315,7 @@ class FlashnetLimitsRequest extends ApiRequest<FlashnetLimitsResponse> {
     this.sourceAsset,
     this.destinationChain,
     this.destinationAsset,
+    this.sourcePaymentMode,
   });
 
   @JsonKey(name: "sourceChain", includeIfNull: false)
@@ -249,6 +327,9 @@ class FlashnetLimitsRequest extends ApiRequest<FlashnetLimitsResponse> {
   final FlashnetChain? destinationChain;
   @JsonKey(name: "destinationAsset", includeIfNull: false)
   final String? destinationAsset;
+
+  @JsonKey(name: "sourcePaymentMode", includeIfNull: false)
+  final FlashnetPaymentMode? sourcePaymentMode;
 
   @override
   String path() => "/v1/orchestration/limits";
@@ -616,6 +697,7 @@ class FlashnetEstimateRequest extends ApiRequest<FlashnetEstimateResponse> {
     required this.amount,
     this.amountMode,
     this.deliveryMode,
+    this.sourcePaymentMode,
     this.recipientAddress,
     this.slippageBps,
     this.appFees,
@@ -642,6 +724,9 @@ class FlashnetEstimateRequest extends ApiRequest<FlashnetEstimateResponse> {
   final FlashnetAmountMode? amountMode;
   @JsonKey(name: "deliveryMode", includeIfNull: false)
   final FlashnetDeliveryMode? deliveryMode;
+
+  @JsonKey(name: "sourcePaymentMode", includeIfNull: false)
+  final FlashnetPaymentMode? sourcePaymentMode;
 
   @JsonKey(name: "recipientAddress", includeIfNull: false)
   final String? recipientAddress;
@@ -844,6 +929,8 @@ class FlashnetQuoteRequest extends ApiRequest<FlashnetQuoteResponse> {
     required this.recipientAddress,
     this.amountMode,
     this.deliveryMode,
+    this.sourcePaymentMode,
+    this.destinationPaymentMode,
     this.refundChain,
     this.refundAddress,
     this.slippageBps,
@@ -879,6 +966,13 @@ class FlashnetQuoteRequest extends ApiRequest<FlashnetQuoteResponse> {
   /// omit for the normal variable output quote
   @JsonKey(name: "deliveryMode", includeIfNull: false)
   final FlashnetDeliveryMode? deliveryMode;
+
+  @JsonKey(name: "sourcePaymentMode", includeIfNull: false)
+  final FlashnetPaymentMode? sourcePaymentMode;
+
+  /// shielded needs a unified recipientAddress with an orchard receiver
+  @JsonKey(name: "destinationPaymentMode", includeIfNull: false)
+  final FlashnetPaymentMode? destinationPaymentMode;
 
   @JsonKey(name: "refundChain", includeIfNull: false)
   final FlashnetChain? refundChain;
@@ -1151,7 +1245,14 @@ class FlashnetSubmitResponse {
 /// (`fnp_`), which must also look up by id - it can go in the X-Read-Token header instead
 @JsonSerializable(createFactory: false)
 class FlashnetStatusRequest extends ApiRequest<FlashnetStatusResponse> {
-  const FlashnetStatusRequest({this.id, this.quoteId, this.txHash, this.sourceChain, this.readToken});
+  const FlashnetStatusRequest({
+    this.id,
+    this.quoteId,
+    this.txHash,
+    this.sourceChain,
+    this.readToken,
+    this.includeShieldedFunding,
+  });
 
   @JsonKey(name: "id", includeIfNull: false)
   final String? id;
@@ -1164,6 +1265,12 @@ class FlashnetStatusRequest extends ApiRequest<FlashnetStatusResponse> {
 
   @JsonKey(name: "readToken", includeIfNull: false)
   final String? readToken;
+
+  /// adds fundingStatus and fundingDetails, and answers with a null order instead of a 404 while
+  /// the payment is still unverified. true is the only value the API takes
+  @JsonKey(name: "includeShieldedFunding", includeIfNull: false)
+  @StringBoolConverter()
+  final bool? includeShieldedFunding;
 
   @override
   String path() => "/v1/orchestration/status";
@@ -1413,14 +1520,53 @@ class FlashnetOperationRecord {
 }
 
 @JsonSerializable(createToJson: false)
+class FlashnetRecoveryReason {
+  const FlashnetRecoveryReason({required this.code});
+
+  factory FlashnetRecoveryReason.fromJson(Map<String, dynamic> json) =>
+      _$FlashnetRecoveryReasonFromJson(json);
+
+  @JsonKey(name: "code", unknownEnumValue: FlashnetRecoveryCode.unknown)
+  final FlashnetRecoveryCode code;
+}
+
+@JsonSerializable(createToJson: false)
+class FlashnetFundingDetails {
+  const FlashnetFundingDetails({required this.amountReceived, this.recoveryReason});
+
+  factory FlashnetFundingDetails.fromJson(Map<String, dynamic> json) =>
+      _$FlashnetFundingDetailsFromJson(json);
+
+  /// zatoshis
+  @JsonKey(name: "amountReceived")
+  final String amountReceived;
+  @JsonKey(name: "recoveryReason")
+  final FlashnetRecoveryReason? recoveryReason;
+
+  /// funding_expired on its own doesn't rule out a partial payment
+  bool get expiredUnpaid => recoveryReason?.code == .fundingExpired && amountReceived == "0";
+}
+
+@JsonSerializable(createToJson: false)
 class FlashnetStatusResponse {
-  const FlashnetStatusResponse({required this.order, required this.stages});
+  const FlashnetStatusResponse({
+    required this.stages,
+    this.order,
+    this.fundingStatus,
+    this.fundingDetails,
+  });
 
   factory FlashnetStatusResponse.fromJson(Map<String, dynamic> json) =>
       _$FlashnetStatusResponseFromJson(json);
 
+  /// null while a shielded payment is still unverified, otherwise always there
   @JsonKey(name: "order")
-  final FlashnetOperationRecord order;
+  final FlashnetOperationRecord? order;
   @JsonKey(name: "stages")
   final List<FlashnetOperationStage> stages;
+
+  @JsonKey(name: "fundingStatus", unknownEnumValue: FlashnetFundingStatus.unknown)
+  final FlashnetFundingStatus? fundingStatus;
+  @JsonKey(name: "fundingDetails")
+  final FlashnetFundingDetails? fundingDetails;
 }
