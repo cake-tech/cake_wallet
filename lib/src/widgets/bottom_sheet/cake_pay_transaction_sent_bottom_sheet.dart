@@ -1,38 +1,41 @@
+import "package:cake_wallet/entities/fiat_currency.dart";
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/src/widgets/primary_button.dart';
 import 'package:cake_wallet/src/widgets/rounded_icon_button.dart';
 import 'package:cake_wallet/utils/image_utill.dart';
 import 'package:cake_wallet/view_model/send/output.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class CakePayTransactionSentBottomSheet extends StatelessWidget {
   const CakePayTransactionSentBottomSheet({
-    super.key,
     required this.titleText,
-    required this.amount,
+    required this.amountTitle,
     required this.amountValue,
     required this.fiatAmountValue,
     required this.output,
-    required this.fee,
+    required this.feeTitle,
     required this.feeValue,
     required this.feeFiatAmount,
-    this.titleIconWidget,
     required this.quantity,
     required this.onClose,
     required this.paymentId,
     required this.paymentIdValue,
+    this.titleIconWidget,
+    super.key,
   });
 
   final String titleText;
   final Widget? titleIconWidget;
-  final String amount;
-  final String amountValue;
-  final String fiatAmountValue;
+  final String amountTitle;
+  final Money amountValue;
+  final Money? fiatAmountValue;
   final Output output;
-  final String fee;
-  final String feeValue;
-  final String feeFiatAmount;
+  final String feeTitle;
+  final Money feeValue;
+  final Money? feeFiatAmount;
   final String quantity;
   final VoidCallback onClose;
   final String paymentId;
@@ -85,20 +88,20 @@ class CakePayTransactionSentBottomSheet extends StatelessWidget {
         child: Column(
           children: [
             _StandardTile(
-              itemTitle: amount,
+              itemTitle: amountTitle,
               titleStyle: _titleStyle(context),
               itemValue: amountValue,
               itemValueStyle: _valueStyle(context),
-              itemSubTitle: fiatAmountValue,
+              itemSubValue: fiatAmountValue,
               itemSubTitleStyle: _subStyle(context),
             ),
             const SizedBox(height: 8),
             _StandardTile(
-              itemTitle: fee,
+              itemTitle: feeTitle,
               titleStyle: _titleStyle(context),
               itemValue: feeValue,
               itemValueStyle: _valueStyle(context),
-              itemSubTitle: feeFiatAmount,
+              itemSubValue: feeFiatAmount,
               itemSubTitleStyle: _subStyle(context),
             ),
             const SizedBox(height: 8),
@@ -115,7 +118,6 @@ class CakePayTransactionSentBottomSheet extends StatelessWidget {
             _StandardTile(
               itemTitle: paymentId + ': \n' + paymentIdValue,
               titleStyle: _titleStyle(context).copyWith(fontSize: 14),
-              itemValue: '',
               itemValueStyle: _valueStyle(context),
               copyButton: true,
               copyButtonOnPressed: () async =>
@@ -176,9 +178,10 @@ class _StandardTile extends StatelessWidget {
   const _StandardTile({
     required this.itemTitle,
     required this.titleStyle,
-    required this.itemValue,
     required this.itemValueStyle,
+    this.itemValue,
     this.itemSubTitle,
+    this.itemSubValue,
     this.itemSubTitleStyle,
     this.imagePath,
     this.copyButton = false,
@@ -187,9 +190,10 @@ class _StandardTile extends StatelessWidget {
 
   final String itemTitle;
   final TextStyle titleStyle;
-  final String itemValue;
+  final Money? itemValue;
   final TextStyle itemValueStyle;
   final String? itemSubTitle;
+  final Money? itemSubValue;
   final TextStyle? itemSubTitleStyle;
   final String? imagePath;
   final bool copyButton;
@@ -249,8 +253,19 @@ class _StandardTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(itemValue, style: itemValueStyle.copyWith(height: 1.0)),
+                MoneyText.optional(
+                  itemValue,
+                  style: itemValueStyle.copyWith(height: 1),
+                  trimZeros: itemValue?.currency is! FiatCurrency,
+                  isHiddenAmount: false,
+                ),
                 if (itemSubTitle != null) Text(itemSubTitle!, style: itemSubTitleStyle),
+                MoneyText.optional(
+                  itemSubValue,
+                  style: itemSubTitleStyle,
+                  trimZeros: false,
+                  isHiddenAmount: false,
+                ),
               ],
             ),
           ],
