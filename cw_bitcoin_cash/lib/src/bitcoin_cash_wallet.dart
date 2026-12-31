@@ -9,11 +9,15 @@ import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_bitcoin/electrum_wallet_snapshot.dart";
 import "package:cw_bitcoin/hardware/bitcoin_hardware_wallet_service.dart";
 import "package:cw_bitcoin/output_ordering.dart";
+import "package:cw_bitcoin/pending_bitcoin_transaction.dart";
+import "package:cw_bitcoin/psbt/forked_transaction_builder.dart";
 import "package:cw_bitcoin/psbt/transaction_builder.dart";
 import "package:cw_bitcoin_cash/src/bitcoin_cash_base.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/encryption_file_utils.dart";
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/output_info.dart";
+import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/wallet_info.dart";
@@ -262,22 +266,7 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
     final masterFingerprint =
         await (hardwareWalletService! as BitcoinHardwareWalletService).getMasterFingerprint();
 
-    final readyInputs = <PSBTReadyUtxoWithAddress>[];
-    for (final utxo in utxos) {
-      final rawTx = await electrumClient.getTransactionHex(hash: utxo.utxo.txHash);
-      final publicKeyAndDerivationPath = publicKeys[utxo.ownerDetails.address.pubKeyHash()]!;
-
-      readyInputs.add(
-        PSBTReadyUtxoWithAddress(
-          utxo: utxo.utxo,
-          rawTx: rawTx,
-          ownerDetails: utxo.ownerDetails,
-          ownerDerivationPath: publicKeyAndDerivationPath.derivationPath,
-          ownerMasterFingerprint: masterFingerprint,
-          ownerPublicKey: publicKeyAndDerivationPath.publicKey,
-        ),
-      );
-    }
+    final readyInputs = await _psbtInputs(utxos, publicKeys, masterFingerprint);
 
     final orderedOutputs = orderOutputs(outputs, outputOrdering).map((o) {
       if (o.isChange && publicKeys.containsKey(o.address.pubKeyHash())) {
@@ -303,6 +292,50 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
     );
 
     return BtcTransaction.fromRaw(rawHex);
+  }
+
+  Future<List<PSBTReadyUtxoWithAddress>> _psbtInputs(
+    List<UtxoWithAddress> utxos,
+    Map<String, PublicKeyWithDerivationPath> publicKeys,
+    Uint8List masterFingerprint,
+  ) async {
+    final readyInputs = <PSBTReadyUtxoWithAddress>[];
+    for (final utxo in utxos) {
+      final rawTx = await electrumClient.getTransactionHex(hash: utxo.utxo.txHash);
+      if (rawTx.isEmpty) {
+        throw ServerResponseException("The server did not send transaction ${utxo.utxo.txHash}");
+      }
+      final publicKeyAndDerivationPath = publicKeys[utxo.ownerDetails.address.pubKeyHash()]!;
+
+      readyInputs.add(
+        PSBTReadyUtxoWithAddress(
+          utxo: utxo.utxo,
+          rawTx: rawTx,
+          ownerDetails: utxo.ownerDetails,
+          ownerDerivationPath: publicKeyAndDerivationPath.derivationPath,
+          ownerMasterFingerprint: masterFingerprint,
+          ownerPublicKey: publicKeyAndDerivationPath.publicKey,
+        ),
+      );
+    }
+    return readyInputs;
+  }
+
+  @override
+  Future<PendingTransaction> createTransaction(Object credentials) async {
+    final tx = await super.createTransaction(credentials) as PendingBitcoinTransaction;
+
+    if (tx.shouldCommitUR()) {
+      // The xpub does not tell the fingerprint of the seed
+      final masterFingerprint = Uint8List(4);
+      tx.unsignedPsbt = buildForkedPsbt(
+        inputs: await _psbtInputs(tx.utxos, tx.publicKeys!, masterFingerprint),
+        outputs: tx.outputs,
+        publicKeys: tx.publicKeys!,
+        masterFingerprint: masterFingerprint,
+      );
+    }
+    return tx;
   }
 
   @override

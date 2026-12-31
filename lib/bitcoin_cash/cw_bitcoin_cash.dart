@@ -35,6 +35,16 @@ class CWBitcoinCash extends BitcoinCash {
           name: name, mnemonic: mnemonic, password: password, passphrase: passphrase);
 
   @override
+  WalletCredentials createBitcoinCashWalletFromKeys({
+    required String name,
+    required String password,
+    required String xpub,
+    HardwareWalletType? hardwareWalletType,
+  }) =>
+      BitcoinCashWalletFromKeysCredentials(
+          name: name, password: password, xpub: xpub, hardwareWalletType: hardwareWalletType);
+
+  @override
   TransactionPriority deserializeBitcoinCashTransactionPriority(int raw) =>
       BitcoinCashTransactionPriority.deserialize(raw: raw);
 
