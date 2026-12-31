@@ -231,3 +231,10 @@ class FakeElectrumClient extends ElectrumClient {
     return tx.txId();
   }
 }
+
+Future<void> waitFor(bool Function() done, [Duration max = const Duration(seconds: 5)]) async {
+  final end = DateTime.now().add(max);
+  while (!done() && DateTime.now().isBefore(end)) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}

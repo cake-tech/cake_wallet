@@ -152,13 +152,13 @@ void main() {
 
       serverHolds({funding.txId(): 100000, repeat.txId(): 5000, third.txId(): 700});
       notifications.add("changed");
-      await pumpEventQueue();
+      await waitFor(() => wallet.unspentCoins.length == 3);
       expect(coinValues(), [700, 5000, 100000]);
 
       await wallet.setRecoverReusedSilentPaymentOutputs(enabled: false);
       client.unspentRequests.clear();
       notifications.add("changed");
-      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(client.unspentRequests, isEmpty);
     });
   });

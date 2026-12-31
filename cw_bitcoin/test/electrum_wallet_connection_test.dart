@@ -81,13 +81,6 @@ ElectrumWallet _wallet() {
     );
 }
 
-Future<void> _waitFor(bool Function() done, Duration max) async {
-  final end = DateTime.now().add(max);
-  while (!done() && DateTime.now().isBefore(end)) {
-    await Future.delayed(const Duration(milliseconds: 100));
-  }
-}
-
 bool _connectedTo(ElectrumWallet wallet, int port) =>
     wallet.syncStatus is ConnectedSyncStatus &&
     wallet.electrumClient.isConnected &&
@@ -118,7 +111,7 @@ void main() {
       await wallet.connectToNode(node: _node(port));
 
       final node = await _startNode(port: port);
-      await _waitFor(() => _connectedTo(wallet, port), const Duration(seconds: 15));
+      await waitFor(() => _connectedTo(wallet, port), const Duration(seconds: 15));
 
       expect(_connectedTo(wallet, port), isTrue);
       await wallet.close();
@@ -136,11 +129,11 @@ void main() {
       final wallet = _wallet();
 
       unawaited(wallet.connectToNode(node: _node(stalled.port, useSSL: true)));
-      await _waitFor(() => accepted.isNotEmpty, const Duration(seconds: 3));
+      await waitFor(() => accepted.isNotEmpty, const Duration(seconds: 3));
       expect(wallet.syncStatus, isA<ConnectingSyncStatus>());
 
       await wallet.connectToNode(node: _node(good.port));
-      await _waitFor(() => _connectedTo(wallet, good.port), const Duration(seconds: 8));
+      await waitFor(() => _connectedTo(wallet, good.port), const Duration(seconds: 8));
 
       expect(_connectedTo(wallet, good.port), isTrue);
       await wallet.close();
@@ -159,7 +152,7 @@ void main() {
       final node = _node(stalled.port, useSSL: true);
 
       unawaited(wallet.connectToNode(node: node));
-      await _waitFor(() => accepted.isNotEmpty, const Duration(seconds: 3));
+      await waitFor(() => accepted.isNotEmpty, const Duration(seconds: 3));
       unawaited(wallet.connectToNode(node: node));
       await Future.delayed(const Duration(seconds: 1));
 
@@ -189,7 +182,7 @@ void main() {
       await wallet.connectToNode(node: node);
 
       expect(torConnects, 1);
-      await _waitFor(() => wallet.syncStatus is ConnectedSyncStatus, const Duration(seconds: 8));
+      await waitFor(() => wallet.syncStatus is ConnectedSyncStatus, const Duration(seconds: 8));
       expect(wallet.syncStatus, isA<ConnectedSyncStatus>());
       await wallet.close();
       await tor.close();
@@ -219,7 +212,7 @@ void main() {
       final node = await _startNode();
       final wallet = _wallet();
       await wallet.connectToNode(node: _node(node.port));
-      await _waitFor(() => _connectedTo(wallet, node.port), const Duration(seconds: 8));
+      await waitFor(() => _connectedTo(wallet, node.port), const Duration(seconds: 8));
       await wallet.subscribeForUpdates();
       await Future.delayed(const Duration(milliseconds: 300));
       final firstSession = node.subscribes;
@@ -228,7 +221,7 @@ void main() {
       // The fake answers server.version with null, which the health check treats as a dead
       // session: it reconnects and starts a sync.
       unawaited(wallet.checkSocketHealth());
-      await _waitFor(() => node.subscribes == 2 * firstSession, const Duration(seconds: 8));
+      await waitFor(() => node.subscribes == 2 * firstSession, const Duration(seconds: 8));
 
       expect(node.subscribes, 2 * firstSession);
       await wallet.close();
@@ -260,14 +253,14 @@ void main() {
       final node = await _startNode();
       final wallet = _wallet();
       await wallet.connectToNode(node: _node(node.port));
-      await _waitFor(() => _connectedTo(wallet, node.port), const Duration(seconds: 8));
+      await waitFor(() => _connectedTo(wallet, node.port), const Duration(seconds: 8));
 
       unawaited(wallet.startSync());
       await Future.delayed(const Duration(milliseconds: 200));
       await wallet.close();
       // close() drops the client callback, so the in-flight sync can leave
       // status at Synchronizing. The closed wallet still must not reconnect.
-      await _waitFor(
+      await waitFor(
         () => !wallet.electrumClient.isConnected,
         const Duration(seconds: 20),
       );
@@ -288,13 +281,13 @@ void main() {
       final wallet = _wallet();
 
       await wallet.connectToNode(node: _node(a.port));
-      await _waitFor(() => _connectedTo(wallet, a.port), const Duration(seconds: 8));
+      await waitFor(() => _connectedTo(wallet, a.port), const Duration(seconds: 8));
       await wallet.subscribeForUpdates(); // what startSync does once connected
       await Future.delayed(const Duration(milliseconds: 300));
       expect(a.subscribes, greaterThanOrEqualTo(_addressCount));
 
       await wallet.connectToNode(node: _node(b.port));
-      await _waitFor(() => _connectedTo(wallet, b.port), const Duration(seconds: 8));
+      await waitFor(() => _connectedTo(wallet, b.port), const Duration(seconds: 8));
       await wallet.subscribeForUpdates();
       await Future.delayed(const Duration(milliseconds: 300));
 
@@ -323,7 +316,7 @@ void main() {
       });
 
       await wallet.connectToNode(node: _node(node.port));
-      await _waitFor(
+      await waitFor(
         () => wallet.syncStatus is SyncedSyncStatus && wallet.electrumClient.isConnected,
         const Duration(seconds: 30),
       );
