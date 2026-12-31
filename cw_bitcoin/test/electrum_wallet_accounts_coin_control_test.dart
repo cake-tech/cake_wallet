@@ -1,69 +1,21 @@
-import "dart:typed_data";
 
-import "package:bitcoin_base/bitcoin_base.dart";
-import "package:cw_bitcoin/bitcoin_address_record.dart";
 import "package:cw_bitcoin/bitcoin_unspent.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/coin_control/frozen_coins_store.dart";
 import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/encryption_file_utils.dart";
-import "package:cw_core/wallet_info.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
-class _FakeFrozenCoinsStore implements FrozenCoinsStore {
-  final Map<int, Map<String, bool>> _byWallet = {};
+import "helpers/fakes.dart";
+import "helpers/fixtures.dart";
 
-  @override
-  Future<Set<String>> frozenIds(int walletInfoId) async =>
-      (_byWallet[walletInfoId] ?? const <String, bool>{})
-          .entries
-          .where((entry) => entry.value)
-          .map((entry) => entry.key)
-          .toSet();
-
-  @override
-  Future<void> setFrozen(int walletInfoId, String id, bool frozen) async =>
-      _byWallet.putIfAbsent(walletInfoId, () => {})[id] = frozen;
-
-  @override
-  Future<void> deleteWallet(int walletInfoId) async => _byWallet.remove(walletInfoId);
-}
-
-ElectrumWallet buildWallet({int currentAccountIndex = 0}) => ElectrumWallet(
-      password: "",
-      walletInfo: WalletInfo.external(
-        id: "bitcoin_accounts_test",
-        name: "accounts_test",
-        type: WalletType.bitcoin,
-        isRecovery: false,
-        restoreHeight: 0,
-        date: DateTime(2026),
-        dirPath: "",
-        path: "",
-        address: "",
-        currentAccountIndex: currentAccountIndex,
-      ),
-      derivationInfo: DerivationInfo(
-        derivationType: DerivationType.bip39,
-        derivationPath: "m/84'/0'/0'",
-      ),
-      network: BitcoinNetwork.mainnet,
-      encryptionFileUtils: encryptionFileUtilsFor(false),
-      seedBytes: Uint8List(64),
-      currency: CryptoCurrency.btc,
+ElectrumWallet buildWallet({int currentAccountIndex = 0}) => testElectrumWallet(
+      walletInfo: testWalletInfo("accounts_test", currentAccountIndex: currentAccountIndex),
     );
 
 BitcoinUnspent coin(String hash, {required int accountIndex, int value = 1000}) => BitcoinUnspent(
-      BitcoinAddressRecord(
-        "addr-$hash",
-        index: 0,
-        accountIndex: accountIndex,
-        type: SegwitAddresType.p2wpkh,
-        network: BitcoinNetwork.mainnet,
-      ),
+      testRecord("addr-$hash", accountIndex: accountIndex),
       hash,
       value,
       0,
@@ -87,7 +39,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    FrozenCoinsStore.instance = _FakeFrozenCoinsStore();
+    FrozenCoinsStore.instance = FakeFrozenCoinsStore();
     wallet = buildWallet()
       ..unspentCoins = [first, second, other]
       ..accounts.getOrCreate(1);

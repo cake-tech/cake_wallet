@@ -1,37 +1,16 @@
-import "dart:io";
-
 import "package:cw_bitcoin/payjoin/storage.dart";
 import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/payjoin_session.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:path_provider_platform_interface/path_provider_platform_interface.dart";
-import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
-class _FakePathProviderPlatform extends PathProviderPlatform {
-  _FakePathProviderPlatform(this.root);
-
-  final String root;
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => root;
-
-  @override
-  Future<String?> getApplicationSupportPath() async => root;
-}
+import "helpers/fakes.dart";
 
 const _originalPsbt = "cHNidP8BAA==";
 
 void main() {
   final storage = PayjoinStorage();
 
-  setUpAll(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-    final root = Directory.systemTemp.createTempSync("cw_payjoin_storage_");
-    PathProviderPlatform.instance = _FakePathProviderPlatform(root.path);
-    Directory("${root.path}/cake_wallet").createSync(recursive: true);
-    await initDb();
-  });
+  setUpAll(openFullTestDatabase);
 
   tearDownAll(() => db?.close());
 
