@@ -27,9 +27,16 @@ Uint8List buildForkedPsbt({
     final output = outputs[i];
     psbt
       ..setOutputAmount(i, output.amount.toInt())
-      ..setOutputScript(i, Uint8List.fromList(output.scriptPubKey.toBytes()));
+      ..setOutputScript(
+        i,
+        Uint8List.fromList([...?output.cashToken?.toBytes(), ...output.scriptPubKey.toBytes()]),
+      );
 
-    if (!output.isChange) continue;
+    // An output with a token does not say that it is change, but then its key is known
+    final mayBeChange = output.isChange ||
+        (output.cashToken != null &&
+            output.scriptPubKey.getAddressType() == P2pkhAddressType.p2pkh);
+    if (!mayBeChange) continue;
     final changeKey = publicKeys[addressFromScript(output.scriptPubKey).pubKeyHash()];
     if (changeKey == null) continue;
     psbt.setOutputBip32Derivation(

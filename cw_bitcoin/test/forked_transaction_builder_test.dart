@@ -143,6 +143,35 @@ void main() {
       });
     }
 
+    test("writes a token in front of the script", () {
+      final token = CashToken(
+        category: "905c7a59452f4d2bad9a5d4938dd1c3e08aa77148b34d42ec5d5b7e419216e70",
+        amount: BigInt.from(1234),
+        bitfield: CashTokenUtils.buildBitfield(hasAmount: true),
+      );
+      final script = Script(script: ["OP_HASH256", "33" * 32, "OP_EQUAL"]);
+      final tokenOutputs = [
+        // Neither a contract nor the address of somebody else has a key here
+        for (final scriptPubKey in [
+          script,
+          recipient.baseAddress.toScriptPubKey(),
+          change.toP2pkhAddress().toScriptPubKey(),
+        ])
+          TxOutput(amount: BigInt.from(1000), scriptPubKey: scriptPubKey, cashToken: token),
+      ];
+      final psbt = build(tokenOutputs);
+
+      const prefix = "ef706e2119e4b7d5c52ed4348b1477aa083e1cdd38495d9aad2b4d2f45597a5c9010fdd204";
+      expect(
+        [for (var i = 0; i < 3; i++) _hex(psbt.getOutputScript(i))],
+        tokenOutputs.map((o) => "$prefix${o.scriptPubKey.toHex()}"),
+      );
+      expect(
+        [for (final map in psbt.outputMaps) map.keys.any((key) => key.startsWith("02"))],
+        [false, false, true],
+      );
+    });
+
     test("names the key of the change and of nothing else", () {
       final psbt = build(outputs);
 

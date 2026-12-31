@@ -1547,17 +1547,7 @@ abstract class ElectrumWalletBase
       isChange: true,
     ));
 
-    // Must match the address' account root (purpose/coinType) and legacy derivation when applicable.
-    final changeBaseDerivationPath = _accountDerivationPathForRecord(changeAddress);
-    final changeDerivationPath = "${_hardenedDerivationPath(changeBaseDerivationPath)}"
-        "/${changeAddress.isHidden ? "1" : "0"}"
-        "/${changeAddress.index}";
-    final changeHd =
-        hdForAddressRecord(record: changeAddress).childKey(Bip32KeyIndex(changeAddress.index));
-    final changePubKeyHex = changeHd.publicKey.toHex();
-
-    utxoDetails.publicKeys[address.pubKeyHash()] =
-        PublicKeyWithDerivationPath(changePubKeyHex, changeDerivationPath);
+    utxoDetails.publicKeys[address.pubKeyHash()] = publicKeyForRecord(changeAddress);
 
     // calcFee updates the silent payment outputs to calculate the tx size accounting
     // for taproot addresses, but if more inputs are needed to make up for fees,
@@ -4471,6 +4461,17 @@ abstract class ElectrumWalletBase
         }
       }
     });
+  }
+
+  @protected
+  PublicKeyWithDerivationPath publicKeyForRecord(BaseBitcoinAddressRecord record) {
+    final hd = hdForAddressRecord(record: record).childKey(Bip32KeyIndex(record.index));
+    // Must match the address' account root (purpose/coinType) and legacy derivation when applicable.
+    final accountPath = _hardenedDerivationPath(_accountDerivationPathForRecord(record));
+    return PublicKeyWithDerivationPath(
+      hd.publicKey.toHex(),
+      "$accountPath/${record.isHidden ? "1" : "0"}/${record.index}",
+    );
   }
 
   static String _hardenedDerivationPath(String derivationPath) =>

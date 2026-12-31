@@ -472,8 +472,14 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
       memo: memo,
     );
 
+    final publicKeys = publicKeysForRecords([
+      for (final coin in plan.inputs) coin.bitcoinAddressRecord,
+      changeAddress,
+    ]);
+    final utxos = tokenTransactionUtxos(plan, publicKeys);
+
     return PendingBitcoinTransaction(
-      signTokenTransaction(plan, memo: memo),
+      signTokenTransaction(plan, utxos, memo: memo),
       type,
       accountIndex: null,
       electrumClient: electrumClient,
@@ -483,7 +489,9 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
       network: network,
       hasChange: plan.hasChange,
       isSendAll: sendAll,
-      isViewOnly: false,
+      utxos: utxos,
+      publicKeys: publicKeys,
+      isViewOnly: keys.privateKey.isEmpty,
     )..addListener((transaction) async {
         transactionHistory.addOne(transaction);
         await updateAllUnspents();
@@ -492,32 +500,52 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
   }
 
   @visibleForTesting
-  BtcTransaction signTokenTransaction(BitcoinCashTokenTransaction plan, {String? memo}) {
-    final privateKeys = <String, ECPrivate>{};
+  Map<String, PublicKeyWithDerivationPath> publicKeysForRecords(
+    List<BaseBitcoinAddressRecord> records,
+  ) =>
+      {
+        for (final record in records)
+          BitcoinCashAddress(record.address).baseAddress.pubKeyHash(): publicKeyForRecord(record),
+      };
 
-    final utxos = plan.inputs.map((coin) {
-      final privateKey = generateECPrivate(
-        hd: hdForAddressRecord(record: coin.bitcoinAddressRecord),
-        index: coin.bitcoinAddressRecord.index,
-        network: network,
-      );
-      final publicKey = privateKey.getPublic().toHex();
-      privateKeys[publicKey] = privateKey;
+  @visibleForTesting
+  List<UtxoWithAddress> tokenTransactionUtxos(
+    BitcoinCashTokenTransaction plan,
+    Map<String, PublicKeyWithDerivationPath> publicKeys,
+  ) =>
+      plan.inputs.map((coin) {
+        final address = BitcoinCashAddress(coin.address).baseAddress;
+        return UtxoWithAddress(
+          utxo: BitcoinUtxo(
+            txHash: coin.hash,
+            value: BigInt.from(coin.value),
+            vout: coin.vout,
+            scriptType: P2pkhAddressType.p2pkh,
+            token: coin is BitcoinCashTokenUnspent ? coin.token : null,
+          ),
+          ownerDetails: UtxoAddressDetails(
+            publicKey: publicKeys[address.pubKeyHash()]!.publicKey,
+            address: address,
+          ),
+        );
+      }).toList();
 
-      return UtxoWithAddress(
-        utxo: BitcoinUtxo(
-          txHash: coin.hash,
-          value: BigInt.from(coin.value),
-          vout: coin.vout,
-          scriptType: P2pkhAddressType.p2pkh,
-          token: coin is BitcoinCashTokenUnspent ? coin.token : null,
-        ),
-        ownerDetails: UtxoAddressDetails(
-          publicKey: publicKey,
-          address: BitcoinCashAddress(coin.address).baseAddress,
-        ),
-      );
-    }).toList();
+  /// Without the keys the transaction stays unsigned, for a device that has them.
+  @visibleForTesting
+  BtcTransaction signTokenTransaction(
+    BitcoinCashTokenTransaction plan,
+    List<UtxoWithAddress> utxos, {
+    String? memo,
+  }) {
+    final privateKeys = <String, ECPrivate>{
+      if (keys.privateKey.isNotEmpty)
+        for (var i = 0; i < utxos.length; i++)
+          utxos[i].public().toHex(): generateECPrivate(
+            hd: hdForAddressRecord(record: plan.inputs[i].bitcoinAddressRecord),
+            index: plan.inputs[i].bitcoinAddressRecord.index,
+            network: network,
+          ),
+    };
 
     return ForkedTransactionBuilder(
       utxos: utxos,
@@ -529,7 +557,7 @@ abstract class BitcoinCashWalletBase extends ElectrumWallet with Store {
       outputOrdering: BitcoinOrdering.shuffle,
     ).buildTransaction(
       (digest, utxo, publicKey, sighash) =>
-          privateKeys[publicKey]!.signInput(digest, sigHash: sighash),
+          privateKeys[publicKey]?.signInput(digest, sigHash: sighash) ?? "",
     );
   }
 

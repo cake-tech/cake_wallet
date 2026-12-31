@@ -115,6 +115,16 @@ BitcoinCashTokenTransaction _build({
       memo: memo,
     );
 
+BtcTransaction _sign(BitcoinCashTokenTransaction plan, {String? memo}) {
+  final publicKeys =
+      _wallet.publicKeysForRecords([for (final coin in plan.inputs) coin.bitcoinAddressRecord]);
+  return _wallet.signTokenTransaction(
+    plan,
+    _wallet.tokenTransactionUtxos(plan, publicKeys),
+    memo: memo,
+  );
+}
+
 List<int> _tokenAmounts(BitcoinCashTokenTransaction plan) =>
     plan.outputs.whereType<BitcoinTokenOutput>().map((e) => e.token.amount.toInt()).toList();
 
@@ -263,7 +273,7 @@ void main() {
   group("signed transaction", () {
     test("carries the tokens and fits the fee", () {
       final plan = _build(amounts: [60]);
-      final transaction = _wallet.signTokenTransaction(plan);
+      final transaction = _sign(plan);
       final parsed = BtcTransaction.fromRaw(transaction.toHex());
 
       expect(parsed.inputs.length, 2);
@@ -281,7 +291,7 @@ void main() {
 
     test("has room for a memo", () {
       final plan = _build(memo: "hello");
-      final transaction = _wallet.signTokenTransaction(plan, memo: "hello");
+      final transaction = _sign(plan, memo: "hello");
 
       expect(transaction.outputs.length, 4);
       expect(transaction.getSize(), inInclusiveRange(plan.fee.toInt() - 6, plan.fee.toInt()));
