@@ -20,13 +20,12 @@ CurrencyPickerArgs walletAssetsPickerArgs(
   filterByNetwork: cryptoCurrencyOrTokenToWalletType(bloc.wallet.currency) ?? bloc.wallet.type,
   balanceByAsset: {
     for (final MapEntry(:key, :value) in bloc.wallet.balance.entries)
-      key: CurrencyPickerBalance(amount: value.available.toStringWithSymbol()),
+      key: CurrencyPickerBalance(amount: value.available),
   },
   useSingleNetworkLayout: true,
   walletName: bloc.wallet.name,
   otherAssets: otherAssets,
   onSelected: (currency) => bloc.add(DepositCurrencyChanged(currency)),
-  symbolResolver: (curr) => curr.symbol,
 );
 
 class SwapSourceSelector extends StatelessWidget {

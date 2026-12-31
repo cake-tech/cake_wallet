@@ -1,29 +1,42 @@
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/entities/auto_generate_subaddress_status.dart";
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/pages/receive_page.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/receive_option_view_model.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_item.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/payment_uris.dart";
 import "package:cw_core/receive_page_option.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mobx/mobx.dart" show Observable, runInAction;
 import "package:mocktail/mocktail.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+    : super(
+        const MoneySettingsState(
+          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+          displayMode: BalanceDisplayMode.displayableBalance,
+        ),
+      );
+}
+
 class _AddressList extends Mock implements WalletAddressListViewModel {
-  final currentUri = Observable<PaymentURI>(
-    MoneroURI(amount: "", address: "test-address"),
-  );
+  final currentUri = Observable<PaymentURI>(MoneroURI(amount: "", address: "test-address"));
 
   @override
   PaymentURI get uri => currentUri.value;
@@ -77,7 +90,7 @@ void main() {
     when(() => addresses.tokenCurrencies).thenReturn([]);
     when(() => addresses.tokenCurrency).thenReturn(null);
     when(() => addresses.displayAmount).thenReturn("");
-    when(() => addresses.cryptoCurrencySymbol).thenReturn("XMR");
+    when(() => addresses.cryptoCurrency).thenReturn(CryptoCurrency.xmr);
     when(() => addresses.isFiatDisabled).thenReturn(true);
     when(() => addresses.hasAddressRotation).thenReturn(false);
     when(() => addresses.hasAddressList).thenReturn(false);
@@ -87,20 +100,24 @@ void main() {
     when(() => options.options).thenReturn([ReceivePageOption.mainnet]);
     when(() => dashboard.type).thenReturn(WalletType.monero);
     when(() => dashboard.settingsStore).thenReturn(settings);
-    when(() => settings.autoGenerateSubaddressStatus)
-        .thenReturn(AutoGenerateSubaddressStatus.disabled);
+    when(
+      () => settings.autoGenerateSubaddressStatus,
+    ).thenReturn(AutoGenerateSubaddressStatus.disabled);
 
     for (var visit = 0; visit < 3; visit++) {
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: localizationDelegates,
-          supportedLocales: S.delegate.supportedLocales,
-          home: Scaffold(
-            body: NewReceivePage(
-              addressListViewModel: addresses,
-              receiveOptionViewModel: options,
-              dashboardViewModel: dashboard,
-              lightningMode: false,
+        BlocProvider<MoneySettingsCubit>(
+          create: (_) => _FakeMoneySettingsCubit(),
+          child: MaterialApp(
+            localizationsDelegates: localizationDelegates,
+            supportedLocales: S.delegate.supportedLocales,
+            home: Scaffold(
+              body: NewReceivePage(
+                addressListViewModel: addresses,
+                receiveOptionViewModel: options,
+                dashboardViewModel: dashboard,
+                lightningMode: false,
+              ),
             ),
           ),
         ),

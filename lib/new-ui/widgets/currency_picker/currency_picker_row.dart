@@ -1,5 +1,6 @@
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/crypto_currency.dart';
@@ -23,7 +24,7 @@ class CurrencyPickerRow extends StatelessWidget {
   final bool isSelected;
   final Widget trailing;
   final VoidCallback onTap;
-  final String? subtitle;
+  final Widget? subtitle;
   final String? chainPillLabel;
   final String? chainBadgePath;
   final String? testId;
@@ -87,12 +88,12 @@ class CurrencyPickerRow extends StatelessWidget {
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 4),
-                        Text(
-                          subtitle!,
+                        DefaultTextStyle.merge(
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 letterSpacing: -0.06,
                                 color: colors.onSurfaceVariant,
                               ),
+                          child: subtitle!,
                         ),
                       ],
                     ],
@@ -130,16 +131,14 @@ class CurrencyPickerRow extends StatelessWidget {
 class SymbolTrailing extends StatelessWidget {
   const SymbolTrailing({
     required this.currency,
-    required this.symbolResolver,
     super.key,
   });
 
   final CryptoCurrency currency;
-  final String Function(CryptoCurrency) symbolResolver;
 
   @override
-  Widget build(BuildContext context) => Text(
-        symbolResolver(currency),
+  Widget build(BuildContext context) => CurrencySymbolText(
+        currency,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               letterSpacing: -0.07,
               color: Theme.of(context).colorScheme.onSurfaceVariant,

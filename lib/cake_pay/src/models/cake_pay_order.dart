@@ -1,3 +1,5 @@
+import "package:cake_wallet/entities/fiat_currency.dart";
+
 enum CakePayPaymentMethod { BTC, BTC_LN, XMR, LTC, LTC_MWEB, ZEC }
 
 extension CakePayPaymentMethodLabel on CakePayPaymentMethod {
@@ -79,6 +81,8 @@ class CakePayOrder {
 
     return data;
   }
+
+  FiatCurrency get fiatCurrency => FiatCurrency.deserialize(raw: fiatCurrencyCode);
 
   static String getCurrencyCodeFromPaymentMethod(CakePayPaymentMethod method) {
     return switch (method) {

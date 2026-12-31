@@ -44,9 +44,6 @@ class AssetsSection extends StatelessWidget {
                   return AssetTile(
                     showSwap: dashboardViewModel.isEnabledSwapAction,
                     balance: balance,
-                    fiatBalance: index > 0
-                        ? balance.fiatSecondAvailableBalance
-                        : balance.fiatAvailableBalance,
                     showSecondary: index > 0 ? true : false,
                     wallet: dashboardViewModel.wallet,
                     chainIconPath:
@@ -67,7 +64,6 @@ class AssetsSection extends StatelessWidget {
                   showSwap: dashboardViewModel.isEnabledSwapAction,
                   showBridgeButton: dashboardViewModel.showBridge(balance.asset),
                   balance: balance,
-                  fiatBalance: balance.fiatAvailableBalance,
                   wallet: dashboardViewModel.wallet,
                   isFirst: index == 0,
                   isLast: index == dashboardViewModel.balanceViewModel.formattedBalances.length - 1,

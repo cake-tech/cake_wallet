@@ -1,4 +1,5 @@
 import "package:cake_wallet/evm/evm.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
 import "package:cw_core/currency_groups.dart";
@@ -109,11 +110,10 @@ void appendEvmDefaultTokens(List<CryptoCurrency> into) {
 }
 
 class CurrencyPickerBalance {
-  const CurrencyPickerBalance({required this.amount, this.fiat, this.fiatValue});
+  const CurrencyPickerBalance({required this.amount, this.fiatValue});
 
-  final String amount;
-  final String? fiat;
-  final double? fiatValue;
+  final Money amount;
+  final Money? fiatValue;
 }
 
 String? _assetAddressKey(CryptoCurrency c) {
@@ -170,14 +170,13 @@ enum RecentsSource { none, trades, orders }
 
 class CurrencyPickerArgs {
   const CurrencyPickerArgs({
-    this.selected,
     required this.items,
+    required this.onSelected,
+    this.selected,
     this.showStablesHeader = true,
     this.balanceByAsset,
     this.filterByNetwork,
     this.currentNetwork,
-    required this.onSelected,
-    required this.symbolResolver,
     this.recentsSource = RecentsSource.none,
     this.useSingleNetworkLayout = false,
     this.walletName,
@@ -190,7 +189,6 @@ class CurrencyPickerArgs {
   final WalletType? currentNetwork;
   final bool showStablesHeader;
   final void Function(CryptoCurrency) onSelected;
-  final String Function(CryptoCurrency) symbolResolver;
   final Map<CryptoCurrency, CurrencyPickerBalance>? balanceByAsset;
   final RecentsSource recentsSource;
   final bool useSingleNetworkLayout;

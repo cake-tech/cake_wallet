@@ -107,7 +107,7 @@ dependency_overrides:
   blockchain_utils:
     git:
       url: https://github.com/cake-tech/blockchain_utils
-      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
+      ref: 8221aa1dd28129d97b0c127ecf276bd476b0e0a2
   bluez:
     git:
       url: https://github.com/canonical/bluez.dart
@@ -1149,7 +1149,7 @@ dependency_overrides:
   polyseed:
     git:
       url: https://github.com/cake-tech/polyseed_dart
-      ref: 1a8280ac2b6f01d202d8bff71527fe1ce498c4ed
+      ref: ef9270eaaf3f0d0484de9076038d7cc599d14003
   pool:
     git:
       url: https://github.com/dart-lang/tools
