@@ -389,6 +389,7 @@ class App extends StatefulWidget {
 
 class AppState extends State<App> with SingleTickerProviderStateMixin {
   late final AppRouteObserver _appRouteObserver = AppRouteObserver();
+  late final ScreenPrivacyRouteObserver _screenPrivacyObserver = ScreenPrivacyRouteObserver();
 
   @override
   Widget build(BuildContext context) {
@@ -433,7 +434,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
           child: ThemeProvider(
             themeStore: appStore.themeStore,
             materialAppBuilder: (context, theme, darkTheme, themeMode) => MaterialApp(
-              navigatorObservers: [routeObserver, _appRouteObserver],
+              navigatorObservers: [routeObserver, _appRouteObserver, _screenPrivacyObserver],
               navigatorKey: navigatorKey,
               debugShowCheckedModeBanner: false,
               builder: (context, child) => MediaQuery(
@@ -574,7 +575,6 @@ class AppRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
-    ScreenPrivacyController.instance.onRoutePush(route);
     if (route is PageRoute) {
       appStore.currentRouteName = route.settings.name;
     }
@@ -583,21 +583,8 @@ class AppRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
-    ScreenPrivacyController.instance.onRoutePop(route);
     if (previousRoute is PageRoute) {
       appStore.currentRouteName = previousRoute.settings.name;
     }
-  }
-
-  @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    super.didRemove(route, previousRoute);
-    ScreenPrivacyController.instance.onRouteRemove(route);
-  }
-
-  @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
-    ScreenPrivacyController.instance.onRouteReplace(oldRoute, newRoute);
   }
 }

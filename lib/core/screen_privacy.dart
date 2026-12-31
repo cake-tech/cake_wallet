@@ -28,47 +28,23 @@ class ScreenPrivacyController {
 
   final ValueNotifier<bool> sensitive = ValueNotifier<bool>(false);
 
-  final List<Route<dynamic>> _routes = <Route<dynamic>>[];
+  final Set<Object> _sensitiveSources = <Object>{};
 
-  void onRoutePush(Route<dynamic> route) {
-    if (route is! PageRoute) {
-      return;
-    }
-    if (!_routes.contains(route)) {
-      _routes.add(route);
-    }
-    _update();
-  }
-
-  void onRoutePop(Route<dynamic> route) {
-    if (_routes.remove(route)) {
+  void setSourceSensitive(Object source, bool value) {
+    final changed = value ? _sensitiveSources.add(source) : _sensitiveSources.remove(source);
+    if (changed) {
       _update();
     }
   }
 
-  void onRouteRemove(Route<dynamic> route) {
-    if (_routes.remove(route)) {
+  void removeSource(Object source) {
+    if (_sensitiveSources.remove(source)) {
       _update();
     }
-  }
-
-  void onRouteReplace(Route<dynamic>? oldRoute, Route<dynamic>? newRoute) {
-    final index = oldRoute == null ? -1 : _routes.indexOf(oldRoute);
-    if (index != -1) {
-      if (newRoute is PageRoute) {
-        _routes[index] = newRoute;
-      } else {
-        _routes.removeAt(index);
-      }
-    } else if (newRoute is PageRoute) {
-      _routes.add(newRoute);
-    }
-    _update();
   }
 
   void _update() {
-    final name = _routes.isEmpty ? null : _routes.last.settings.name;
-    final value = name != null && sensitiveRoutes.contains(name);
+    final value = _sensitiveSources.isNotEmpty;
     if (sensitive.value == value) {
       return;
     }
@@ -82,6 +58,61 @@ class ScreenPrivacyController {
         'isSensitiveScreen': sensitive,
       });
     } catch (_) {}
+  }
+}
+
+class ScreenPrivacyRouteObserver extends NavigatorObserver {
+  ScreenPrivacyRouteObserver({ScreenPrivacyController? controller})
+    : controller = controller ?? ScreenPrivacyController.instance;
+
+  final ScreenPrivacyController controller;
+  final List<PageRoute<dynamic>> _routes = <PageRoute<dynamic>>[];
+
+  void dispose() {
+    controller.removeSource(this);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute<dynamic>) {
+      _routes.add(route);
+      _sync();
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute<dynamic> && _routes.remove(route)) {
+      _sync();
+    }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute<dynamic> && _routes.remove(route)) {
+      _sync();
+    }
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final index = oldRoute is PageRoute<dynamic> ? _routes.indexOf(oldRoute) : -1;
+    final replacement = newRoute is PageRoute<dynamic> ? newRoute : null;
+    if (index != -1) {
+      if (replacement != null) {
+        _routes[index] = replacement;
+      } else {
+        _routes.removeAt(index);
+      }
+    } else if (replacement != null) {
+      _routes.add(replacement);
+    }
+    _sync();
+  }
+
+  void _sync() {
+    final name = _routes.isEmpty ? null : _routes.last.settings.name;
+    controller.setSourceSensitive(this, name != null && sensitiveRoutes.contains(name));
   }
 }
 

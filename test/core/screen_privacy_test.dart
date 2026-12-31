@@ -15,10 +15,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ScreenPrivacyController controller;
+  late ScreenPrivacyRouteObserver observer;
   late List<MethodCall> calls;
 
   setUp(() {
     controller = ScreenPrivacyController();
+    observer = ScreenPrivacyRouteObserver(controller: controller);
     calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       _channel,
@@ -41,13 +43,13 @@ void main() {
       final home = _route(Routes.dashboard);
       final keys = _route(Routes.showKeys);
 
-      controller.onRoutePush(home);
+      observer.didPush(home, null);
       expect(controller.sensitive.value, isFalse);
 
-      controller.onRoutePush(keys);
+      observer.didPush(keys, home);
       expect(controller.sensitive.value, isTrue);
 
-      controller.onRoutePop(keys);
+      observer.didPop(keys, home);
       expect(controller.sensitive.value, isFalse);
 
       await Future<void>.delayed(Duration.zero);
@@ -60,16 +62,16 @@ void main() {
     });
 
     test('keeps protection across replacements between sensitive routes', () async {
+      final dashboard = _route(Routes.dashboard);
       final keys = _route(Routes.showKeys);
       final backup = _route(Routes.backup);
-      final dashboard = _route(Routes.dashboard);
 
-      controller.onRoutePush(_route(Routes.dashboard));
-      controller.onRoutePush(keys);
-      controller.onRouteReplace(keys, backup);
+      observer.didPush(dashboard, null);
+      observer.didPush(keys, dashboard);
+      observer.didReplace(newRoute: backup, oldRoute: keys);
       expect(controller.sensitive.value, isTrue);
 
-      controller.onRouteReplace(backup, dashboard);
+      observer.didReplace(newRoute: dashboard, oldRoute: backup);
       expect(controller.sensitive.value, isFalse);
 
       await Future<void>.delayed(Duration.zero);
@@ -78,23 +80,47 @@ void main() {
     });
 
     test('clears protection when a sensitive screen is removed', () async {
+      final dashboard = _route(Routes.dashboard);
       final keys = _route(Routes.showKeys);
 
-      controller.onRoutePush(_route(Routes.dashboard));
-      controller.onRoutePush(keys);
-      controller.onRouteRemove(keys);
+      observer.didPush(dashboard, null);
+      observer.didPush(keys, dashboard);
+      observer.didRemove(keys, dashboard);
 
       expect(controller.sensitive.value, isFalse);
       await Future<void>.delayed(Duration.zero);
       expect(calls, hasLength(2));
+    });
+
+    test('keeps protection across a root and a nested navigator', () async {
+      final modalObserver = ScreenPrivacyRouteObserver(controller: controller);
+      final dashboard = _route(Routes.dashboard);
+      final disclaimer = _route(Routes.showKeysDisclaimer);
+      final keys = _route(Routes.showKeys);
+
+      observer.didPush(dashboard, null);
+      modalObserver.didPush(disclaimer, null);
+      expect(controller.sensitive.value, isFalse);
+
+      modalObserver.didPush(keys, disclaimer);
+      expect(controller.sensitive.value, isTrue);
+
+      modalObserver.didPop(keys, disclaimer);
+      expect(controller.sensitive.value, isFalse);
+
+      modalObserver.didPush(keys, disclaimer);
+      modalObserver.dispose();
+      expect(controller.sensitive.value, isFalse);
     });
   });
 
   group('ScreenPrivacyOverlay', () {
     testWidgets('blurs a sensitive screen when the app leaves the foreground', (tester) async {
       addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
-      controller.onRoutePush(_route(Routes.dashboard));
-      controller.onRoutePush(_route(Routes.showKeys));
+      final dashboard = _route(Routes.dashboard);
+      final keys = _route(Routes.showKeys);
+      observer.didPush(dashboard, null);
+      observer.didPush(keys, dashboard);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -119,7 +145,7 @@ void main() {
       tester,
     ) async {
       addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
-      controller.onRoutePush(_route(Routes.dashboard));
+      observer.didPush(_route(Routes.dashboard), null);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -132,6 +158,56 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
       expect(find.byType(BackdropFilter), findsNothing);
+    });
+  });
+
+  group('ScreenPrivacyRouteObserver', () {
+    testWidgets('tracks routes pushed in a nested navigator', (tester) async {
+      final modalObserver = ScreenPrivacyRouteObserver(controller: controller);
+      addTearDown(modalObserver.dispose);
+      late BuildContext modalContext;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Navigator(
+                        observers: <NavigatorObserver>[modalObserver],
+                        onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                          settings: settings,
+                          builder: (_) => Builder(
+                            builder: (context) {
+                              modalContext = context;
+                              return const SizedBox();
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(controller.sensitive.value, isFalse);
+
+      Navigator.of(modalContext).pushNamed(Routes.showKeys);
+      await tester.pumpAndSettle();
+      expect(controller.sensitive.value, isTrue);
+
+      Navigator.of(modalContext).pop();
+      await tester.pumpAndSettle();
+      expect(controller.sensitive.value, isFalse);
     });
   });
 }
