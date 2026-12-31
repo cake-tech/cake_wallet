@@ -14,9 +14,9 @@ class FavoriteTokenPage extends StatelessWidget {
   final HomeSettingsViewModel _homeSettingsViewModel;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: SafeArea(
+  Widget build(BuildContext context) => ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: SafeArea(
           child: Column(
             children: [
               ModalTopBar(
