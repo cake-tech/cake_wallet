@@ -288,8 +288,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
-      resolved-ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
+      ref: "8221aa1dd28129d97b0c127ecf276bd476b0e0a2"
+      resolved-ref: "8221aa1dd28129d97b0c127ecf276bd476b0e0a2"
       url: "https://github.com/cake-tech/blockchain_utils"
     source: git
     version: "3.3.0"
