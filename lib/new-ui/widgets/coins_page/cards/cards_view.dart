@@ -211,12 +211,7 @@ class _CardsViewState extends State<CardsView> {
     );
   }
 
-  double get effectiveCardWidth {
-    final viewPadding = MediaQuery.viewPaddingOf(context);
-    final safeWidth =
-        MediaQuery.sizeOf(context).width - viewPadding.left - viewPadding.right;
-    return min(safeWidth * 0.878, responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
-  }
+  double get effectiveCardWidth => safeCardWidth(context, 0.878);
 
   double _getBoxHeight(int numCards, double overlapAmount) {
     return

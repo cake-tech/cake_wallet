@@ -1,5 +1,3 @@
-import "dart:math";
-
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
@@ -198,12 +196,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                         onLeadingPressed: () => Navigator.of(context).maybePop(),
                       ),
                       BalanceCard(
-                        width: min(
-                            (MediaQuery.of(context).size.width -
-                                    MediaQuery.viewPaddingOf(context).left -
-                                    MediaQuery.viewPaddingOf(context).right) *
-                                0.87,
-                            responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512),
+                        width: safeCardWidth(context, 0.87),
                         selected: true,
                         designSwitchDuration: const Duration(milliseconds: 300),
                         accountIndex: _isAccount ? widget.account!.id + 1 : null,

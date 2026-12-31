@@ -32,10 +32,12 @@ class ReceiveQrCode extends StatelessWidget {
     final double resolvedSize = min(screenSize.width, screenSize.height) * 0.5;
     double targetY = largeQrMode ? largeQrModeBottomPadding + 50 : 0;
     double resolvedScale = largeQrMode ? 1.7 : 1;
+    bool shrinksForShortViewport = false;
     // Keep the enlarged QR clear of the address and amount rows on short
     // viewports, such as an unfolded phone in landscape.
-    const double largeQrChromeHeight = 250;
+    const double largeQrChromeHeight = 270;
     if (largeQrMode && screenSize.height < resolvedSize + targetY + largeQrChromeHeight) {
+      shrinksForShortViewport = true;
       final double maxVisualHeight =
           max(resolvedSize, screenSize.height - largeQrChromeHeight - 8);
       resolvedScale = min(1.7, maxVisualHeight / resolvedSize);
@@ -162,7 +164,12 @@ class ReceiveQrCode extends StatelessWidget {
                       AnimatedSize(
                         duration: animDuration,
                         curve: Curves.easeOutCubic,
-                        child: SizedBox(height: largeQrMode ? targetY + 8 : 0),
+                        child: SizedBox(
+                            height: largeQrMode
+                                ? (shrinksForShortViewport
+                                    ? targetY + 8
+                                    : largeQrModeBottomPadding + 40)
+                                : 0),
                       ),
                     ],
                   ),

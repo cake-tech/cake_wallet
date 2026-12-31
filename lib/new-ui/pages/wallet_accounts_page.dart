@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:math";
 import "dart:ui";
 
 import "package:cake_wallet/core/utilities.dart";
@@ -64,11 +63,7 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
 
   bool get _isMultiAccountsEnabled => widget.dashboardViewModel.isMultiAccountsEnabled;
 
-  double get cardWidth {
-    final viewPadding = MediaQuery.viewPaddingOf(context);
-    final safeWidth = MediaQuery.sizeOf(context).width - viewPadding.left - viewPadding.right;
-    return min(safeWidth * 0.9, responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
-  }
+  double get cardWidth => safeCardWidth(context, 0.9);
 
   @override
   void initState() {
@@ -261,20 +256,21 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
                 ),
               ),
             Expanded(
-              child: !_isMultiAccountsEnabled
-                  ? const SizedBox.shrink()
-                  : _loading
-                      ? const Center(child: CupertinoActivityIndicator())
-                      : _items.isEmpty
-                          ? const SizedBox.shrink()
-                          : _AccountCards(
-                              items: _items,
-                              cardWidth: cardWidth,
-                              leftInset: viewPadding.left,
-                              rightInset: viewPadding.right,
-                              onReorder: reorder,
-                              onAddAccount: _showAddAccountModal,
-                            ),
+              child: Padding(
+                padding: EdgeInsets.only(left: viewPadding.left, right: viewPadding.right),
+                child: !_isMultiAccountsEnabled
+                    ? const SizedBox.shrink()
+                    : _loading
+                        ? const Center(child: CupertinoActivityIndicator())
+                        : _items.isEmpty
+                            ? const SizedBox.shrink()
+                            : _AccountCards(
+                                items: _items,
+                                cardWidth: cardWidth,
+                                onReorder: reorder,
+                                onAddAccount: _showAddAccountModal,
+                              ),
+              ),
             ),
           ],
         ),
@@ -415,8 +411,6 @@ class _AccountCards extends StatelessWidget {
   const _AccountCards({
     required this.items,
     required this.cardWidth,
-    required this.leftInset,
-    required this.rightInset,
     required this.onReorder,
     required this.onAddAccount,
   });
@@ -425,15 +419,11 @@ class _AccountCards extends StatelessWidget {
 
   final List<AccountCustomizerListItem> items;
   final double cardWidth;
-  final double leftInset;
-  final double rightInset;
   final ReorderCallback onReorder;
   final VoidCallback onAddAccount;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(left: leftInset, right: rightInset),
-        child: Stack(
+  Widget build(BuildContext context) => Stack(
         children: [
           ReorderableListView.builder(
             padding: const EdgeInsets.only(bottom: 196),
@@ -543,6 +533,5 @@ class _AccountCards extends StatelessWidget {
             ),
           ),
         ],
-        ),
       );
 }

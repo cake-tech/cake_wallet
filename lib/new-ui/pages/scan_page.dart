@@ -74,19 +74,19 @@ class _ScanPageState extends State<ScanPage> {
     final double defaultBottom =
         18 + max(mediaQuery.viewInsets.bottom, mediaQuery.viewPadding.bottom);
     // When the square cutout takes most of the height, keep the manual input
-    // controls below its bottom border instead of overlapping it.
+    // button row below its bottom border instead of overlapping it.
     final bool cutoutLeavesNoRoomBelow = screenSize.height - cutoutSize < 360;
     final double clearOfCutoutBottom =
         (screenSize.height - cutoutSize) / 2 - 12 - 48;
-    final double manualInputBottom = cutoutLeavesNoRoomBelow
-        ? max(defaultBottom, clearOfCutoutBottom)
-        : defaultBottom;
-    final bool isIOS = defaultTargetPlatform == TargetPlatform.iOS;
-    final bool isLandscape = screenSize.width > screenSize.height;
+    final double manualInputButtonBottom = cutoutLeavesNoRoomBelow
+        ? max(defaultBottom, min(120.0, clearOfCutoutBottom))
+        : 120.0;
+    final bool isIOSLandscape = defaultTargetPlatform == TargetPlatform.iOS &&
+        screenSize.width > screenSize.height;
     final double scanTopBarRightPadding =
-        18 + (isIOS && isLandscape && mediaQuery.viewPadding.right > 0 ? 24 : 0);
+        18 + (isIOSLandscape && mediaQuery.viewPadding.right > 0 ? 24 : 0);
     final double scanTopBarTopInset =
-        isIOS && isLandscape && mediaQuery.viewPadding.top < 12 ? 24 : 0;
+        isIOSLandscape && mediaQuery.viewPadding.top < 12 ? 24 : 0;
 
     return Material(
       child: Stack(
@@ -250,7 +250,7 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
           Positioned(
-            bottom: manualInputBottom,
+            bottom: defaultBottom,
             left: 16,
             right: 16,
             child: RepaintBoundary(
@@ -305,7 +305,7 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
           Positioned(
-              bottom: 120,
+              bottom: manualInputButtonBottom,
               left: 0,
               right: 0,
               child: RepaintBoundary(

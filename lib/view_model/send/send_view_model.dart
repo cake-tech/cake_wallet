@@ -897,9 +897,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
         await pendingTransaction!.commit();
       }
     } catch (e) {
-      if (state is! TransactionCommitted) {
-        state = FailureState(translateErrorMessage(e, wallet.type, wallet.currency));
-      }
+      state = FailureState(translateErrorMessage(e, wallet.type, wallet.currency));
       return;
     }
 

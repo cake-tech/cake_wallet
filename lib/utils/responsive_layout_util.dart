@@ -1,3 +1,7 @@
+import 'dart:math';
+
+import 'package:cake_wallet/utils/device_info.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobx/mobx.dart';
 
@@ -55,3 +59,24 @@ abstract class ResponsiveLayoutUtilBase with Store, WidgetsBindingObserver {
 _ResponsiveLayoutUtil _singletonResponsiveLayoutUtil = _ResponsiveLayoutUtil();
 
 _ResponsiveLayoutUtil get responsiveLayoutUtil => _singletonResponsiveLayoutUtil;
+
+/// Whether mobile themes and the Theme settings group should be available.
+/// Folded iOS devices can report a landscape viewport with side safe-area
+/// insets even though they still run the mobile experience.
+bool usesMobileThemeLayout(MediaQueryData mediaQuery) {
+  final hasSideInsets =
+      mediaQuery.viewPadding.left > 0 || mediaQuery.viewPadding.right > 0;
+  return DeviceInfo.instance.isMobile &&
+      (responsiveLayoutUtil.shouldRenderMobileUI ||
+          (defaultTargetPlatform == TargetPlatform.iOS &&
+              mediaQuery.orientation == Orientation.landscape &&
+              hasSideInsets));
+}
+
+/// Width for account balance cards that stays inside the horizontal safe area
+/// and uses the mobile or panel maximum for the current viewport.
+double safeCardWidth(BuildContext context, double fraction) {
+  final viewPadding = MediaQuery.viewPaddingOf(context);
+  final safeWidth = MediaQuery.sizeOf(context).width - viewPadding.left - viewPadding.right;
+  return min(safeWidth * fraction, responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
+}
