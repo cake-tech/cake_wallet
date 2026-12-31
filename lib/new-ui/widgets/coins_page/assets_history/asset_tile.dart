@@ -2,7 +2,7 @@ import 'dart:math' show min;
 
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
-import 'package:cake_wallet/src/screens/wallet_connect/utils/string_parsing.dart';
+import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -12,7 +12,6 @@ class AssetTile extends StatelessWidget {
   const AssetTile(
       {super.key,
       required this.balance,
-      required this.fiatBalance,
       required this.chainIconPath,
       this.showSecondary = false,
       this.showBridgeButton = false,
@@ -25,7 +24,6 @@ class AssetTile extends StatelessWidget {
       required this.isLast});
 
   final BalanceRecord balance;
-  final String fiatBalance;
   final bool showSecondary;
   final bool showSwap;
   final bool showBridgeButton;
@@ -59,10 +57,10 @@ class AssetTile extends StatelessWidget {
                     title: title ?? balance.asset.fullName ?? balance.asset.name,
                     chainTitle: "",
                     subtitle: trailingText ?? _getChainTitle(),
-                    amount:
-                        showSecondary ? balance.secondAvailableBalance : balance.availableBalance,
-                    currencyTitle: balance.asset.title,
-                    fiatAmount: fiatBalance,
+                    amount: showSecondary ? balance.secondAvailableBalance : balance.raw.available,
+                    fiatAmount: showSecondary
+                        ? balance.fiatSecondAvailableBalanceRaw
+                        : balance.fiatAvailableBalanceRaw,
                     iconPath: balance.asset.iconPath ?? "",
                     chainIconPath: chainIconPath,
                     mode: modalMode,
@@ -145,8 +143,8 @@ class AssetTile extends StatelessWidget {
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      "${showSecondary ? balance.secondAvailableBalance : balance.availableBalance} ${balance.formattedAssetTitle.safeSubString(0, 6)}",
+                                    child: MoneyText(
+                                      showSecondary ? balance.secondAvailableBalance : balance.raw.available,
                                       maxLines: 1,
                                       style: TextStyle(
                                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -160,8 +158,11 @@ class AssetTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Text(
-                      fiatBalance,
+                    MoneyText.optional(
+                      showSecondary
+                          ? balance.fiatSecondAvailableBalanceRaw
+                          : balance.fiatAvailableBalanceRaw,
+                      trimZeros: false,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),

@@ -1,6 +1,7 @@
 import 'package:cake_wallet/core/amount_parsing_proxy.dart';
 import 'package:cake_wallet/core/validator.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency.dart';
 
@@ -9,8 +10,8 @@ class AmountValidator extends TextValidator {
     required CryptoCurrency currency,
     required AmountParsingProxy amountParsingProxy,
     bool isAutovalidate = false,
-    String? minValue,
-    String? maxValue,
+    Money? minValue,
+    Money? maxValue,
   }) {
     symbolsAmountValidator = SymbolsAmountValidator(isAutovalidate: isAutovalidate);
     decimalAmountValidator =
@@ -93,7 +94,7 @@ class AllAmountValidator extends TextValidator {
 }
 
 class AmountMinValidator extends Validator<String> {
-  final String? minValue;
+  final Money? minValue;
   final bool isAutovalidate;
   final AmountParsingProxy amountParsingProxy;
   final CryptoCurrency cryptoCurrency;
@@ -111,29 +112,22 @@ class AmountMinValidator extends Validator<String> {
       return isAutovalidate ? true : false;
     }
 
-    if (minValue == null || minValue == "null") {
+    if (minValue == null) {
       return true;
     }
 
-    value = amountParsingProxy.getCanonicalCryptoAmount(value, cryptoCurrency);
-    final valueInDouble = parseToDouble(value);
-    final minInDouble = parseToDouble(minValue ?? '');
+    final valueInMoney = amountParsingProxy.tryParseCryptoString(value, cryptoCurrency);
 
-    if (valueInDouble == null || minInDouble == null) {
+    if (valueInMoney == null) {
       return false;
     }
 
-    return valueInDouble >= minInDouble;
-  }
-
-  double? parseToDouble(String value) {
-    final data = double.tryParse(value.replaceAll(',', '.'));
-    return data;
+    return valueInMoney >= minValue!;
   }
 }
 
 class AmountMaxValidator extends Validator<String> {
-  final String? maxValue;
+  final Money? maxValue;
   final bool isAutovalidate;
   final AmountParsingProxy amountParsingProxy;
   final CryptoCurrency cryptoCurrency;
@@ -151,21 +145,15 @@ class AmountMaxValidator extends Validator<String> {
       return isAutovalidate ? true : false;
     }
 
-    if (maxValue == null || maxValue == "null") {
+    if (maxValue == null) {
       return true;
     }
 
-    value = amountParsingProxy.getCanonicalCryptoAmount(value, cryptoCurrency);
-    final valueInDouble = parseToDouble(value);
-    final maxInDouble = parseToDouble(maxValue ?? '');
+    final valueInMoney = amountParsingProxy.tryParseCryptoString(value, cryptoCurrency);
 
-    if (valueInDouble == null || maxInDouble == null) {
+    if (valueInMoney == null) {
       return false;
     }
-    return valueInDouble <= maxInDouble;
-  }
-
-  double? parseToDouble(String value) {
-    return double.tryParse(value.replaceAll(',', '.'));
+    return valueInMoney <= maxValue!;
   }
 }

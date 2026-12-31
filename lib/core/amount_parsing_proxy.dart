@@ -1,5 +1,4 @@
 import 'package:cake_wallet/entities/bitcoin_amount_display_mode.dart';
-import 'package:cake_wallet/src/screens/wallet_connect/utils/string_parsing.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -57,17 +56,9 @@ class AmountParsingProxy {
   String asDisplayStringWithSymbol(Money amount) =>
       amount.toStringWithSymbol(useBaseUnit: useSatoshi(amount.currency), fractionalDigits: 8);
 
-  /// [parseCryptoString] turns the the display representation [string] into `Money` with [cryptoCurrency]
-  Money parseCryptoString(String amount, CryptoCurrency cryptoCurrency) =>
-      Money.parse(amount, cryptoCurrency, isBaseUnit: useSatoshi(cryptoCurrency));
-
   /// [tryParseCryptoString] tries to turn the display representation [string] into `Money` with [cryptoCurrency]
   Money? tryParseCryptoString(String amount, CryptoCurrency cryptoCurrency) =>
       Money.tryParse(amount, cryptoCurrency, isBaseUnit: useSatoshi(cryptoCurrency));
-
-  /// [getCryptoSymbol] returns the correct Symbol related to the presentation
-  String getCryptoSymbol(CryptoCurrency cryptoCurrency) =>
-      useSatoshi(cryptoCurrency) ? "sats" : cryptoCurrency.title.safeSubString(0, 8);
 
   bool useSatoshi(Currency cryptoCurrency) =>
       ([CryptoCurrency.btc, CryptoCurrency.btcln].contains(cryptoCurrency) &&
