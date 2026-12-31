@@ -170,14 +170,13 @@ enum RecentsSource { none, trades, orders }
 
 class CurrencyPickerArgs {
   const CurrencyPickerArgs({
-    this.selected,
     required this.items,
+    required this.onSelected,
+    this.selected,
     this.showStablesHeader = true,
     this.balanceByAsset,
     this.filterByNetwork,
     this.currentNetwork,
-    required this.onSelected,
-    required this.symbolResolver,
     this.recentsSource = RecentsSource.none,
     this.useSingleNetworkLayout = false,
     this.walletName,
@@ -190,7 +189,6 @@ class CurrencyPickerArgs {
   final WalletType? currentNetwork;
   final bool showStablesHeader;
   final void Function(CryptoCurrency) onSelected;
-  final String Function(CryptoCurrency) symbolResolver;
   final Map<CryptoCurrency, CurrencyPickerBalance>? balanceByAsset;
   final RecentsSource recentsSource;
   final bool useSingleNetworkLayout;

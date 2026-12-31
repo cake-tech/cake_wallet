@@ -121,7 +121,6 @@ void main() {
     when(() => viewModel.hasTokensList).thenReturn(false);
     when(() => viewModel.selectedCurrencyDecimals).thenReturn(8);
     when(() => viewModel.useSatoshi).thenReturn(false);
-    when(() => viewModel.selectedCurrencySymbol).thenReturn("BTC");
     when(() => viewModel.isLightning).thenReturn(false);
     await tester.pumpWidget(
       wrap(ReceiveAmountModal(walletAddressListViewModel: viewModel, onSubmitted: (_) {})),
@@ -222,13 +221,9 @@ void main() {
           Money.parse("1", CryptoCurrency.xmr),
           Money.parse("100", FiatCurrency.usd),
         ),
-        availableBalance: "0",
-        secondAvailableBalance: "",
         asset: CryptoCurrency.xmr,
         secondAsset: CryptoCurrency.xmr,
         fiatCurrency: FiatCurrency.usd,
-        showFiatIsoCode: false,
-        formattedAssetTitle: "XMR",
       ),
     );
     when(() => balance.showCombinedBalance).thenReturn(false);
@@ -600,8 +595,8 @@ void main() {
             onTap: () => log.add("details"),
             child: CoinControlListItem(
               note: "",
-              amount: "0.001 BTC",
-              fiatAmount: "65.00 USD",
+              amount: Money.parse("0.001", CryptoCurrency.btc),
+              fiatAmount: Money.parse("65.00", FiatCurrency.usd),
               address: "bc1qexampleaddress",
               isSending: true,
               isFrozen: false,

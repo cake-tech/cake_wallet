@@ -340,7 +340,7 @@ class _NewReceivePageState extends State<NewReceivePage> {
                   ),
                   ReceiveLargeAmountPreview(
                     amount: widget.addressListViewModel.displayAmount,
-                    currency: widget.addressListViewModel.cryptoCurrencySymbol,
+                    currency: widget.addressListViewModel.cryptoCurrency,
                     largeQrMode: _largeQrMode,
                   ),
                   if (infobox != null && !widget.addressListViewModel.isLightning)

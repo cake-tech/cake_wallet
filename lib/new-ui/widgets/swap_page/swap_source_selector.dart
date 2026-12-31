@@ -26,7 +26,6 @@ CurrencyPickerArgs walletAssetsPickerArgs(
   walletName: bloc.wallet.name,
   otherAssets: otherAssets,
   onSelected: (currency) => bloc.add(DepositCurrencyChanged(currency)),
-  symbolResolver: (curr) => curr.symbol,
 );
 
 class SwapSourceSelector extends StatelessWidget {

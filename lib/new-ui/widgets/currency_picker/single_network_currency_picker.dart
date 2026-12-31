@@ -5,6 +5,7 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_list_
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_row.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_search_field.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/picker_section_header.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import "package:cake_wallet/reactions/wallet_utils.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
@@ -215,7 +216,7 @@ class _WalletAssetRow extends StatelessWidget {
     return CurrencyPickerRow(
       currency: currency,
       isSelected: args.selected == currency,
-      subtitle: args.symbolResolver(currency),
+      subtitle: CurrencySymbolText(currency),
       chainPillLabel: chainName == walletTypeToString(network) ? null : chainName,
       chainBadgePath: currency.chainIconPath ?? walletTypeToCryptoCurrency(network).chainIconPath,
       trailing: _BalanceTrailing(balance: balanceForAsset(args.balanceByAsset, currency)),
