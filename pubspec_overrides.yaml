@@ -107,7 +107,7 @@ dependency_overrides:
   blockchain_utils:
     git:
       url: https://github.com/cake-tech/blockchain_utils
-      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
+      ref: 8221aa1dd28129d97b0c127ecf276bd476b0e0a2
   bluez:
     git:
       url: https://github.com/canonical/bluez.dart

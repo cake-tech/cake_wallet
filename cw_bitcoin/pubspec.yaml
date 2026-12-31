@@ -23,7 +23,7 @@ dependencies:
   blockchain_utils:
     git:
       url: https://github.com/cake-tech/blockchain_utils
-      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
+      ref: 8221aa1dd28129d97b0c127ecf276bd476b0e0a2
   cw_mweb:
     path: ../cw_mweb
   grpc: 4.0.1
