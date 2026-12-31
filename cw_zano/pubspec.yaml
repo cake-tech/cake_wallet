@@ -24,7 +24,7 @@ dependencies:
   monero:
     git:
       url: https://github.com/mrcyjanek/monero_c.git
-      ref: 33671871de3d51696b66ffb3bd94f744e26974f6
+      ref: cd400ba382bee96ea8059995faf906999c7fdb09
       path: impls/monero.dart
 dev_dependencies:
   flutter_test:
