@@ -76,8 +76,7 @@ void main() {
     );
     when(() => addresses.tokenCurrencies).thenReturn([]);
     when(() => addresses.tokenCurrency).thenReturn(null);
-    when(() => addresses.displayAmount).thenReturn("");
-    when(() => addresses.cryptoCurrencySymbol).thenReturn("XMR");
+    when(() => addresses.amount).thenReturn(null);
     when(() => addresses.isFiatDisabled).thenReturn(true);
     when(() => addresses.hasAddressRotation).thenReturn(false);
     when(() => addresses.hasAddressList).thenReturn(false);

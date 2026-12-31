@@ -303,7 +303,7 @@ class _NewReceivePageState extends State<NewReceivePage> {
                       copyData: widget.addressListViewModel.hasPayjoin
                           ? null
                           : ClipboardData(
-                              text: widget.addressListViewModel.displayAmount.isEmpty
+                              text: widget.addressListViewModel.amount == null
                                   ? widget.addressListViewModel.uri.address
                                   : _copyText(widget.addressListViewModel.uri),
                             ),
@@ -339,8 +339,7 @@ class _NewReceivePageState extends State<NewReceivePage> {
                     ),
                   ),
                   ReceiveLargeAmountPreview(
-                    amount: widget.addressListViewModel.displayAmount,
-                    currency: widget.addressListViewModel.cryptoCurrencySymbol,
+                    amount: widget.addressListViewModel.amount,
                     largeQrMode: _largeQrMode,
                   ),
                   if (infobox != null && !widget.addressListViewModel.isLightning)

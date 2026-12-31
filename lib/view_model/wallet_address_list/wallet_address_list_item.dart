@@ -1,4 +1,5 @@
-import 'package:cake_wallet/utils/list_item.dart';
+import "package:cake_wallet/utils/list_item.dart";
+import "package:cw_core/amount/money.dart";
 
 class WalletAddressListItem extends ListItem {
   WalletAddressListItem(
@@ -22,7 +23,7 @@ class WalletAddressListItem extends ListItem {
   final String address;
   final String? name;
   final int? txCount;
-  final String? balance;
+  final Money? balance;
   final bool isChange;
   bool isHidden;
   bool isManual;

@@ -1,6 +1,5 @@
 import "dart:core";
 import "dart:developer" as dev;
-import "dart:math";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/amount_parsing_proxy.dart";
@@ -29,6 +28,8 @@ import "package:cake_wallet/view_model/wallet_address_list/wallet_address_util.d
 import "package:cake_wallet/wownero/wownero.dart";
 import "package:cake_wallet/zano/zano.dart";
 import "package:cake_wallet/zcash/zcash.dart";
+import "package:cw_core/amount/money.dart";
+import "package:cw_core/amount/money_double.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
@@ -71,7 +72,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
   double? _fiatRate;
 
-  List<Currency> get currencies => [tokenCurrency ?? wallet.currency, ...FiatCurrency.all];
+  List<Currency> get currencies => [cryptoCurrency, ...FiatCurrency.all];
 
   List<Currency> get tokenCurrencies => wallet.balance.keys.toList();
 
@@ -79,13 +80,15 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   CryptoCurrency? tokenCurrency;
 
   @computed
-  String get cryptoCurrencySymbol => _appStore.amountParsingProxy.getCryptoSymbol(
-        tokenCurrency ??
-            (selectedCurrency is CryptoCurrency
-                ? selectedCurrency as CryptoCurrency
-                : wallet.currency),
-      );
+  CryptoCurrency get cryptoCurrency =>
+      tokenCurrency ??
+      (selectedCurrency is CryptoCurrency
+          ? selectedCurrency as CryptoCurrency
+          : type == WalletType.bitcoin && bitcoin!.hasSelectedLightning(wallet)
+            ? CryptoCurrency.btcln
+            : wallet.currency);
 
+  @action
   void setTokenCurrency(Currency curr) {
     if (curr == CryptoCurrency.btcln) {
       tokenCurrency = null;
@@ -115,19 +118,6 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   @observable
   Currency selectedCurrency;
 
-  @computed
-  String get selectedCurrencySymbol => selectedCurrency is CryptoCurrency
-      ? _appStore.amountParsingProxy.getCryptoSymbol(selectedCurrency as CryptoCurrency)
-      : selectedCurrency.name.toUpperCase();
-
-  @computed
-  int get selectedCurrencyDecimals => useSatoshi ? 0 : selectedCurrency.decimals;
-
-  @computed
-  bool get useSatoshi =>
-      selectedCurrency is CryptoCurrency &&
-      _appStore.amountParsingProxy.useSatoshi(selectedCurrency as CryptoCurrency);
-
   @observable
   String searchText = "";
 
@@ -138,47 +128,41 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   int get tokenCurrencyIndex => tokenCurrency == null ? 0 : tokenCurrencies.indexOf(tokenCurrency!);
 
   @observable
-  String _amount = "";
+  Money? _amount;
 
   @computed
-  String get displayAmount => _appStore.amountParsingProxy.getDisplayCryptoAmount(
-        _amount,
-        tokenCurrency ??
-            (selectedCurrency is CryptoCurrency
-                ? selectedCurrency as CryptoCurrency
-                : wallet.currency),
-      );
+  Money? get amount => _amount;
 
   // NOT PRECISE! just for display purposes.
   @computed
-  String get fiatAmount {
-    if (_amount.isEmpty) {
-      return "";
+  Money? get fiatAmount {
+    if (_amount == null) {
+      return null;
     }
 
-    var cryptoCurrency = tokenCurrency ?? wallet.currency;
-    if (cryptoCurrency == CryptoCurrency.btcln) {
-      cryptoCurrency = CryptoCurrency.btc;
-    }
-
-    if (selectedCurrency is FiatCurrency && _fiatRate != null) {
+    if (selectedCurrency is FiatCurrency && selectedCurrency != fiatCurrency && _fiatRate != null) {
       return selectedCurrencyFiatAmount;
     }
 
-    if (!fiatConversionStore.prices.containsKey(cryptoCurrency)) {
-      return "";
+    var _cryptoCurrency = cryptoCurrency;
+    if (_cryptoCurrency == CryptoCurrency.btcln) {
+      _cryptoCurrency = CryptoCurrency.btc;
     }
-    final amount = double.tryParse(_amount) ?? 0;
-    return (amount * fiatConversionStore.prices[cryptoCurrency]!).toStringAsFixed(2);
+
+    if (!fiatConversionStore.prices.containsKey(_cryptoCurrency)) {
+      return null;
+    }
+    final amount = double.tryParse(_amount.toString()) ?? 0;
+    return (amount * fiatConversionStore.prices[_cryptoCurrency]!).toMoney(fiatCurrency);
   }
 
   @computed
-  String get selectedCurrencyFiatAmount {
+  Money? get selectedCurrencyFiatAmount {
     if (_fiatRate == null) {
-      return "";
+      return null;
     }
-    final amount = double.tryParse(_amount) ?? 0;
-    return (amount * _fiatRate!).toStringAsFixed(2);
+    final amount = double.tryParse(_amount.toString()) ?? 0;
+    return (amount * _fiatRate!).toMoney(selectedCurrency);
   }
 
   @action
@@ -224,26 +208,27 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
   @computed
   PaymentURI get uri {
+    final amount = _amount?.toStringWithPrecision() ?? "";
     if (tokenCurrency != null && isEVMCompatibleChain(wallet.type)) {
       final erc20Token = tokenCurrency! as Erc20Token;
       return ERC681URI(
         chainId: wallet.chainId ?? 1,
         address: wallet.walletAddresses.address,
-        amount: _amount,
+        amount: amount,
         contractAddress: erc20Token.contractAddress,
         tokenDecimals: erc20Token.decimal,
       );
     }
     if (tokenCurrency is TronToken && wallet.type == WalletType.tron) {
       return TronURI(
-        amount: _amount,
+        amount: amount,
         address: wallet.walletAddresses.address,
         contractAddress: (tokenCurrency! as TronToken).contractAddress,
       );
     }
     if (tokenCurrency is SPLToken && wallet.type == WalletType.solana) {
       return SolanaURI(
-        amount: _amount,
+        amount: amount,
         address: wallet.walletAddresses.address,
         contractAddress: (tokenCurrency! as SPLToken).mintAddress,
       );
@@ -251,7 +236,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     if (isLightning && _lnPaymentRequest != null) {
       return _lnPaymentRequest!;
     }
-    return wallet.walletAddresses.getPaymentUri(_amount);
+    return wallet.walletAddresses.getPaymentUri(amount);
   }
 
   bool get isPayjoinAvailable => _appStore.settingsStore.usePayjoin && !isPayjoinUnavailable && !isSilentPayments && !isLightning;
@@ -274,7 +259,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
           isPrimary: isPrimary,
           name: subaddress.label,
           address: subaddress.address,
-          balance: subaddress.received,
+          balance: Money.tryParse(subaddress.received ?? "", wallet.currency),
           txCount: subaddress.txCount,
         );
       });
@@ -307,8 +292,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
             name: address.name,
             address: address.address,
             txCount: address.txCount,
-            balance: _appStore.amountParsingProxy
-                .getDisplayCryptoString(address.balance, walletTypeToCryptoCurrency(type)),
+            balance: Money.fromInt(address.balance, walletTypeToCryptoCurrency(type)),
             isChange: address.isChange,
             derivationPath: address.derivationPath,
           );
@@ -323,8 +307,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
                 name: address.name,
                 address: address.address,
                 txCount: address.txCount,
-                balance: _appStore.amountParsingProxy
-                    .getDisplayCryptoString(address.balance, walletTypeToCryptoCurrency(type)),
+                balance: Money.fromInt(address.balance, walletTypeToCryptoCurrency(type)),
                 isChange: address.isChange,
                 isOneTimeReceiveAddress: true,
                 derivationPath: address.derivationPath,
@@ -341,8 +324,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
             name: subaddress.name,
             address: subaddress.address,
             txCount: subaddress.txCount,
-            balance: _appStore.amountParsingProxy
-                .getDisplayCryptoString(subaddress.balance, walletTypeToCryptoCurrency(type)),
+            balance: Money.fromInt(subaddress.balance, walletTypeToCryptoCurrency(type)),
             isChange: subaddress.isChange,
             isLegacyDerivation: subaddress.isLegacyDerivation,
             derivationPath: subaddress.derivationPath,
@@ -724,15 +706,18 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     selectedCurrency = currency;
 
     if (currency is FiatCurrency && _appStore.settingsStore.fiatCurrency != currency) {
-      final cryptoCurrency = wallet.currency;
+      var _cryptoCurrency = cryptoCurrency;
+      if (_cryptoCurrency == CryptoCurrency.btcln) {
+        _cryptoCurrency = CryptoCurrency.btc;
+      }
 
-      dev.log("Requesting Fiat rate for $cryptoCurrency-$currency");
+      dev.log("Requesting Fiat rate for $_cryptoCurrency-$currency");
       FiatConversionService.fetchPrice(
-        crypto: cryptoCurrency,
+        crypto: _cryptoCurrency,
         fiat: currency,
         torOnly: _appStore.settingsStore.fiatApiMode == FiatApiMode.torOnly,
       ).then((value) {
-        dev.log("Received Fiat rate 1 $cryptoCurrency = $value $currency");
+        dev.log("Received Fiat rate 1 $_cryptoCurrency = $value $currency");
         _fiatRate = value;
         _convertAmountToCrypto();
       });
@@ -742,18 +727,17 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   String lightningMemo = "";
 
   @action
-  void changeAmount(String amount, {String memo = ""}) {
+  void changeAmount(Money? amount, {String memo = ""}) {
     if (selectedCurrency is FiatCurrency) {
       _amount = amount;
       _convertAmountToCrypto();
     } else if (selectedCurrency is CryptoCurrency) {
-      _amount = _appStore.amountParsingProxy
-          .getCanonicalCryptoAmount(amount, selectedCurrency as CryptoCurrency);
+      _amount = amount;
     }
     if (isLightning) {
       lightningMemo = memo.trim();
       wallet.walletAddresses
-          .getPaymentRequestUri(_amount, description: lightningMemo)
+          .getPaymentRequestUri(_amount?.toString() ?? "", description: lightningMemo)
           .then((uri) => _lnPaymentRequest = uri);
     }
   }
@@ -765,26 +749,25 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
   @action
   void _convertAmountToCrypto() {
-    var cryptoCurrency = tokenCurrency ?? wallet.currency;
-    if (cryptoCurrency == CryptoCurrency.btcln) {
-      cryptoCurrency = CryptoCurrency.btc;
+    var _cryptoCurrency = cryptoCurrency;
+    if (_cryptoCurrency == CryptoCurrency.btcln) {
+      _cryptoCurrency = CryptoCurrency.btc;
     }
-    final fiatRate = _fiatRate ?? (fiatConversionStore.prices[cryptoCurrency] ?? 0.0);
+    final fiatRate = _fiatRate ?? (fiatConversionStore.prices[_cryptoCurrency] ?? 0.0);
 
     if (fiatRate <= 0.0) {
       dev.log("Invalid Fiat Rate $fiatRate");
-      _amount = "";
+      _amount = null;
       return;
     }
 
     try {
-      final crypto = (double.parse(_amount.replaceAll(",", ".")) / fiatRate)
-          .toStringAsFixed(min(cryptoCurrency.decimals, 8));
+      final crypto = (double.parse(_amount.toString()) / fiatRate).toMoney(cryptoCurrency);
       if (_amount != crypto) {
         _amount = crypto;
       }
     } catch (e) {
-      _amount = "";
+      _amount = null;
     }
   }
 

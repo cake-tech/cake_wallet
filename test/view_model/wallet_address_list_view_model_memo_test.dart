@@ -3,6 +3,7 @@ import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/fiat_conversion_store.dart";
 import "package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/payment_uris.dart";
@@ -61,16 +62,16 @@ void main() {
   test("a Lightning invoice is requested with the memo, trimmed", () {
     final viewModel = createLightningViewModel();
 
-    viewModel.changeAmount("0.0001", memo: "  Dinner  ");
+    viewModel.changeAmount(Money.parse("0.0001", CryptoCurrency.btcln), memo: "  Dinner  ");
 
     verify(() => addresses.getPaymentRequestUri("0.0001", description: "Dinner")).called(1);
     expect(viewModel.lightningMemo, "Dinner");
   });
 
   test("without a memo the invoice gets an empty description", () {
-    final viewModel = createLightningViewModel()..changeAmount("0.0001", memo: "Dinner");
+    final viewModel = createLightningViewModel()..changeAmount(Money.parse("0.0001", CryptoCurrency.btcln), memo: "Dinner");
 
-    viewModel.changeAmount("0.0002");
+    viewModel.changeAmount(Money.parse("0.0002", CryptoCurrency.btcln));
 
     verify(() => addresses.getPaymentRequestUri("0.0002", description: "")).called(1);
     expect(viewModel.lightningMemo, isEmpty);
@@ -79,7 +80,7 @@ void main() {
   test("other wallets request no invoice and keep no memo", () {
     final viewModel = createViewModel(WalletType.litecoin, CryptoCurrency.ltc);
 
-    viewModel.changeAmount("0.0001", memo: "Dinner");
+    viewModel.changeAmount(Money.parse("0.0001", CryptoCurrency.ltc), memo: "Dinner");
 
     verifyNever(
       () => addresses.getPaymentRequestUri(any(), description: any(named: "description")),
