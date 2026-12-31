@@ -197,8 +197,6 @@ abstract class BasePage extends StatelessWidget {
               endDrawer: endDrawer,
               appBar: hideAppBar ? null : appBar(context),
               body: SafeArea(
-                left: false,
-                right: false,
                 top: false,
                 bottom: Platform.isAndroid,
                 child: body(context),

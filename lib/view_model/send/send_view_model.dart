@@ -878,6 +878,11 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
     if (pendingTransaction == null) {
       throw TransactionGenerationException("Pending transaction doesn't exist. It should not be happened.");
     }
+    if (state is TransactionCommitting ||
+        state is IsAwaitingDeviceResponseState ||
+        state is TransactionCommitted) {
+      return;
+    }
 
     try {
       state = wallet.isHardwareWallet && walletType == WalletType.monero
@@ -891,11 +896,17 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       } else {
         await pendingTransaction!.commit();
       }
+    } catch (e) {
+      if (state is! TransactionCommitted) {
+        state = FailureState(translateErrorMessage(e, wallet.type, wallet.currency));
+      }
+      return;
+    }
 
-      state = TransactionCommitted();
+    state = TransactionCommitted();
 
-
-
+    // Post-commit bookkeeping must never turn a successful send into an error.
+    try {
       if (walletType == WalletType.solana) {
         Future.delayed(Duration(seconds: 1), () async {
           try {
@@ -986,9 +997,7 @@ abstract class SendViewModelBase extends WalletChangeListenerViewModel with Stor
       await sharedPreferences.setString(PreferencesKey.backgroundSyncLastTrigger(wallet.name),
           DateTime.now().add(Duration(minutes: 1)).toIso8601String());
     } catch (e) {
-      state = FailureState(translateErrorMessage(e, wallet.type, wallet.currency));
-
-      final failedSignature = e is JupiterSwapFailedException ? e.signature : "";
+      printV('Failed to update state after commit: $e');
     }
   }
 

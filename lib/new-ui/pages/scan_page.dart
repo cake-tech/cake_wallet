@@ -11,6 +11,7 @@ import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:fast_scanner/fast_scanner.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -61,13 +62,31 @@ class _ScanPageState extends State<ScanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final double cutoutSize = MediaQuery.of(context).size.width * 0.8;
+    final mediaQuery = MediaQuery.of(context);
+    final screenSize = mediaQuery.size;
+    final double cutoutSize = screenSize.width * 0.8;
     const double cutoutRadius = 24.0;
     const Duration textModeSwitchDuration = Duration(milliseconds: 300);
     final buttonColor = _frontFlashMode ? Colors.black.withAlpha(40) : Colors.white.withAlpha(40);
     final buttonIconColor = _frontFlashMode ? Colors.black : Colors.white;
     final isScanningURQR = decoder.processedPartsCount() > 0;
     final double targetRadius = isScanningURQR ? (cutoutSize / 2) : cutoutRadius;
+    final double defaultBottom =
+        18 + max(mediaQuery.viewInsets.bottom, mediaQuery.viewPadding.bottom);
+    // When the square cutout takes most of the height, keep the manual input
+    // controls below its bottom border instead of overlapping it.
+    final bool cutoutLeavesNoRoomBelow = screenSize.height - cutoutSize < 360;
+    final double clearOfCutoutBottom =
+        (screenSize.height - cutoutSize) / 2 - 12 - 48;
+    final double manualInputBottom = cutoutLeavesNoRoomBelow
+        ? max(defaultBottom, clearOfCutoutBottom)
+        : defaultBottom;
+    final bool isIOS = defaultTargetPlatform == TargetPlatform.iOS;
+    final bool isLandscape = screenSize.width > screenSize.height;
+    final double scanTopBarRightPadding =
+        18 + (isIOS && isLandscape && mediaQuery.viewPadding.right > 0 ? 24 : 0);
+    final double scanTopBarTopInset =
+        isIOS && isLandscape && mediaQuery.viewPadding.top < 12 ? 24 : 0;
 
     return Material(
       child: Stack(
@@ -144,11 +163,13 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
           SafeArea(
+            minimum: EdgeInsets.only(top: scanTopBarTopInset),
             child: Column(
               children: [
                 ModalTopBar(
                   testId: "scan_page_top_bar",
                   title: "",
+                  padding: EdgeInsets.fromLTRB(18, 18, scanTopBarRightPadding, 18),
                   trailingWidget: AnimatedOpacity(
                     duration: textModeSwitchDuration,
                     opacity: _textInputMode ? 0 : 1,
@@ -229,9 +250,7 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
           Positioned(
-            bottom: 18 +
-                max(MediaQuery.of(context).viewInsets.bottom,
-                    MediaQuery.of(context).viewPadding.bottom),
+            bottom: manualInputBottom,
             left: 16,
             right: 16,
             child: RepaintBoundary(

@@ -28,10 +28,19 @@ class ReceiveQrCode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double targetY = largeQrMode ? largeQrModeBottomPadding + 50 : 0;
-    final double resolvedSize =
-        min(MediaQuery.of(context).size.width, MediaQuery.of(context).size.height) * 0.5;
-    final double resolvedScale = largeQrMode ? 1.7 : 1;
+    final screenSize = MediaQuery.sizeOf(context);
+    final double resolvedSize = min(screenSize.width, screenSize.height) * 0.5;
+    double targetY = largeQrMode ? largeQrModeBottomPadding + 50 : 0;
+    double resolvedScale = largeQrMode ? 1.7 : 1;
+    // Keep the enlarged QR clear of the address and amount rows on short
+    // viewports, such as an unfolded phone in landscape.
+    const double largeQrChromeHeight = 250;
+    if (largeQrMode && screenSize.height < resolvedSize + targetY + largeQrChromeHeight) {
+      final double maxVisualHeight =
+          max(resolvedSize, screenSize.height - largeQrChromeHeight - 8);
+      resolvedScale = min(1.7, maxVisualHeight / resolvedSize);
+      targetY = maxVisualHeight - resolvedSize;
+    }
 
     return Stack(
       alignment: Alignment.topCenter,
@@ -153,7 +162,7 @@ class ReceiveQrCode extends StatelessWidget {
                       AnimatedSize(
                         duration: animDuration,
                         curve: Curves.easeOutCubic,
-                        child: SizedBox(height: largeQrMode ? largeQrModeBottomPadding + 40 : 0),
+                        child: SizedBox(height: largeQrMode ? targetY + 8 : 0),
                       ),
                     ],
                   ),

@@ -44,16 +44,23 @@ class SendConfirmSheet extends StatefulWidget {
 
 class _SendConfirmSheetState extends State<SendConfirmSheet> {
   bool _committed = false;
+  late final ReactionDisposer _stateReaction;
 
   void initState() {
     super.initState();
-    reaction((_) => widget.sendViewModel.state, (state) {
-      if (state is TransactionCommitted) {
+    _stateReaction = reaction((_) => widget.sendViewModel.state, (state) {
+      if (state is TransactionCommitted && !_committed) {
         setState(() {
           _committed = true;
         });
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _stateReaction();
+    super.dispose();
   }
 
   @override

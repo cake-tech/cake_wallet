@@ -30,6 +30,8 @@ class DisplaySettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tabIconColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final hasSideInsets = viewPadding.left > 0 || viewPadding.right > 0;
 
     return ModalPageWrapper(
       topBar: ModalTopBar(
@@ -71,7 +73,8 @@ class DisplaySettingsPage extends StatelessWidget {
                 },
               ),
             ),
-            if (responsiveLayoutUtil.shouldRenderMobileUI && DeviceInfo.instance.isMobile)
+            if (DeviceInfo.instance.isMobile &&
+                (responsiveLayoutUtil.shouldRenderMobileUI || hasSideInsets))
               _SettingsGroup(
                 title: S.of(context).theme,
                 child: Column(
