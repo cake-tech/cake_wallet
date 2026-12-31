@@ -744,6 +744,9 @@ abstract class BitcoinCash {
   WalletCredentials createBitcoinCashRestoreWalletFromSeedCredentials(
       {required String name, required String mnemonic, required String password, String? passphrase});
 
+  WalletCredentials createBitcoinCashWalletFromKeys(
+      {required String name, required String password, required String xpub, HardwareWalletType? hardwareWalletType});
+
   TransactionPriority deserializeBitcoinCashTransactionPriority(int raw);
 
   TransactionPriority getDefaultTransactionPriority();

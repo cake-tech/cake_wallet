@@ -60,9 +60,9 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
       case WalletType.bitcoin:
       case WalletType.litecoin:
       case WalletType.zcash:
+      case WalletType.bitcoinCash:
         availableModes = [WalletRestoreMode.seed, WalletRestoreMode.keys];
         break;
-      case WalletType.bitcoinCash:
       case WalletType.zano:
       case WalletType.dogecoin:
         availableModes = [WalletRestoreMode.seed];
@@ -108,8 +108,11 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
     WalletType.zcash,
   ].contains(type);
 
-  late final bool onlyViewKeyRestore =
-      [if (FeatureFlag.hasBitcoinViewOnly) WalletType.bitcoin, WalletType.decred].contains(type);
+  late final bool onlyViewKeyRestore = [
+    if (FeatureFlag.hasBitcoinViewOnly) WalletType.bitcoin,
+    WalletType.bitcoinCash,
+    WalletType.decred,
+  ].contains(type);
 
   final RestoredWallet? restoredWallet;
   final HardwareWalletType? hardwareWalletType;
@@ -271,6 +274,14 @@ abstract class WalletRestoreViewModelBase extends WalletCreationVM with Store {
             xpub: viewKey!,
             scanSecret: scanSecret!,
             spendPubkey: spendPubkey!,
+            hardwareWalletType: hardwareWalletType,
+          );
+
+        case WalletType.bitcoinCash:
+          return bitcoinCash!.createBitcoinCashWalletFromKeys(
+            name: name,
+            password: password,
+            xpub: viewKey!,
             hardwareWalletType: hardwareWalletType,
           );
 
