@@ -26,9 +26,10 @@ class _TokenListPageState extends State<TokenListPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: SafeArea(
+  Widget build(BuildContext context) => Container(
+        color: Theme.of(context).colorScheme.surface,
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
           bottom: false,
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _searchController,

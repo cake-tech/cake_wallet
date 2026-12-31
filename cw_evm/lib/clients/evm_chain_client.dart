@@ -657,7 +657,10 @@ class EVMChainClient {
   }
 
   Future<EVMChainERC20Balance> fetchERC20Balances(
-      EthereumAddress userAddress, Erc20Token token) async {
+    EthereumAddress userAddress,
+    Erc20Token token, {
+    bool throwOnHostUnreachable = false,
+  }) async {
     try {
       final erc20 =
           ERC20(address: EthereumAddress.fromHex(token.contractAddress), client: _client!);
@@ -667,7 +670,7 @@ class EVMChainClient {
     } on RangeError catch (_) {
       throw BadCurrencyException('Invalid token contract for this network.', token);
     } catch (e) {
-      if (e.toString().contains("hostUnreachable")) {
+      if (!throwOnHostUnreachable && e.toString().contains("hostUnreachable")) {
         return EVMChainERC20Balance(Money.zero(token));
       }
       throw ServerResponseException('Could not fetch balances: ${e.toString()}');

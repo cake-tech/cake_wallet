@@ -50,7 +50,7 @@ class _HomeSettingsPageBodyState extends State<_HomeSettingsPageBody> {
   }
 
   Future<void> _push(Widget page) =>
-      Navigator.of(context).push(CupertinoPageRoute<void>(builder: (_) => page));
+      Navigator.of(context).push(CupertinoPageRoute<void>(builder: (_) => Material(child: page)));
 
   Future<void> _openSeeAll({required bool showPopular}) async {
     await _push(TokenListPage(_homeSettingsViewModel, showPopular: showPopular));

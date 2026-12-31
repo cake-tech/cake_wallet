@@ -1,11 +1,12 @@
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
+import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:flutter_test/flutter_test.dart";
 
 void main() {
-  const btcBalance = CurrencyPickerBalance(amount: "0.5 BTC");
-  const usdcBalance = CurrencyPickerBalance(amount: "100 USDC");
+  final btcBalance = CurrencyPickerBalance(amount: Money.parse("0.5", CryptoCurrency.btc));
+  final usdcBalance = CurrencyPickerBalance(amount: Money.parse("100", CryptoCurrency.usdc));
 
   Erc20Token usdcToken({required String contractAddress, required String tag}) => Erc20Token(
         name: "USD Coin",
