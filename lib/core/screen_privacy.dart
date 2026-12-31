@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:cake_wallet/core/screen_privacy_placeholder.dart';
 import 'package:cake_wallet/routes.dart';

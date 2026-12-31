@@ -132,7 +132,7 @@ class ScreenPrivacyPlaceholderPainter {
 
   void _paintSeed(Canvas canvas, Size size) {
     _topBar(canvas, size);
-    final left = 16.0;
+    const left = 16.0;
     final right = size.width - 16;
     final warning = Rect.fromLTWH(left, safeTop + 64, right - left, 64);
     _warningBox(canvas, warning);
@@ -148,7 +148,7 @@ class ScreenPrivacyPlaceholderPainter {
 
   void _paintKeys(Canvas canvas, Size size) {
     _topBar(canvas, size);
-    final left = 14.0;
+    const left = 14.0;
     final right = size.width - 14;
     final warning = Rect.fromLTWH(left, safeTop + 64, right - left, 48);
     _warningBox(canvas, warning);
@@ -287,7 +287,7 @@ class ScreenPrivacyPlaceholderPainter {
     _bar(canvas, 20, headingTop + 30, size.width * 0.72, 10, color: _mutedBarPaint.color);
 
     final fieldTop = headingTop + 64;
-    final fieldHeight = 56.0;
+    const fieldHeight = 56.0;
     final fieldWidth = size.width - 40;
     for (int index = 0; index < 3; index++) {
       final top = fieldTop + index * (fieldHeight + 12);
