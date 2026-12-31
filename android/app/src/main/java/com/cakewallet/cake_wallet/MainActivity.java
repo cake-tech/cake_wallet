@@ -65,6 +65,9 @@ public class MainActivity extends FlutterFragmentActivity {
                     updateSecureFlag();
                     handler.post(() -> result.success(null));
                     break;
+                case "setSensitivePlaceholder":
+                    handler.post(() -> result.success(null));
+                    break;
                 case "disableBatteryOptimization":
                     disableBatteryOptimization();
                     handler.post(() -> result.success(null));

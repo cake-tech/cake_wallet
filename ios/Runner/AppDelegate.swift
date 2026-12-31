@@ -124,6 +124,16 @@ import flutter_daemon
                     self?.updateSensitiveScreen(isSensitive)
                     result(nil)
 
+                case "setSensitivePlaceholder":
+                    if let args = call.arguments as? Dictionary<String, Any>,
+                       let typedData = args["pngBytes"] as? FlutterStandardTypedData,
+                       let image = UIImage(data: typedData.data) {
+                        self?.updatePrivacyPlaceholder(image)
+                    } else {
+                        self?.updatePrivacyPlaceholder(nil)
+                    }
+                    result(nil)
+
                 case "keychain_read_status":
                     guard let args = call.arguments as? Dictionary<String, Any>,
                           let key = args["key"] as? String else {
@@ -145,7 +155,8 @@ import flutter_daemon
   }
     
     private var textField = UITextField()
-    private var privacyCoverView: UIVisualEffectView?
+    private var privacyCoverView: UIView?
+    private var privacyPlaceholderImage: UIImage?
     private var isSensitiveScreen = false
     private let phoneCallStatus = PhoneCallStatusStreamHandler()
 
@@ -169,12 +180,33 @@ private func updateSensitiveScreen(_ isSensitive: Bool) {
     }
 }
 
+private func updatePrivacyPlaceholder(_ image: UIImage?) {
+    privacyPlaceholderImage = image
+
+    if privacyCoverView != nil {
+        hidePrivacyCover()
+        if isSensitiveScreen && UIApplication.shared.applicationState != .active {
+            showPrivacyCover()
+        }
+    }
+}
+
 private func showPrivacyCover() {
     guard privacyCoverView == nil, let window = self.window ?? keyWindow() else { return }
 
-    let cover = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
-    cover.frame = window.bounds
+    let cover = UIView(frame: window.bounds)
+    cover.backgroundColor = .systemBackground
+    cover.isOpaque = true
     cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+
+    if let image = privacyPlaceholderImage {
+        let imageView = UIImageView(image: image)
+        imageView.contentMode = .scaleAspectFill
+        imageView.frame = cover.bounds
+        imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.addSubview(imageView)
+    }
+
     window.addSubview(cover)
     privacyCoverView = cover
 }
