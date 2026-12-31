@@ -48,11 +48,10 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
         .where(
           (c) =>
               c.title.toLowerCase().contains(query) ||
-              stablecoinNameForCurrency(c).toLowerCase().contains(query),
+              groupedAssetName(c).toLowerCase().contains(query),
         )
         .toList(growable: false);
     final groups = groupStablecoins(matches);
-    final selectedTitle = widget.selected?.title.toUpperCase();
     final footerHeight = CurrencyPickerFooter.heightFor(hasAction: false);
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -98,8 +97,8 @@ class _StablecoinsPageState extends State<StablecoinsPage> {
                                 for (final coin in coins)
                                   CurrencyPickerRow(
                                     currency: coin,
-                                    assetName: stablecoinNameForCurrency(coin),
-                                    isSelected: coin.title.toUpperCase() == selectedTitle,
+                                    assetName: groupedAssetName(coin),
+                                    isSelected: coin == widget.selected,
                                     trailing: SymbolTrailing(
                                       currency: coin,
                                       symbolResolver: widget.symbolResolver,

@@ -189,6 +189,8 @@ class ChangeNowExchangeProvider extends LimitsCacheExchangeProvider {
 
   String _networkFor(CryptoCurrency currency) => switch (currency) {
     CryptoCurrency.usdtAvax || CryptoCurrency.usdcAvax => "avaxc",
+    CryptoCurrency.lineaEth => "lna",
+    CryptoCurrency.starknetEth => "strk",
     _ =>
       currency.tag != null
           ? _normalizeTag(currency.tag!)

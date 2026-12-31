@@ -63,6 +63,7 @@ class XOSwapExchangeProvider extends ExchangeProvider {
     "TON": "ton",
     "AVAXC": "avalanchec",
     "OP": "optimism",
+    "LINEA": "evm0xe708",
     "MON": "evm0x8f",
     "ARC": "arc",
     "SUI": "sui",

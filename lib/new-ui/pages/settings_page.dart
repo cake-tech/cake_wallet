@@ -92,9 +92,7 @@ class WalletSettingsResolver {
       '${walletTypeToString(walletType)} ${strings.settings_title}'.trim();
 
   String iconPathFor(WalletType walletType) =>
-      walletType == WalletType.robinhood
-          ? "assets/new-ui/crypto_full_icons/robinhood.svg"
-          : "assets/new-ui/network_icons/${walletType.name.toLowerCase()}.svg";
+      "assets/new-ui/network_icons/${walletType.name.toLowerCase()}.svg";
 
   List<List<SettingsListItem>> resolveSections(DashboardViewModel viewModel) {
     final visibleItems = <SettingsListItem>[

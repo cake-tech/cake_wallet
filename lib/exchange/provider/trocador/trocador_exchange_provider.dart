@@ -298,6 +298,7 @@ class TrocadorExchangeProvider extends LimitsCacheExchangeProvider {
         return "Mainnet";
       case CryptoCurrency.arb:
         return "Mainnet";
+      case CryptoCurrency.opEth:
       case CryptoCurrency.usdcOp:
         return "Optimism";
       default:

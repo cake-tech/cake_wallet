@@ -861,6 +861,7 @@
   "percentageOf": "di ${amount}",
   "picker_chip_all": "Tutto",
   "picker_more_networks": "Più reti",
+  "picker_native": "Nativo",
   "picker_no_matches": "Nessuna corrispondenza",
   "picker_section_all_assets": "Tutte le risorse (A-Z)",
   "picker_section_all_currencies": "Tutte le valute",

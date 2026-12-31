@@ -860,6 +860,7 @@
   "percentageOf": "من ${amount}",
   "picker_chip_all": "الجميع",
   "picker_more_networks": "المزيد من الشبكات",
+  "picker_native": "أصلي",
   "picker_no_matches": "لا توجد نتائج مطابقة",
   "picker_section_all_assets": "جميع الأصول (من الألف إلى الياء)",
   "picker_section_all_currencies": "جميع العملات",

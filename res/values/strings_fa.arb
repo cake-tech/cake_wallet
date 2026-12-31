@@ -860,6 +860,7 @@
   "percentageOf": "از ${amount}",
   "picker_chip_all": "همه",
   "picker_more_networks": "شبکه های بیشتر",
+  "picker_native": "بومی",
   "picker_no_matches": "موردی یافت نشد",
   "picker_section_all_assets": "همه دارایی ها (A-Z)",
   "picker_section_all_currencies": "همه ارزها",

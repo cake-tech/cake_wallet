@@ -116,7 +116,16 @@ void main() {
             isFalse); // Missing 0x prefix
       });
 
-      test("validates new stablecoins on EVM networks", () {
+      test("distinguishes Starknet ETH addresses from EVM addresses", () {
+        const starknet = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        const evm = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
+        final validator = AddressValidator(type: CryptoCurrency.starknetEth);
+        expect(validator.isValid(starknet), isTrue);
+        expect(validator.isValid(evm), isFalse);
+        expect(AddressValidator(type: CryptoCurrency.scrollEth).isValid(starknet), isFalse);
+      });
+
+      test("validates tokens on EVM networks", () {
         const address = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
         for (final currency in [
           CryptoCurrency.usdsEth,
@@ -124,6 +133,10 @@ void main() {
           CryptoCurrency.eurcBase,
           CryptoCurrency.usdtPlasma,
           CryptoCurrency.usddEth,
+          CryptoCurrency.opEth,
+          CryptoCurrency.scrollEth,
+          CryptoCurrency.lineaEth,
+          CryptoCurrency.zkSyncEth,
         ]) {
           final validator = AddressValidator(type: currency);
           expect(validator.isValid(address), isTrue, reason: currency.toString());

@@ -860,6 +860,7 @@
   "percentageOf": "от ${amount}",
   "picker_chip_all": "Всички",
   "picker_more_networks": "Още мрежи",
+  "picker_native": "Нативен",
   "picker_no_matches": "Няма съвпадения",
   "picker_section_all_assets": "Всички активи (A-Z)",
   "picker_section_all_currencies": "Всички валути",

@@ -20,6 +20,11 @@ void main() {
         CryptoCurrency.xmr,
         CryptoCurrency.usdterc20,
         CryptoCurrency.usdtOmni,
+        CryptoCurrency.opEth,
+        CryptoCurrency.scrollEth,
+        CryptoCurrency.lineaEth,
+        CryptoCurrency.zkSyncEth,
+        CryptoCurrency.starknetEth,
       ]) {
         expect(await currencyFromSerialized(currency.serialized), currency);
       }
