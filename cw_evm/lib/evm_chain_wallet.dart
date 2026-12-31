@@ -1504,7 +1504,11 @@ abstract class EVMChainWalletBase
 
   @override
   Future<EVMChainERC20Balance> fetchTokenBalance(CryptoCurrency token) =>
-      _client.fetchERC20Balances(_evmChainPrivateKey.address, token as Erc20Token);
+      _client.fetchERC20Balances(
+        _evmChainPrivateKey.address,
+        token as Erc20Token,
+        throwOnHostUnreachable: true,
+      );
 
   void _onNewTransaction() {
     _updateBalance();
