@@ -1,4 +1,4 @@
-import 'package:cake_wallet/themes/core/theme_extension.dart';
+import "package:cake_wallet/new-ui/widgets/action_surface.dart";
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
 
@@ -24,25 +24,14 @@ class OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TestId.merge(testId ?? TestId.fromKey(key), child: Container(
-      width: double.infinity,
-      alignment: Alignment.center,
-      decoration: ShapeDecoration(
-        gradient: LinearGradient(
-          colors: [
-            context.customColors.cardGradientColorPrimary,
-            context.customColors.cardGradientColorSecondary,
-          ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      ),
+    const shape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(15)));
+
+    return TestId.merge(testId ?? TestId.fromKey(key), child: ActionSurface(
+      shape: shape,
       child: TextButton(
         style: TextButton.styleFrom(
-          side: BorderSide(width: 1.25, color: Theme.of(context).colorScheme.surfaceContainerHigh),
           backgroundColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          shape: shape,
           padding: EdgeInsets.all(24),
         ),
         onPressed: onPressed,

@@ -3,6 +3,7 @@ import "dart:ui";
 
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/more_actions_modal.dart";
+import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import "package:cake_wallet/src/screens/dashboard/widgets/new_main_navbar_widget.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
@@ -21,7 +22,7 @@ class MoreActionsButton extends StatefulWidget {
 class _MoreActionsButtonState extends State<MoreActionsButton> with SingleTickerProviderStateMixin {
   static const _panelPadding = 18.0;
   static const _screenGutter = 16.0;
-  static const _borderWidth = 1.0;
+  static const _borderWidth = 0.5;
 
   final _portalController = OverlayPortalController();
   late final AnimationController _controller;
@@ -171,7 +172,7 @@ class _MoreActionsButtonState extends State<MoreActionsButton> with SingleTicker
                 progress,
               ),
               border: Border.all(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest.withAlpha(127),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 width: _borderWidth,
               ),
             ),
@@ -183,12 +184,14 @@ class _MoreActionsButtonState extends State<MoreActionsButton> with SingleTicker
   Widget _buildIcon(double progress) => Semantics(
         button: true,
         label: progress == 0 ? S.of(context).more_actions : S.of(context).close,
-        child: Transform.rotate(
-          angle: progress * pi / 4,
-          child: Icon(
-            Icons.add,
-            size: 36,
-            color: Theme.of(context).colorScheme.primary,
+        child: IconGradient(
+          child: Transform.rotate(
+            angle: progress * pi / 4,
+            child: Icon(
+              Icons.add,
+              size: 36,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
         ),
       );

@@ -5,6 +5,7 @@ import "package:cake_wallet/buy/sell_buy_states.dart";
 import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_provider_page.dart";
+import "package:cake_wallet/new-ui/widgets/action_surface.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart";
@@ -17,7 +18,6 @@ import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/token_chain_display.dart";
 import "package:cake_wallet/src/widgets/alert_with_one_action.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
-import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
 import "package:cw_core/amount/money.dart";
@@ -448,27 +448,13 @@ class BuySellAmountPill extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9999999999),
-          border: Border.all(
-            width: 1,
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          ),
-          gradient: LinearGradient(
-            colors: [
-              context.customColors.cardGradientColorPrimary,
-              context.customColors.cardGradientColorSecondary,
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
+  Widget build(BuildContext context) => ActionSurface(
+        shape: const StadiumBorder(),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(9999999999),
+          shape: const StadiumBorder(),
           child: InkWell(
-            borderRadius: BorderRadius.circular(9999999999),
+            customBorder: const StadiumBorder(),
             onTap: onTap,
             child: isLoading
                 ? const CupertinoActivityIndicator()

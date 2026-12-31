@@ -4,8 +4,8 @@ import "package:cake_wallet/main.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_amount_page.dart";
 import "package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart";
+import "package:cake_wallet/new-ui/widgets/action_surface.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
-import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cake_wallet/view_model/buy/buy_sell_view_model.dart";
 import "package:flutter/material.dart";
 
@@ -99,22 +99,8 @@ class BuySellSelectorModalButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              width: 1,
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            ),
-            gradient: LinearGradient(
-              colors: [
-                context.customColors.cardGradientColorPrimary,
-                context.customColors.cardGradientColorSecondary,
-              ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
+        child: ActionSurface(
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Row(

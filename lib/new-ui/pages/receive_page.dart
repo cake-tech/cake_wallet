@@ -244,121 +244,130 @@ class _NewReceivePageState extends State<NewReceivePage> {
               ),
             ),
             Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                mainAxisSize: MainAxisSize.max,
-                children: [
-                  ReceiveAmountDisplay(
-                    walletAddressListViewModel: widget.addressListViewModel,
-                    largeQrMode: _largeQrMode,
-                  ),
-                  ReceiveQrCode(
-                    addressListViewModel: widget.addressListViewModel,
-                    onTap: () {
-                      setState(() {
-                        _largeQrMode = !_largeQrMode;
-                        // _infoboxDimissed = true;
-                        widget.addressListViewModel.dismissInfobox();
-                      });
-                    },
-                    largeQrMode: _largeQrMode,
-                  ),
-                  if (widget.addressListViewModel.tokenCurrency != null)
-                    ReceiveTokenDisplay(addressListViewModel: widget.addressListViewModel),
-                  if (hasAddressTypeSelector)
-                    ReceiveAddressTypeDisplay(
-                      lightningMode: widget.lightningMode,
-                      receiveOptionViewModel: widget.receiveOptionViewModel,
-                      largeQrMode: _largeQrMode,
-                    ),
-                  ReceiveAddressWidget(
-                    addressListViewModel: widget.addressListViewModel,
-                  ),
-                  // The label chip animates to zero height when there is no
-                  // label (or in large QR mode); keep it out of the semantics
-                  // tree entirely while it is collapsed.
-                  ExcludeSemantics(
-                    excluding: _largeQrMode || !hasLabel,
-                    child: MergeSemantics(
-                      child: Semantics(
-                        identifier: "receive_page_label_chip_key",
-                        button: true,
-                        hint: S.of(context).set_label,
-                        child: GestureDetector(
-                          onTap: _showLabelModal,
-                          child: ReceiveLabelWidget(
-                            name: _addressItemWithLabel?.name ?? "",
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  primary: false,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      mainAxisSize: MainAxisSize.max,
+                      children: [
+                        ReceiveAmountDisplay(
+                          walletAddressListViewModel: widget.addressListViewModel,
+                          largeQrMode: _largeQrMode,
+                        ),
+                        ReceiveQrCode(
+                          addressListViewModel: widget.addressListViewModel,
+                          onTap: () {
+                            setState(() {
+                              _largeQrMode = !_largeQrMode;
+                              // _infoboxDimissed = true;
+                              widget.addressListViewModel.dismissInfobox();
+                            });
+                          },
+                          largeQrMode: _largeQrMode,
+                        ),
+                        if (widget.addressListViewModel.tokenCurrency != null)
+                          ReceiveTokenDisplay(addressListViewModel: widget.addressListViewModel),
+                        if (hasAddressTypeSelector)
+                          ReceiveAddressTypeDisplay(
+                            lightningMode: widget.lightningMode,
+                            receiveOptionViewModel: widget.receiveOptionViewModel,
                             largeQrMode: _largeQrMode,
                           ),
+                        ReceiveAddressWidget(
+                          addressListViewModel: widget.addressListViewModel,
                         ),
-                      ),
-                    ),
-                  ),
-                  Observer(
-                    builder: (_) => ReceiveBottomButtons(
-                      key: const ValueKey(0),
-                      largeQrMode: _largeQrMode,
-                      showAccountsButton: widget.addressListViewModel.hasAddressList,
-                      showLabelButton: widget.addressListViewModel.hasAddressList && !hasLabel,
-                      copyData: widget.addressListViewModel.hasPayjoin
-                          ? null
-                          : ClipboardData(
-                              text: widget.addressListViewModel.displayAmount.isEmpty
-                                  ? widget.addressListViewModel.uri.address
-                                  : _copyText(widget.addressListViewModel.uri),
+                        // The label chip animates to zero height when there is no
+                        // label (or in large QR mode); keep it out of the semantics
+                        // tree entirely while it is collapsed.
+                        ExcludeSemantics(
+                          excluding: _largeQrMode || !hasLabel,
+                          child: MergeSemantics(
+                            child: Semantics(
+                              identifier: "receive_page_label_chip_key",
+                              button: true,
+                              hint: S.of(context).set_label,
+                              child: GestureDetector(
+                                onTap: _showLabelModal,
+                                child: ReceiveLabelWidget(
+                                  name: _addressItemWithLabel?.name ?? "",
+                                  largeQrMode: _largeQrMode,
+                                ),
+                              ),
                             ),
-                      onCopyButtonPressed: () {
-                        if (widget.addressListViewModel.hasPayjoin) {
-                          showModalBottomSheet(
-                            isScrollControlled: true,
-                            useRootNavigator: true,
-                            context: context,
-                            builder: (context) =>
-                                PayjoinCopyModal(uri: widget.addressListViewModel.uri),
-                          );
-                        }
-                      },
-                      onAmountButtonPressed: () {
-                        showMaterialModalBottomSheet(
-                          context: context,
-                          backgroundColor: Colors.transparent,
-                          barrierColor: Colors.black.withAlpha(80),
-                          builder: (context) => ReceiveAmountModal(
-                            walletAddressListViewModel: widget.addressListViewModel,
-                            onSubmitted: (amount) {},
                           ),
-                        );
-                      },
-                      onLabelButtonPressed: _showLabelModal,
-                      onAccountsButtonPressed: () {
-                        Navigator.of(context).pushNamed(
-                          Routes.receiveAddresses,
-                          arguments: false,
-                        );
-                      },
-                    ),
-                  ),
-                  ReceiveLargeAmountPreview(
-                    amount: widget.addressListViewModel.displayAmount,
-                    currency: widget.addressListViewModel.cryptoCurrencySymbol,
-                    largeQrMode: _largeQrMode,
-                  ),
-                  if (infobox != null && !widget.addressListViewModel.isLightning)
-                    ClipRect(
-                      child: AnimatedAlign(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        heightFactor: infoboxDismissed ? 0 : 1,
-                        alignment: Alignment.center,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 200),
-                          opacity: infoboxDismissed ? 0 : 1,
-                          curve: Curves.easeOutCubic,
-                          child: infobox,
                         ),
-                      ),
+                        Observer(
+                          builder: (_) => ReceiveBottomButtons(
+                            key: const ValueKey(0),
+                            largeQrMode: _largeQrMode,
+                            showAccountsButton: widget.addressListViewModel.hasAddressList,
+                            showLabelButton:
+                                widget.addressListViewModel.hasAddressList && !hasLabel,
+                            copyData: widget.addressListViewModel.hasPayjoin
+                                ? null
+                                : ClipboardData(
+                                    text: widget.addressListViewModel.displayAmount.isEmpty
+                                        ? widget.addressListViewModel.uri.address
+                                        : _copyText(widget.addressListViewModel.uri),
+                                  ),
+                            onCopyButtonPressed: () {
+                              if (widget.addressListViewModel.hasPayjoin) {
+                                showModalBottomSheet(
+                                  isScrollControlled: true,
+                                  useRootNavigator: true,
+                                  context: context,
+                                  builder: (context) =>
+                                      PayjoinCopyModal(uri: widget.addressListViewModel.uri),
+                                );
+                              }
+                            },
+                            onAmountButtonPressed: () {
+                              showMaterialModalBottomSheet(
+                                context: context,
+                                backgroundColor: Colors.transparent,
+                                barrierColor: Colors.black.withAlpha(80),
+                                builder: (context) => ReceiveAmountModal(
+                                  walletAddressListViewModel: widget.addressListViewModel,
+                                  onSubmitted: (amount) {},
+                                ),
+                              );
+                            },
+                            onLabelButtonPressed: _showLabelModal,
+                            onAccountsButtonPressed: () {
+                              Navigator.of(context).pushNamed(
+                                Routes.receiveAddresses,
+                                arguments: false,
+                              );
+                            },
+                          ),
+                        ),
+                        ReceiveLargeAmountPreview(
+                          amount: widget.addressListViewModel.displayAmount,
+                          currency: widget.addressListViewModel.cryptoCurrencySymbol,
+                          largeQrMode: _largeQrMode,
+                        ),
+                        if (infobox != null && !widget.addressListViewModel.isLightning)
+                          ClipRect(
+                            child: AnimatedAlign(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              heightFactor: infoboxDismissed ? 0 : 1,
+                              alignment: Alignment.center,
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 200),
+                                opacity: infoboxDismissed ? 0 : 1,
+                                curve: Curves.easeOutCubic,
+                                child: infobox,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
           ],

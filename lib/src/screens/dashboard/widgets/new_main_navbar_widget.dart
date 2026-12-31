@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
+import "package:cake_wallet/new-ui/widgets/icon_gradient.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import "package:cake_wallet/utils/test_id.dart";
 import 'package:flutter/material.dart';
@@ -44,7 +45,7 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
   static const pillBorderRadius = 50.0;
 
   static const barHorizontalPadding = 6.0;
-  static const barBorderWidth = 1.0;
+  static const barBorderWidth = 0.5;
 
   static const barResizeDuration = Duration(milliseconds: 300);
   static const inactiveIconMoveDuration = Duration(milliseconds: 300);
@@ -157,7 +158,10 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                     color: backgroundColor,
                     shape: RoundedSuperellipseBorder(
                       borderRadius: BorderRadius.circular(barBorderRadius),
-                      side: const BorderSide(color: Color(0x14FFFFFF), width: barBorderWidth),
+                      side: BorderSide(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        width: barBorderWidth,
+                      ),
                     ),
                   ),
                   child: Padding(
@@ -215,27 +219,28 @@ class _NEWNewMainNavBarState extends State<NewMainNavBar> {
                                       duration: inactiveIconAppearDuration,
                                       curve: Curves.easeOutCubic,
                                       scale: (i == realSelectedIndex) ? 0.857 : 1.0,
-                                      child: TweenAnimationBuilder<Color?>(
-                                          tween: ColorTween(
-                                            begin: (i == realSelectedIndex)
-                                                ? inactiveColor
-                                                : activeColor,
-                                            end: (i == realSelectedIndex)
-                                                ? activeColor
-                                                : inactiveColor,
+                                      child: TweenAnimationBuilder<double>(
+                                          tween: Tween(
+                                            begin: (i == realSelectedIndex) ? 0 : 1,
+                                            end: (i == realSelectedIndex) ? 1 : 0,
                                           ),
                                           duration: iconColorChangeDuration,
-                                          builder: (context, value, child) {
+                                          builder: (context, selection, child) {
                                             return Container(
                                               height: NewMainNavBar.barHeight,
-                                              child: CakeImageWidget(
-                                                imageUrl: visibleActions[i].image,
-                                                width: iconWidth,
-                                                height: iconHeight,
-                                                //fit: BoxFit.scaleDown,
-                                                colorFilter: ColorFilter.mode(
-                                                  value ?? inactiveColor,
-                                                  BlendMode.srcIn,
+                                              alignment: Alignment.center,
+                                              child: IconGradient(
+                                                strength: 1 - selection,
+                                                child: CakeImageWidget(
+                                                  imageUrl: visibleActions[i].image,
+                                                  width: iconWidth,
+                                                  height: iconHeight,
+                                                  //fit: BoxFit.scaleDown,
+                                                  colorFilter: ColorFilter.mode(
+                                                    Color.lerp(
+                                                        inactiveColor, activeColor, selection)!,
+                                                    BlendMode.srcIn,
+                                                  ),
                                                 ),
                                               ),
                                             );
@@ -303,7 +308,10 @@ class AnimatedPill extends StatelessWidget {
           width: estimateWidthForAction,
           decoration: ShapeDecoration(
             color: pillColor,
-            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(pillBorderRadius)),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(pillBorderRadius),
+              side: BorderSide(color: pillColor, width: 0.5),
+            ),
           ),
           clipBehavior: Clip.hardEdge,
           alignment: Alignment.center,

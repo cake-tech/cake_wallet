@@ -6,6 +6,7 @@ import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/model/charts/util/price_change_data.dart";
 import "package:cake_wallet/new-ui/model/charts/util/price_change_direction.dart";
 import "package:cake_wallet/new-ui/viewmodels/charts/charts_bloc.dart";
+import "package:cake_wallet/new-ui/widgets/action_surface.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/change_pill.dart";
 import "package:cake_wallet/new-ui/widgets/charts_page/chart_modal.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_footer.dart";
@@ -15,7 +16,6 @@ import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/app_store.dart";
-import "package:cake_wallet/themes/core/theme_extension.dart";
 import "package:cw_core/crypto_amount_format.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:flutter/material.dart";
@@ -148,15 +148,8 @@ class ChartsAssetCard extends StatelessWidget {
             bloc.add(CurrencyPinned(currency: currency));
           }
         },
-        child: Container(
-          decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                  width: 1, color: Theme.of(context).colorScheme.surfaceContainerHighest,),
-              gradient: LinearGradient(colors: [
-                context.customColors.cardGradientColorPrimary,
-                context.customColors.cardGradientColorSecondary,
-              ], begin: Alignment.topCenter, end: Alignment.bottomCenter,),),
+        child: ActionSurface(
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
