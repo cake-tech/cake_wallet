@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc/bloc.dart";
 import "package:bloc_concurrency/bloc_concurrency.dart";
 import "package:bloc_presentation/bloc_presentation.dart";
+import "package:cake_wallet/bitcoin/bitcoin.dart";
 import "package:cake_wallet/core/address_resolver/address_resolver_service.dart";
 import "package:cake_wallet/core/address_validator.dart";
 import "package:cake_wallet/core/trade_monitor.dart";
@@ -39,6 +40,7 @@ import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
+import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/sync_status.dart";
 import "package:cw_core/utils/print_verbose.dart";
@@ -898,11 +900,25 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
           )).cryptoAmount);
     }
     output.address = trade.fundingAddress;
-    return _transactionService.createTransaction(
+
+    if (trade.provider == .thorChain) {
+      output.memo = trade.memo!;
+    }
+
+    final transaction = await _transactionService.createTransaction(
       [output],
       coinTypeToSpendFrom: .nonMweb,
       coinSelection: coinSelection,
     );
+
+    if (trade.provider == .thorChain &&
+        await bitcoin!.hasInputFromLargeTransaction(_appStore.wallet!, transaction.hex, 10)) {
+      throw const TransactionGenerationException(
+        "THORChain can't accept some of these coins. Choose other coins, or send them to yourself first",
+      );
+    }
+
+    return transaction;
   }
 
   Future<void> _onSendConfirmed(SendConfirmed event, Emitter<SwapState> emit) async {
@@ -932,6 +948,9 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
               ),
       );
       try {
+        if (_registry.getProvider(s.trade.provider) case final PreBroadcastCheckExchangeProvider p) {
+          await p.checkBeforeBroadcast(s.trade);
+        }
         await _transactionService.commitTransaction(s.transaction);
       } catch (e) {
         emit(s.toError(e));

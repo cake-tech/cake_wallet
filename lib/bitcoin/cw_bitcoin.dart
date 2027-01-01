@@ -450,6 +450,10 @@ class CWBitcoin extends Bitcoin {
   }
 
   @override
+  Future<bool> hasInputFromLargeTransaction(Object wallet, String transactionHex, int maxOutputs) =>
+      (wallet as ElectrumWallet).hasInputFromLargeTransaction(transactionHex, maxOutputs);
+
+  @override
   int getFeeAmountForPriority(
       Object wallet, TransactionPriority priority, int inputsCount, int outputsCount,
       {int? size}) {

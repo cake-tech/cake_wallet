@@ -71,6 +71,10 @@ abstract interface class TransactionCreationExchangeProvider {
   Future<PendingTransaction?> createTransaction(WalletBase wallet, Trade trade);
 }
 
+abstract interface class PreBroadcastCheckExchangeProvider {
+  Future<void> checkBeforeBroadcast(Trade trade);
+}
+
 abstract interface class TransactionRegistrationExchangeProvider {
   bool get supportsExternalSend;
 

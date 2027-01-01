@@ -11,6 +11,8 @@ import "package:cake_wallet/exchange/provider/near_intents/near_intents_exchange
 import 'package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/swaptrade/swaptrade_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/stealthex/stealthex_exchange_provider.dart';
+import "package:cake_wallet/exchange/provider/thorchain/thorchain_api_schema.dart";
+import "package:cake_wallet/exchange/provider/thorchain/thorchain_exchange_provider.dart";
 import 'package:cake_wallet/exchange/provider/trocador/trocador_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/whynot/whynot_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/xoswap/xoswap_exchange_provider.dart';
@@ -74,6 +76,9 @@ abstract class TradeDetailsViewModelBase with Store {
       case ExchangeProviderDescription.nearIntents:
         _provider = NearIntentsExchangeProvider();
         break;
+      case ExchangeProviderDescription.thorChain:
+        _provider = ThorChainExchangeProvider(settingsStore: appStore.settingsStore);
+        break;
       case .flashnet:
         _provider = FlashnetExchangeProvider();
       case ExchangeProviderDescription.xmrto:
@@ -81,7 +86,6 @@ abstract class TradeDetailsViewModelBase with Store {
       case ExchangeProviderDescription.sideShift:
       case ExchangeProviderDescription.simpleSwap:
       case ExchangeProviderDescription.all:
-      case ExchangeProviderDescription.thorChain:
         _provider = null;
     }
 
@@ -100,7 +104,11 @@ abstract class TradeDetailsViewModelBase with Store {
             .simpleSwap => 'https://simpleswap.io/exchange?id=${trade.id}',
             .trocador => 'https://trocador.app/en/checkout/${trade.id}',
             .exolix => 'https://exolix.com/transaction/${trade.id}',
-            .thorChain => 'https://track.ninerealms.com/${trade.id}',
+            .thorChain => switch (ThorChainProviderId.fromId(trade.providerId)) {
+              .mayachain || .mayachainStreaming =>
+          "https://www.mayascan.org/tx/${(trade.txId ?? trade.id).replaceFirst("0x", "")}",
+          _ => "https://thorchain.net/tx/${(trade.txId ?? trade.id).replaceFirst("0x", "")}",
+        },
             .swapTrade => 'https://swaptrade.io/send/${trade.id}',
             .whyNot => "https://receipt.whynot.exchange/${trade.id}",
             .stealthEx => 'https://stealthex.io/exchange/?id=${trade.id}',

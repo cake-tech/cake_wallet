@@ -54,7 +54,9 @@ enum ExchangeProviderDescription implements EnumerableItem<int> {
     title: "ThorChain",
     raw: 8,
     image: "assets/new-ui/trade_providers/thorchain.svg",
-    isCentralized: true,
+    supportsMemoOrDestinationTag: false,
+    supportsSwapAll: false,
+    isCentralized: false,
   ),
   swapTrade(
     title: "SwapTrade",

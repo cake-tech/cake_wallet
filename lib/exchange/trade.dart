@@ -253,6 +253,7 @@ class RoutableTrade extends Trade {
     super.toAddressExtraId,
     super.password,
     super.providerId,
+    super.providerName,
     super.memo,
     super.txId,
     super.isRefund, this.router,});
