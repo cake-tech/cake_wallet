@@ -9,3 +9,76 @@
   useSSL: true
   isEnabledForAutoSwitching: true
   label: "Aftrek"
+-
+  uri: electrum.imaginary.cash:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Imaginary Cash"
+-
+  uri: bch.imaginary.cash:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Imaginary Cash (BCH)"
+-
+  uri: cashnode.bch.ninja:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "BCH Ninja"
+-
+  uri: bch.loping.net:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Loping"
+-
+  uri: bch.soul-dev.com:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Soul Dev"
+-
+  uri: blackie.c3-soft.com:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "C3 Soft"
+-
+  uri: electroncash.dk:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Electron Cash DK"
+-
+  uri: fulcrum.criptolayer.net:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "CriptoLayer"
+-
+  uri: fulcrum.jettscythe.xyz:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Jett Scythe"
+-
+  uri: bch0.kister.net:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Kister"
+-
+  uri: electron.jochen-hoenicke.de:51002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Jochen Hoenicke"
+-
+  uri: bch.cyberbits.eu:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "CyberBits"
+-
+  uri: fulcrum.aglauck.com:50002
+  useSSL: true
+  isEnabledForAutoSwitching: true
+  label: "Aglauck"
+-
+  uri: j2tjfxntnsqpojaamnndgmfrc6lh3thattnlpc2xx53h2ojoi7agccid.onion:50001
+  useSSL: false
+  label: "Loping (Tor)"
+-
+  uri: kisternet5tgeekwidrj7r7yd3n2l5j7y72b74y6xu3q2b6xdjrte6id.onion:50001
+  useSSL: false
+  label: "Kister (Tor)"
