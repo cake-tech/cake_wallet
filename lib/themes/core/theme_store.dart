@@ -1,5 +1,4 @@
 import 'package:cake_wallet/entities/preferences_key.dart';
-import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:flutter/material.dart';
 import 'package:mobx/mobx.dart';
@@ -148,8 +147,8 @@ abstract class ThemeStoreBase with Store {
   Future<void> _loadAndSetTheme() async {
     final bool isNewInstall = sharedPreferences.getBool(PreferencesKey.isNewInstall) ?? true;
 
-    bool shouldUseMobileTheme =
-        responsiveLayoutUtil.shouldRenderMobileUI && DeviceInfo.instance.isMobile;
+    final mediaQuery = MediaQueryData.fromView(WidgetsBinding.instance.window);
+    bool shouldUseMobileTheme = usesMobileThemeLayout(mediaQuery);
 
     if (shouldUseMobileTheme) {
       await _handleMobileTheme(isNewInstall);

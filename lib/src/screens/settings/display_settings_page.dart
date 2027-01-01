@@ -30,6 +30,7 @@ class DisplaySettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tabIconColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final showsThemeSettings = usesMobileThemeLayout(MediaQuery.of(context));
 
     return ModalPageWrapper(
       topBar: ModalTopBar(
@@ -71,7 +72,7 @@ class DisplaySettingsPage extends StatelessWidget {
                 },
               ),
             ),
-            if (responsiveLayoutUtil.shouldRenderMobileUI && DeviceInfo.instance.isMobile)
+            if (showsThemeSettings)
               _SettingsGroup(
                 title: S.of(context).theme,
                 child: Column(

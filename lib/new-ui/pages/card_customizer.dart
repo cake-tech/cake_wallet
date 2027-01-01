@@ -1,5 +1,3 @@
-import "dart:math";
-
 import "package:cake_wallet/di.dart";
 import "package:cake_wallet/new-ui/modal_navigator.dart";
 import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
@@ -12,6 +10,7 @@ import "package:cake_wallet/src/widgets/alert_with_two_actions.dart";
 import "package:cake_wallet/src/widgets/base_alert_dialog.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/src/widgets/new_list_row/list_Item_style_wrapper.dart";
+import "package:cake_wallet/utils/responsive_layout_util.dart";
 import "package:cake_wallet/utils/show_pop_up.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/wallet_account_list/account_list_item.dart";
@@ -197,7 +196,7 @@ class _CardCustomizerState extends State<CardCustomizer> {
                         onLeadingPressed: () => Navigator.of(context).maybePop(),
                       ),
                       BalanceCard(
-                        width: min(MediaQuery.of(context).size.width * 0.87, 768),
+                        width: safeCardWidth(context, 0.87),
                         selected: true,
                         designSwitchDuration: const Duration(milliseconds: 300),
                         accountIndex: _isAccount ? widget.account!.id + 1 : null,

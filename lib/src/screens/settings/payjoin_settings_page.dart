@@ -24,33 +24,37 @@ class PayjoinSettingsPage extends StatelessWidget {
             onLeadingPressed: Navigator.of(context).pop,
           ),
           Expanded(
-            child: SingleChildScrollView(
-              child: Observer(builder: (_) {
-                return Container(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Column(
-                    children: [
-                      SettingsSwitcherCell(
-                        title: S.current.use_payjoin,
-                        value: _payjoinSettingsViewModel.usePayjoin,
-                        onValueChange: (_, bool value) {
-                          _payjoinSettingsViewModel.setUsePayjoin(value);
-                        },
-                      ),
-                      SettingsCellWithArrow(
-                        title: S.of(context).payjoin_servers,
-                        handler: (BuildContext context) =>
-                            Navigator.of(context).pushNamed(Routes.managePayjoinServers),
-                      ),
-                      SettingsCellWithArrow(
-                        title: S.of(context).payjoin_logs,
-                        handler: (BuildContext context) =>
-                            Navigator.of(context).pushNamed(Routes.payjoinLogs),
-                      ),
-                    ],
-                  ),
-                );
-              }),
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: SingleChildScrollView(
+                child: Observer(builder: (_) {
+                  return Container(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Column(
+                      children: [
+                        SettingsSwitcherCell(
+                          title: S.current.use_payjoin,
+                          value: _payjoinSettingsViewModel.usePayjoin,
+                          onValueChange: (_, bool value) {
+                            _payjoinSettingsViewModel.setUsePayjoin(value);
+                          },
+                        ),
+                        SettingsCellWithArrow(
+                          title: S.of(context).payjoin_servers,
+                          handler: (BuildContext context) =>
+                              Navigator.of(context).pushNamed(Routes.managePayjoinServers),
+                        ),
+                        SettingsCellWithArrow(
+                          title: S.of(context).payjoin_logs,
+                          handler: (BuildContext context) =>
+                              Navigator.of(context).pushNamed(Routes.payjoinLogs),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ),
             ),
           ),
         ],

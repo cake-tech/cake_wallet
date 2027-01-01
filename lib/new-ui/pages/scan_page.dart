@@ -61,13 +61,25 @@ class _ScanPageState extends State<ScanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final double cutoutSize = MediaQuery.of(context).size.width * 0.8;
+    final mediaQuery = MediaQuery.of(context);
+    final screenSize = mediaQuery.size;
+    final double cutoutSize = screenSize.width * 0.8;
     const double cutoutRadius = 24.0;
     const Duration textModeSwitchDuration = Duration(milliseconds: 300);
     final buttonColor = _frontFlashMode ? Colors.black.withAlpha(40) : Colors.white.withAlpha(40);
     final buttonIconColor = _frontFlashMode ? Colors.black : Colors.white;
     final isScanningURQR = decoder.processedPartsCount() > 0;
     final double targetRadius = isScanningURQR ? (cutoutSize / 2) : cutoutRadius;
+    final double defaultBottom =
+        18 + max(mediaQuery.viewInsets.bottom, mediaQuery.viewPadding.bottom);
+    // When the square cutout takes most of the height, keep the manual input
+    // button row below its bottom border instead of overlapping it.
+    final bool cutoutLeavesNoRoomBelow = screenSize.height - cutoutSize < 360;
+    final double clearOfCutoutBottom =
+        (screenSize.height - cutoutSize) / 2 - 12 - 48;
+    final double manualInputButtonBottom = cutoutLeavesNoRoomBelow
+        ? max(defaultBottom, min(120.0, clearOfCutoutBottom))
+        : 120.0;
 
     return Material(
       child: Stack(
@@ -229,9 +241,7 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
           Positioned(
-            bottom: 18 +
-                max(MediaQuery.of(context).viewInsets.bottom,
-                    MediaQuery.of(context).viewPadding.bottom),
+            bottom: defaultBottom,
             left: 16,
             right: 16,
             child: RepaintBoundary(
@@ -286,7 +296,7 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
           Positioned(
-              bottom: 120,
+              bottom: manualInputButtonBottom,
               left: 0,
               right: 0,
               child: RepaintBoundary(
@@ -354,20 +364,25 @@ class _ScanPageState extends State<ScanPage> {
                   ),
                 ),
               )),
-          AnimatedOpacity(
-            duration: Duration(milliseconds: 500),
-            opacity: isScanningURQR ? 1 : 0,
-            child: Center(
-              child: SegmentedCircularProgress(
-                  progress: URQrProgress(
-                    expectedPartCount: decoder.expectedPartCount() ?? 0,
-                    processedPartsCount: decoder.processedPartsCount(),
-                    receivedPartIndexes: decoder.receivedPartIndexes().toList(),
-                    percentage: decoder.estimatedPercentComplete(),
-                  ),
-                  size: cutoutSize + 20,
-                  activeColor: Theme.of(context).colorScheme.primary,
-                  inactiveColor: Colors.white.withAlpha(102)),
+          // The progress ring is decorative. Without IgnorePointer, its
+          // CustomPaint hit-tests its whole square, which covers the top-bar
+          // buttons on short landscape screens even while fully transparent.
+          IgnorePointer(
+            child: AnimatedOpacity(
+              duration: Duration(milliseconds: 500),
+              opacity: isScanningURQR ? 1 : 0,
+              child: Center(
+                child: SegmentedCircularProgress(
+                    progress: URQrProgress(
+                      expectedPartCount: decoder.expectedPartCount() ?? 0,
+                      processedPartsCount: decoder.processedPartsCount(),
+                      receivedPartIndexes: decoder.receivedPartIndexes().toList(),
+                      percentage: decoder.estimatedPercentComplete(),
+                    ),
+                    size: cutoutSize + 20,
+                    activeColor: Theme.of(context).colorScheme.primary,
+                    inactiveColor: Colors.white.withAlpha(102)),
+              ),
             ),
           ),
           Positioned(

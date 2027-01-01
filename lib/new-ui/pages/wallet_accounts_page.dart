@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:math";
 import "dart:ui";
 
 import "package:cake_wallet/core/utilities.dart";
@@ -19,6 +18,7 @@ import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
 import "package:cake_wallet/view_model/wallet_account_list/account_list_item.dart";
 import "package:cake_wallet/view_model/wallet_account_list/account_edit_or_create_view_model.dart";
 import "package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart";
+import "package:cake_wallet/utils/responsive_layout_util.dart";
 import "package:cw_core/balance_card_layout.dart";
 import "package:cw_core/balance_card_style_settings.dart";
 import "package:cw_core/card_design.dart";
@@ -63,7 +63,7 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
 
   bool get _isMultiAccountsEnabled => widget.dashboardViewModel.isMultiAccountsEnabled;
 
-  double get cardWidth => min(MediaQuery.sizeOf(context).width * 0.9, 768);
+  double get cardWidth => safeCardWidth(context, 0.9);
 
   @override
   void initState() {
@@ -184,7 +184,9 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    return Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -227,7 +229,8 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
             ),
             if (widget.dashboardViewModel.canToggleMultiAccounts)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: EdgeInsets.fromLTRB(
+                    24 + viewPadding.left, 0, 24 + viewPadding.right, 0),
                 child: NewListSections(sections: {
                   "": [
                     ListItemToggle(
@@ -244,7 +247,8 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
               ),
             if (_isMultiAccountsEnabled)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 18),
+                padding: EdgeInsets.fromLTRB(
+                    18 + viewPadding.left, 24, 18 + viewPadding.right, 24),
                 child: Text(
                   S.of(context).account_customizer_desc,
                   textAlign: TextAlign.center,
@@ -252,22 +256,26 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
                 ),
               ),
             Expanded(
-              child: !_isMultiAccountsEnabled
-                  ? const SizedBox.shrink()
-                  : _loading
-                      ? const Center(child: CupertinoActivityIndicator())
-                      : _items.isEmpty
-                          ? const SizedBox.shrink()
-                          : _AccountCards(
-                              items: _items,
-                              cardWidth: cardWidth,
-                              onReorder: reorder,
-                              onAddAccount: _showAddAccountModal,
-                            ),
+              child: Padding(
+                padding: EdgeInsets.only(left: viewPadding.left, right: viewPadding.right),
+                child: !_isMultiAccountsEnabled
+                    ? const SizedBox.shrink()
+                    : _loading
+                        ? const Center(child: CupertinoActivityIndicator())
+                        : _items.isEmpty
+                            ? const SizedBox.shrink()
+                            : _AccountCards(
+                                items: _items,
+                                cardWidth: cardWidth,
+                                onReorder: reorder,
+                                onAddAccount: _showAddAccountModal,
+                              ),
+              ),
             ),
           ],
         ),
-      );
+    );
+  }
 
   bool _checkReadyToManage() {
     if (widget.dashboardViewModel.status is! SyncedSyncStatus) {
@@ -473,6 +481,8 @@ class _AccountCards extends StatelessWidget {
             },
           ),
           SafeArea(
+            left: false,
+            right: false,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 50),
               child: Align(

@@ -89,7 +89,9 @@ class _CardsViewState extends State<CardsView> {
 
     final top = baseTop - (howFarBehind * overlapAmount);
 
-    final left = (parentWidth - effectiveCardWidth) / 2.0;
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final safeWidth = parentWidth - viewPadding.left - viewPadding.right;
+    final left = viewPadding.left + (safeWidth - effectiveCardWidth) / 2.0;
 
     final isSelected = _selectedIndex == visualIndex;
     final accounts = widget.accountListViewModel?.accounts;
@@ -209,8 +211,7 @@ class _CardsViewState extends State<CardsView> {
     );
   }
 
-  double get effectiveCardWidth => min(MediaQuery.sizeOf(context).width * 0.878,
-      responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
+  double get effectiveCardWidth => safeCardWidth(context, 0.878);
 
   double _getBoxHeight(int numCards, double overlapAmount) {
     return
