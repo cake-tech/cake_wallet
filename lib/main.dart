@@ -9,6 +9,7 @@ import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/background_sync.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
 import 'package:cake_wallet/core/reset_service.dart';
+import 'package:cake_wallet/core/screen_privacy.dart';
 import 'package:cake_wallet/core/secure_storage.dart';
 import 'package:cake_wallet/core/trade_monitor.dart';
 import 'package:cake_wallet/di.dart';
@@ -387,6 +388,9 @@ class App extends StatefulWidget {
 }
 
 class AppState extends State<App> with SingleTickerProviderStateMixin {
+  late final AppRouteObserver _appRouteObserver = AppRouteObserver();
+  late final ScreenPrivacyRouteObserver _screenPrivacyObserver = ScreenPrivacyRouteObserver();
+
   @override
   Widget build(BuildContext context) {
     return Observer(
@@ -414,8 +418,6 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
             statusBarBrightness: statusBarBrightness,
             statusBarIconBrightness: statusBarIconBrightness));
 
-        final appRouteObserver = AppRouteObserver();
-
         return Root(
           key: widget.key ?? rootKey,
           appStore: appStore,
@@ -432,7 +434,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
           child: ThemeProvider(
             themeStore: appStore.themeStore,
             materialAppBuilder: (context, theme, darkTheme, themeMode) => MaterialApp(
-              navigatorObservers: [routeObserver, appRouteObserver],
+              navigatorObservers: [routeObserver, _appRouteObserver, _screenPrivacyObserver],
               navigatorKey: navigatorKey,
               debugShowCheckedModeBanner: false,
               builder: (context, child) => MediaQuery(
@@ -444,7 +446,7 @@ class AppState extends State<App> with SingleTickerProviderStateMixin {
                       navigatorKey: navigatorKey,
                       enabled: settingsStore.shouldShowCallScamWarning,
                       onDontShowAgain: () => settingsStore.shouldShowCallScamWarning = false,
-                      child: child!,
+                      child: ScreenPrivacyOverlay(child: child!),
                     ),
                   ),
                 ),

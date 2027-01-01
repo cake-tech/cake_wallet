@@ -1,3 +1,4 @@
+import 'package:cake_wallet/core/screen_privacy.dart';
 import 'package:cake_wallet/router.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +38,14 @@ enum ModalHeightModes {
 class _ModalNavigatorState extends State<ModalNavigator> {
   final GlobalKey _sheetKey = GlobalKey();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final ScreenPrivacyRouteObserver _screenPrivacyObserver = ScreenPrivacyRouteObserver();
   double? _sheetHeight;
+
+  @override
+  void dispose() {
+    _screenPrivacyObserver.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -103,6 +111,7 @@ class _ModalNavigatorState extends State<ModalNavigator> {
           },
           child: Navigator(
               key: _navigatorKey,
+              observers: [_screenPrivacyObserver],
               onGenerateRoute: (settings) {
                 printV(settings.name);
 
