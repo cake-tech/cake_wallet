@@ -16,6 +16,7 @@ import "package:cw_bitcoin/payjoin/payjoin_send_worker.dart";
 import "package:cw_bitcoin/payjoin/payjoin_session_errors.dart";
 import "package:cw_bitcoin/payjoin/storage.dart";
 import "package:cw_bitcoin/pending_bitcoin_transaction.dart";
+import "package:cw_bitcoin/raw_transaction.dart";
 import "package:cw_bitcoin/psbt/signer.dart" show UtxoWithPrivateKey;
 import "package:cw_bitcoin/psbt/utils.dart";
 import "package:cw_core/amount/money.dart";
@@ -459,11 +460,16 @@ class PayjoinManager {
           // to populate the sender's signature before broadcasting.
           final utxos = await _wallet.getUtxoWithPrivateKeys();
           final finalizedPsbt = await _wallet.signPsbt(psbt, utxos);
-          final txId = getTxIdFromPsbtV0(finalizedPsbt);
+          // Txid from the finalized bytes (commitPsbt's return), not the
+          // unsigned tx: nested-segwit/legacy scriptSigs change it. The
+          // catch derives the same txid, since a failed re-broadcast
+          // returns nothing but still needs it for the on-chain check.
+          late final String txId;
           try {
-            await _wallet.commitPsbt(finalizedPsbt);
+            txId = await _wallet.commitPsbt(finalizedPsbt);
             writePayjoinLog("Sender($pjUri) retry broadcast succeeded: $txId");
           } catch (e) {
+            txId = getFinalizedTxIdFromPsbtV0(finalizedPsbt);
             // Re-broadcast of an already-known tx errors — the common case
             // here (prior run broadcast before the wallet closed). Confirm
             // the tx is actually on chain before claiming success; otherwise
@@ -999,6 +1005,12 @@ class PayjoinManager {
       String txId = "";
       String netAmount = "0";
       try {
+        // Known limitation: the proposal PSBT is not finalized (the
+        // sender's signatures are stripped), so this unsigned-tx txid is
+        // final only for native-segwit/taproot inputs. With nested-segwit
+        // or legacy inputs the broadcast txid will differ once the sender
+        // finalizes; classifyNewTx backfills the real txid by
+        // recipient-address match when the transaction appears.
         txId = getTxIdFromPsbtV0(psbt);
       } catch (e) {
         writePayjoinLog("[WARNING] Receiver($endpoint) txId extraction: $e");
@@ -1119,10 +1131,10 @@ class PayjoinManager {
       );
       final finalizedPsbt = await _wallet.signPsbt(proposalPsbt, utxos);
 
-      final txId = getTxIdFromPsbtV0(finalizedPsbt);
-      writePayjoinLog("Sender($endpoint) expected: $txId");
-
-      await _wallet.commitPsbt(finalizedPsbt);
+      // Txid from the finalized bytes commitPsbt broadcasts, not the
+      // unsigned tx (nested-segwit/legacy scriptSigs change it).
+      final txId = await _wallet.commitPsbt(finalizedPsbt);
+      writePayjoinLog("Sender($endpoint) broadcast: $txId");
       await _payjoinStorage.markSenderSessionComplete(endpoint, txId);
     } on PayjoinSenderCancelledException {
       // Cancellation status is set explicitly by cancelSender() (user
@@ -1491,10 +1503,12 @@ class PayjoinManager {
       if (fallbackData.startsWith("RAW:")) {
         // Fallback from PendingFallback — data is a hex-encoded raw Bitcoin
         // transaction (fully signed, no PSBT wrapping).
-        final rawTxHex = fallbackData.substring(4);
+        final rawTxHex = normalizeRawTxHex(fallbackData.substring(4));
         writePayjoinLog("Fallback($endpoint) broadcasting raw tx ($rawTxHex)");
         final btcTx = BtcTransaction.fromRaw(rawTxHex);
-        final txId = btcTx.txId();
+        // Txid from the raw bytes: the parsed transaction loses the witness
+        // of nested-segwit inputs and hashes a wrong locktime.
+        final txId = parseRawTransaction(rawTxHex)?.txId ?? btcTx.txId();
 
         // Compute receiver's total from wallet-matching outputs.
         String amount = "0";
@@ -1518,6 +1532,7 @@ class PayjoinManager {
           feeRate: "",
           network: _wallet.network,
           hasChange: true,
+          hexOverride: rawTxHex,
           isViewOnly: false,
         ).commit();
         if (isSender) {
@@ -1538,8 +1553,7 @@ class PayjoinManager {
       } else {
         // Standard PSBT fallback (sender original PSBT or receiver proposal PSBT)
         writePayjoinLog("Fallback($endpoint) broadcasting PSBT");
-        await _wallet.commitPsbt(fallbackData);
-        final txId = getTxIdFromPsbtV0(fallbackData);
+        final txId = await _wallet.commitPsbt(fallbackData);
         if (isSender) {
           await _payjoinStorage.markSenderSessionComplete(
             endpoint,

@@ -9,6 +9,7 @@ import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_bitcoin/electrum.dart';
 import 'package:cw_bitcoin/electrum_transaction_info.dart';
+import 'package:cw_bitcoin/raw_transaction.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:cw_mweb/cw_mweb.dart';
@@ -36,8 +37,13 @@ class PendingBitcoinTransaction with PendingTransaction {
     this.publicKeys,
     this.commitOverride,
     this.unsignedPsbt,
+    String? hexOverride,
     required this.isViewOnly,
-  }) : _listeners = <void Function(ElectrumTransactionInfo transaction)>[];
+  }) : _listeners = <void Function(ElectrumTransactionInfo transaction)>[] {
+    // Route through the setter so the hex is normalized and the txid is
+    // derived from the same bytes that will be broadcast.
+    this.hexOverride = hexOverride;
+  }
 
   final WalletType type;
   final BtcTransaction _tx;
@@ -56,7 +62,26 @@ class PendingBitcoinTransaction with PendingTransaction {
   bool isMweb;
   String? changeAddressOverride;
   String? idOverride;
-  String? hexOverride;
+
+  String? _hexOverride;
+
+  String? get hexOverride => _hexOverride;
+
+  /// Externally signed raw bytes are authoritative: broadcast them verbatim
+  /// (normalized) instead of re-serializing the parsed transaction, which
+  /// drops the witness of nested-segwit inputs. The txid is derived from the
+  /// same bytes; it stays null when they do not parse as a plain transaction
+  /// (for example MWEB, where the server txid replaces it after broadcast).
+  /// Invalid hex throws here, before any broadcast attempt.
+  set hexOverride(String? value) {
+    if (value == null) {
+      _hexOverride = null;
+      idOverride = null;
+      return;
+    }
+    _hexOverride = normalizeRawTxHex(value);
+    idOverride = parseRawTransaction(_hexOverride)?.txId;
+  }
   List<String>? outputAddresses;
   final Map<String, PublicKeyWithDerivationPath>? publicKeys;
   Future<void> Function()? commitOverride;
