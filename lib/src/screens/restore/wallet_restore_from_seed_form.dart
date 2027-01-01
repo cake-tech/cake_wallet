@@ -74,16 +74,81 @@ class WalletRestoreFromSeedFormState extends State<WalletRestoreFromSeedForm> {
   final GlobalKey<FormState> formKey;
   late ReactionDisposer moneroSeedTypeReaction;
   String language;
+
+  // Local, sanitized copy of the persisted seed type. The persisted value is
+  // global across wallet types, so it can hold a type this wallet does not
+  // offer (e.g. bip39 left over when restoring Wownero); the form must not
+  // read it directly, and must not rewrite the user's setting just by
+  // opening the restore screen.
+  MoneroSeedType _seedType = MoneroSeedType.defaultSeedType;
+
   void Function()? passwordListener;
   void Function()? repeatedPasswordListener;
 
+  String get _baseLanguage => language.replaceAll('POLYSEED_', '').replaceAll('WOWSEED_', '');
+
+  /// The single place where a seed type and a base language name (as shown in
+  /// the language picker, e.g. 'Spanish') are combined into the encoded
+  /// language string the seed validator understands.
+  ///
+  /// Combinations the picker never offers are clamped to English instead of
+  /// producing a word list that does not match the seed type: Dutch has no
+  /// Polyseed list, Korean has no legacy list, and BIP39 restore only
+  /// validates English, so a Spanish BIP39 seed must show as invalid rather
+  /// than validating against the Polyseed Spanish list.
+  ///
+  /// wowneroSeed always encodes as plain 'English'. The deprecated 14-word
+  /// Wownero seed is restored natively and its word list is not verified in
+  /// this repo, so this keeps the current behaviour on purpose: the WOW
+  /// 14-word case is only partially addressed until a real deprecated seed
+  /// fixture confirms which list it uses.
+  static String encodeSeedLanguage(MoneroSeedType type, String baseLanguage) {
+    final supported = type == MoneroSeedType.wowneroSeed
+        ? baseLanguage == 'English'
+        : seedLanguages.any(
+            (option) => option.name == baseLanguage && option.supportedSeedTypes.contains(type));
+    final lang = supported ? baseLanguage : 'English';
+
+    return (type == MoneroSeedType.polyseed || type == MoneroSeedType.bip39)
+        ? 'POLYSEED_$lang'
+        : lang;
+  }
+
+  static List<MoneroSeedType> _validSeedTypes(WalletType walletType) => switch (walletType) {
+        WalletType.monero => [
+            MoneroSeedType.legacy,
+            MoneroSeedType.polyseed,
+            MoneroSeedType.bip39
+          ],
+        WalletType.wownero => [
+            MoneroSeedType.legacy,
+            MoneroSeedType.polyseed,
+            MoneroSeedType.wowneroSeed
+          ],
+        _ => [MoneroSeedType.legacy],
+      };
+
+  /// Falls back to the default type for this wallet when [type] is not one of
+  /// the types it offers, without touching the persisted setting.
+  static MoneroSeedType sanitizeSeedType(MoneroSeedType type, WalletType walletType) {
+    if (_validSeedTypes(walletType).contains(type)) {
+      return type;
+    }
+
+    return [WalletType.monero, WalletType.wownero].contains(walletType)
+        ? MoneroSeedType.defaultSeedType
+        : MoneroSeedType.legacy;
+  }
+
   @override
   void initState() {
-    if (widget.type == WalletType.monero) {
-      _setSeedType(widget.seedSettingsViewModel.moneroSeedType);
-    } else {
-      _setSeedType(MoneroSeedType.defaultSeedType);
-    }
+    _seedType = sanitizeSeedType(widget.seedSettingsViewModel.moneroSeedType, widget.type);
+    _setSeedType(_seedType);
+    // Encode before the first build so the seed field validates against the
+    // word list matching the selected seed type from the start. Previously
+    // the language stayed plain 'English' (the legacy list) while the type
+    // was Polyseed, marking roughly half of all valid Polyseed words invalid.
+    language = encodeSeedLanguage(_seedType, _baseLanguage);
     _setLanguageLabel(language);
 
     if (passwordTextEditingController != null) {
@@ -99,8 +164,23 @@ class WalletRestoreFromSeedFormState extends State<WalletRestoreFromSeedForm> {
 
     moneroSeedTypeReaction =
         reaction((_) => widget.seedSettingsViewModel.moneroSeedType, (MoneroSeedType item) {
-      _setSeedType(item);
-      _changeLanguage('English');
+      final sanitized = sanitizeSeedType(item, widget.type);
+      // Only react to an actual change of the sanitized type. Applying the
+      // type locally before the persisted value updates (seed autodetection)
+      // makes this a no-op, so it cannot reset a detected language such as
+      // Spanish back to English.
+      if (sanitized != _seedType) {
+        _applySeedType(sanitized);
+      }
+    });
+
+    // Sync the encoded language to the parent once this form is mounted; the
+    // parent validates through this form's state, which does not exist yet
+    // during initState.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onLanguageChange?.call(language);
+      }
     });
 
     super.initState();
@@ -132,7 +212,7 @@ class WalletRestoreFromSeedFormState extends State<WalletRestoreFromSeedForm> {
         } else {
           _changeSeedType(MoneroSeedType.polyseed);
         }
-        _changeLanguage(lang.nameEnglish, true);
+        _changeLanguage(lang.nameEnglish);
       } catch (e) {
         printV(e);
       }
@@ -203,13 +283,7 @@ class WalletRestoreFromSeedFormState extends State<WalletRestoreFromSeedForm> {
                   context: context,
                   builder: (_) => Picker(
                     items: _getItems(),
-                    selectedAtIndex: isPolyseed
-                        ? 1
-                        : (seedTypeController.value.text.contains("14") &&
-                                    widget.type == WalletType.wownero) ||
-                                isBip39
-                            ? 2
-                            : 0,
+                    selectedAtIndex: _getItems().indexOf(_seedType),
                     mainAxisAlignment: MainAxisAlignment.start,
                     onItemSelected: _changeSeedType,
                     isSeparated: false,
@@ -248,37 +322,40 @@ class WalletRestoreFromSeedFormState extends State<WalletRestoreFromSeedForm> {
               obscureText: true,
             )
           ],
-          if (widget.displayLanguageSelector)
-            if (!seedTypeController.value.text.contains("14") && widget.displayLanguageSelector)
-              GestureDetector(
-                onTap: () async {
-                  await showPopUp<void>(
-                    context: context,
-                    builder: (_) => SeedLanguagePicker(
-                      selected: language,
-                      onItemSelected: (lang) => _changeLanguage(lang, isPolyseed || isBip39),
-                      seedType: widget.seedSettingsViewModel.moneroSeedType,
-                    ),
-                  );
-                },
-                child: Container(
-                  color: Colors.transparent,
-                  padding: EdgeInsets.only(top: 20.0),
-                  child: IgnorePointer(
-                    child: BaseTextFormField(
-                      controller: languageController,
-                      enableInteractiveSelection: false,
-                      readOnly: true,
-                      suffixIcon: expandIcon,
-                      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
+          // No language picker for the deprecated Wownero seed type: it has
+          // no verified word list to pick from (see encodeSeedLanguage).
+          if (widget.displayLanguageSelector && _seedType != MoneroSeedType.wowneroSeed)
+            GestureDetector(
+              onTap: () async {
+                await showPopUp<void>(
+                  context: context,
+                  builder: (_) => SeedLanguagePicker(
+                    // The picker lists base names; passing the encoded
+                    // 'POLYSEED_English' left nothing selected.
+                    selected: _baseLanguage,
+                    onItemSelected: _changeLanguage,
+                    seedType: _seedType,
+                  ),
+                );
+              },
+              child: Container(
+                color: Colors.transparent,
+                padding: EdgeInsets.only(top: 20.0),
+                child: IgnorePointer(
+                  child: BaseTextFormField(
+                    controller: languageController,
+                    enableInteractiveSelection: false,
+                    readOnly: true,
+                    suffixIcon: expandIcon,
+                    textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                 ),
               ),
+            ),
           if ((!isPolyseed) && widget.displayBlockHeightSelector)
             BlockchainHeightWidget(
               focusNode: widget.blockHeightFocusNode,
@@ -303,12 +380,10 @@ class WalletRestoreFromSeedFormState extends State<WalletRestoreFromSeedForm> {
   }
 
   bool get isPolyseed =>
-      widget.seedSettingsViewModel.moneroSeedType == MoneroSeedType.polyseed &&
+      _seedType == MoneroSeedType.polyseed &&
       [WalletType.monero, WalletType.wownero].contains(widget.type);
 
-  bool get isBip39 =>
-      widget.seedSettingsViewModel.moneroSeedType == MoneroSeedType.bip39 &&
-      WalletType.monero == widget.type;
+  bool get isBip39 => _seedType == MoneroSeedType.bip39 && WalletType.monero == widget.type;
 
   Widget get expandIcon => Container(
         padding: EdgeInsets.all(18),
@@ -321,41 +396,42 @@ class WalletRestoreFromSeedFormState extends State<WalletRestoreFromSeedForm> {
         ),
       );
 
-  void _changeLanguage(String language, [bool useBip39Wordlist = false]) {
-    final setLang = useBip39Wordlist
-        ? "POLYSEED_$language"
-        : seedTypeController.value.text.contains("14")
-            ? "WOWSEED_" + language
-            : language;
+  void _changeLanguage(String baseLanguage) {
+    final setLang = encodeSeedLanguage(_seedType, baseLanguage);
     setState(() {
-      this.language = setLang;
-      seedWidgetStateKey.currentState!.changeSeedLanguage(setLang);
+      language = setLang;
+      seedWidgetStateKey.currentState?.changeSeedLanguage(setLang);
       _setLanguageLabel(setLang);
-      widget.onLanguageChange?.call(setLang);
     });
+    widget.onLanguageChange?.call(setLang);
   }
 
   void _setLanguageLabel(String language) => languageController.text =
-      "${language.replaceAll("POLYSEED_", "")} (${S.current.seed_language})";
+      "${language.replaceAll("POLYSEED_", "").replaceAll("WOWSEED_", "")} "
+      "(${S.current.seed_language})";
 
   void _changeSeedType(MoneroSeedType item) {
     widget.seedSettingsViewModel.setMoneroSeedType(item);
+    _applySeedType(item);
+  }
+
+  void _applySeedType(MoneroSeedType item) {
+    if (item == _seedType) {
+      _setSeedType(item);
+      return;
+    }
+    // Keep the current base language across the type change where the new
+    // type supports it (e.g. Spanish legacy <-> Polyseed); encodeSeedLanguage
+    // clamps the rest to English, visible in the language label.
+    final baseLanguage = _baseLanguage;
+    _seedType = item;
     _setSeedType(item);
-    _changeLanguage('English', isPolyseed || isBip39);
+    _changeLanguage(baseLanguage);
   }
 
   void _setSeedType(MoneroSeedType item) {
     seedTypeController.text = item.toString();
   }
 
-  List<MoneroSeedType> _getItems() {
-    switch (widget.type) {
-      case WalletType.monero:
-        return [MoneroSeedType.legacy, MoneroSeedType.polyseed, MoneroSeedType.bip39];
-      case WalletType.wownero:
-        return [MoneroSeedType.legacy, MoneroSeedType.polyseed, MoneroSeedType.wowneroSeed];
-      default:
-        return [MoneroSeedType.legacy];
-    }
-  }
+  List<MoneroSeedType> _getItems() => _validSeedTypes(widget.type);
 }
