@@ -588,6 +588,7 @@
   "hide": "非表示",
   "hide_address": "アドレスを非表示",
   "hide_details": "詳細を非表示",
+  "hide_expired_swaps": "期限切れのスワップを非表示",
   "high_contrast_theme": "ハイコントラストテーマ",
   "highest_success_rate": "最高の成功率",
   "history": "履歴",

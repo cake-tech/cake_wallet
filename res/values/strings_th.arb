@@ -587,6 +587,7 @@
   "hide": "ซ่อน",
   "hide_address": "ซ่อนที่อยู่",
   "hide_details": "ซ่อนรายละเอียด",
+  "hide_expired_swaps": "ซ่อนรายการสวอปที่หมดอายุ",
   "high_contrast_theme": "ธีมคอนทราสต์สูง",
   "highest_success_rate": "อัตราความสำเร็จสูงสุด",
   "history": "ประวัติ",

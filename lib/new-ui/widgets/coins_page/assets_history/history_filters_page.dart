@@ -1,4 +1,5 @@
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart';
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_swap_providers_page.dart';
@@ -102,7 +103,17 @@ class HistoryFiltersPage extends StatelessWidget {
                                 label: item.caption,
                                 value: item.value(),
                                 onChanged: (val) => item.onChanged());
-                          }).toList()
+                          }).toList(),
+                          "expired_swaps": [
+                            ListItemToggle(
+                              keyValue: "hide_expired_swaps_key",
+                              testId: "hide_expired_swaps_key",
+                              label: S.of(context).hide_expired_swaps,
+                              value: dashboardViewModel.tradeFilterStore.hideExpiredSwaps,
+                              onChanged: (value) => dashboardViewModel.tradeFilterStore
+                                  .setHideExpiredSwaps(value: value),
+                            ),
+                          ],
                         },
                       ),
                     ],
@@ -114,7 +125,10 @@ class HistoryFiltersPage extends StatelessWidget {
                 child: Padding(
               padding: const EdgeInsets.all(18.0),
               child: NewPrimaryButton(
-                  onPressed: () => dashboardViewModel.changeAllFilterItems(true),
+                  onPressed: () {
+                    dashboardViewModel.changeAllFilterItems(true);
+                    dashboardViewModel.tradeFilterStore.setHideExpiredSwaps(value: false);
+                  },
                   text: S.of(context).reset_filters,
                   color: Theme.of(context).colorScheme.surfaceContainer,
                   textColor: Theme.of(context).colorScheme.primary),
