@@ -1,6 +1,7 @@
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/di.dart';
+import 'package:cake_wallet/utils/wakelock.dart';
 import 'package:cake_wallet/view_model/wallet_list/wallet_list_view_model.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -10,7 +11,6 @@ import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/balance.dart';
 import 'package:cw_core/transaction_info.dart';
 import 'package:cw_core/sync_status.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 ReactionDisposer? _onWalletSyncStatusChangeReaction;
 
@@ -26,17 +26,17 @@ void startWalletSyncStatusChangeReaction(
       }
 
       if (status is SyncingSyncStatus || status is ProcessingSyncStatus) {
-        await WakelockPlus.enable();
+        await setWakelock(enabled: true);
       }
 
       if (status is SyncedSyncStatus) {
-        await WakelockPlus.disable();
+        await setWakelock(enabled: false);
         SyncingSyncStatus.resetSyncStartTime();
         SyncingSyncStatus.blockHistory.clear();
       }
 
       if (status is FailedSyncStatus) {
-        await WakelockPlus.disable();
+        await setWakelock(enabled: false);
         SyncingSyncStatus.resetSyncStartTime();
       }
 
