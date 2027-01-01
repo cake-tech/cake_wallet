@@ -228,6 +228,7 @@ void main() {
 
     expect(viewModel.items, [anything, ...visible]);
     expect(viewModel.itemsShort, visible);
+    expect(viewModel.expiredSwapIds, {"expired-id"});
     final csv = CsvExportService(transactionDescriptionBox: _FakeDescriptionBox([]))
         .buildCsvContent(viewModel.itemsForExport);
     expect(csv, contains("expired-id"));
@@ -238,6 +239,7 @@ void main() {
     viewModel.tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.sideShift);
     expect(viewModel.items, isEmpty);
     expect(viewModel.itemsForExport, isEmpty);
+    expect(viewModel.expiredSwapIds, {"expired-id"});
   });
 
   test("historyNote leaves a fee-bumped Bitcoin transaction marked (replaced)", () {

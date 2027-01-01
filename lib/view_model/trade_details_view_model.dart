@@ -128,7 +128,11 @@ abstract class TradeDetailsViewModelBase with Store {
 
   final AppStore appStore;
 
+  @observable
+  bool isMissing = false;
+
   bool get canDeleteExpiredSwap =>
+      !isMissing &&
       trade.state == TradeState.expired &&
       trade.walletId != null &&
       trade.walletId == appStore.wallet?.id;
@@ -142,7 +146,10 @@ abstract class TradeDetailsViewModelBase with Store {
           ? updated
           : await Trade.getByTradeId(previous.id);
       if (current == null || current.walletId != previous.walletId) {
-        timer?.cancel();
+        markMissing();
+        return;
+      }
+      if (isMissing) {
         return;
       }
 
@@ -151,6 +158,13 @@ abstract class TradeDetailsViewModelBase with Store {
     } catch (e) {
       printV(e.toString());
     }
+  }
+
+  @action
+  void markMissing() {
+    timer?.cancel();
+    isMissing = true;
+    items.clear();
   }
 
   void _updateItems() {

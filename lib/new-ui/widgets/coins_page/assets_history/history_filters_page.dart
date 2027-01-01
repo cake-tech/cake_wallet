@@ -1,7 +1,9 @@
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart';
+import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cake_wallet/new-ui/widgets/coins_page/assets_history/delete_expired_swaps.dart";
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_swap_providers_page.dart';
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
@@ -113,6 +115,21 @@ class HistoryFiltersPage extends StatelessWidget {
                               onChanged: (value) => dashboardViewModel.tradeFilterStore
                                   .setHideExpiredSwaps(value: value),
                             ),
+                            if (dashboardViewModel.expiredSwapIds.isNotEmpty)
+                              ListItemRegularRow(
+                                keyValue: "clear_expired_swaps_key",
+                                testId: "clear_expired_swaps_key",
+                                subtitle: S.of(context).all_accounts_and_providers,
+                                label: S.of(context).clear_expired_swaps,
+                                foregroundColor: Theme.of(context).colorScheme.error,
+                                showArrow: false,
+                                onTap: () => confirmDeleteExpiredSwaps(
+                                  context,
+                                  appStore: dashboardViewModel.appStore,
+                                  tradeIds: dashboardViewModel.expiredSwapIds,
+                                  title: S.of(context).clear_expired_swaps,
+                                ),
+                              ),
                           ],
                         },
                       ),

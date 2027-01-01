@@ -22,6 +22,7 @@ import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/entities/service_status.dart';
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
+import "package:cake_wallet/exchange/trade_state.dart";
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/nano/nano.dart';
@@ -697,6 +698,12 @@ abstract class DashboardViewModelBase with Store {
   @computed
   bool get isAutoGenerateSubaddressesEnabled =>
       settingsStore.autoGenerateSubaddressStatus != AutoGenerateSubaddressStatus.disabled;
+
+  @computed
+  Set<String> get expiredSwapIds => {
+        for (final item in trades)
+          if (item.trade.state == TradeState.expired) item.trade.id,
+      };
 
   @computed
   List<ActionListItem> get items => _historyItems(includeHidden: false);
