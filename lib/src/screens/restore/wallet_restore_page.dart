@@ -310,11 +310,22 @@ class WalletRestorePage extends BasePage {
       final shouldSkipChooseDerivationScreen = derivationPathsWithHistory.isNotEmpty &&
           derivationPathsWithHistory.every(scanDerivationPaths.contains);
 
-      if (derivationsWithHistory > 1 && !shouldSkipChooseDerivationScreen) {
+      // the history of a Monero wallet can't be looked up, so the user has to pick the derivation:
+      final isMoneroBip39 =
+          walletRestoreViewModel.type == WalletType.monero && derivations.length > 1;
+
+      if (isMoneroBip39 || derivationsWithHistory > 1 && !shouldSkipChooseDerivationScreen) {
         dInfo = await Navigator.of(context).pushNamed(
           Routes.restoreWalletChooseDerivation,
           arguments: derivations,
         ) as DerivationInfo?;
+
+        // going back must not restore a wallet with a derivation that was not chosen
+        if (isMoneroBip39 && dInfo == null) {
+          walletRestoreViewModel.state = InitialExecutionState();
+          _formProcessing = false;
+          return;
+        }
       } else if (derivationsWithHistory == 1) {
         dInfo = derivations[derivationWithHistoryIndex];
       } else if (derivations.length == 1) {

@@ -16,6 +16,10 @@ dependencies:
   ffi: ^2.0.1
   mobx: ^2.6.0
   polyseed: ^0.0.8
+  blockchain_utils:
+    git:
+      url: https://github.com/cake-tech/blockchain_utils
+      ref: a2f383f284098adb72b45e6ae1fb0b58aae6d01e
   cw_core:
     path: ../cw_core
   monero:
