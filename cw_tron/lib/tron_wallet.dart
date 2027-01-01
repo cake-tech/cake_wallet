@@ -73,7 +73,7 @@ abstract class TronWalletBase
   final String _password;
   final EncryptionFileUtils encryptionFileUtils;
 
-  List<TronToken> _tronTokens = [];
+  final ObservableList<TronToken> _tronTokens = ObservableList<TronToken>();
 
   late final TronPrivateKey _tronPrivateKey;
 
@@ -205,7 +205,10 @@ abstract class TronWalletBase
   }
 
   Future<void> initTronTokens() async {
-    _tronTokens = await TronToken.getAllForWallet(walletInfo.name);
+    final tokens = await TronToken.getAllForWallet(walletInfo.name);
+    _tronTokens
+      ..clear()
+      ..addAll(tokens);
   }
 
   TronToken? _findCachedToken(String contractAddress) {
@@ -216,6 +219,7 @@ abstract class TronWalletBase
     return null;
   }
 
+  @action
   void _upsertCachedToken(TronToken token) {
     _tronTokens.removeWhere((t) => t.contractAddress == token.contractAddress);
     _tronTokens.add(token);
@@ -679,7 +683,8 @@ abstract class TronWalletBase
     }
   }
 
-  List<TronToken> get tronTokenCurrencies => _tronTokens.toList();
+  @override
+  List<TronToken> getTokens() => _tronTokens.toList();
 
   Future<void> addTronToken(TronToken token) async {
     String? iconPath;
@@ -734,6 +739,14 @@ abstract class TronWalletBase
 
   Future<TronToken?> getTronToken(String contractAddress) async =>
       await _client.getTronToken(contractAddress, _tronAddress);
+
+  @override
+  Future<TronBalance> fetchTokenBalance(CryptoCurrency token) => _client.fetchTronTokenBalances(
+        _tronAddress,
+        (token as TronToken).contractAddress,
+        currency: token,
+        throwOnError: true,
+      );
 
   @override
   Future<String> signMessage(String message, {String? address}) async {

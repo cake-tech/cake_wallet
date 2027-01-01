@@ -126,6 +126,10 @@ abstract class WalletBase<BalanceType extends Balance, HistoryType extends Trans
   Future<void>? updateBalance();
   Future<void> updateTransactionsHistory() async {}
 
+  Future<BalanceType?> fetchTokenBalance(CryptoCurrency token) async => null;
+
+  List<CryptoCurrency> getTokens() => [];
+
   void setExceptionHandler(void Function(FlutterErrorDetails) onError) => null;
 
   Future<void> renameWalletFiles(String newWalletName) =>

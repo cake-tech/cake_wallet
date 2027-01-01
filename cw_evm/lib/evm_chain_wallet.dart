@@ -118,7 +118,7 @@ abstract class EVMChainWalletBase
   final String _password;
   final EncryptionFileUtils encryptionFileUtils;
 
-  List<Erc20Token> _erc20Tokens = [];
+  final ObservableList<Erc20Token> _erc20Tokens = ObservableList<Erc20Token>();
 
   late final Credentials _evmChainPrivateKey;
 
@@ -249,7 +249,10 @@ abstract class EVMChainWalletBase
       EVMChainDefaultTokens.getDefaultTokenAddresses(selectedChainId);
 
   Future<void> initErc20Tokens() async {
-    _erc20Tokens = await Erc20Token.getAllForWallet(walletInfo.name, selectedChainId);
+    final tokens = await Erc20Token.getAllForWallet(walletInfo.name, selectedChainId);
+    _erc20Tokens
+      ..clear()
+      ..addAll(tokens);
 
     await addInitialTokens();
   }
@@ -263,6 +266,7 @@ abstract class EVMChainWalletBase
     return null;
   }
 
+  @action
   void _upsertCachedToken(Erc20Token token) {
     final lowerAddress = token.contractAddress.toLowerCase();
 
@@ -526,7 +530,7 @@ abstract class EVMChainWalletBase
     final defaultSymbolsUpper =
         EVMChainDefaultTokens.getDefaultTokenSymbols(selectedChainId).toSet();
 
-    for (var token in erc20Currencies) {
+    for (var token in getTokens()) {
       final suspicious = isTokenPropertiesSuspicious(
         token,
         cachedWhitelistLower: whitelistLower,
@@ -1423,7 +1427,8 @@ abstract class EVMChainWalletBase
   @override
   Future<void> updateTransactionsHistory() async => await _updateTransactions();
 
-  List<Erc20Token> get erc20Currencies => _erc20Tokens.toList();
+  @override
+  List<Erc20Token> getTokens() => _erc20Tokens.toList();
 
   Future<void> addErc20Token(Erc20Token token) async {
     final isSuspicious = isTokenPropertiesSuspicious(token);
@@ -1496,6 +1501,14 @@ abstract class EVMChainWalletBase
       rethrow;
     }
   }
+
+  @override
+  Future<EVMChainERC20Balance> fetchTokenBalance(CryptoCurrency token) =>
+      _client.fetchERC20Balances(
+        _evmChainPrivateKey.address,
+        token as Erc20Token,
+        throwOnHostUnreachable: true,
+      );
 
   void _onNewTransaction() {
     _updateBalance();

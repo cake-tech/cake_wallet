@@ -182,7 +182,7 @@ class CWEVM extends EVM {
 
   @override
   List<Erc20Token> getERC20Currencies(WalletBase wallet) =>
-      (wallet as EVMChainWallet).erc20Currencies;
+      (wallet as EVMChainWallet).getTokens();
 
   @override
   Future<void> addErc20Token(WalletBase wallet, CryptoCurrency token) =>
@@ -232,7 +232,7 @@ class CWEVM extends EVM {
 
     // Otherwise, it's an ERC20 token
     // Also using firstWhereOrNull to handle cases where token isn't found (e.g., during chain switch)
-    final erc20Token = evmWallet.erc20Currencies.firstWhereOrNull(
+    final erc20Token = evmWallet.getTokens().firstWhereOrNull(
       (element) =>
           transaction.contractAddress?.toLowerCase() == element.contractAddress.toLowerCase(),
     );
@@ -369,7 +369,7 @@ class CWEVM extends EVM {
   @override
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress) {
     final evmWallet = wallet as EVMChainWallet;
-    return evmWallet.erc20Currencies
+    return evmWallet.getTokens()
         .any((element) => element.contractAddress.toLowerCase() == contractAddress.toLowerCase());
   }
 
