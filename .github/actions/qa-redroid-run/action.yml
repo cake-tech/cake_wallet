@@ -59,6 +59,9 @@ inputs:
   wallet_passphrase:
     required: false
     default: ""
+  test_pin:
+    required: false
+    default: ""
   max_infra_retries:
     description: "Max in-job Redroid container retries on pure infra death (0 or 1)"
     required: false
@@ -84,5 +87,6 @@ runs:
         E2E_SECRET_SEED_XMR: ${{ inputs.seed_xmr }}
         E2E_SECRET_SEED_NANO: ${{ inputs.seed_nano }}
         E2E_SECRET_WALLET_PASSPHRASE: ${{ inputs.wallet_passphrase }}
+        E2E_SECRET_TEST_PIN: ${{ inputs.test_pin }}
         MAX_INFRA_RETRIES: ${{ inputs.max_infra_retries }}
       run: bash cake-qa/scripts/ci/redroid-run.sh
