@@ -240,6 +240,86 @@ void main() {
       expect(parsed.amount, "2.014");
     });
 
+    test("rejects an out-of-range scientific value and keeps the address", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$recipient@1?value=1e999"),
+      );
+
+      expect(parsed.address, recipient);
+      expect(parsed.amount, "");
+    });
+
+    test("rejects a scientific value whose exponent overflows int parsing", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$recipient@1?value=1e99999999999999999999"),
+      );
+
+      expect(parsed.address, recipient);
+      expect(parsed.amount, "");
+    });
+
+    test("a zero scientific value is zero whatever the exponent says", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$recipient@1?value=0e999"),
+      );
+
+      expect(parsed.amount, "0");
+    });
+
+    // 1.5e-1 wei is not an integer number of wei; it must be rejected,
+    // never truncated to 0 and never read as 0.15 ETH.
+    test("rejects a sub-wei scientific value instead of truncating it", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$recipient@1?value=1.5e-1"),
+      );
+
+      expect(parsed.address, recipient);
+      expect(parsed.amount, "");
+    });
+
+    test("rejects a negative scientific value", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$recipient@1?value=-1e18"),
+      );
+
+      expect(parsed.address, recipient);
+      expect(parsed.amount, "");
+    });
+
+    test("rejects a decimal value below one wei instead of truncating it", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$recipient@1?value=0.0000000000000000001"),
+      );
+
+      expect(parsed.address, recipient);
+      expect(parsed.amount, "");
+    });
+
+    test("rejects an out-of-range scientific uint256", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$contract@1/transfer?address=$recipient&uint256=1e999"),
+      );
+
+      expect(parsed.address, recipient);
+      expect(parsed.rawTokenAmount, "");
+    });
+
+    test("expands an exact scientific uint256 with trailing zeros", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$contract@1/transfer?address=$recipient&uint256=1.500e2"),
+      );
+
+      expect(parsed.rawTokenAmount, "150");
+    });
+
+    test("rejects a scientific uint256 that is not an exact integer", () {
+      final parsed = ERC681URI.fromUri(
+        Uri.parse("ethereum:$contract@1/transfer?address=$recipient&uint256=1.5e0"),
+      );
+
+      expect(parsed.rawTokenAmount, "");
+    });
+
     test("parses a Cake style amount param", () {
       final parsed = ERC681URI.fromUri(
         Uri.parse("ethereum:$recipient?amount=1.5"),
