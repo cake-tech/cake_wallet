@@ -15,6 +15,7 @@ import 'package:cake_wallet/exchange/provider/trocador/trocador_exchange_provide
 import 'package:cake_wallet/exchange/provider/whynot/whynot_exchange_provider.dart';
 import 'package:cake_wallet/exchange/provider/xoswap/xoswap_exchange_provider.dart';
 import 'package:cake_wallet/exchange/trade.dart';
+import "package:cake_wallet/exchange/trade_state.dart";
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/src/screens/trade_details/track_trade_list_item.dart';
 import 'package:cake_wallet/src/screens/trade_details/trade_details_list_card.dart';
@@ -127,12 +128,25 @@ abstract class TradeDetailsViewModelBase with Store {
 
   final AppStore appStore;
 
+  bool get canDeleteExpiredSwap =>
+      trade.state == TradeState.expired &&
+      trade.walletId != null &&
+      trade.walletId == appStore.wallet?.id;
+
   @action
   Future<void> _updateTrade() async {
     try {
-      trade = await _provider!.updateTrade(trade);
-      await trade.save();
+      final previous = trade;
+      final updated = await _provider!.updateTrade(previous);
+      final current = await updated.updateExisting(previous: previous)
+          ? updated
+          : await Trade.getByTradeId(previous.id);
+      if (current == null || current.walletId != previous.walletId) {
+        timer?.cancel();
+        return;
+      }
 
+      trade = current;
       _updateItems();
     } catch (e) {
       printV(e.toString());

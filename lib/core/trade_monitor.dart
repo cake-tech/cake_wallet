@@ -102,7 +102,9 @@ class TradeMonitor {
         return;
       }
 
-      await trade.copyWith(txId: txId).save();
+      if (!await trade.recordDeposit(txId)) {
+        return;
+      }
 
       final provider = _getProviderByDescription(trade.provider);
       if (provider == null || !_isTradeMonitoringPermitted() || _isBlockedByTor(provider)) {
@@ -204,7 +206,9 @@ class TradeMonitor {
 
       final updated = await provider.updateTrade(trade);
       printV('Trade ${tradeId} updated: ${updated.state}');
-      await updated.save();
+      if (!await updated.updateExisting(previous: trade)) {
+        return;
+      }
 
       await preferences.setString('trade_${tradeId}_updated_at', DateTime.now().toIso8601String());
       printV('Trade ${tradeId} updated at: ${DateTime.now().toIso8601String()}');

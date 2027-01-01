@@ -145,6 +145,49 @@ void main() {
       expect((await Trade.getAll()).map((t) => t.id), unorderedEquals(["a", "b"]));
     });
 
+    test("deletes only confirmed expired IDs and broadcasts one refresh", () async {
+      await _trade("a", state: TradeState.expired, walletId: "one").save();
+      await _trade("b", state: TradeState.expired, walletId: "one").copyWith(accountIndex: 2).save();
+      await _trade("c", state: TradeState.expired, walletId: "two").save();
+      await _trade("d", state: TradeState.completed, walletId: "one").save();
+      await _trade("e", state: TradeState.expired, walletId: "one").save();
+
+      var changes = 0;
+      final subscription = Trade.onChanged.stream.listen((_) => changes++);
+      addTearDown(subscription.cancel);
+      await Trade.deleteExpired(walletId: "one", tradeIds: {"a", "b"});
+
+      expect((await Trade.getAll()).map((t) => t.id), unorderedEquals(["c", "d", "e"]));
+      expect(changes, 1);
+    });
+
+    test("stale confirmation rolls back the entire selection", () async {
+      await _trade("first", state: TradeState.expired, walletId: "one").save();
+      await _trade("other", state: TradeState.expired, walletId: "two").save();
+      await _trade("legacy", state: TradeState.expired).save();
+      await _trade("changed", state: TradeState.expired, walletId: "one").save();
+      await _trade("changed", state: TradeState.completed, walletId: "one").save();
+      await _trade("failed", state: TradeState.failed, walletId: "one").save();
+
+      for (final id in ["other", "legacy", "changed", "failed", "missing"]) {
+        await expectLater(
+          Trade.deleteExpired(walletId: "one", tradeIds: {"first", id}),
+          throwsStateError,
+        );
+        expect(await Trade.getByTradeId("first"), isNotNull);
+      }
+      expect(await Trade.getAll(), hasLength(5));
+    });
+
+    test("a late status refresh cannot recreate a deleted swap", () async {
+      final trade = _trade("a", state: TradeState.expired, walletId: "one");
+      await trade.save();
+      await Trade.deleteExpired(walletId: "one", tradeIds: {trade.id});
+
+      expect(await trade.updateExisting(), isFalse);
+      expect(await Trade.getByTradeId(trade.id), isNull);
+    });
+
     test("deleteTrade removes only that trade", () async {
       await _trade("a").save();
       await _trade("b").save();

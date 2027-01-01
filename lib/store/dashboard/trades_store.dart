@@ -3,6 +3,7 @@ import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/view_model/dashboard/trade_list_item.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mobx/mobx.dart';
+import "package:rxdart/rxdart.dart";
 
 part 'trades_store.g.dart';
 
@@ -10,8 +11,8 @@ class TradesStore = TradesStoreBase with _$TradesStore;
 
 abstract class TradesStoreBase with Store {
   TradesStoreBase({required this.appStore}) : trades = <TradeListItem>[] {
-    Trade.onChanged.stream.listen((_) => updateTradeList());
-    updateTradeList();
+    // Keep an older read from restoring deleted swaps in the list
+    Trade.onChanged.stream.startWith(null).asyncMap((_) => updateTradeList()).listen(null);
   }
 
   AppStore appStore;
