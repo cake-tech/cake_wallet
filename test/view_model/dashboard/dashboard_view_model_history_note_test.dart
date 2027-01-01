@@ -1,8 +1,12 @@
 import "dart:async";
 
+import "package:cake_wallet/core/csv_export_service.dart";
 import "package:cake_wallet/core/key_service.dart";
 import "package:cake_wallet/core/trade_monitor.dart";
 import "package:cake_wallet/entities/transaction_description.dart";
+import "package:cake_wallet/exchange/exchange_provider_description.dart";
+import "package:cake_wallet/exchange/trade.dart";
+import "package:cake_wallet/exchange/trade_state.dart";
 import "package:cake_wallet/store/anonpay/anonpay_transactions_store.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/store/dashboard/order_filter_store.dart";
@@ -15,6 +19,7 @@ import "package:cake_wallet/store/dashboard/transaction_notes_store.dart";
 import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/view_model/dashboard/balance_view_model.dart";
 import "package:cake_wallet/view_model/dashboard/dashboard_view_model.dart";
+import "package:cake_wallet/view_model/dashboard/trade_list_item.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/balance.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -25,6 +30,7 @@ import "package:cw_core/wallet_addresses.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:hive/hive.dart";
 import "package:mobx/mobx.dart" show ObservableMap;
@@ -38,12 +44,6 @@ class _MockTradeMonitor extends Mock implements TradeMonitor {}
 class _MockAppStore extends Mock implements AppStore {}
 
 class _MockTradesStore extends Mock implements TradesStore {}
-
-class _MockTradeFilterStore extends Mock implements TradeFilterStore {}
-
-class _MockOrderFilterStore extends Mock implements OrderFilterStore {}
-
-class _MockTransactionFilterStore extends Mock implements TransactionFilterStore {}
 
 class _MockSettingsStore extends Mock implements SettingsStore {}
 
@@ -165,9 +165,9 @@ void main() {
       tradeMonitor: tradeMonitor,
       appStore: appStore,
       tradesStore: tradesStore,
-      tradeFilterStore: _MockTradeFilterStore(),
-      orderFilterStore: _MockOrderFilterStore(),
-      transactionFilterStore: _MockTransactionFilterStore(),
+      tradeFilterStore: TradeFilterStore(await SharedPreferences.getInstance()),
+      orderFilterStore: OrderFilterStore(),
+      transactionFilterStore: TransactionFilterStore(appStore),
       settingsStore: settingsStore,
       ordersStore: _MockOrdersStore(),
       anonpayTransactionsStore: _MockAnonpayTransactionsStore(),
@@ -189,6 +189,57 @@ void main() {
 
     when(() => settingsStore.showTransactionNotesInHistory).thenReturn(false);
     expect(viewModel.historyNote(_FakeTransactionInfo("tx1")), "");
+  });
+
+  test("hide expired applies before date headings and the home limit, but not to CSV", () async {
+    TradeListItem swap(String id, TradeState state, int days, {String walletId = "nano-wallet"}) =>
+        TradeListItem(
+          key: ValueKey(id),
+          appStore: viewModel.appStore,
+          trade: Trade(
+            id: id,
+            provider: ExchangeProviderDescription.sideShift,
+            state: state,
+            walletId: walletId,
+            createdAt: DateTime.utc(2025, 1, days),
+            depositAmount: Money.parse("1", CryptoCurrency.nano),
+            payoutAmount: Money.parse("0.1", CryptoCurrency.btc),
+            fundingAddress: "funding",
+            payoutAddress: "payout",
+            refundAddress: "refund",
+          ),
+        );
+
+    final expired = swap("expired-id", TradeState.expired, 32);
+    final visible = [
+      swap("completed", TradeState.completed, 20),
+      swap("failed", TradeState.failed, 10),
+      swap("pending", TradeState.pending, 1),
+    ];
+    when(() => viewModel.tradesStore.trades).thenReturn([
+      expired,
+      ...visible,
+      swap("other-wallet", TradeState.expired, 40, walletId: "other"),
+    ]);
+    when(() => viewModel.ordersStore.orders).thenReturn([]);
+    when(() => viewModel.anonpayTransactionsStore.transactions).thenReturn([]);
+    when(() => viewModel.payjoinTransactionsStore.transactions).thenReturn([]);
+    await viewModel.tradeFilterStore.setHideExpiredSwaps(value: true);
+
+    expect(viewModel.items, [anything, ...visible]);
+    expect(viewModel.itemsShort, visible);
+    expect(viewModel.expiredSwapIds, {"expired-id"});
+    final csv = CsvExportService(transactionDescriptionBox: _FakeDescriptionBox([]))
+        .buildCsvContent(viewModel.itemsForExport);
+    expect(csv, contains("expired-id"));
+    expect(csv, isNot(contains("other-wallet")));
+
+    await viewModel.tradeFilterStore.setHideExpiredSwaps(value: false);
+    expect(viewModel.itemsShort.first, expired);
+    viewModel.tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.sideShift);
+    expect(viewModel.items, isEmpty);
+    expect(viewModel.itemsForExport, isEmpty);
+    expect(viewModel.expiredSwapIds, {"expired-id"});
   });
 
   test("historyNote leaves a fee-bumped Bitcoin transaction marked (replaced)", () {

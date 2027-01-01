@@ -1,16 +1,19 @@
+import "package:cake_wallet/entities/preferences_key.dart";
 import 'package:cake_wallet/exchange/exchange_provider_description.dart';
-import "package:cake_wallet/monero/monero.dart";
+import "package:cake_wallet/exchange/trade_state.dart";
 import 'package:cake_wallet/view_model/dashboard/trade_list_item.dart';
 import 'package:cw_core/wallet_base.dart';
 import 'package:mobx/mobx.dart';
+import "package:shared_preferences/shared_preferences.dart";
 
 part 'trade_filter_store.g.dart';
 
 class TradeFilterStore = TradeFilterStoreBase with _$TradeFilterStore;
 
 abstract class TradeFilterStoreBase with Store {
-  TradeFilterStoreBase()
-      : displayXMRTO = true,
+  TradeFilterStoreBase(this._preferences)
+      : hideExpiredSwaps = _preferences.getBool(PreferencesKey.hideExpiredSwaps) ?? false,
+        displayXMRTO = true,
         displayChangeNow = true,
         displaySideShift = true,
         displayMorphToken = true,
@@ -27,6 +30,17 @@ abstract class TradeFilterStoreBase with Store {
         displayNearIntents = true,
         displayJupiter = true,
         displayFlashnet = true;
+
+  final SharedPreferences _preferences;
+
+  @observable
+  bool hideExpiredSwaps;
+
+  @action
+  Future<void> setHideExpiredSwaps({required bool value}) async {
+    hideExpiredSwaps = value;
+    await _preferences.setBool(PreferencesKey.hideExpiredSwaps, value);
+  }
 
   @observable
   bool displayXMRTO;
@@ -211,9 +225,16 @@ abstract class TradeFilterStoreBase with Store {
     }
   }
 
-  List<TradeListItem> filtered({required List<TradeListItem> trades, required WalletBase wallet}) {
+  List<TradeListItem> filtered({
+    required List<TradeListItem> trades,
+    required WalletBase wallet,
+    bool includeHidden = false,
+  }) {
+    final hideExpired = !includeHidden && hideExpiredSwaps;
     final _trades = trades.where((item) {
-      return item.trade.walletId == wallet.id && isTradeInAccount(item, wallet);
+      return item.trade.walletId == wallet.id &&
+          isTradeInAccount(item, wallet) &&
+          (!hideExpired || item.trade.state != TradeState.expired);
     }).toList();
     final needToFilter = !displayAllTrades;
 

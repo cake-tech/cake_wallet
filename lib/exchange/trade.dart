@@ -71,6 +71,9 @@ class Trade {
   // legacy field. used only for migrated trades, do not use in new trades
   String? _fromWalletAddress;
 
+  // Migrated rows may spell a state differently from TradeState.raw
+  String? _storedState;
+
   String? get fromWalletAddress => _fromWalletAddress;
 
   CryptoCurrency get depositCurrency => depositAmount.currency as CryptoCurrency;
@@ -80,12 +83,16 @@ class Trade {
       SwapUriHelper.getUri(
           fundingAddress, depositAmount.toString(), depositAmount.currency as CryptoCurrency);
 
-  Future<void> save() async {
+  Map<String, dynamic> _rowForWrite() {
     _fillMissingChainId(depositCurrency);
     _fillMissingChainId(payoutCurrency);
+    return toSqliteMap();
+  }
+
+  Future<void> save() async {
     await db!.insert(
       tableName,
-      toSqliteMap(),
+      _rowForWrite(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     onChanged.add(null);
@@ -125,6 +132,67 @@ class Trade {
       return null;
     }
     return Trade.fromSqliteRow(list.first);
+  }
+
+  // A refresh may race another status check, a deposit or deletion
+  Future<bool> updateExisting({Trade? previous}) {
+    final original = previous ?? this;
+    if (original.id != id || original.walletId != walletId) {
+      return Future.value(false);
+    }
+    return original._update(_rowForWrite(), checkStatus: true);
+  }
+
+  Future<bool> recordDeposit(String txId) => _update({"txId": txId}, checkStatus: false);
+
+  Future<bool> _update(Map<String, Object?> values, {required bool checkStatus}) async {
+    final walletMatch = walletId == null ? "walletId IS NULL" : "walletId = ?";
+    final txMatch = txId == null ? "txId IS NULL" : "txId = ?";
+    final rows = await db!.update(
+      tableName,
+      values,
+      where: checkStatus
+          ? "$selfIdColumn = ? AND $walletMatch AND state = ? AND $txMatch"
+          : "$selfIdColumn = ? AND $walletMatch",
+      whereArgs: [
+        id,
+        ?walletId,
+        if (checkStatus) ...[_storedState ?? state.raw, ?txId],
+      ],
+    );
+    if (rows != 0) {
+      onChanged.add(null);
+    }
+    return rows != 0;
+  }
+
+  static Future<void> deleteExpired({
+    required String walletId,
+    required Set<String> tradeIds,
+  }) async {
+    if (tradeIds.isEmpty) {
+      return;
+    }
+    if (walletId.isEmpty) {
+      throw ArgumentError.value(walletId, "walletId");
+    }
+
+    // Delete exactly the confirmed set or roll back if a swap changed
+    await db!.transaction((txn) async {
+      final batch = txn.batch();
+      for (final id in tradeIds) {
+        batch.delete(
+          tableName,
+          where: "$selfIdColumn = ? AND walletId = ? AND state = ?",
+          whereArgs: [id, walletId, TradeState.expired.raw],
+        );
+      }
+      final counts = await batch.commit();
+      if (counts.any((count) => count != 1)) {
+        throw StateError("Expired swaps changed during confirmation");
+      }
+    });
+    onChanged.add(null);
   }
 
   static Future<int> deleteTrade(Trade trade) async {
@@ -192,7 +260,9 @@ class Trade {
       depositAmount: await moneyFromSerialized(row["depositAmount"] as String),
       payoutAmount: await moneyFromSerialized(row["payoutAmount"] as String),
       fundingAddress: row["fundingAddress"] as String,
-    ).._fromWalletAddress = row["fromWalletAddress"] as String?;
+    )
+      .._storedState = row["state"] as String
+      .._fromWalletAddress = row["fromWalletAddress"] as String?;
 
   Trade copyWith({
     TradeState? state,

@@ -10,6 +10,7 @@ import "package:cw_core/wallet_base.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:shared_preferences/shared_preferences.dart";
 
 class _Wallet extends Fake implements WalletBase {
   @override
@@ -58,8 +59,29 @@ List<ExchangeProviderDescription> _shown(TradeFilterStore store) =>
 
 void main() {
   group("TradeFilterStore", () {
+    late SharedPreferences preferences;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      preferences = await SharedPreferences.getInstance();
+    });
+
+    test("hiding expired swaps is opt-in and persists independently of providers", () async {
+      final store = TradeFilterStore(preferences);
+      expect(store.hideExpiredSwaps, isFalse);
+      await store.setHideExpiredSwaps(value: true);
+      store.toggleDisplayExchange(ExchangeProviderDescription.all);
+      expect(store.hideExpiredSwaps, isTrue);
+
+      await preferences.reload();
+      final restored = TradeFilterStore(preferences);
+      expect(restored.hideExpiredSwaps, isTrue);
+      await restored.setHideExpiredSwaps(value: false);
+      expect(TradeFilterStore(preferences).hideExpiredSwaps, isFalse);
+    });
+
     test("starts with every provider on", () {
-      final store = TradeFilterStore();
+      final store = TradeFilterStore(preferences);
 
       expect(store.enabledProvidersCount, _providers.length);
       expect(store.displayAllTrades, isTrue);
@@ -67,7 +89,7 @@ void main() {
     });
 
     test("toggling a provider turns only that one off, and back on", () {
-      final store = TradeFilterStore();
+      final store = TradeFilterStore(preferences);
 
       for (final provider in _providers) {
         store.toggleDisplayExchange(provider);
@@ -83,7 +105,7 @@ void main() {
     });
 
     test("a provider that is off hides its own trades and no others", () {
-      final store = TradeFilterStore();
+      final store = TradeFilterStore(preferences);
 
       for (final provider in _providers) {
         store.toggleDisplayExchange(provider);
@@ -95,7 +117,7 @@ void main() {
     });
 
     test("all turns everything off when everything is on", () {
-      final store = TradeFilterStore()..toggleDisplayExchange(ExchangeProviderDescription.all);
+      final store = TradeFilterStore(preferences)..toggleDisplayExchange(ExchangeProviderDescription.all);
 
       expect(store.enabledProvidersCount, 0);
       expect(store.displayAllTrades, isFalse);
@@ -103,7 +125,7 @@ void main() {
     });
 
     test("all turns everything back on when any provider is off", () {
-      final store = TradeFilterStore()
+      final store = TradeFilterStore(preferences)
         ..toggleDisplayExchange(ExchangeProviderDescription.changeNow)
         ..toggleDisplayExchange(ExchangeProviderDescription.all);
 

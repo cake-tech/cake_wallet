@@ -45,9 +45,14 @@ class TradeCreator {
     return null;
   }
 
-  Future<void> persistTrade(Trade trade) => trade
-      .copyWith(walletId: _appStore.wallet!.id, accountIndex: _accountIndexFor(trade))
-      .save();
+  Future<Trade> persistTrade(Trade trade) async {
+    final stored = trade.copyWith(
+      walletId: _appStore.wallet!.id,
+      accountIndex: _accountIndexFor(trade),
+    );
+    await stored.save();
+    return stored;
+  }
 
   int _accountIndexFor(Trade trade) => switch (_appStore.wallet!.type) {
     _ when trade.depositCurrency == CryptoCurrency.btcln => 0,

@@ -792,7 +792,7 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
 
       emit(creatingState);
 
-      final trade = await _creator.createTrade(rates, req);
+      var trade = await _creator.createTrade(rates, req);
 
       if (trade == null) {
         emit(creatingState.toError(Exception(S.current.none_of_selected_providers_can_exchange)));
@@ -802,11 +802,15 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
       // the refund address has been handed to the provider; retire it so the next swap gets a fresh one
       await _hideSwapAddress(trade, s.source, refundAddress);
 
-      if (_registry.getProvider(trade.provider) is! TransactionRegistrationExchangeProvider ||
-          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
-              .saveBeforeRegister ||
-          (_registry.getProvider(trade.provider) as TransactionRegistrationExchangeProvider)
-              .supportsExternalSend && s.source is ExternalSwapSource) {
+      final provider = _registry.getProvider(trade.provider);
+      if (provider case final TransactionRegistrationExchangeProvider registration) {
+        if (registration.saveBeforeRegister) {
+          // Keep the original wallet and account for the registration response
+          trade = await _creator.persistTrade(trade);
+        } else if (registration.supportsExternalSend && s.source is ExternalSwapSource) {
+          await _creator.persistTrade(trade);
+        }
+      } else {
         await _creator.persistTrade(trade);
       }
 
@@ -964,14 +968,17 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
   }
 
   Future<Trade> _registerTransaction(Trade trade, String txHash) async {
-    if (_registry.getProvider(trade.provider) case final TransactionRegistrationExchangeProvider p) {
-      var registered = trade;
-      if (p.saveBeforeRegister) {
-        registered = trade.copyWith(txId: txHash);
-        await _creator.persistTrade(registered);
+    if (_registry.getProvider(trade.provider)
+        case final TransactionRegistrationExchangeProvider p) {
+      final pending = p.saveBeforeRegister ? trade.copyWith(txId: txHash) : null;
+      if (pending != null) {
+        await trade.recordDeposit(txHash);
       }
 
-      registered = await p.registerTransaction(trade, txHash).catchError((Object e, StackTrace st) {
+      final registered = await p.registerTransaction(trade, txHash).catchError((
+        Object e,
+        StackTrace st,
+      ) {
         ExchangeProviderLogger.logError(
           provider: trade.provider,
           error: e,
@@ -979,10 +986,15 @@ class SwapBloc extends Bloc<SwapEvent, SwapState>
           function: "registerTransaction",
           requestData: {"tradeId": trade.id, "txHash": txHash},
         );
-        return trade;
+        return pending ?? trade;
       });
 
-      await _creator.persistTrade(registered);
+      if (pending == null) {
+        await _creator.persistTrade(registered);
+      } else {
+        // Registration can finish after the swap was deleted or settled
+        await registered.updateExisting(previous: pending);
+      }
       return registered;
     }
 

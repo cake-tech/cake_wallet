@@ -367,7 +367,7 @@ Future<void> setup({
   );
   getIt.registerSingleton<BridgeTransfersStore>(BridgeTransfersStore());
   getIt.registerFactory(PayjoinTransactionsStore.new);
-  getIt.registerSingleton<TradeFilterStore>(TradeFilterStore());
+  getIt.registerSingleton<TradeFilterStore>(TradeFilterStore(getIt.get<SharedPreferences>()));
   getIt.registerSingleton<OrderFilterStore>(OrderFilterStore());
   getIt.registerSingleton<TransactionFilterStore>(TransactionFilterStore(getIt.get<AppStore>()));
   getIt.registerSingleton<FiatConversionStore>(FiatConversionStore(getIt.get<SettingsStore>()));
