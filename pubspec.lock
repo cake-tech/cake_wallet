@@ -1293,6 +1293,14 @@ packages:
       url: "https://github.com/taljacobson/flutter_mailer"
     source: git
     version: "3.0.2"
+  flutter_markdown_plus:
+    dependency: transitive
+    description:
+      name: flutter_markdown_plus
+      sha256: "5e9a556bbb0f792a28fa105e04dd93bdc723db035878b7626c9cc19a4fc8c532"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.0"
   flutter_mobx:
     dependency: "direct main"
     description:
@@ -2041,6 +2049,14 @@ packages:
       url: "https://github.com/xvrh/lottie-flutter"
     source: git
     version: "3.3.3"
+  markdown:
+    dependency: transitive
+    description:
+      name: markdown
+      sha256: da4d5fb01371422ff394014df98687f37f6c1378ee7bbee858050bd3edb222f5
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.4.0"
   matcher:
     dependency: "direct overridden"
     description:
@@ -2720,8 +2736,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: rust_builder
-      ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
-      resolved-ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
+      ref: db6977cf494bcace7e4985b4a96aceec1da2da07
+      resolved-ref: db6977cf494bcace7e4985b4a96aceec1da2da07
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
     version: "0.0.1"
@@ -3595,11 +3611,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
-      resolved-ref: "69a83bb52637f6032739d7b55cdb53223cc66351"
+      ref: "6eaf94d2fe3f2739c725056b7e7fc0b21559d7d3"
+      resolved-ref: "6eaf94d2fe3f2739c725056b7e7fc0b21559d7d3"
       url: "https://github.com/cake-tech/zkool2.git"
     source: git
-    version: "6.39.1-rc"
+    version: "6.42.0"
 sdks:
   dart: ">=3.11.0 <4.0.0"
   flutter: ">=3.38.1"

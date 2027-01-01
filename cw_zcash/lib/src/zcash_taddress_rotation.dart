@@ -108,16 +108,24 @@ class ZcashTaddressRotation {
         final scanner = await zkool_sweep.TransparentScanner.newInstance();
         final height = await zkool_network.getCurrentHeight(c: coin);
         final completer = Completer<void>();
+        var scanFailed = false;
         final sub = scanner
             .run(
               endHeight: height,
               gapLimit: maxD + _lookahead + 1,
               account: rotationAccountId,
+              publicLookup: true,
               c: coin,
             )
             .listen(
-              (_) {},
+              (final event) {
+                if (event is zkool_sweep.ScanEvent_PrivateLookupFailed) {
+                  scanFailed = true;
+                  printV("transparent chain scan: private lookup failed: ${event.reason}");
+                }
+              },
               onError: (final e) {
+                scanFailed = true;
                 printV("transparent chain scan: $e");
                 if (!completer.isCompleted) {
                   completer.complete();
@@ -134,13 +142,13 @@ class ZcashTaddressRotation {
           Future.delayed(Duration(seconds: (maxD + 2).clamp(8, 45))),
         ]);
         await sub.cancel();
-        return true;
+        return !scanFailed;
       },
     );
   }
 
-  static Future<void> _resyncRotationPool(final int rotationAccountId) async {
-    await ZcashWalletBase.runWithCoin(
+  static Future<bool> _resyncRotationPool(final int rotationAccountId) async {
+    return ZcashWalletBase.runWithCoin(
       accountId: rotationAccountId,
       func: (final coin) async {
         await zkool_sync.cancelSync(c: coin);
@@ -152,11 +160,19 @@ class ZcashTaddressRotation {
           checkpointAge: 200,
           c: coin,
           fast: false,
+          publicLookup: true,
         );
         final completer = Completer<void>();
+        var syncFailed = false;
         sync.listen(
-          (_) {},
+          (final event) {
+            if (event is zkool_sync.SyncEvent_PrivateLookupFailed) {
+              syncFailed = true;
+              printV("rotation pool resync error: private lookup failed: ${event.reason}");
+            }
+          },
           onError: (final e) {
+            syncFailed = true;
             printV("rotation pool resync error: $e");
             if (!completer.isCompleted) {
               completer.complete();
@@ -169,6 +185,7 @@ class ZcashTaddressRotation {
           },
         );
         await completer.future;
+        return !syncFailed;
       },
     );
   }
@@ -197,7 +214,12 @@ class ZcashTaddressRotation {
     slots = await _transparentSlots(rotationAccountId);
     final limit = slots.isEmpty ? _transparentSyncLimit : slots.last.dindex + 1;
     printV("rotation pool resync account $rotationAccountId limit $limit");
-    await _resyncRotationPool(rotationAccountId);
+    if (!await _resyncRotationPool(rotationAccountId)) {
+      if (firstSession) {
+        _resyncedRotationAccounts.remove(rotationAccountId);
+      }
+      return false;
+    }
     return true;
   }
 
