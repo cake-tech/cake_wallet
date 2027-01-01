@@ -448,7 +448,7 @@ class FiatCurrency extends EnumerableItem<String> with Serializable<String> impl
   static const twd = FiatCurrency(
     symbol: "TWD",
     countryCode: "twn",
-    fullName: "New Thaiwan Dollar",
+    fullName: "New Taiwan Dollar",
     emoji: "🇹🇼",
     symbolSign: r"NT$",
   );
