@@ -678,6 +678,7 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
     "OP" => "OPTIMISM",
     "BCH" => "BITCOIN CASH",
     "ARB" => "ARBITRUM",
+    "ROB" => "ROBINHOOD CHAIN",
     _ => network.toUpperCase(),
   };
 
