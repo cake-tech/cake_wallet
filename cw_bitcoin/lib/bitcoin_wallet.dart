@@ -34,7 +34,6 @@ import 'package:cw_bitcoin/psbt/v0_finalizer.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
-import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/output_info.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
@@ -50,9 +49,6 @@ import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:ledger_bitcoin/psbt.dart';
 import 'package:mobx/mobx.dart';
-import 'package:ur/cbor_lite.dart';
-import 'package:ur/ur.dart';
-import 'package:ur/ur_decoder.dart';
 
 part 'bitcoin_wallet.g.dart';
 
@@ -690,25 +686,6 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         .toList();
   }
 
-  Future<void> commitPsbt(String finalizedPsbt) {
-    final psbt = PsbtV2()..deserializeV0(base64.decode(finalizedPsbt));
-
-    final btcTx = BtcTransaction.fromRaw(BytesUtils.toHexString(psbt.extract()));
-
-    return PendingBitcoinTransaction(
-      btcTx,
-      type,
-      accountIndex: hasAccountsSupport ? currentAccountIndex : null,
-      electrumClient: electrumClient,
-      amount: Money.zero(currency),
-      fee: Money.zero(currency),
-      feeRate: "",
-      network: network,
-      hasChange: true,
-      isViewOnly: false,
-    ).commit();
-  }
-
   Future<String> signPsbt(String preProcessedPsbt, List<UtxoWithPrivateKey> utxos) async {
     printV('[signPsbt] enter; utxos=${utxos.length}; psbtLen=${preProcessedPsbt.length}');
     final psbt = PsbtV2();
@@ -760,45 +737,6 @@ abstract class BitcoinWalletBase extends ElectrumWallet
     final result = base64Encode(psbt.asPsbtV0());
     printV('[signPsbt] exit; resultLen=${result.length}');
     return result;
-  }
-
-  Future<void> commitPsbtUR(List<String> urCodes) async {
-    if (urCodes.isEmpty) throw ScanValueException("No QR code got scanned");
-    bool isUr = urCodes.any((str) {
-      return str.startsWith("ur:psbt/");
-    });
-    if (isUr) {
-      final ur = URDecoder();
-      for (final inp in urCodes) {
-        ur.receivePart(inp);
-      }
-      final result = (ur.result as UR);
-      final cbor = result.cbor;
-      final cborDecoder = CBORDecoder(cbor);
-      final out = cborDecoder.decodeBytes();
-      final bytes = out.$1;
-      final base64psbt = base64Encode(bytes);
-      final psbt = PsbtV2()..deserializeV0(base64Decode(base64psbt));
-
-      // psbt.finalize();
-      final finalized = base64Encode(psbt.serialize());
-      await commitPsbt(finalized);
-    } else {
-      final btcTx = BtcTransaction.fromRaw(urCodes.first);
-
-      return PendingBitcoinTransaction(
-        btcTx,
-        type,
-        accountIndex: hasAccountsSupport ? currentAccountIndex : null,
-        electrumClient: electrumClient,
-        amount: Money.zero(currency),
-        fee: Money.zero(currency),
-        feeRate: "",
-        network: network,
-        hasChange: true,
-        isViewOnly: false,
-      ).commit();
-    }
   }
 
   @override

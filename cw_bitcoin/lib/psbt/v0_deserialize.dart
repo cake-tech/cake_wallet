@@ -1,11 +1,8 @@
-import 'package:bitcoin_base/bitcoin_base.dart';
-import 'package:blockchain_utils/blockchain_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:flutter/foundation.dart';
 import 'package:ledger_bitcoin/psbt.dart';
 import 'package:ledger_bitcoin/src/psbt/map_extension.dart';
 import 'package:ledger_bitcoin/src/utils/buffer_reader.dart';
-import 'package:ledger_bitcoin/src/utils/uint8list_extension.dart' as ext;
 
 extension PsbtSigner on PsbtV2 {
   void deserializeV0(Uint8List psbt) {
@@ -15,29 +12,30 @@ extension PsbtSigner on PsbtV2 {
     }
     while (_readKeyPair(globalMap, bufferReader)) {}
 
-    final tx = BtcTransaction.fromRaw(BytesUtils.toHexString(globalMap['00']!));
+    // Not BtcTransaction.fromRaw, because that fails on an OP_RETURN with a short memo
+    final tx = BufferReader(globalMap['00']!);
 
-    setGlobalInputCount(tx.inputs.length);
-    setGlobalOutputCount(tx.outputs.length);
-    setGlobalTxVersion(Uint8List.fromList(tx.version).readUint32LE(0));
-    setGlobalFallbackLocktime(Uint8List.fromList(tx.locktime).readUint32LE(0));
+    setGlobalTxVersion(tx.readUInt32());
 
+    setGlobalInputCount(tx.readVarInt());
     for (var i = 0; i < getGlobalInputCount(); i++) {
       inputMaps.insert(i, <String, Uint8List>{});
       while (_readKeyPair(inputMaps[i], bufferReader)) {}
-      final input = tx.inputs[i];
-      setInputOutputIndex(i, input.txIndex);
-      setInputPreviousTxId(
-          i, Uint8List.fromList(BytesUtils.fromHexString(input.txId).reversed.toList()));
-      setInputSequence(i, Uint8List.fromList(input.sequence).readUint32LE(0));
+      setInputPreviousTxId(i, tx.readSlice(32));
+      setInputOutputIndex(i, tx.readUInt32());
+      tx.readVarSlice(); // The script of an input is empty until it is signed
+      setInputSequence(i, tx.readUInt32());
     }
+
+    setGlobalOutputCount(tx.readVarInt());
     for (var i = 0; i < getGlobalOutputCount(); i++) {
       outputMaps.insert(i, <String, Uint8List>{});
       while (_readKeyPair(outputMaps[i], bufferReader)) {}
-      final output = tx.outputs[i];
-      setOutputAmount(i, output.amount.toInt());
-      setOutputScript(i, Uint8List.fromList(output.scriptPubKey.toBytes()));
+      setOutputAmount(i, tx.readUInt64());
+      setOutputScript(i, tx.readVarSlice());
     }
+
+    setGlobalFallbackLocktime(tx.readUInt32());
   }
 
   bool _readKeyPair(Map<String, Uint8List> map, BufferReader bufferReader) {

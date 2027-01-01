@@ -221,8 +221,11 @@ class PendingBitcoinTransaction with PendingTransaction {
 
     return Future.value({
       "Cupcake bcur": values.join("\n"),
-      "ColdCard bbqr": bbqr.join("\n"),
-      if (kDebugMode) "SeedSigner bcur legacy": valuesLegacy.join("\n"),
+      // The others do not sign for Bitcoin Cash
+      if (type != WalletType.bitcoinCash) ...{
+        "ColdCard bbqr": bbqr.join("\n"),
+        if (kDebugMode) "SeedSigner bcur legacy": valuesLegacy.join("\n"),
+      },
     });
   }
 }
