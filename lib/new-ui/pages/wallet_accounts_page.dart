@@ -3,12 +3,9 @@ import "dart:math";
 import "dart:ui";
 
 import "package:cake_wallet/core/utilities.dart";
-import "package:cake_wallet/core/amount_parsing_proxy.dart";
-import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart";
 import "package:cake_wallet/src/widgets/new_list_row/new_list_section.dart";
 import "package:cake_wallet/src/screens/settings/widgets/account_creation_modal.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:mobx/mobx.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/account_education_page.dart";
@@ -65,15 +62,6 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
   ReactionDisposer? _accountsReaction;
 
   bool get _isMultiAccountsEnabled => widget.dashboardViewModel.isMultiAccountsEnabled;
-
-  String get _assetName => AmountParsingProxy(
-        widget.dashboardViewModel.settingsStore.displayAmountsInSatoshi,
-      ).getCryptoSymbol(widget.accountListViewModel.currency);
-
-  bool get _capitalizeAssetName =>
-      widget.dashboardViewModel.wallet.type != WalletType.bitcoin ||
-      widget.dashboardViewModel.settingsStore.displayAmountsInSatoshi !=
-          BitcoinAmountDisplayMode.satoshi;
 
   double get cardWidth => min(MediaQuery.sizeOf(context).width * 0.9, 768);
 
@@ -163,13 +151,12 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
       newItems.add(
         AccountCustomizerListItem(
           card: BalanceCard(
+            excludeAccountName: true,
             accountName: "${account.id + 1}. $accountLabel",
             accountBalance: account.balance,
-            fiatBalance:
-                widget.dashboardViewModel.balanceViewModel.accountFiatBalance(account) ?? "",
+            fiatBalance: widget.dashboardViewModel.balanceViewModel.accountFiatBalance(account),
             designSwitchDuration: Duration.zero,
-            assetName: _assetName,
-            capitalizeAssetName: _capitalizeAssetName,
+            asset: widget.accountListViewModel.currency,
             onCustomizeTapped: isFrontCard ? _openCardCustomizer : null,
             selected: isFrontCard,
             width: resolvedCardWidth,
@@ -205,6 +192,7 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
         child: Column(
           children: [
             ModalTopBar(
+              testId: "wallet_accounts_page_top_bar",
               title: S.of(context).accounts,
               leadingIcon: const Icon(Icons.close),
               leadingSemanticLabel: S.of(context).close,
@@ -311,13 +299,6 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
       builder: (_) => Material(child: modal),
     );
     if (res == true && mounted) {
-      await widget.accountListViewModel.reload();
-      final accounts = widget.accountListViewModel.accounts;
-      if (accounts.isNotEmpty) {
-        await widget.accountListViewModel.select(
-          accounts.reduce((a, b) => a.id > b.id ? a : b),
-        );
-      }
       await widget.dashboardViewModel.loadCardDesigns();
       await loadCards();
       await saveCardOrder();
@@ -366,7 +347,6 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
             nextAccount,
       );
     }
-    await widget.accountListViewModel.reload();
     await widget.dashboardViewModel.loadCardDesigns();
     if (!mounted) {
       return;
@@ -387,13 +367,13 @@ class _WalletAccountsPageState extends State<WalletAccountsPage> {
     for (int i = 0; i < _items.length; i++) {
       _items[i] = AccountCustomizerListItem(
         card: BalanceCard(
+          excludeAccountName: true,
           accountName: _items[i].card.accountName,
           balance: _items[i].card.balance,
           accountIndex: _items[i].card.accountIndex,
           accountBalance: _items[i].card.accountBalance,
           fiatBalance: _items[i].card.fiatBalance,
-          assetName: _items[i].card.assetName,
-          capitalizeAssetName: _items[i].card.capitalizeAssetName,
+          asset: _items[i].card.asset,
           designSwitchDuration: _items[i].card.designSwitchDuration,
           onCustomizeTapped: (i == _items.length - 1) ? _openCardCustomizer : null,
           selected: i == _items.length - 1,
@@ -469,6 +449,9 @@ class _AccountCards extends StatelessWidget {
               return Container(
                 key: ValueKey(items[index].accountListItem.id),
                 child: Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  identifier: "wallet_accounts_page_account_${index}_key",
                   button: true,
                   selected: selectedItemIndex == index,
                   label: "${items[index].accountListItem.id + 1}. "

@@ -35,7 +35,7 @@ import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/zcash/zcash.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/transaction_priority.dart';
-import 'package:cake_wallet/exchange/provider/trocador_exchange_provider.dart';
+import 'package:cake_wallet/exchange/provider/trocador/trocador_exchange_provider.dart';
 import 'package:cake_wallet/monero/monero.dart';
 import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/package_info.dart';
@@ -61,6 +61,9 @@ abstract class SettingsStoreBase with Store {
       required bool initialShouldShowMarketPlaceInDashboard,
       required bool initialShouldShowChartsInDashboard,
       required bool initialShouldShowNftsTab,
+      required bool initialShowTransactionNotesInHistory,
+      required bool initialShouldShowCallScamWarning,
+      required bool initialShowFiatIsoCode,
       required bool initialShowAddressBookPopupEnabled,
       required bool initialShowCiBuildOverlay,
       required SyncStatusDisplayMode initialSyncStatusDisplayMode,
@@ -128,6 +131,7 @@ abstract class SettingsStoreBase with Store {
       required this.useTronGrid,
       required this.useMempoolFeeAPI,
       required List<int> initialEvmHiddenChainIds,
+      required Map<String, bool> initialTrocadorProviderStates,
       required this.defaultNanoRep,
       required this.defaultBananoRep,
       required this.lookupsTwitter,
@@ -206,6 +210,9 @@ abstract class SettingsStoreBase with Store {
         shouldShowMarketPlaceInDashboard = initialShouldShowMarketPlaceInDashboard,
         shouldShowChartsInDashboard = initialShouldShowChartsInDashboard,
         shouldShowNftsTab = initialShouldShowNftsTab,
+        showTransactionNotesInHistory = initialShowTransactionNotesInHistory,
+        shouldShowCallScamWarning = initialShouldShowCallScamWarning,
+        showFiatIsoCode = initialShowFiatIsoCode,
         showAddressBookPopupEnabled = initialShowAddressBookPopupEnabled,
         showCiBuildOverlay = initialShowCiBuildOverlay,
         syncStatusDisplayMode = initialSyncStatusDisplayMode,
@@ -232,6 +239,7 @@ abstract class SettingsStoreBase with Store {
         enableAutomaticNodeSwitching = initialEnableAutomaticNodeSwitching,
         backgroundImage = initialBackgroundImage,
         evmHiddenChainIds = ObservableSet.of(initialEvmHiddenChainIds),
+        trocadorProviderStates = ObservableMap.of(initialTrocadorProviderStates),
         priority = ObservableMap<WalletType, TransactionPriority>() {
     //this.nodes = ObservableMap<WalletType, Node>.of(nodes);
 
@@ -467,6 +475,21 @@ abstract class SettingsStoreBase with Store {
     reaction(
       (_) => shouldShowNftsTab,
       (value) => sharedPreferences.setBool(PreferencesKey.shouldShowNftsTab, value),
+    );
+
+    reaction(
+      (_) => showTransactionNotesInHistory,
+      (value) => sharedPreferences.setBool(PreferencesKey.showTransactionNotesInHistory, value),
+    );
+
+    reaction(
+      (_) => shouldShowCallScamWarning,
+      (value) => sharedPreferences.setBool(PreferencesKey.shouldShowCallScamWarning, value),
+    );
+
+    reaction(
+      (_) => showFiatIsoCode,
+      (value) => sharedPreferences.setBool(PreferencesKey.showFiatIsoCode, value),
     );
 
     reaction(
@@ -857,6 +880,15 @@ abstract class SettingsStoreBase with Store {
   bool shouldShowNftsTab;
 
   @observable
+  bool showTransactionNotesInHistory;
+
+  @observable
+  bool shouldShowCallScamWarning;
+
+  @observable
+  bool showFiatIsoCode;
+
+  @observable
   bool showAddressBookPopupEnabled;
 
   @observable
@@ -986,7 +1018,7 @@ abstract class SettingsStoreBase with Store {
   ObservableMap<WalletType, TransactionPriority> priority;
 
   @observable
-  ObservableMap<String, bool> trocadorProviderStates = ObservableMap<String, bool>();
+  ObservableMap<String, bool> trocadorProviderStates;
 
   @observable
   SortBalanceBy sortBalanceBy;
@@ -1355,6 +1387,11 @@ abstract class SettingsStoreBase with Store {
     final shouldShowChartsInDashboard =
         sharedPreferences.getBool(PreferencesKey.shouldShowChartsInDashboard) ?? true;
     final shouldShowNftsTab = sharedPreferences.getBool(PreferencesKey.shouldShowNftsTab) ?? true;
+    final showTransactionNotesInHistory =
+        sharedPreferences.getBool(PreferencesKey.showTransactionNotesInHistory) ?? true;
+    final shouldShowCallScamWarning =
+        sharedPreferences.getBool(PreferencesKey.shouldShowCallScamWarning) ?? true;
+    final showFiatIsoCode = sharedPreferences.getBool(PreferencesKey.showFiatIsoCode) ?? false;
     final showAddressBookPopupEnabled =
         sharedPreferences.getBool(PreferencesKey.showAddressBookPopupEnabled) ?? true;
     final showCiBuildOverlay = sharedPreferences.getBool(PreferencesKey.showCiBuildOverlay) ?? true;
@@ -1394,6 +1431,7 @@ abstract class SettingsStoreBase with Store {
         sharedPreferences.getStringList(PreferencesKey.evmHiddenChainIds) ?? const <String>[];
     final evmHiddenChainIds =
         evmHiddenChainIdsRaw.map((value) => int.tryParse(value)).whereType<int>().toList();
+    final trocadorProviderStates = _savedTrocadorProviderStates(sharedPreferences);
     final defaultNanoRep = sharedPreferences.getString(PreferencesKey.defaultNanoRep) ?? "";
     final defaultBananoRep = sharedPreferences.getString(PreferencesKey.defaultBananoRep) ?? "";
     final lookupsTwitter = sharedPreferences.getBool(PreferencesKey.lookupsTwitter) ?? true;
@@ -1705,6 +1743,9 @@ abstract class SettingsStoreBase with Store {
       initialShouldShowMarketPlaceInDashboard: shouldShowMarketPlaceInDashboard,
       initialShouldShowChartsInDashboard: shouldShowChartsInDashboard,
       initialShouldShowNftsTab: shouldShowNftsTab,
+      initialShowTransactionNotesInHistory: showTransactionNotesInHistory,
+      initialShouldShowCallScamWarning: shouldShowCallScamWarning,
+      initialShowFiatIsoCode: showFiatIsoCode,
       initialShowAddressBookPopupEnabled: showAddressBookPopupEnabled,
       initialShowCiBuildOverlay: showCiBuildOverlay,
       initialSyncStatusDisplayMode: syncStatusDisplayMode,
@@ -1755,6 +1796,7 @@ abstract class SettingsStoreBase with Store {
       useMempoolFeeAPI: useMempoolFeeAPI,
       useBlinkProtection: useBlinkProtection,
       initialEvmHiddenChainIds: evmHiddenChainIds,
+      initialTrocadorProviderStates: trocadorProviderStates,
       defaultNanoRep: defaultNanoRep,
       defaultBananoRep: defaultBananoRep,
       lookupsTwitter: lookupsTwitter,
@@ -1959,6 +2001,13 @@ abstract class SettingsStoreBase with Store {
             shouldShowChartsInDashboard;
     shouldShowNftsTab =
         sharedPreferences.getBool(PreferencesKey.shouldShowNftsTab) ?? shouldShowNftsTab;
+    showTransactionNotesInHistory =
+        sharedPreferences.getBool(PreferencesKey.showTransactionNotesInHistory) ??
+            showTransactionNotesInHistory;
+    shouldShowCallScamWarning =
+        sharedPreferences.getBool(PreferencesKey.shouldShowCallScamWarning) ??
+            shouldShowCallScamWarning;
+    showFiatIsoCode = sharedPreferences.getBool(PreferencesKey.showFiatIsoCode) ?? showFiatIsoCode;
     showAddressBookPopupEnabled =
         sharedPreferences.getBool(PreferencesKey.showAddressBookPopupEnabled) ??
             showAddressBookPopupEnabled;
@@ -2013,6 +2062,9 @@ abstract class SettingsStoreBase with Store {
     evmHiddenChainIds
       ..clear()
       ..addAll(hiddenChainIdsRaw.map((value) => int.tryParse(value)).whereType<int>());
+    trocadorProviderStates
+      ..clear()
+      ..addAll(_savedTrocadorProviderStates(sharedPreferences));
     defaultNanoRep = sharedPreferences.getString(PreferencesKey.defaultNanoRep) ?? "";
     defaultBananoRep = sharedPreferences.getString(PreferencesKey.defaultBananoRep) ?? "";
     lookupsTwitter = sharedPreferences.getBool(PreferencesKey.lookupsTwitter) ?? true;
@@ -2332,34 +2384,14 @@ abstract class SettingsStoreBase with Store {
 
   @action
   Future<void> updateAllTrocadorProviderStates(List<String> availableProviders) async {
-    final jsonKey = PreferencesKey.trocadorProviderStatesKey;
-    String? serializedData = await _sharedPreferences.getString(jsonKey);
+    final newStates = {
+      for (final provider in availableProviders) provider: trocadorProviderStates[provider] ?? true,
+    };
 
-    if (serializedData == null) {
-      final Map<String, bool> migratedStates = {};
-      for (final provider in TrocadorExchangeProvider.availableProviders) {
-        final oldState = _sharedPreferences.getBool(provider) ?? true;
-        migratedStates[provider] = oldState;
-      }
-
-      trocadorProviderStates
-        ..clear()
-        ..addAll(migratedStates);
-
-      await saveMapToString(jsonKey, trocadorProviderStates);
-    } else {
-      final decodedMap = json.decode(serializedData) as Map<String, dynamic>;
-      final oldMap = decodedMap.map((k, v) => MapEntry(k, v == true));
-
-      final Map<String, bool> newStates = {
-        for (final provider in availableProviders) provider: oldMap[provider] ?? true
-      };
-
-      trocadorProviderStates
-        ..clear()
-        ..addAll(newStates);
-      await saveMapToString(jsonKey, trocadorProviderStates);
-    }
+    trocadorProviderStates
+      ..clear()
+      ..addAll(newStates);
+    await saveMapToString(PreferencesKey.trocadorProviderStatesKey, trocadorProviderStates);
   }
 
   @action
@@ -2378,6 +2410,20 @@ abstract class SettingsStoreBase with Store {
 
   Future<void> setExplainerViewed(String preferencesKey) =>
       _sharedPreferences.setBool(preferencesKey, true);
+
+  static Map<String, bool> _savedTrocadorProviderStates(SharedPreferences sharedPreferences) {
+    final serializedData = sharedPreferences.getString(PreferencesKey.trocadorProviderStatesKey);
+
+    if (serializedData == null) {
+      return {
+        for (final provider in TrocadorExchangeProvider.availableProviders)
+          provider: sharedPreferences.getBool(provider) ?? true,
+      };
+    }
+
+    return (json.decode(serializedData) as Map<String, dynamic>)
+        .map((provider, state) => MapEntry(provider, state == true));
+  }
 
   static String? _offeredLanguageCode(SharedPreferences sharedPreferences) {
     final code = sharedPreferences.getString(PreferencesKey.currentLanguageCode);

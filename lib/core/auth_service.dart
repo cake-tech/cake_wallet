@@ -10,6 +10,8 @@ import 'package:cake_wallet/routes.dart';
 import 'package:cake_wallet/src/screens/auth/auth_page.dart';
 import 'package:cake_wallet/store/app_store.dart' show AppStore;
 import 'package:cake_wallet/store/authentication_store.dart';
+import 'package:cw_core/coin_control/coin_notes_store.dart';
+import 'package:cw_core/coin_control/frozen_coins_store.dart';
 import 'package:cw_core/db/sqlite.dart';
 import "package:cw_core/keychain_read_status_native.dart";
 import 'package:cw_core/root_dir.dart';
@@ -325,7 +327,10 @@ Future<void> _handleDuressLogin(
       await txn.delete(DerivationInfo.tableName);
       await txn.delete(WalletInfo.tableName);
       await txn.delete(WalletGroupDbEntry.tableName);
+      await txn.delete(FrozenCoinsStore.tableName);
+      await txn.delete(CoinNotesStore.tableName);
     });
+
     printV('[DURESS] SQLite wallet tables wiped');
   } catch (e) {
     printV('[DURESS] SQLite wipe failed: $e');

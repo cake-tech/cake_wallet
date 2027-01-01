@@ -7,6 +7,8 @@ import "package:cw_bitcoin/bitcoin_mnemonics_bip39.dart";
 import "package:cw_bitcoin/bitcoin_wallet_creation_credentials.dart";
 import "package:cw_bitcoin/litecoin_wallet.dart";
 import "package:cw_bitcoin/mnemonic_is_incorrect_exception.dart";
+import "package:cw_core/coin_control/coin_notes_store.dart";
+import "package:cw_core/coin_control/frozen_coins_store.dart";
 import "package:cw_core/encryption_file_utils.dart";
 import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/wallet_info.dart";
@@ -20,9 +22,8 @@ class LitecoinWalletService extends WalletService<
     BitcoinRestoreWalletFromSeedCredentials,
     LitecoinWalletFromKeysCredentials,
     BitcoinRestoreWalletFromHardware> {
-  LitecoinWalletService(this.unspentCoinsInfoSource, this.isDirect);
+  LitecoinWalletService(this.isDirect);
 
-  final Box<UnspentCoinsInfo> unspentCoinsInfoSource;
   final bool isDirect;
 
   @override
@@ -50,7 +51,6 @@ class LitecoinWalletService extends WalletService<
       walletInfo: credentials.walletInfo!,
       derivationInfo:
           credentials.derivationInfo ?? (await credentials.walletInfo!.getDerivationInfo()),
-      unspentCoinsInfo: unspentCoinsInfoSource,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
     );
     await wallet.save();
@@ -67,7 +67,6 @@ class LitecoinWalletService extends WalletService<
         password: password,
         name: name,
         walletInfo: walletInfo,
-        unspentCoinsInfo: unspentCoinsInfoSource,
         encryptionFileUtils: encryptionFileUtilsFor(isDirect),
       );
       await wallet.init();
@@ -79,7 +78,6 @@ class LitecoinWalletService extends WalletService<
         password: password,
         name: name,
         walletInfo: walletInfo,
-        unspentCoinsInfo: unspentCoinsInfoSource,
         encryptionFileUtils: encryptionFileUtilsFor(isDirect),
       );
       await wallet.init();
@@ -89,11 +87,6 @@ class LitecoinWalletService extends WalletService<
 
   @override
   Future<void> remove(WalletInfo walletInfo) async {
-    final unspentCoinsToDelete = unspentCoinsInfoSource.values
-        .where((unspentCoin) => unspentCoin.walletId == walletInfo.id)
-        .toList();
-    final keysToDelete = unspentCoinsToDelete.map((unspentCoin) => unspentCoin.key).toList();
-
     await super.remove(walletInfo);
 
     // if there are no more litecoin wallets left, cleanup the neutrino db and other files created by mwebd:
@@ -117,9 +110,8 @@ class LitecoinWalletService extends WalletService<
       }
     }
 
-    if (keysToDelete.isNotEmpty) {
-      await unspentCoinsInfoSource.deleteAll(keysToDelete);
-    }
+    await FrozenCoinsStore.instance.deleteWallet(walletInfo.internalId);
+    await CoinNotesStore.instance.deleteWallet(walletInfo.internalId);
   }
 
   @override
@@ -137,7 +129,6 @@ class LitecoinWalletService extends WalletService<
       xpub: credentials.hwAccountData.xpub,
       walletInfo: credentials.walletInfo!,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfoSource,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
     );
     await wallet.save();
@@ -158,7 +149,6 @@ class LitecoinWalletService extends WalletService<
       spendPubkeyOverride: credentials.spendPubkey,
       walletInfo: credentials.walletInfo!,
       derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-      unspentCoinsInfo: unspentCoinsInfoSource,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
     );
 
@@ -181,7 +171,6 @@ class LitecoinWalletService extends WalletService<
       walletInfo: credentials.walletInfo!,
       derivationInfo:
           credentials.derivationInfo ?? (await credentials.walletInfo!.getDerivationInfo()),
-      unspentCoinsInfo: unspentCoinsInfoSource,
       encryptionFileUtils: encryptionFileUtilsFor(isDirect),
     );
     await wallet.save();

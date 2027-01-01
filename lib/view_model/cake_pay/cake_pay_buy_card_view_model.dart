@@ -225,7 +225,9 @@ abstract class CakePayBuyCardViewModelBase with Store {
           receiveAddress: paymentData.address,
           source: OrderSourceDescription.order,
           giftCardProvider: OrderProviderDescription.cakePay,
-          walletId: sendViewModel.wallet.id);
+          walletId: sendViewModel.wallet.id,
+          accountIndex: sendViewModel.wallet.currentAccountIndex,
+      );
       orders.add(orderRecord);
       updateRemainingTime();
       _startExpirationTimer();
@@ -243,7 +245,7 @@ abstract class CakePayBuyCardViewModelBase with Store {
       sendViewModel.clearOutputs();
       final output = sendViewModel.outputs.first;
       output.address = paymentData.address;
-      output.setCryptoAmount(paymentData.price);
+      output.setCanonicalCryptoAmount(paymentData.price);
 
       await sendViewModel.createTransaction();
     } catch (e) {

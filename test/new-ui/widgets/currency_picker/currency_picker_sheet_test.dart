@@ -1,3 +1,5 @@
+import "package:cake_wallet/entities/balance_display_mode.dart";
+import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/locales/locale.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
@@ -6,10 +8,23 @@ import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet
 import "package:cake_wallet/new-ui/widgets/currency_picker/multi_network_currency_picker.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/pill_grid.dart";
 import "package:cake_wallet/new-ui/widgets/currency_picker/single_network_currency_picker.dart";
+import "package:cake_wallet/new-ui/widgets/currency_picker/stablecoins_page.dart";
+import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+
+class _FakeMoneySettingsCubit extends Cubit<MoneySettingsState> implements MoneySettingsCubit {
+  _FakeMoneySettingsCubit()
+    : super(
+        const MoneySettingsState(
+          bitcoinAmountDisplayMode: BitcoinAmountDisplayMode.bitcoin,
+          displayMode: BalanceDisplayMode.displayableBalance,
+        ),
+      );
+}
 
 void main() {
   late List<CryptoCurrency> walletPicks;
@@ -23,37 +38,43 @@ void main() {
   });
 
   CurrencyPickerArgs pickerArgs() => CurrencyPickerArgs(
-        items: const [CryptoCurrency.xmr],
-        selected: CryptoCurrency.xmr,
-        filterByNetwork: WalletType.monero,
-        useSingleNetworkLayout: true,
-        walletName: "Main",
-        onSelected: walletPicks.add,
-        symbolResolver: (currency) => currency.title,
-        otherAssets: CurrencyPickerArgs(
-          items: const [
-            CryptoCurrency.btc,
-            CryptoCurrency.usdterc20,
-            CryptoCurrency.usdttrc20,
-          ],
-          onSelected: otherPicks.add,
-          symbolResolver: (currency) => currency.title,
-        ),
-      );
+    items: const [CryptoCurrency.xmr],
+    selected: CryptoCurrency.xmr,
+    filterByNetwork: WalletType.monero,
+    useSingleNetworkLayout: true,
+    walletName: "Main",
+    onSelected: walletPicks.add,
+    otherAssets: CurrencyPickerArgs(
+      items: const [
+        CryptoCurrency.btc,
+        CryptoCurrency.usdterc20,
+        CryptoCurrency.usdttrc20,
+        CryptoCurrency.usdtTon,
+        CryptoCurrency.usdc,
+        CryptoCurrency.dai,
+        CryptoCurrency.deuro,
+        CryptoCurrency.pyusdEth,
+      ],
+      onSelected: otherPicks.add,
+    ),
+  );
 
   Future<void> openPicker(WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: localizationDelegates,
-        supportedLocales: S.delegate.supportedLocales,
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () async {
-                await CurrencyPickerSheet.show(context: context, args: pickerArgs());
-                sheetClosed = true;
-              },
-              child: const Text("open"),
+      BlocProvider<MoneySettingsCubit>(
+        create: (_) => _FakeMoneySettingsCubit(),
+        child: MaterialApp(
+          localizationsDelegates: localizationDelegates,
+          supportedLocales: S.delegate.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  await CurrencyPickerSheet.show(context: context, args: pickerArgs());
+                  sheetClosed = true;
+                },
+                child: const Text("open"),
+              ),
             ),
           ),
         ),
@@ -111,6 +132,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(otherPicks, [CryptoCurrency.usdttrc20]);
+    expect(find.byType(CurrencyPickerSheet), findsNothing);
+    expect(sheetClosed, isTrue);
+  });
+
+  testWidgets("picking a More Networks chain from See All closes the whole sheet", (tester) async {
+    await openPicker(tester);
+    await openOtherAssets(tester);
+
+    await tester.tap(
+      find.descendant(of: find.byType(PillGrid), matching: find.text(S.current.picker_see_all)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(StablecoinsPage), matching: find.text("USDT")),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.current.picker_more_networks));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("TON"));
+    await tester.pumpAndSettle();
+
+    expect(otherPicks, [CryptoCurrency.usdtTon]);
     expect(find.byType(CurrencyPickerSheet), findsNothing);
     expect(sheetClosed, isTrue);
   });

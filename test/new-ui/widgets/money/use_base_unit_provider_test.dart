@@ -1,5 +1,6 @@
 import "package:cake_wallet/entities/balance_display_mode.dart";
 import "package:cake_wallet/entities/bitcoin_amount_display_mode.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_settings_cubit.dart";
 import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -52,6 +53,19 @@ class _SymbolProbe extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     log.add(BaseUnit.getSymbolOf(context, currency));
+    return const SizedBox.shrink();
+  }
+}
+
+class _SymbolPlacementProbe extends StatelessWidget {
+  const _SymbolPlacementProbe(this.currency, this.log);
+
+  final Currency currency;
+  final List<bool> log;
+
+  @override
+  Widget build(BuildContext context) {
+    log.add(BaseUnit.settingsFor(context, currency).symbolAfterAmount(currency));
     return const SizedBox.shrink();
   }
 }
@@ -281,6 +295,30 @@ void main() {
         expect(log.length, 1);
 
         cubit.setState(initial.copyWith());
+        await _pumpEmission(tester);
+
+        expect(log.length, 1);
+      });
+
+      testWidgets("the currency format reaches a fiat dependent whose sign moves", (tester) async {
+        final cubit = FakeMoneySettingsCubit(_moneySettingsState());
+        final log = <bool>[];
+
+        await tester.pumpWidget(_host(cubit, _SymbolPlacementProbe(FiatCurrency.chf, log)));
+
+        cubit.setState(_moneySettingsState().copyWith(showFiatIsoCode: true));
+        await _pumpEmission(tester);
+
+        expect(log, [true, false]);
+      });
+
+      testWidgets("the currency format does not reach crypto dependents", (tester) async {
+        final cubit = FakeMoneySettingsCubit(_moneySettingsState());
+        final log = <List<bool>>[];
+
+        await tester.pumpWidget(_host(cubit, _Probe.single(CryptoCurrency.btc, log: log)));
+
+        cubit.setState(_moneySettingsState().copyWith(showFiatIsoCode: true));
         await _pumpEmission(tester);
 
         expect(log.length, 1);

@@ -3,6 +3,7 @@ import 'package:cake_wallet/entities/preferences_key.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/node_list.dart';
+import "package:cw_core/utils/print_verbose.dart";
 import 'package:cw_core/wallet_type.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,6 +41,7 @@ Future<void> checkNodeForWalletType(SharedPreferences sharedPreferences,
     return;
   }
 
+  final selectedNodes = isPow ? settingsStore.powNodes : settingsStore.nodes;
   final currentId = await sharedPreferences.getInt(preferenceKey);
 
   final nodes =
@@ -51,11 +53,15 @@ Future<void> checkNodeForWalletType(SharedPreferences sharedPreferences,
             ? await Node.getDefaultPowForWalletType(type)
             : await Node.getDefaultForWalletType(type)) ??
         await getDefaultNodeFromFiles(type, isPow: isPow);
-    final newId = await newNode.save();
-    sharedPreferences.setInt(preferenceKey, newId);
-    settingsStore.nodes[type] = newNode;
+    try {
+      final newId = await newNode.save();
+      await sharedPreferences.setInt(preferenceKey, newId);
+    } catch (e) {
+      printV("Failed to save default node (type: $type, isPow: $isPow): $e");
+    }
+    selectedNodes[type] = newNode;
   } else {
-    settingsStore.nodes[type] = currentNode;
+    selectedNodes[type] = currentNode;
   }
 }
 

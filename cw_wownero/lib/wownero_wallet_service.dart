@@ -74,9 +74,8 @@ class WowneroWalletService extends WalletService<
     WowneroRestoreWalletFromSeedCredentials,
     WowneroRestoreWalletFromKeysCredentials,
     WowneroNewWalletCredentials> {
-  WowneroWalletService(this.unspentCoinsInfoSource);
+  WowneroWalletService();
 
-  final Box<UnspentCoinsInfo> unspentCoinsInfoSource;
 
   static bool walletFilesExist(String path) =>
       !File(path).existsSync() && !File('$path.keys').existsSync();
@@ -111,7 +110,6 @@ class WowneroWalletService extends WalletService<
       final wallet = WowneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -150,7 +148,6 @@ class WowneroWalletService extends WalletService<
       wallet = WowneroWallet(
           walletInfo: walletInfo,
           derivationInfo: await walletInfo.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: password);
       throw WalletDeprecationException(seed: wallet.seed, curr: wallet.currency);
 
@@ -234,7 +231,6 @@ class WowneroWalletService extends WalletService<
       final wallet = WowneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -271,7 +267,6 @@ class WowneroWalletService extends WalletService<
       final wallet = WowneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -319,7 +314,6 @@ class WowneroWalletService extends WalletService<
       final wallet = WowneroWallet(
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
-        unspentCoinsInfo: unspentCoinsInfoSource,
         password: password,
       );
       await wallet.init();
@@ -351,7 +345,6 @@ class WowneroWalletService extends WalletService<
     final wallet = WowneroWallet(
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
-        unspentCoinsInfo: unspentCoinsInfoSource,
         password: password);
     await wallet.init();
 

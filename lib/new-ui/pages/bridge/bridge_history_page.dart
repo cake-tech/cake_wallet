@@ -24,6 +24,7 @@ class BridgeHistoryPage extends StatelessWidget {
       child: Column(
         children: [
           ModalTopBar(
+            testId: "bridge_history_page_top_bar",
             title: "Bridge history",
             leadingIcon: const Icon(Icons.arrow_back_ios_new, size: 18),
             leadingSemanticLabel: S.of(context).seed_alert_back,
@@ -35,7 +36,8 @@ class BridgeHistoryPage extends StatelessWidget {
                 if (viewModel.isEmpty) {
                   return Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24) +
+                          MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                       child: Text(
                         "No bridge transfers yet.",
                         textAlign: TextAlign.center,
@@ -106,7 +108,8 @@ class BridgeHistoryPage extends StatelessWidget {
                 }
 
                 return ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8) +
+                      MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                   children: items,
                 );
               },

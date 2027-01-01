@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_sheet.dart';
 import 'package:cake_wallet/new-ui/widgets/currency_picker/fiat_currency_picker_sheet.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import 'package:cake_wallet/new-ui/widgets/new_primary_button.dart';
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
@@ -11,6 +14,7 @@ import 'package:cake_wallet/utils/decimal_input_formatter.dart';
 import 'package:cake_wallet/view_model/wallet_address_list/wallet_address_list_view_model.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 
 class ReceiveAmountModal extends StatefulWidget {
@@ -25,7 +29,10 @@ class ReceiveAmountModal extends StatefulWidget {
 }
 
 class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
+  static const _maxInvoiceMemoBytes = 120;
+
   final TextEditingController _amountController = TextEditingController();
+  final TextEditingController _memoController = TextEditingController();
 
   @override
   void initState() {
@@ -35,18 +42,32 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
     } else {
       _amountController.text = widget.walletAddressListViewModel.displayAmount;
     }
+    if (widget.walletAddressListViewModel.isLightning) {
+      _memoController.text = widget.walletAddressListViewModel.lightningMemo;
+    }
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _memoController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-            color: Theme.of(context).colorScheme.surface,
-          ),
+    return SafeArea(
+      left: false,
+      right: false,
+      bottom: false,
+      child: Container(
+        margin: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+          color: Theme.of(context).colorScheme.surface,
+        ),
+        child: SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,8 +78,9 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                 onTrailingPressed: () {},
                 leadingIcon: Icon(Icons.close),
                 leadingSemanticLabel: S.of(context).close,
+                testId: "receive_amount_modal",
               ),
-              Padding(
+              Flexible(child: SingleChildScrollView(primary: false, child: Padding(
                 padding: const EdgeInsets.all(18.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -149,7 +171,8 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                             ),
                             child: MergeSemantics(
                               child: Semantics(
-                                label: S.of(context).amount,
+                                identifier: "receive_amount_modal_amount_textfield_key",
+                                label: S.of(context).receive_amount,
                                 child: TextField(
                                   textAlign: TextAlign.left,
                                   textAlignVertical: TextAlignVertical.center,
@@ -216,8 +239,8 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                                     spacing: 4.0,
                                     children: [
                                       Observer(
-                                        builder: (_) => Text(
-                                          widget.walletAddressListViewModel.selectedCurrencySymbol,
+                                        builder: (_) => CurrencySymbolText(
+                                          widget.walletAddressListViewModel.selectedCurrency,
                                           style: TextStyle(
                                             color: Theme.of(context).colorScheme.onSurface,
                                           ),
@@ -238,12 +261,48 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                         ),
                       ],
                     ),
+                    if (widget.walletAddressListViewModel.isLightning) ...[
+                      const SizedBox(),
+                      ExcludeSemantics(child: Text(S.of(context).memo_optional)),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: MergeSemantics(
+                          child: Semantics(
+                            identifier: "receive_amount_modal_memo_textfield_key",
+                            label: S.of(context).memo_optional,
+                            child: TextField(
+                              controller: _memoController,
+                              minLines: 1,
+                              maxLines: 3,
+                              keyboardType: TextInputType.text,
+                              textInputAction: TextInputAction.done,
+                              inputFormatters: [
+                                _Utf8LengthLimitingTextInputFormatter(_maxInvoiceMemoBytes),
+                              ],
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                filled: true,
+                                fillColor: Colors.transparent,
+                              ),
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     SizedBox(),
                     NewPrimaryButton(
+                      testId: "receive_amount_modal_continue_button_key",
                       text: S.of(context).continue_text,
                       onPressed: () {
                         if (double.tryParse(_amountController.text) != null) {
-                          widget.walletAddressListViewModel.changeAmount(_amountController.text);
+                          widget.walletAddressListViewModel.changeAmount(
+                            _amountController.text,
+                            memo: _truncateUtf8(_memoController.text, _maxInvoiceMemoBytes),
+                          );
                         }
                         Navigator.of(context).pop();
                       },
@@ -252,7 +311,7 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
                     )
                   ],
                 ),
-              )
+              )))
             ],
           ),
         ),
@@ -269,7 +328,6 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
         items: items,
         selected: widget.walletAddressListViewModel.tokenCurrency,
         onSelected: widget.walletAddressListViewModel.setTokenCurrency,
-        symbolResolver: widget.walletAddressListViewModel.amountParsingProxy.getCryptoSymbol,
       ),
     );
   }
@@ -285,5 +343,30 @@ class _ReceiveAmountModalState extends State<ReceiveAmountModal> {
       onSelected: widget.walletAddressListViewModel.selectCurrency,
       onCryptoSelected: widget.walletAddressListViewModel.selectCurrency,
     );
+  }
+}
+
+String _truncateUtf8(String text, int maxBytes) {
+  var bytes = 0;
+  return text.characters
+      .takeWhile((character) => (bytes += utf8.encode(character).length) <= maxBytes)
+      .string;
+}
+
+class _Utf8LengthLimitingTextInputFormatter extends TextInputFormatter {
+  _Utf8LengthLimitingTextInputFormatter(this.maxBytes);
+
+  final int maxBytes;
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final fittingCharacters = _truncateUtf8(newValue.text, maxBytes).characters.length;
+    if (fittingCharacters == newValue.text.characters.length) {
+      return newValue;
+    }
+
+    return fittingCharacters == 0
+        ? oldValue
+        : LengthLimitingTextInputFormatter(fittingCharacters).formatEditUpdate(oldValue, newValue);
   }
 }

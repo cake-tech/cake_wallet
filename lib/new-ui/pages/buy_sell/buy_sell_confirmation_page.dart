@@ -1,7 +1,9 @@
 import "package:cake_wallet/buy/payment_method.dart";
+import "package:cake_wallet/entities/calculate_fiat_amount.dart";
 import "package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/pages/buy_sell/buy_sell_redirecting_page.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/new-ui/widgets/new_primary_button.dart";
 import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
@@ -36,6 +38,7 @@ class BuySellConfirmationPage extends StatelessWidget {
             child: Column(
               children: [
                 ModalTopBar(
+                  testId: "buy_sell_confirmation_page_top_bar",
                   title: _pageTitle,
                   leadingIcon: const Icon(Icons.arrow_back_ios_new),
                   onLeadingPressed: Navigator.of(context).pop,
@@ -50,7 +53,13 @@ class BuySellConfirmationPage extends StatelessWidget {
                           spacing: 4,
                           children: [
                             Text(
-                              "${buySellViewModel.fiatAmount} ${buySellViewModel.fiatCurrency}",
+                              buySellViewModel.fiatCurrency.formatFor(
+                                buySellViewModel.fiatAmount,
+                                isoCode: BaseUnit.settingsFor(
+                                  context,
+                                  buySellViewModel.fiatCurrency,
+                                ).showFiatIsoCode,
+                              ),
                               style: const TextStyle(fontSize: 32),
                             ),
                             if (buySellViewModel.amountForQuote(buySellViewModel.selectedQuote!) !=
@@ -108,7 +117,7 @@ class BuySellConfirmationPage extends StatelessWidget {
                                   showArrow: false,
                                   keyValue: "rate",
                                   label: S.of(context).rate,
-                                  trailingText: buySellViewModel.selectedQuote!.topLeftSubTitle,
+                                  trailingText: _rateText(context),
                                 ),
                                 if (_limitsText != null)
                                   ListItemRegularRow(
@@ -139,6 +148,20 @@ class BuySellConfirmationPage extends StatelessWidget {
           ),
         ),
   );
+
+  String _rateText(BuildContext context) {
+    final quote = buySellViewModel.selectedQuote!;
+    if (quote.rate <= 0) {
+      return "";
+    }
+
+    final rate = quote.fiatCurrency.formatFor(
+      formatWithCommas(quote.rate.toStringAsFixed(2)),
+      isoCode: BaseUnit.settingsFor(context, quote.fiatCurrency).showFiatIsoCode,
+    );
+
+    return "1 ${quote.cryptoCurrency} = $rate";
+  }
 
   String? get _limitsText {
     final limits = buySellViewModel.selectedQuote?.limits;

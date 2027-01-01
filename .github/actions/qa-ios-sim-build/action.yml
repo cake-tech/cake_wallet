@@ -1,0 +1,109 @@
+name: QA iOS Simulator Build
+description: Build and pack the iOS simulator app with client-side per-coin RPC keys only
+
+inputs:
+  artifact_name:
+    description: "Artifact name for the freshly built simulator app"
+    required: true
+  retention_days:
+    description: "Artifact retention days"
+    required: false
+    default: "3"
+  polygon_scan_api_key:
+    required: false
+    default: ""
+  ether_scan_api_key:
+    required: false
+    default: ""
+  moralis_api_key:
+    required: false
+    default: ""
+  evm_nownodes_api_key:
+    required: false
+    default: ""
+  blink_api_key:
+    required: false
+    default: ""
+  alchemy_api_key:
+    required: false
+    default: ""
+  ankr_api_key:
+    required: false
+    default: ""
+  chain_stack_api_key:
+    required: false
+    default: ""
+  nano2_api_key:
+    required: false
+    default: ""
+  nano_now_nodes_api_key:
+    required: false
+    default: ""
+  tron_grid_api_key:
+    required: false
+    default: ""
+  tron_now_nodes_api_key:
+    required: false
+    default: ""
+  breez_api_key:
+    required: false
+    default: ""
+
+outputs:
+  built:
+    description: "true when pack and upload succeeded"
+    value: ${{ steps.pack.outputs.built == 'true' && steps.upload.outcome == 'success' }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install protoc
+      shell: bash
+      env:
+        PROTOC_VERSION: "35.1"
+      run: |
+        set -euo pipefail
+        curl -sSL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/protoc.zip" \
+          "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-osx-universal_binary.zip"
+        unzip -q -o "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+        echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/protoc/bin/protoc" --version
+
+    - name: Build the simulator app
+      shell: bash
+      env:
+        GIT_CONFIG_COUNT: "2"
+        GIT_CONFIG_KEY_0: user.email
+        GIT_CONFIG_VALUE_0: ci@example.invalid
+        GIT_CONFIG_KEY_1: user.name
+        GIT_CONFIG_VALUE_1: CI
+        POLYGON_SCAN_API_KEY: ${{ inputs.polygon_scan_api_key }}
+        ETHER_SCAN_API_KEY: ${{ inputs.ether_scan_api_key }}
+        MORALIS_API_KEY: ${{ inputs.moralis_api_key }}
+        EVM_NOWNODES_API_KEY: ${{ inputs.evm_nownodes_api_key }}
+        BLINK_API_KEY: ${{ inputs.blink_api_key }}
+        ALCHEMY_API_KEY: ${{ inputs.alchemy_api_key }}
+        ANKR_API_KEY: ${{ inputs.ankr_api_key }}
+        CHAIN_STACK_API_KEY: ${{ inputs.chain_stack_api_key }}
+        NANO2_API_KEY: ${{ inputs.nano2_api_key }}
+        NANO_NOW_NODES_API_KEY: ${{ inputs.nano_now_nodes_api_key }}
+        TRON_GRID_API_KEY: ${{ inputs.tron_grid_api_key }}
+        TRON_NOW_NODES_API_KEY: ${{ inputs.tron_now_nodes_api_key }}
+        BREEZ_API_KEY: ${{ inputs.breez_api_key }}
+      run: bash scripts/ci/ios_sim_build.sh "$GITHUB_WORKSPACE"
+
+    - name: Pack the app
+      id: pack
+      shell: bash
+      run: |
+        tar -C build/ios/iphonesimulator -czf "$RUNNER_TEMP/Runner.app.tgz" Runner.app
+        echo "built=true" >> "$GITHUB_OUTPUT"
+
+    - name: Hand the app to suite jobs
+      id: upload
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: ${{ runner.temp }}/Runner.app.tgz
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention_days }}

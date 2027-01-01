@@ -137,15 +137,15 @@ class CsvExportService {
       'swap',
       '',
       '',
-      trade.fee?.toString() ?? '',
+      '',
       trade.outputTransaction ?? '',
-      trade.payoutAddress ?? '',
+      trade.payoutAddress,
       trade.state.title,
       trade.memo ?? '',
-      trade.amount,
-      trade.from?.name ?? '',
-      trade.receiveAmount ?? '',
-      trade.to?.name ?? '',
+      trade.depositAmount.toString(),
+      trade.depositCurrency.name,
+      trade.payoutAmount.toString(),
+      trade.payoutCurrency.name,
       trade.id,
       trade.provider.title,
       '',
@@ -204,7 +204,7 @@ class CsvExportService {
   String _payjoinRow(PayjoinTransactionListItem item) {
     final session = item.session;
     final type = session.isSenderSession ? 'send' : 'receive';
-    final amount = session.rawAmount ?? '0';
+    final amount = item.amount.toStringWithPrecision(useBaseUnit: true);
 
     return _row([
       'payjoin',
@@ -287,7 +287,7 @@ class CsvExportService {
       builder: (dialogContext) {
         return AlertWithTwoActions(
           alertTitle: S.current.export_csv,
-          alertContent: S.current.select_destination,
+          alertContent: S.current.select_csv_destination,
           rightButtonText: S.current.save_to_downloads,
           leftButtonText: S.current.share,
           actionRightButton: () async {

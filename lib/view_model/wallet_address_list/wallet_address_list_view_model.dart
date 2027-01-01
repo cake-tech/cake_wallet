@@ -79,12 +79,10 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   CryptoCurrency? tokenCurrency;
 
   @computed
-  String get cryptoCurrencySymbol => _appStore.amountParsingProxy.getCryptoSymbol(
-        tokenCurrency ??
-            (selectedCurrency is CryptoCurrency
-                ? selectedCurrency as CryptoCurrency
-                : wallet.currency),
-      );
+  CryptoCurrency get cryptoCurrency =>
+      tokenCurrency ??
+          (selectedCurrency is CryptoCurrency ? selectedCurrency as CryptoCurrency : wallet
+              .currency);
 
   void setTokenCurrency(Currency curr) {
     if (curr == CryptoCurrency.btcln) {
@@ -114,11 +112,6 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
   @observable
   Currency selectedCurrency;
-
-  @computed
-  String get selectedCurrencySymbol => selectedCurrency is CryptoCurrency
-      ? _appStore.amountParsingProxy.getCryptoSymbol(selectedCurrency as CryptoCurrency)
-      : selectedCurrency.name.toUpperCase();
 
   @computed
   int get selectedCurrencyDecimals => useSatoshi ? 0 : selectedCurrency.decimals;
@@ -187,12 +180,12 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     await wallet.walletInfo.save();
   }
 
-  // payjoinEndpoint getter is broken, but uri works
   bool get hasPayjoin =>
       wallet.type == WalletType.bitcoin &&
       !isLightning &&
       !isSilentPayments &&
-      uri.toString().contains("payjo.in");
+      _appStore.settingsStore.usePayjoin &&
+      payjoinEndpoint.isNotEmpty;
 
   AmountParsingProxy get amountParsingProxy => _appStore.amountParsingProxy;
 
@@ -209,9 +202,12 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   WalletAddressListItem get address =>
       WalletAddressListItem(address: wallet.walletAddresses.address, isPrimary: false);
 
+  final _hasSpendableCoins = Observable(false);
+
   @computed
-  String get payjoinEndpoint =>
-      wallet.type == WalletType.bitcoin ? bitcoin!.getPayjoinEndpoint(wallet) : "";
+  String get payjoinEndpoint => wallet.type == WalletType.bitcoin && _hasSpendableCoins.value
+      ? bitcoin!.getPayjoinEndpoint(wallet)
+      : "";
 
   @computed
   bool get isPayjoinUnavailable => payjoinEndpoint.isEmpty;
@@ -251,7 +247,7 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     return wallet.walletAddresses.getPaymentUri(_amount);
   }
 
-  bool get isPayjoinAvailable => !isPayjoinUnavailable && !isSilentPayments && !isLightning;
+  bool get isPayjoinAvailable => _appStore.settingsStore.usePayjoin && !isPayjoinUnavailable && !isSilentPayments && !isLightning;
 
   @computed
   ObservableList<ListItem> get items => ObservableList<ListItem>()
@@ -468,29 +464,17 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     if (wallet.type == WalletType.monero) {
       await monero!
           .getSubaddressList(wallet)
-          .update(wallet, accountIndex: monero!.getCurrentAccount(wallet).id);
+          .update(wallet, accountIndex: wallet.currentAccountIndex);
     } else if (wallet.type == WalletType.wownero) {
       wownero!
           .getSubaddressList(wallet)
-          .update(wallet, accountIndex: wownero!.getCurrentAccount(wallet).id);
+          .update(wallet, accountIndex: wallet.currentAccountIndex);
     }
   }
 
   @observable
   bool hasAccounts;
 
-  @computed
-  String get accountLabel {
-    switch (wallet.type) {
-      case WalletType.monero:
-        return monero!.getCurrentAccount(wallet).label;
-      case WalletType.wownero:
-        wownero!.getCurrentAccount(wallet).label;
-      default:
-        return "";
-    }
-    return "";
-  }
 
   @computed
   bool get hasTokensList => hasTokens(type);
@@ -695,6 +679,16 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
   void _init() {
     _baseItems = [];
 
+    runInAction(() => _hasSpendableCoins.value = false);
+    if (wallet.type == WalletType.bitcoin) {
+      final current = wallet;
+      bitcoin!.isPayjoinAvailable(current).then((value) {
+        if (wallet == current) {
+          runInAction(() => _hasSpendableCoins.value = value);
+        }
+      }).ignore();
+    }
+
     if (wallet.walletAddresses.hiddenAddresses.isNotEmpty) {
       _baseItems.add(WalletAddressHiddenListHeader());
     }
@@ -738,8 +732,10 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
     }
   }
 
+  String lightningMemo = "";
+
   @action
-  void changeAmount(String amount) {
+  void changeAmount(String amount, {String memo = ""}) {
     if (selectedCurrency is FiatCurrency) {
       _amount = amount;
       _convertAmountToCrypto();
@@ -748,7 +744,10 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
           .getCanonicalCryptoAmount(amount, selectedCurrency as CryptoCurrency);
     }
     if (isLightning) {
-      wallet.walletAddresses.getPaymentRequestUri(_amount).then((uri) => _lnPaymentRequest = uri);
+      lightningMemo = memo.trim();
+      wallet.walletAddresses
+          .getPaymentRequestUri(_amount, description: lightningMemo)
+          .then((uri) => _lnPaymentRequest = uri);
     }
   }
 

@@ -13,6 +13,18 @@ on:
       pr_number:
         required: true
         type: string
+      skip_slack:
+        required: false
+        type: boolean
+        default: false
+      skip_integration_tests:
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      arm64_artifact:
+        description: "Name of the uploaded arm64 APK artifact"
+        value: ${{ jobs.app.outputs.arm64_artifact }}
 
 defaults:
   run:
@@ -237,6 +249,7 @@ jobs:
         run: ./scripts/android/docker/build.sh --only final
 
   integration-test:
+    if: ${{ !inputs.skip_integration_tests }}
     needs: final
     uses: ./.github/workflows/reusable-integration-test.yml
     with:
@@ -249,10 +262,12 @@ jobs:
 
   app:
     needs: final
+    outputs:
+      arm64_artifact: ${{ steps.apks.outputs.branch }}.apk
     runs-on: puzl-ubuntu-latest
     timeout-minutes: 360
     container:
-      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-ruststablenightly
+      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-rust1.100
       env:
         STORE_PASS: test@cake_wallet
         KEY_PASS: test@cake_wallet
@@ -323,6 +338,9 @@ jobs:
           git config --global --unset-all credential.helper || true
           git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
 
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
+
       - name: Execute Build and Setup Commands
         run: |
           pushd scripts/android
@@ -337,7 +355,7 @@ jobs:
 
       - name: Build generated code
         run: |
-          ./model_generator.sh
+          ./model_generator.sh -j 8
 
       - name: Generate key properties
         run: |
@@ -426,7 +444,7 @@ jobs:
           done
 
       - name: Post the build to slack
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.skip_slack }}
         env:
           SLACK_TOKEN: ${{ secrets.SLACK_APP_TOKEN }}
           SLACK_CHANNEL: ${{ secrets.SLACK_APK_CHANNEL }}
@@ -449,7 +467,8 @@ jobs:
             fi
           else
             title=$(printf '%s' "$PR_TITLE" | tr '\n\r' ' ' | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
-            text=$(printf ':x: Build failed for PR <%s|#%s>: %s' "$PR_URL" "$PR_NUMBER" "$title")
+            branch=$(printf '%s' "$BRANCH_NAME" | tr '\n\r' ' ' | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
+            text=$(printf ':x: Build failed for PR <%s|#%s> (`%s`): %s' "$PR_URL" "$PR_NUMBER" "$branch" "$title")
           fi
 
           response=$(curl -sS -X POST https://slack.com/api/chat.postMessage \

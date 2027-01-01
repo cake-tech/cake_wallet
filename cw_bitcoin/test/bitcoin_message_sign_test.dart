@@ -5,17 +5,16 @@ import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
 import "package:cw_bitcoin/bitcoin_message_sign.dart";
 import "package:cw_bitcoin/bitcoin_wallet_addresses.dart";
+import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_wallet.dart";
 import "package:cw_bitcoin/payjoin/manager.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/encryption_file_utils.dart";
-import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:hive/hive.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
@@ -45,30 +44,25 @@ class _NoPayjoin implements PayjoinManager {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
-class _NoUnspentsBox implements Box<UnspentCoinsInfo> {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
+ElectrumAccounts _accounts() => ElectrumAccounts(
+  primaryTypes: [SegwitAddresType.p2wpkh],
+  currency: CryptoCurrency.btc,
+  accountHd: _master.derivePath("m/84'/0'/0'") as Bip32Slip10Secp256k1,
+  masterHd: _master,
+  coinType: 0,
+)..getOrCreate(0);
 
 class _Addresses extends BitcoinWalletAddresses {
   _Addresses(super.walletInfo, List<BitcoinAddressRecord> records)
       : super(
-          mainHdByTypeAndAccount: {
-            0: {SegwitAddresType.p2wpkh: _receiveHd},
-          },
-          sideHdByTypeAndAccount: {
-            0: {SegwitAddresType.p2wpkh: _changeHd},
-          },
-          accountIndexes: [0],
-          currentAccountIndex: 0,
-          legacyMainHd: _receiveHd,
-          legacySideHd: _changeHd,
-          network: BitcoinNetwork.mainnet,
-          isHardwareWallet: false,
-          payjoinManager: _NoPayjoin(),
-          masterHd: _master,
-          initialAddresses: records,
-        );
+    accounts: _accounts(),
+    currentAccountIndex: 0,
+    network: BitcoinNetwork.mainnet,
+    isHardwareWallet: false,
+    payjoinManager: _NoPayjoin(),
+    masterHd: _master,
+    initialAddresses: records,
+  );
 
   @override
   Future<void> saveAddressesInBox() async {}
@@ -93,7 +87,6 @@ ElectrumWallet _wallet(List<BitcoinAddressRecord> records) {
       derivationType: DerivationType.bip39,
       derivationPath: "m/84'/0'/0'",
     ),
-    unspentCoinsInfo: _NoUnspentsBox(),
     network: BitcoinNetwork.mainnet,
     encryptionFileUtils: encryptionFileUtilsFor(false),
     seedBytes: Uint8List.fromList(List<int>.generate(64, (i) => i)),

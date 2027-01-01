@@ -96,5 +96,6 @@ abstract class WalletAddresses {
 
   /// Get a [PaymentURI] for the current [address] asynchronously
   /// this can be used if a payment requires a api call beforehand
-  Future<PaymentURI> getPaymentRequestUri(String amount) async => getPaymentUri(amount);
+  Future<PaymentURI> getPaymentRequestUri(String amount, {String description = ""}) async =>
+      getPaymentUri(amount);
 }

@@ -35,11 +35,13 @@ import 'package:cake_wallet/view_model/cake_pay/cake_pay_buy_card_view_model.dar
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cake_wallet/view_model/send/send_view_model.dart';
 import 'package:cake_wallet/view_model/send/send_view_model_state.dart';
+import "package:cw_core/amount/money.dart";
 import 'package:cw_core/unspent_coin_type.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
+import "package:cake_wallet/utils/test_id.dart";
 
 class CakePayBuyCardPage extends BasePage {
   CakePayBuyCardPage(this.cakePayBuyCardViewModel)
@@ -167,7 +169,7 @@ class CakePayBuyCardPage extends BasePage {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       if (card.prepaidRange.isNotEmpty)
                         PrepaidRangeAmountWidget(
-                          fiatCurrency: card.fiatCurrency.title,
+                          fiatCurrency: card.fiatCurrency,
                           prepaidRanges: card.prepaidRange,
                           amountFieldFocus: _amountFieldFocus,
                           amountController: _amountController,
@@ -176,7 +178,7 @@ class CakePayBuyCardPage extends BasePage {
                         )
                       else if (card.denominationItems.isNotEmpty)
                         DenominationsAmountWidget(
-                          fiatCurrency: card.fiatCurrency.title,
+                          fiatCurrency: card.fiatCurrency,
                           denominations: card.denominationItems,
                           amountFieldFocus: _amountFieldFocus,
                           amountController: _amountController,
@@ -188,9 +190,9 @@ class CakePayBuyCardPage extends BasePage {
                         )
                       else
                         EnterAmountWidget(
-                          minValue: card.minValue ?? '-',
-                          maxValue: card.maxValue ?? '-',
-                          fiatCurrency: card.fiatCurrency.title,
+                          minValue: card.minValue,
+                          maxValue: card.maxValue,
+                          fiatCurrency: card.fiatCurrency,
                           amountFieldFocus: _amountFieldFocus,
                           amountController: _amountController,
                           onAmountChanged: cakePayBuyCardViewModel.onAmountChanged,
@@ -354,7 +356,7 @@ class CakePayBuyCardPage extends BasePage {
                     Observer(
                       builder: (_) => Padding(
                         padding: EdgeInsets.only(top: 10, bottom: 0, right: 20, left: 20),
-                        child: GestureDetector(
+                        child: TestId.merge("cake_pay_buy_page_unspent_coin_button_key", child: GestureDetector(
                           key: ValueKey('cake_pay_buy_page_unspent_coin_button_key'),
                           onTap: () {
                             bool value = _sendViewModel.coinTypeToSpendFrom == UnspentCoinType.any;
@@ -378,7 +380,7 @@ class CakePayBuyCardPage extends BasePage {
                               ],
                             ),
                           ),
-                        ),
+                        )),
                       ),
                     ),
                   if (!_sendViewModel.isReadyForSend)
@@ -673,7 +675,7 @@ class CakePayBuyCardPage extends BasePage {
                         profileName: order?.cards.first.cardName ?? 'Cake Pay',
                         profileImageUrl: order?.cards.first.cardImagePath ?? '',
                       ),
-                      fiatAmount: '${order?.totalReceiveAmount}',
+                      fiatAmount: order != null ? Money.tryParse(order.totalReceiveAmount, order.fiatCurrency, strictParsing: false): null,
                     ))
                 .toList();
 
@@ -694,15 +696,13 @@ class CakePayBuyCardPage extends BasePage {
                   titleIconPath: _sendViewModel.selectedCryptoCurrency.iconPath,
                   currency: _sendViewModel.selectedCryptoCurrency,
                   amount: S.of(bottomSheetContext).send_amount,
-                  amountValue: _sendViewModel.amountParsingProxy
-                      .asDisplayStringWithSymbol(_sendViewModel.pendingTransaction!.amount),
+                  amountValue: _sendViewModel.pendingTransaction!.amount,
                   quantity: 'QTY: ${cakePayBuyCardViewModel.quantity}',
                   explanation: _sendViewModel.pendingTransactionAdditionalCostNotice,
-                  fiatAmountValue: _sendViewModel.pendingTransactionFiatAmountFormatted,
+                  fiatAmountValue: _sendViewModel.pendingTransactionFiatAmount,
                   fee: S.of(bottomSheetContext).send_fee,
-                  feeValue: _sendViewModel.amountParsingProxy
-                      .asDisplayStringWithSymbol(_sendViewModel.pendingTransaction!.fee),
-                  feeFiatAmount: _sendViewModel.pendingTransactionFeeFiatAmountFormatted,
+                  feeValue: _sendViewModel.pendingTransaction!.fee,
+                  feeFiatAmount: _sendViewModel.pendingTransactionFeeFiatAmount,
                   outputs: displayingOutputs,
                   footerType: FooterType.slideActionButton,
                   slideActionButtonText:
@@ -717,7 +717,6 @@ class CakePayBuyCardPage extends BasePage {
                   },
                   change: _sendViewModel.pendingTransaction!.change,
                   isOpenCryptoPay: _sendViewModel.ocpRequest != null,
-                  amountParsingProxy: _sendViewModel.amountParsingProxy,
                 );
               },
             );
@@ -744,7 +743,7 @@ class CakePayBuyCardPage extends BasePage {
                     profileName: order?.cards.first.cardName ?? 'Cake Pay',
                     profileImageUrl: order?.cards.first.cardImagePath ?? '',
                   ),
-                  fiatAmount: '${order?.totalReceiveAmount}',
+                  fiatAmount: order != null ? Money.tryParse(order.totalReceiveAmount, order.fiatCurrency, strictParsing: false): null,
                 ))
             .toList();
 
@@ -780,13 +779,13 @@ class CakePayBuyCardPage extends BasePage {
                   child: Icon(Icons.check, size: 16, color: Colors.white),
                 ),
                 output: displayingOutputs.first,
-                amount: S.of(sheetCtx).send_amount,
-                amountValue: _sendViewModel.pendingTransaction!.amount.toStringWithSymbol(),
+                amountTitle: S.of(sheetCtx).send_amount,
+                amountValue: _sendViewModel.pendingTransaction!.amount,
                 quantity: 'QTY: ${cakePayBuyCardViewModel.quantity}',
-                fiatAmountValue: _sendViewModel.pendingTransactionFiatAmountFormatted,
-                fee: S.of(sheetCtx).send_fee,
-                feeValue: _sendViewModel.pendingTransaction!.fee.toStringWithSymbol(),
-                feeFiatAmount: _sendViewModel.pendingTransactionFeeFiatAmountFormatted,
+                fiatAmountValue: _sendViewModel.pendingTransactionFiatAmount,
+                feeTitle: S.of(sheetCtx).send_fee,
+                feeValue: _sendViewModel.pendingTransaction!.fee,
+                feeFiatAmount: _sendViewModel.pendingTransactionFeeFiatAmount,
                 paymentId: 'Order ID',
                 paymentIdValue: order?.orderId ?? '',
                 onClose: () {

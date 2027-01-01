@@ -81,6 +81,7 @@ class ElectrumTransactionInfo extends TransactionInfo {
     var amount = 0;
     var totalOutAmount = 0;
 
+    var walletInputCount = 0;
     for (dynamic vin in vins) {
       final vout = vin['vout'] as int;
       final out = vin['tx']['vout'][vout] as Map;
@@ -89,8 +90,11 @@ class ElectrumTransactionInfo extends TransactionInfo {
 
       if (outAddresses?.intersection(addressesSet).isNotEmpty ?? false) {
         direction = TransactionDirection.outgoing;
+        walletInputCount++;
       }
     }
+
+    final isPayjoin = walletInputCount > 0 && walletInputCount < vins.length;
 
     for (dynamic out in vout) {
       final outAddresses = out['scriptPubKey']['addresses'] as List<Object>? ?? [];
@@ -115,7 +119,11 @@ class ElectrumTransactionInfo extends TransactionInfo {
         direction: direction,
         amount: Money.fromInt(amount, walletTypeToCryptoCurrency(type)),
         date: date,
-        confirmations: confirmations);
+        confirmations: confirmations,
+        additionalInfo: {
+          if (isPayjoin) 'isPayjoin': true,
+          if (isPayjoin) 'payjoinDirection': direction.name,
+        });
   }
 
   factory ElectrumTransactionInfo.fromElectrumBundle(
@@ -127,6 +135,8 @@ class ElectrumTransactionInfo extends TransactionInfo {
     var direction = TransactionDirection.incoming;
     var amount = 0;
     var inputAmount = 0;
+    var walletInputCount = 0;
+    var walletInputAmount = 0;
     var totalOutAmount = 0;
     List<String> inputAddresses = [];
     List<String> outputAddresses = [];
@@ -144,10 +154,22 @@ class ElectrumTransactionInfo extends TransactionInfo {
       if (addresses.contains(addressFromOutputScript(outTransaction.scriptPubKey, network))) {
         direction = TransactionDirection.outgoing;
         inputAddresses.add(addressFromOutputScript(outTransaction.scriptPubKey, network));
+        walletInputAmount += outTransaction.amount.toInt();
+        walletInputCount++;
       }
     }
 
+    // Payjoin detection requires full input data: with a missing input transaction,
+    // walletInputAmount is undercounted and walletInputCount no longer reflects the
+    // wallet's true input contribution, so a normal send with change can look like a
+    // payjoin (spurious isPayjoin / pjNetFlow flip the tx direction in the UI).
+    final isPayjoin = !hasMissingInputTx &&
+        walletInputCount > 0 &&
+        walletInputCount < bundle.originalTransaction.inputs.length;
+
     final receivedAmounts = <int>[];
+    int spendableOutputCount = 0;
+
     for (final out in bundle.originalTransaction.outputs) {
       totalOutAmount += out.amount.toInt();
       final addressExists = addresses.contains(addressFromOutputScript(out.scriptPubKey, network));
@@ -168,6 +190,8 @@ class ElectrumTransactionInfo extends TransactionInfo {
             outputAddresses.add('OP_RETURN:');
           }
         }
+      } else {
+        spendableOutputCount++;
       }
 
       if (addressExists) {
@@ -180,10 +204,33 @@ class ElectrumTransactionInfo extends TransactionInfo {
       }
     }
 
-    if (receivedAmounts.length == bundle.originalTransaction.outputs.length) {
-      // Self-send
+    final allOutputsOwn =
+        receivedAmounts.isNotEmpty && receivedAmounts.length == spendableOutputCount;
+
+    final isSelfSend = !hasMissingInputTx &&
+        allOutputsOwn &&
+        walletInputCount == bundle.originalTransaction.inputs.length;
+
+    if (isSelfSend) {
+      direction = TransactionDirection.outgoing;
+      amount = inputAmount - totalOutAmount;
+    }
+
+    final receivedSum = receivedAmounts.isEmpty ? 0 : receivedAmounts.reduce((a, b) => a + b);
+    final netFlow = receivedSum - walletInputAmount;
+
+    if (!hasMissingInputTx &&
+        direction == TransactionDirection.outgoing &&
+        walletInputAmount > 0 &&
+        netFlow > 0) {
+      // Payjoin receive: wallet contributes input but receives net positive.
+      // Only trustworthy when all input transactions resolved; otherwise
+      // walletInputAmount is undercounted and netFlow is meaningless.
       direction = TransactionDirection.incoming;
-      amount = receivedAmounts.reduce((a, b) => a + b);
+      amount = netFlow;
+    } else if (isPayjoin && direction == TransactionDirection.outgoing) {
+      // Payjoin send: net debit minus fee = intended amount
+      amount = walletInputAmount - receivedSum - (inputAmount - totalOutAmount);
     }
 
     // MWEB HogEx
@@ -211,7 +258,15 @@ class ElectrumTransactionInfo extends TransactionInfo {
         amount: Money.fromInt(amount, walletCurrency),
         date: date,
         isHogEx: isHogEx,
-        additionalInfo: {'hasMissingInputTx': hasMissingInputTx},
+        additionalInfo: {
+          'hasMissingInputTx': hasMissingInputTx,
+          if (isPayjoin) 'isPayjoin': true,
+          if (isPayjoin) 'payjoinDirection': direction.name,
+          if (isPayjoin) 'pjWalletInput': walletInputAmount,
+          if (isPayjoin) 'pjReceived': receivedSum,
+          if (isPayjoin) 'pjNetFlow': netFlow,
+          if (isSelfSend) "isSelfSend": true,
+        },
         confirmations: bundle.confirmations);
   }
 

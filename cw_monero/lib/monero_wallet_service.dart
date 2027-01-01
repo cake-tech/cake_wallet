@@ -1,27 +1,24 @@
 import "dart:async";
-import "dart:ffi";
 import "dart:io";
-import "dart:isolate";
 
+import "package:cw_core/coin_control/coin_notes_store.dart";
 import "package:cw_core/get_height_by_date.dart";
 import "package:cw_core/hardware/hardware_wallet_service.dart";
 import "package:cw_core/monero_wallet_utils.dart";
 import "package:cw_core/pathForWallet.dart";
-import "package:cw_core/unspent_coins_info.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_credentials.dart";
 import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_service.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:cw_monero/api/account_list.dart";
+import "package:cw_monero/api/wallet.dart";
 import "package:cw_monero/api/wallet_manager.dart" as monero_wallet_manager;
 import "package:cw_monero/api/wallet_manager.dart";
 import "package:cw_monero/bip39_seed.dart";
 import "package:cw_monero/ledger.dart";
 import "package:cw_monero/monero_wallet.dart";
 import "package:cw_monero/trezor.dart";
-import "package:hive/hive.dart";
-import "package:monero/monero.dart" as monero;
 import "package:polyseed/polyseed.dart";
 
 enum MoneroSeedType { polyseed, legacy, bip39 }
@@ -101,9 +98,8 @@ class MoneroWalletService extends WalletService<
     MoneroRestoreWalletFromSeedCredentials,
     MoneroRestoreWalletFromKeysCredentials,
     MoneroRestoreWalletFromHardwareCredentials> {
-  MoneroWalletService(this.unspentCoinsInfoSource);
+  MoneroWalletService();
 
-  final Box<UnspentCoinsInfo> unspentCoinsInfoSource;
 
   static bool walletFilesExist(String path) =>
       !File(path).existsSync() && !File('$path.keys').existsSync();
@@ -148,7 +144,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -184,7 +179,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: walletInfo,
           derivationInfo: await walletInfo.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: password);
 
       if (wallet.hardwareWalletType == HardwareWalletType.ledger) {
@@ -225,15 +219,12 @@ class MoneroWalletService extends WalletService<
         currentWallet = null;
       }
       // must finish before deleting the files, a pending close stores the cache mid-deletion
-      await Isolate.run(() {
-        monero.WalletManager_closeWallet(
-            Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), false);
-        monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-      });
+      await closeWalletSync(wmaddr, waddr);
       printV("wallet closed");
     }
 
     await super.remove(walletInfo);
+    await CoinNotesStore.instance.deleteWallet(walletInfo.internalId);
   }
 
   @override
@@ -252,7 +243,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -303,7 +293,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -358,7 +347,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
           walletInfo: credentials.walletInfo!,
           derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
-          unspentCoinsInfo: unspentCoinsInfoSource,
           password: credentials.password!);
       await wallet.init();
 
@@ -405,7 +393,6 @@ class MoneroWalletService extends WalletService<
     final wallet = MoneroWallet(
       walletInfo: walletInfo,
       derivationInfo: derivationInfo,
-      unspentCoinsInfo: unspentCoinsInfoSource,
       password: password,
     );
     await wallet.init();
@@ -449,7 +436,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
-        unspentCoinsInfo: unspentCoinsInfoSource,
         password: password,
       );
       await wallet.init();
@@ -481,7 +467,6 @@ class MoneroWalletService extends WalletService<
     final wallet = MoneroWallet(
       walletInfo: walletInfo,
       derivationInfo: await walletInfo.getDerivationInfo(),
-      unspentCoinsInfo: unspentCoinsInfoSource,
       password: password,
     );
     await wallet.init();
@@ -527,7 +512,6 @@ class MoneroWalletService extends WalletService<
       final wallet = MoneroWallet(
         walletInfo: walletInfo,
         derivationInfo: await walletInfo.getDerivationInfo(),
-        unspentCoinsInfo: unspentCoinsInfoSource,
         password: password,
       );
       return wallet.seed;
@@ -539,20 +523,4 @@ class MoneroWalletService extends WalletService<
   @override
   Future<bool> requireHardwareWalletConnection(WalletInfo walletInfo) async =>
       walletInfo.hardwareWalletType == HardwareWalletType.ledger;
-}
-
-Future<void> closeWalletAwaitIfShould(int wmaddr, int waddr) async {
-  if (Platform.isWindows) {
-    await Isolate.run(() {
-      monero.WalletManager_closeWallet(
-          Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
-      monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-    });
-  } else {
-    unawaited(Isolate.run(() {
-      monero.WalletManager_closeWallet(
-          Pointer.fromAddress(wmaddr), Pointer.fromAddress(waddr), true);
-      monero.WalletManager_errorString(Pointer.fromAddress(wmaddr));
-    }));
-  }
 }

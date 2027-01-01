@@ -14,6 +14,7 @@ import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/sync_status.dart';
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/utils/print_verbose.dart';
+import "package:cw_core/coin_control/coin_selection.dart";
 import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_credentials.dart';
 import 'package:cw_core/wallet_info.dart';
@@ -99,6 +100,9 @@ abstract class ZanoWalletBase
   ObservableMap<CryptoCurrency, ZanoBalance> balance;
 
   @override
+  bool get hasBlockSync => true;
+
+  @override
   String seed = '';
 
   @override
@@ -142,7 +146,8 @@ abstract class ZanoWalletBase
   }
 
   @override
-  int calculateEstimatedFee(TransactionPriority priority, [int? amount = null]) =>
+  Future<int> calculateEstimatedFee(TransactionPriority priority, int? amount,
+          {CoinSelection selection = const AllCoinSelection()}) async =>
       getCurrentTxFee(priority);
 
   @override
@@ -445,8 +450,8 @@ abstract class ZanoWalletBase
         balance[CryptoCurrency.zano]?.unlocked ?? Money.zero(CryptoCurrency.zano);
     final unlockedBalanceCurrency =
         balance[credentials.currency]?.unlocked ?? Money.zero(credentials.currency);
-    final fee =
-        Money(BigInt.from(calculateEstimatedFee(credentials.priority)), CryptoCurrency.zano);
+    final fee = Money(
+        BigInt.from(await calculateEstimatedFee(credentials.priority, null)), CryptoCurrency.zano);
 
     var totalAmount = Money.zero(credentials.currency);
     void checkForEnoughBalances() {

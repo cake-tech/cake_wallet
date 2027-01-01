@@ -22,6 +22,7 @@ class HistorySwapProvidersPage extends StatelessWidget {
       child: Column(
         children: [
           ModalTopBar(
+            testId: "history_swap_providers_page_top_bar",
             title: S.of(context).filter_swap_providers,
             leadingIcon: Icon(Icons.arrow_back_ios_new),
             leadingSemanticLabel: S.of(context).seed_alert_back,
@@ -31,7 +32,8 @@ class HistorySwapProvidersPage extends StatelessWidget {
               child: SingleChildScrollView(
             controller: ModalScrollController.of(context),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18.0),
+              padding: const EdgeInsets.symmetric(horizontal: 18.0) +
+                  MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
               child: Observer(
                 builder: (_) => Column(
                   children: [

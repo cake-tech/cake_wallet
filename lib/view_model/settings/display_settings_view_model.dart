@@ -1,6 +1,7 @@
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/fiat_currency.dart';
 import 'package:cake_wallet/entities/sync_status_display_mode.dart';
+import "package:cake_wallet/reactions/wallet_connect.dart";
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cake_wallet/themes/core/material_base_theme.dart';
@@ -11,7 +12,6 @@ import 'package:mobx/mobx.dart';
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/themes/core/theme_store.dart';
 import 'package:flutter/material.dart';
-import "package:intl/intl.dart";
 
 part 'display_settings_view_model.g.dart';
 
@@ -31,6 +31,9 @@ abstract class DisplaySettingsViewModelBase with Store {
   FiatCurrency get fiatCurrency => _settingsStore.fiatCurrency;
 
   @computed
+  bool get showFiatIsoCode => _settingsStore.showFiatIsoCode;
+
+  @computed
   String get languageCode => _settingsStore.languageCode;
 
   @computed
@@ -40,13 +43,6 @@ abstract class DisplaySettingsViewModelBase with Store {
   bool get shouldDisplayBalance => balanceDisplayMode == BalanceDisplayMode.displayableBalance;
 
   @computed
-  String get fiatCurrencyLabel {
-    final code = fiatCurrency.title;
-    final symbol = NumberFormat.simpleCurrency(locale: "en", name: code).currencySymbol;
-    return symbol == code ? code : "$code ($symbol)";
-  }
-
-  @computed
   bool get shouldShowMarketPlaceInDashboard => _settingsStore.shouldShowMarketPlaceInDashboard;
 
   @computed
@@ -54,6 +50,17 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @computed
   bool get shouldShowNftsTab => _settingsStore.shouldShowNftsTab;
+
+  @computed
+  bool get showTransactionNotesInHistory => _settingsStore.showTransactionNotesInHistory;
+
+  @computed
+  bool get showNftsTabSetting {
+    final wallet = _appStore.wallet;
+    return wallet != null && isNFTACtivatedChain(wallet.type, chainId: wallet.chainId);
+  }
+
+  bool get shouldShowCallScamWarning => _settingsStore.shouldShowCallScamWarning;
 
   @computed
   MaterialThemeBase get currentTheme => _themeStore.currentTheme;
@@ -75,6 +82,9 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @computed
   SyncStatusDisplayMode get syncStatusDisplayMode => _settingsStore.syncStatusDisplayMode;
+
+  @computed
+  bool get showSyncStatusDisplaySetting => _appStore.wallet?.hasBlockSync ?? false;
 
   @computed
   String get backgroundImage => _settingsStore.backgroundImage;
@@ -242,6 +252,9 @@ abstract class DisplaySettingsViewModelBase with Store {
   void setFiatCurrency(FiatCurrency value) => _settingsStore.fiatCurrency = value;
 
   @action
+  void setShowFiatIsoCode(bool value) => _settingsStore.showFiatIsoCode = value;
+
+  @action
   void setShouldShowMarketPlaceInDashbaord(bool value) {
     _settingsStore.shouldShowMarketPlaceInDashboard = value;
   }
@@ -252,6 +265,13 @@ abstract class DisplaySettingsViewModelBase with Store {
 
   @action
   void setShouldShowNftsTab(bool value) => _settingsStore.shouldShowNftsTab = value;
+
+  @action
+  void setShowTransactionNotesInHistory(bool value) =>
+      _settingsStore.showTransactionNotesInHistory = value;
+
+  @action
+  void setShouldShowCallScamWarning(bool value) => _settingsStore.shouldShowCallScamWarning = value;
 
   @action
   void setShowAddressBookPopup(bool value) => _settingsStore.showAddressBookPopupEnabled = value;

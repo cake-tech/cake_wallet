@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/fiat_currency.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/model/charts/util/price_change_data.dart";
 import "package:cake_wallet/new-ui/model/charts/util/price_change_direction.dart";
@@ -10,6 +11,8 @@ import "package:cake_wallet/new-ui/widgets/charts_page/chart_modal.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_footer.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_menu.dart";
 import "package:cake_wallet/new-ui/widgets/long_press_menu/long_press_popup.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
+import "package:cake_wallet/new-ui/widgets/money/use_base_unit_provider.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/store/app_store.dart";
 import "package:cake_wallet/themes/core/theme_extension.dart";
@@ -45,7 +48,7 @@ class ChartsAssetGrid extends StatelessWidget {
                   bloc: bloc,
                   currency: curr,
                   price: state.priceFor(curr)?.toStringWithPrecision(fractionalDigits: 2, trimZeros: false, meaningfulDecimals: 2) ?? "...",
-                  ticker: state.fiatTicker,
+                  fiatCurrency: state.fiatCurrency,
                   changeData: state is ChartsLoaded ? state.changeDataFor(curr) : null,
                   favorite: curr == state.pinnedCurrency,
                   isSingleCurrency: state.hasSingleCurrency,
@@ -63,14 +66,14 @@ class ChartsAssetCard extends StatelessWidget {
       {required this.bloc, super.key,
       required this.currency,
       required this.price,
-      required this.ticker,
+      required this.fiatCurrency,
       this.changeData,
       required this.favorite,
       required this.isSingleCurrency,});
 
   final CryptoCurrency currency;
   final String price;
-  final String ticker;
+  final FiatCurrency fiatCurrency;
   final PriceChangeData? changeData;
   final bool favorite;
   final bool isSingleCurrency;
@@ -90,6 +93,21 @@ class ChartsAssetCard extends StatelessWidget {
       return price;
     }
   }
+
+  bool _symbolAfterAmount(BuildContext context) =>
+      BaseUnit.settingsFor(context, fiatCurrency).symbolAfterAmount(fiatCurrency);
+
+  bool _symbolTouchesAmount(BuildContext context) =>
+      BaseUnit.settingsFor(context, fiatCurrency).symbolTouchesAmount(fiatCurrency);
+
+  Widget _fiatSign(BuildContext context) => CurrencySymbolText(
+        fiatCurrency,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+          fontSize: 20,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => LongPressPopupBuilder(
@@ -204,9 +222,11 @@ class ChartsAssetCard extends StatelessWidget {
                         alignment: Alignment.centerRight,
                         fit: BoxFit.scaleDown,
                         child: Row(
+                          textDirection: TextDirection.ltr,
                           mainAxisAlignment: MainAxisAlignment.end,
-                          spacing: 4,
+                          spacing: _symbolTouchesAmount(context) ? 0 : 4,
                           children: [
+                            if (!_symbolAfterAmount(context)) _fiatSign(context),
                             Text(
                               double.tryParse(displayPrice) == null
                                   ? displayPrice
@@ -219,13 +239,7 @@ class ChartsAssetCard extends StatelessWidget {
                                 fontSize: 20,
                               ),
                             ),
-                            Text(
-                              ticker,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 20,),
-                            ),
+                            if (_symbolAfterAmount(context)) _fiatSign(context),
                           ],
                         ),
                       ),

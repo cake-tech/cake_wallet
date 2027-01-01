@@ -1,6 +1,8 @@
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
 import "package:cake_wallet/new-ui/widgets/currency_picker/currency_picker_args.dart";
+import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
+import "package:cake_wallet/utils/test_id.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter/material.dart';
 
@@ -14,21 +16,26 @@ class CurrencyPickerRow extends StatelessWidget {
     this.subtitle,
     this.chainPillLabel,
     this.chainBadgePath,
+    this.testId,
+    this.assetName,
   });
 
   final CryptoCurrency currency;
   final bool isSelected;
   final Widget trailing;
   final VoidCallback onTap;
-  final String? subtitle;
+  final Widget? subtitle;
   final String? chainPillLabel;
   final String? chainBadgePath;
+  final String? testId;
+  final String? assetName;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return MergeSemantics(
       child: Semantics(
+        identifier: testId ?? TestId.fromKey(key),
         button: true,
         selected: isSelected,
         child: InkWell(
@@ -51,7 +58,7 @@ class CurrencyPickerRow extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              assetNameForCurrency(currency),
+                              assetName ?? assetNameForCurrency(currency),
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context)
                                   .textTheme
@@ -81,12 +88,12 @@ class CurrencyPickerRow extends StatelessWidget {
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 4),
-                        Text(
-                          subtitle!,
+                        DefaultTextStyle.merge(
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 letterSpacing: -0.06,
                                 color: colors.onSurfaceVariant,
                               ),
+                          child: subtitle!,
                         ),
                       ],
                     ],
@@ -119,6 +126,24 @@ class CurrencyPickerRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class SymbolTrailing extends StatelessWidget {
+  const SymbolTrailing({
+    required this.currency,
+    super.key,
+  });
+
+  final CryptoCurrency currency;
+
+  @override
+  Widget build(BuildContext context) => CurrencySymbolText(
+        currency,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              letterSpacing: -0.07,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+      );
 }
 
 class _IconWithBadge extends StatelessWidget {

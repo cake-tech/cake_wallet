@@ -13,7 +13,7 @@ dependencies:
     sdk: flutter
   ffi: ^2.0.1
   mobx: ^2.6.0
-  polyseed: ^0.0.7
+  polyseed: ^0.0.8
   cw_core:
     path: ../cw_core
   monero:

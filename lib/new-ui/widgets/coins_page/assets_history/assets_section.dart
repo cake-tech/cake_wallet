@@ -40,9 +40,10 @@ class AssetsSection extends StatelessWidget {
             itemBuilder: (context, index) {
               return Observer(builder: (context) {
                 if (hasMweb) {
+                  final balance = dashboardViewModel.balanceViewModel.formattedBalances.first;
                   return AssetTile(
                     showSwap: dashboardViewModel.isEnabledSwapAction,
-                    balance: dashboardViewModel.balanceViewModel.formattedBalances.first,
+                    balance: balance,
                     showSecondary: index > 0 ? true : false,
                     wallet: dashboardViewModel.wallet,
                     chainIconPath:
