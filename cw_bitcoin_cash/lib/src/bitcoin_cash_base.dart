@@ -4,5 +4,8 @@ export 'bitcoin_cash_wallet_creation_credentials.dart';
 export 'bitcoin_cash_wallet_service.dart';
 export 'exceptions/exceptions.dart';
 export 'bitcoin_cash_address_utils.dart';
+export 'bitcoin_cash_token_transaction.dart';
+export 'bitcoin_cash_token_unspent.dart';
+export 'default_bitcoin_cash_tokens.dart';
 export 'hardware/bitcoin_cash_hardware_wallet_service.dart';
 export 'hardware/bitcoin_cash_ledger_service.dart';

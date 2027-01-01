@@ -4,6 +4,7 @@ import "package:cake_wallet/src/widgets/cake_image_widget.dart";
 import "package:cake_wallet/themes/core/theme_store.dart";
 import "package:cake_wallet/themes/utils/theme_list.dart";
 import "package:cake_wallet/themes/utils/theme_provider.dart";
+import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/transaction_direction.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -68,6 +69,29 @@ void main() {
     final light = ThemeList.lightTheme.customColors;
     expect(amountColor(), light.receivedAmountColor);
     expect(iconFilter(), ColorFilter.mode(light.receivedIconColor, BlendMode.srcIn));
+  });
+
+  testWidgets("shows the first letters of a token without a picture", (tester) async {
+    await pumpApp(
+      tester,
+      const HistoryTile(
+        title: "Received",
+        titleIsNote: false,
+        date: "16:15",
+        amount: "10 MUSD",
+        showAmountSign: true,
+        amountFiat: "",
+        roundedTop: true,
+        roundedBottom: true,
+        bottomSeparator: false,
+        direction: TransactionDirection.incoming,
+        pending: false,
+        hasTokens: true,
+        asset: CryptoCurrency(name: "Moria USD", title: "MUSD", decimals: 6),
+      ),
+    );
+
+    expect(find.text("Mo"), findsOneWidget);
   });
 
   testWidgets("sets a note title in SemiBold and leaves Received in the default weight",

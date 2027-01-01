@@ -29,10 +29,14 @@ class BitcoinCashRestoreWalletFromSeedCredentials extends WalletCredentials {
   final String mnemonic;
 }
 
-class BitcoinCashRestoreWalletFromWIFCredentials extends WalletCredentials {
-  BitcoinCashRestoreWalletFromWIFCredentials(
-      {required String name, required String password, required this.wif, WalletInfo? walletInfo})
-      : super(name: name, password: password, walletInfo: walletInfo);
+class BitcoinCashWalletFromKeysCredentials extends WalletCredentials {
+  BitcoinCashWalletFromKeysCredentials({
+    required String name,
+    required String password,
+    required this.xpub,
+    WalletInfo? walletInfo,
+    super.hardwareWalletType,
+  }) : super(name: name, password: password, walletInfo: walletInfo);
 
-  final String wif;
+  final String xpub;
 }

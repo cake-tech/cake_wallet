@@ -711,10 +711,15 @@ Future<void> generateBitcoinCash(bool hasImplementation) async {
   const bitcoinCashCommonHeaders = """
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
+import 'package:cw_core/amount/money.dart';
+import 'package:cw_core/bitcoin_cash_token.dart';
 import 'package:cw_core/coin_control/coin_selection.dart';
+import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/unspent_transaction_output.dart';
 import 'package:cw_core/transaction_priority.dart';
 import 'package:cw_core/unspent_coins_info.dart';
+import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_credentials.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
@@ -739,6 +744,9 @@ abstract class BitcoinCash {
   WalletCredentials createBitcoinCashRestoreWalletFromSeedCredentials(
       {required String name, required String mnemonic, required String password, String? passphrase});
 
+  WalletCredentials createBitcoinCashWalletFromKeys(
+      {required String name, required String password, required String xpub, HardwareWalletType? hardwareWalletType});
+
   TransactionPriority deserializeBitcoinCashTransactionPriority(int raw);
 
   TransactionPriority getDefaultTransactionPriority();
@@ -748,6 +756,30 @@ abstract class BitcoinCash {
   TransactionPriority getBitcoinCashTransactionPrioritySlow();
 
   HardwareWalletService getLedgerHardwareWalletService(ledger.LedgerConnection connection);
+
+  bool hasTokenSupport(WalletBase wallet);
+
+  List<BitcoinCashToken> getTokenCurrencies(WalletBase wallet);
+
+  Future<void> addToken(WalletBase wallet, CryptoCurrency token, String category);
+
+  Future<void> deleteToken(WalletBase wallet, CryptoCurrency token);
+
+  BitcoinCashToken? getToken(WalletBase wallet, String category);
+
+  String getTokenAddress(CryptoCurrency asset);
+
+  String getTokenReceiveAddress(String address);
+
+  List<BitcoinCashToken> getDefaultTokens();
+
+  List<String> getDefaultTokenContractAddresses();
+
+  List<String> getDefaultTokenSymbols();
+
+  bool isTokenAlreadyAdded(WalletBase wallet, String category);
+
+  Money getTokenEstimatedFee(WalletBase wallet, TransactionPriority priority);
 }
   """;
 

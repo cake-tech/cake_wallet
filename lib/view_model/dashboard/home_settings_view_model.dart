@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import 'package:cake_wallet/core/fiat_conversion_service.dart';
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
 import 'package:cake_wallet/entities/erc20_token_info_moralis.dart';
@@ -130,6 +131,10 @@ abstract class HomeSettingsViewModelBase with Store {
         await zano!.addZanoAssetById(_balanceViewModel.wallet, contractAddress);
       }
 
+      if (_balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+        await bitcoinCash!.addToken(_balanceViewModel.wallet, token, contractAddress);
+      }
+
       _updateTokensList();
       _updateFiatPrices(token);
     } catch (e) {
@@ -157,6 +162,10 @@ abstract class HomeSettingsViewModelBase with Store {
       return zano!.isTokenAlreadyAdded(_balanceViewModel.wallet, contractAddress);
     }
 
+    if (_balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+      return bitcoinCash!.isTokenAlreadyAdded(_balanceViewModel.wallet, contractAddress);
+    }
+
     return false;
   }
 
@@ -177,6 +186,9 @@ abstract class HomeSettingsViewModelBase with Store {
       }
       if (_balanceViewModel.wallet.type == WalletType.zano) {
         await zano!.deleteZanoAsset(_balanceViewModel.wallet, token);
+      }
+      if (_balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+        await bitcoinCash!.deleteToken(_balanceViewModel.wallet, token);
       }
       _updateTokensList();
     } finally {
@@ -230,6 +242,9 @@ abstract class HomeSettingsViewModelBase with Store {
       case WalletType.tron:
         defaultTokenAddresses = tron!.getDefaultTokenContractAddresses();
         break;
+      case WalletType.bitcoinCash:
+        defaultTokenAddresses = bitcoinCash!.getDefaultTokenContractAddresses();
+        break;
       case WalletType.zano:
       case WalletType.banano:
       case WalletType.monero:
@@ -239,7 +254,6 @@ abstract class HomeSettingsViewModelBase with Store {
       case WalletType.haven:
       case WalletType.nano:
       case WalletType.wownero:
-      case WalletType.bitcoinCash:
       case WalletType.decred:
       case WalletType.dogecoin:
       case WalletType.zcash:
@@ -272,6 +286,9 @@ abstract class HomeSettingsViewModelBase with Store {
       case WalletType.tron:
         defaultTokenSymbols = tron!.getDefaultTokenSymbols();
         break;
+      case WalletType.bitcoinCash:
+        defaultTokenSymbols = bitcoinCash!.getDefaultTokenSymbols();
+        break;
       case WalletType.zano:
       case WalletType.banano:
       case WalletType.monero:
@@ -281,7 +298,6 @@ abstract class HomeSettingsViewModelBase with Store {
       case WalletType.haven:
       case WalletType.nano:
       case WalletType.wownero:
-      case WalletType.bitcoinCash:
       case WalletType.decred:
       case WalletType.dogecoin:
       case WalletType.zcash:
@@ -407,6 +423,10 @@ abstract class HomeSettingsViewModelBase with Store {
       return await zano!.getZanoAsset(_balanceViewModel.wallet, contractAddress);
     }
 
+    if (_balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+      return bitcoinCash!.getToken(_balanceViewModel.wallet, contractAddress);
+    }
+
     return null;
   }
 
@@ -450,6 +470,11 @@ abstract class HomeSettingsViewModelBase with Store {
 
     if (_balanceViewModel.wallet.type == WalletType.zano) {
       await zano!.changeZanoAssetAvailability(_balanceViewModel.wallet, token);
+    }
+
+    if (_balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+      final category = bitcoinCash!.getTokenAddress(token);
+      bitcoinCash!.addToken(_balanceViewModel.wallet, token, category);
     }
 
     _refreshTokensList();
@@ -502,6 +527,14 @@ abstract class HomeSettingsViewModelBase with Store {
     if (_balanceViewModel.wallet.type == WalletType.zano) {
       tokens.addAll(zano!
           .getZanoAssets(_balanceViewModel.wallet)
+          .where((element) => _matchesSearchText(element))
+          .toList()
+        ..sort(_sortFunc));
+    }
+
+    if (_balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+      tokens.addAll(bitcoinCash!
+          .getTokenCurrencies(_balanceViewModel.wallet)
           .where((element) => _matchesSearchText(element))
           .toList()
         ..sort(_sortFunc));
@@ -586,6 +619,10 @@ abstract class HomeSettingsViewModelBase with Store {
 
     if (_balanceViewModel.wallet.type == WalletType.zano) {
       return zano!.getZanoAssetAddress(asset);
+    }
+
+    if (_balanceViewModel.wallet.type == WalletType.bitcoinCash) {
+      return bitcoinCash!.getTokenAddress(asset);
     }
 
     // We return null if it's neither Tron, EVM or Solana wallet (which is actually impossible because we only display home settings for either of these four wallets).

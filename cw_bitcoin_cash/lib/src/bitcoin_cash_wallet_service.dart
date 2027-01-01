@@ -5,11 +5,13 @@ import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:cw_bitcoin/bitcoin_wallet_creation_credentials.dart';
 import 'package:cw_bitcoin/bitcoin_mnemonics_bip39.dart';
 import 'package:cw_bitcoin_cash/cw_bitcoin_cash.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import "package:cw_core/coin_control/coin_notes_store.dart";
 import "package:cw_core/coin_control/frozen_coins_store.dart";
 import 'package:cw_core/encryption_file_utils.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/pathForWallet.dart';
+import "package:cw_core/utils/zpub.dart";
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -17,7 +19,7 @@ import 'package:cw_core/wallet_type.dart';
 class BitcoinCashWalletService extends WalletService<
     BitcoinCashNewWalletCredentials,
     BitcoinCashRestoreWalletFromSeedCredentials,
-    BitcoinCashRestoreWalletFromWIFCredentials,
+    BitcoinCashWalletFromKeysCredentials,
     BitcoinRestoreWalletFromHardware> {
   BitcoinCashWalletService(this.isDirect);
 
@@ -85,6 +87,7 @@ class BitcoinCashWalletService extends WalletService<
       throw WalletNotFoundException(name: wallet, type: getType());
     }
     await WalletInfo.delete(walletInfo);
+    await BitcoinCashToken.deleteAllForWallet(wallet);
 
     await FrozenCoinsStore.instance.deleteWallet(walletInfo.internalId);
     await CoinNotesStore.instance.deleteWallet(walletInfo.internalId);
@@ -113,9 +116,21 @@ class BitcoinCashWalletService extends WalletService<
   }
 
   @override
-  Future<BitcoinCashWallet> restoreFromKeys(credentials, {bool? isTestnet}) {
-    // TODO: implement restoreFromKeys
-    throw UnimplementedError('restoreFromKeys() is not implemented');
+  Future<BitcoinCashWallet> restoreFromKeys(
+    BitcoinCashWalletFromKeysCredentials credentials, {
+    bool? isTestnet,
+  }) async {
+    final wallet = BitcoinCashWallet(
+      password: credentials.password!,
+      xpub: convertAnyToXpub(credentials.xpub),
+      walletInfo: credentials.walletInfo!,
+      derivationInfo: await credentials.walletInfo!.getDerivationInfo(),
+      encryptionFileUtils: encryptionFileUtilsFor(isDirect),
+      addressPageType: P2pkhAddressType.p2pkh,
+    );
+    await wallet.save();
+    await wallet.init();
+    return wallet;
   }
 
   @override

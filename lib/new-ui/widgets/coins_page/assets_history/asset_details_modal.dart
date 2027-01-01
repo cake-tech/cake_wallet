@@ -7,6 +7,7 @@ import 'package:cake_wallet/new-ui/pages/receive_page.dart';
 import 'package:cake_wallet/new-ui/pages/send_page.dart';
 import 'package:cake_wallet/new-ui/pages/swap_page.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/coins_page/token_initials_widget.dart";
 import 'package:cake_wallet/new-ui/widgets/modern_button.dart';
 import "package:cake_wallet/new-ui/widgets/money/currency_symbol_text.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
@@ -87,19 +88,7 @@ class AssetDetailsModal extends StatelessWidget {
                               size: 75,
                             )
                           else
-                            Container(
-                              width: 75,
-                              height: 75,
-                              decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  borderRadius: BorderRadius.circular(99999)),
-                              child: Center(
-                                  child: Text(
-                                title.substring(0, 2),
-                                style: TextStyle(
-                                    fontSize: 28, color: Theme.of(context).colorScheme.onPrimary),
-                              )),
-                            ),
+                            TokenInitialsWidget(name: title, size: 75, fontSize: 28),
                           // if (chainIconPath.isNotEmpty)
                           //   Align(
                           //       alignment: Alignment.bottomRight,

@@ -1339,6 +1339,7 @@ abstract class LitecoinWalletBase extends ElectrumWallet with Store {
     });
   }
 
+  @override
   Future<void> commitPsbtUR(List<String> urCodes) async {
     if (urCodes.isEmpty) throw ScanValueException("No QR code got scanned");
     bool isUr = urCodes.any((str) {

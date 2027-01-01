@@ -120,7 +120,10 @@ class _FakeClient extends ElectrumClient {
       ];
 
   @override
-  Future<List<Map<String, dynamic>>?> getListUnspent(String scriptHash) async =>
+  Future<List<Map<String, dynamic>>?> getListUnspent(
+    String scriptHash, {
+    String? tokenFilter,
+  }) async =>
       unspents[scriptHash] ?? [];
 
   @override

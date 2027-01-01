@@ -236,7 +236,8 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
       name: 'bch',
       iconPath: 'assets/new-ui/crypto_full_icons/bitcoin-cash.svg',
       decimals: 8,
-      flatIconPath: "assets/new-ui/balance_card_icons/bitcoin_cash.svg");
+      flatIconPath: "assets/new-ui/balance_card_icons/bitcoin_cash.svg",
+      chainIconPath: "assets/new-ui/chain_badges/bitcoin-cash.svg");
   static const bnb = CryptoCurrency(
       title: 'BNB',
       tag: 'BSC',

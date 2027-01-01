@@ -1,5 +1,6 @@
 import 'package:cake_wallet/core/address_validator.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -114,6 +115,27 @@ void main() {
             validator.isValid('0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc'), isFalse); // Too short
         expect(validator.isValid('C02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2'),
             isFalse); // Missing 0x prefix
+      });
+
+      test("validates only token-aware addresses for a CashToken", () {
+        final validator = AddressValidator(
+          type: BitcoinCashToken(name: "", symbol: "MUSD", category: "ab" * 32, decimal: 6),
+        );
+        const p2pkh = "zr6m7j9njldwwzlg9v7v53unlr4jkmx6eycnjehshe";
+        const p2sh = "rpawqn2h74a4t50phuza84kdp3794pq3cct3k50p0y";
+        const p2sh32 = "rvqqqqqqqqqqqqqqqqqqqqqqzg69v7ysqqqqqqqqqqqqqqqqqqqqqn9alsp2y";
+
+        for (final address in [p2pkh, p2sh, p2sh32]) {
+          expect(validator.isValid(address), isTrue, reason: address);
+          expect(validator.isValid("bitcoincash:$address"), isTrue, reason: address);
+          expect(validator.isValid(address.substring(1)), isFalse, reason: address);
+          expect(validator.isValid("${address}q"), isFalse, reason: address);
+        }
+
+        // The same owner, without a word about tokens
+        expect(validator.isValid("bitcoincash:qr6m7j9njldwwzlg9v7v53unlr4jkmx6eylep8ekg2"), isFalse);
+        expect(validator.isValid("bitcoincash:ppawqn2h74a4t50phuza84kdp3794pq3ccvm92p8sh"), isFalse);
+        expect(AddressValidator(type: CryptoCurrency.bch).isValid("bitcoincash:$p2pkh"), isFalse);
       });
 
       test("validates new stablecoins on EVM networks", () {

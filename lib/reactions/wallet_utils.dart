@@ -51,6 +51,7 @@ bool hasTokens(WalletType walletType) {
     case WalletType.arbitrum:
     case WalletType.bsc:
     case WalletType.robinhood:
+    case WalletType.bitcoinCash:
       return true;
     default:
       return false;
@@ -71,6 +72,8 @@ String tokenStandardFor(WalletType walletType) {
       return 'SPL';
     case WalletType.tron:
       return 'TRC-20';
+    case WalletType.bitcoinCash:
+      return 'CashTokens';
     default:
       return walletTypeToString(walletType);
   }

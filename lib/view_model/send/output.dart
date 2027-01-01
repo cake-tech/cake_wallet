@@ -1,4 +1,5 @@
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import 'package:cake_wallet/core/address_resolver/address_sources.dart';
 import 'package:cake_wallet/core/address_resolver/parsed_address.dart';
 import 'package:cake_wallet/entities/contact_base.dart';
@@ -14,6 +15,7 @@ import 'package:cake_wallet/tron/tron.dart';
 import 'package:cw_core/amount/amount_sanitizer.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/balance.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_amount_format.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
@@ -134,11 +136,15 @@ abstract class OutputBase with Store {
         case WalletType.monero:
         case WalletType.wownero:
         case WalletType.litecoin:
-        case WalletType.bitcoinCash:
         case WalletType.dogecoin:
         case WalletType.decred:
         case WalletType.zano:
           estimatedFee = Money.fromInt(fee, walletTypeToCryptoCurrency(_wallet.type));
+          break;
+        case WalletType.bitcoinCash:
+          estimatedFee = cryptoCurrencyHandler() is BitcoinCashToken
+              ? bitcoinCash!.getTokenEstimatedFee(_wallet, priority!)
+              : Money.fromInt(fee, CryptoCurrency.bch);
           break;
         case WalletType.bitcoin:
           if (cryptoCurrencyHandler() == CryptoCurrency.btcln) {
@@ -214,7 +220,8 @@ abstract class OutputBase with Store {
     final _ = _wallet.syncStatus;
 
     final currency = (isEVMCompatibleChain(_wallet.type) ||
-                [WalletType.solana, WalletType.tron].contains(_wallet.type)) ||
+                [WalletType.solana, WalletType.tron, WalletType.bitcoinCash]
+                    .contains(_wallet.type)) ||
             cryptoCurrencyHandler() == CryptoCurrency.btcln
         ? _wallet.currency
         : cryptoCurrencyHandler();

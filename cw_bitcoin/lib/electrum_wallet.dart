@@ -38,8 +38,10 @@ import 'package:cw_bitcoin/electrum_transaction_info.dart';
 import 'package:cw_bitcoin/electrum_wallet_addresses.dart';
 import 'package:cw_bitcoin/exceptions.dart';
 import 'package:cw_bitcoin/pending_bitcoin_transaction.dart';
+import 'package:cw_bitcoin/psbt/v0_deserialize.dart';
 import 'package:cw_bitcoin/utils.dart';
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/get_height_by_date.dart';
@@ -61,9 +63,13 @@ import 'package:cw_core/wallet_keys_file.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hex/hex.dart';
+import 'package:ledger_bitcoin/psbt.dart';
 import 'package:mobx/mobx.dart';
 import 'package:rxdart/subjects.dart';
 import 'package:sp_scanner/sp_scanner.dart';
+import 'package:ur/cbor_lite.dart';
+import 'package:ur/ur.dart';
+import 'package:ur/ur_decoder.dart';
 
 part 'electrum_wallet.g.dart';
 
@@ -550,6 +556,9 @@ abstract class ElectrumWalletBase
 
   @override
   bool get hasCoinControl => true;
+
+  /// The tokens that the transaction history shows by name, only Bitcoin Cash has any
+  List<BitcoinCashToken> get cashTokens => const [];
 
   @override
   bool get hasAccountsSupport =>
@@ -1538,17 +1547,7 @@ abstract class ElectrumWalletBase
       isChange: true,
     ));
 
-    // Must match the address' account root (purpose/coinType) and legacy derivation when applicable.
-    final changeBaseDerivationPath = _accountDerivationPathForRecord(changeAddress);
-    final changeDerivationPath = "${_hardenedDerivationPath(changeBaseDerivationPath)}"
-        "/${changeAddress.isHidden ? "1" : "0"}"
-        "/${changeAddress.index}";
-    final changeHd =
-        hdForAddressRecord(record: changeAddress).childKey(Bip32KeyIndex(changeAddress.index));
-    final changePubKeyHex = changeHd.publicKey.toHex();
-
-    utxoDetails.publicKeys[address.pubKeyHash()] =
-        PublicKeyWithDerivationPath(changePubKeyHex, changeDerivationPath);
+    utxoDetails.publicKeys[address.pubKeyHash()] = publicKeyForRecord(changeAddress);
 
     // calcFee updates the silent payment outputs to calculate the tx size accounting
     // for taproot addresses, but if more inputs are needed to make up for fees,
@@ -2034,6 +2033,63 @@ abstract class ElectrumWalletBase
     BitcoinOrdering outputOrdering = BitcoinOrdering.bip69,
   }) async =>
       throw UnimplementedError();
+
+  Future<void> commitPsbt(String finalizedPsbt) {
+    final psbt = PsbtV2()..deserializeV0(base64.decode(finalizedPsbt));
+    return _commitSignedTransaction(BytesUtils.toHexString(psbt.extract()));
+  }
+
+  /// Sends the signed bytes as they are. BtcTransaction.fromRaw would change the script of a memo
+  /// of more than 75 bytes and fails on one of less than 8.
+  Future<void> _commitSignedTransaction(String rawTx) {
+    final pending = PendingBitcoinTransaction(
+      BtcTransaction(inputs: [], outputs: []),
+      type,
+      accountIndex: hasAccountsSupport ? currentAccountIndex : null,
+      electrumClient: electrumClient,
+      amount: Money.zero(currency),
+      fee: Money.zero(currency),
+      feeRate: "",
+      network: network,
+      hasChange: true,
+      isViewOnly: false,
+    )
+      ..hexOverride = rawTx
+      // The listeners of the request do not run, because it was signed on another device
+      ..addListener((_) async {
+        await updateAllUnspents();
+        await updateBalance();
+        await updateTransactions();
+      });
+
+    return pending.commit();
+  }
+
+  Future<void> commitPsbtUR(List<String> urCodes) async {
+    if (urCodes.isEmpty) throw ScanValueException("No QR code got scanned");
+    bool isUr = urCodes.any((str) {
+      return str.startsWith("ur:psbt/");
+    });
+    if (isUr) {
+      final ur = URDecoder();
+      for (final inp in urCodes) {
+        ur.receivePart(inp);
+      }
+      final result = (ur.result as UR);
+      final cbor = result.cbor;
+      final cborDecoder = CBORDecoder(cbor);
+      final out = cborDecoder.decodeBytes();
+      final bytes = out.$1;
+      final base64psbt = base64Encode(bytes);
+      final psbt = PsbtV2()..deserializeV0(base64Decode(base64psbt));
+
+      // psbt.finalize();
+      final finalized = base64Encode(psbt.serialize());
+      await commitPsbt(finalized);
+    } else {
+      return _commitSignedTransaction(urCodes.first);
+    }
+  }
 
   String toJSON() => json.encode({
         'mnemonic': _mnemonic,
@@ -2825,6 +2881,7 @@ abstract class ElectrumWalletBase
         addressesByAccount: addressesSetByAccount,
         splitByAccount: hasAccountsSupport,
         height: height,
+        tokens: cashTokens,
       );
 
       for (final info in infos) {
@@ -3593,6 +3650,7 @@ abstract class ElectrumWalletBase
             addressesByAccount: addressesByAccount,
             splitByAccount: hasAccountsSupport,
             height: heightsByHash?[txId],
+            tokens: cashTokens,
           );
 
           for (final info in infos) {
@@ -4403,6 +4461,17 @@ abstract class ElectrumWalletBase
         }
       }
     });
+  }
+
+  @protected
+  PublicKeyWithDerivationPath publicKeyForRecord(BaseBitcoinAddressRecord record) {
+    final hd = hdForAddressRecord(record: record).childKey(Bip32KeyIndex(record.index));
+    // Must match the address' account root (purpose/coinType) and legacy derivation when applicable.
+    final accountPath = _hardenedDerivationPath(_accountDerivationPathForRecord(record));
+    return PublicKeyWithDerivationPath(
+      hd.publicKey.toHex(),
+      "$accountPath/${record.isHidden ? "1" : "0"}/${record.index}",
+    );
   }
 
   static String _hardenedDerivationPath(String derivationPath) =>
