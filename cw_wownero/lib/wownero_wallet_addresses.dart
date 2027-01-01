@@ -142,6 +142,13 @@ abstract class WowneroWalletAddressesBase extends WalletAddresses with Store {
 
   Future<void> updateUnusedSubaddress(
       {required int accountIndex, required String defaultLabel}) async {
+    // Fill usedAddresses from the transaction history first, on every
+    // route: the account/tx-history reactions reach here without going
+    // through save(), so a reopened wallet whose latest subaddress already
+    // received funds would otherwise re-present it until the first save.
+    // (This replaces the old rounded-balance check that created the next
+    // subaddress on read.)
+    await updateUsedSubaddress();
     await subaddressList.updateWithAutoGenerate(
         accountIndex: accountIndex,
         defaultLabel: defaultLabel,

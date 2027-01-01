@@ -123,8 +123,8 @@ Future<List<Subaddress>> getAllSubaddresses() async {
   }).reversed.toList();
   if (list.length == 0) {
     list.add(Subaddress(
-      addressIndex: subaddress!.accountIndex,
-      accountIndex: 0,
+      addressIndex: 0,
+      accountIndex: subaddress!.accountIndex,
       received: 0,
       txCount: 0,
     ));

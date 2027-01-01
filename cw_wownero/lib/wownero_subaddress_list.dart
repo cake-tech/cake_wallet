@@ -105,20 +105,23 @@ abstract class WowneroSubaddressListBase with Store {
     required String defaultLabel,
     required List<String> usedAddresses,
   }) async {
+    // Guard first: a concurrent caller must not merge used addresses into a
+    // run it will not wait for, and must keep reading the previous list.
+    if (_isUpdating) {
+      return;
+    }
     _usedAddresses.addAll(usedAddresses);
     final _all = _usedAddresses.toSet().toList();
     _usedAddresses.clear();
     _usedAddresses.addAll(_all);
-    if (_isUpdating) {
-      return;
-    }
 
     try {
       _isUpdating = true;
       refresh(accountIndex: accountIndex);
-      subaddresses.clear();
       final newSubAddresses =
           await _getAllUnusedAddresses(accountIndex: accountIndex, label: defaultLabel);
+      // Replace only once the new list is ready, never clear before the await.
+      subaddresses.clear();
       subaddresses.addAll(newSubAddresses);
     } catch (e) {
       rethrow;
@@ -129,15 +132,26 @@ abstract class WowneroSubaddressListBase with Store {
 
   Future<List<Subaddress>> _getAllUnusedAddresses(
       {required int accountIndex, required String label}) async {
-    final allAddresses = subaddress_list.getAllSubaddresses();
-    final lastAddress = allAddresses.last.address;
-    if (allAddresses.isEmpty || _usedAddresses.contains(lastAddress)) {
-      final isAddressUnused = await _newSubaddress(accountIndex: accountIndex, label: label);
-      if (!isAddressUnused) {
-        return await _getAllUnusedAddresses(accountIndex: accountIndex, label: label);
+    var allAddresses = subaddress_list.getAllSubaddresses();
+    // Addresses come in reversed order, so first is the latest one.
+    // Keep generating while there is only the primary address (autorotate
+    // must not present it as the receive address) or the latest address is
+    // already used. The progress guard stops the loop if the native side
+    // does not actually add a subaddress, instead of recursing forever or
+    // throwing into save().
+    while (allAddresses.length <= 1 || _usedAddresses.contains(allAddresses.first.address)) {
+      final before = allAddresses.length;
+      await subaddress_list.addSubaddress(accountIndex: accountIndex, label: label);
+      allAddresses = subaddress_list.getAllSubaddresses();
+      if (allAddresses.length <= before) {
+        printV('addSubaddress made no progress, stopping autorotate');
+        break;
       }
     }
 
+    // Ascending order, like Monero: first is the primary address and last is
+    // the receive address. Returning the native descending order made .last
+    // the primary address, so autorotate never moved off it.
     return allAddresses.map((s) {
       final id = s.addressIndex;
       final address = s.address;
@@ -150,15 +164,6 @@ abstract class WowneroSubaddressListBase with Store {
           label: id == 0 && label.toLowerCase() == 'Primary account'.toLowerCase()
               ? 'Primary address'
               : label);
-    }).toList();
-  }
-
-  Future<bool> _newSubaddress({required int accountIndex, required String label}) async {
-    await subaddress_list.addSubaddress(accountIndex: accountIndex, label: label);
-
-    return subaddress_list.getAllSubaddresses().where((s) {
-      final address = s.address;
-      return !_usedAddresses.contains(address);
-    }).isNotEmpty;
+    }).toList().reversed.toList();
   }
 }

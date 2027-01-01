@@ -100,7 +100,7 @@ String getPassphrase() {
   return wownero.Wallet_getCacheAttribute(wptr!, key: "cakewallet.passphrase");
 }
 
-String getAddress({int accountIndex = 0, int addressIndex = 1}) {
+String getAddress({int accountIndex = 0, int addressIndex = 0}) {
   while (wownero.Wallet_numSubaddresses(wptr!, accountIndex: accountIndex) - 1 < addressIndex) {
     printV("adding subaddress");
     wownero.Wallet_addSubaddress(wptr!, accountIndex: accountIndex);
