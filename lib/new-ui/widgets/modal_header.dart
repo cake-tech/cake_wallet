@@ -7,11 +7,13 @@ class ModalHeader extends StatelessWidget {
       required this.iconPath,
       required this.message,
       required this.title,
+      this.footer,
       this.bottomWidget});
 
   final String iconPath;
   final String title;
   final String message;
+  final Widget? footer;
   final Widget? bottomWidget;
 
   @override
@@ -47,6 +49,7 @@ class ModalHeader extends StatelessWidget {
                           color: Theme.of(context).colorScheme.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     )),
+                ?footer,
               ],
             ),
           ),

@@ -211,7 +211,7 @@ class ConnectionSyncPage extends BasePage {
                           }),
                       ListItemRegularRow(
                           keyValue: "domain_lookups",
-                          label: S.of(context).domain_looks_up,
+                          label: S.of(context).alias_pay,
                           onTap: () => Navigator.of(context).pushNamed(Routes.domainLookupsPage)),
                       if (_connectionSyncViewModel.hasRescan)
                         ListItemRegularRow(
