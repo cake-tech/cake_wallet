@@ -1,25 +1,12 @@
 import "package:cw_bitcoin/electrum_transaction_history.dart";
 import "package:cw_bitcoin/electrum_transaction_info.dart";
-import "package:cw_core/amount/money.dart";
-import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/encryption_file_utils.dart";
-import "package:cw_core/transaction_direction.dart";
-import "package:cw_core/wallet_info.dart";
-import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
 
+import "helpers/fixtures.dart";
+
 ElectrumTransactionHistory _history() => ElectrumTransactionHistory(
-      walletInfo: WalletInfo.external(
-        id: "history_test",
-        name: "history_test",
-        type: WalletType.bitcoin,
-        isRecovery: false,
-        restoreHeight: 0,
-        date: DateTime(2026),
-        dirPath: "",
-        path: "",
-        address: "",
-      ),
+      walletInfo: testWalletInfo("history_test"),
       password: "",
       encryptionFileUtils: encryptionFileUtilsFor(false),
     );
@@ -31,18 +18,12 @@ ElectrumTransactionInfo _tx({
   bool isSilentPayment = false,
   bool isLightning = false,
 }) =>
-    ElectrumTransactionInfo(
-      WalletType.bitcoin,
-      id: id,
-      height: 800000,
-      amount: Money.fromInt(amount, CryptoCurrency.btc),
-      direction: TransactionDirection.incoming,
-      isPending: false,
-      date: DateTime(2026),
-      confirmations: 1,
-      accountIndex: account,
-      isReceivedSilentPayment: isSilentPayment,
-      additionalInfo: {if (isLightning) "isLightning": true},
+    testTxInfo(
+      id,
+      account: account,
+      amount: amount,
+      isSilentPayment: isSilentPayment,
+      isLightning: isLightning,
     );
 
 void main() {

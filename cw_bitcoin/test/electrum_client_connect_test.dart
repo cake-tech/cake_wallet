@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:convert";
 import "dart:io";
 
 import "package:cw_bitcoin/electrum.dart";
@@ -9,40 +8,9 @@ import "package:cw_core/utils/tor/disabled.dart";
 import "package:cw_core/utils/tor/socks.dart";
 import "package:flutter_test/flutter_test.dart";
 
+import "helpers/fake_electrum_server.dart";
+
 /// Electrum server stand-in that answers every request with a null result.
-class _FakeServer {
-  _FakeServer._(this.server);
-
-  final ServerSocket server;
-  final clients = <Socket>[];
-
-  /// [closeDelay]: after the client closes its side, wait this long before closing ours.
-  static Future<_FakeServer> start({Duration closeDelay = Duration.zero}) async {
-    final fake = _FakeServer._(await ServerSocket.bind(InternetAddress.loopbackIPv4, 0));
-    fake.server.listen((c) {
-      fake.clients.add(c);
-      c.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).listen(
-        (line) {
-          final id = (json.decode(line) as Map)["id"];
-          c.write('{"jsonrpc":"2.0","result":null,"id":${json.encode(id)}}\n');
-        },
-        onDone: () => Future.delayed(closeDelay, () => c.destroy()),
-        onError: (_) {},
-      );
-    });
-    return fake;
-  }
-
-  Uri get uri => Uri.parse("tcp://127.0.0.1:${server.port}");
-}
-
-Future<int> _refusedPort() async {
-  final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-  final port = s.port;
-  await s.close();
-  return port;
-}
-
 /// SOCKS5 stand-in for Tor. [connectReply] null = never answer CONNECT, as Tor does while it has
 /// no circuit. On 0x00 the stream is piped to 127.0.0.1:[pipeToPort] after [replyDelay].
 /// [closed] gets one future per accepted client, completing when that client goes away.
@@ -100,7 +68,7 @@ void main() {
     final log = <ConnectionStatus>[];
     final client = _client(log);
 
-    await client.connectToUri(Uri.parse("tcp://127.0.0.1:${await _refusedPort()}"), useSSL: false);
+    await client.connectToUri(Uri.parse("tcp://127.0.0.1:${await refusedPort()}"), useSSL: false);
 
     expect(log, [ConnectionStatus.connecting, ConnectionStatus.failed]);
   });
@@ -168,7 +136,7 @@ void main() {
   test(
     "after the server drops the connection, the keep-alive does not report connected",
     () async {
-      final server = await _FakeServer.start();
+      final server = await FakeElectrumServer.start();
       final log = <ConnectionStatus>[];
       final client = _client(log);
       await client.connectToUri(server.uri, useSSL: false);
@@ -178,7 +146,7 @@ void main() {
       for (final c in server.clients) {
         c.destroy();
       }
-      await server.server.close();
+      await server.close();
       await Future.delayed(const Duration(seconds: 11)); // two keep-alive ticks
 
       expect(log, [
@@ -195,8 +163,8 @@ void main() {
   test(
     "reconnecting: the old socket closing late does not tear down the new one",
     () async {
-      final a = await _FakeServer.start(closeDelay: const Duration(milliseconds: 500));
-      final b = await _FakeServer.start();
+      final a = await FakeElectrumServer.start(closeDelay: const Duration(milliseconds: 500));
+      final b = await FakeElectrumServer.start();
       final log = <ConnectionStatus>[];
       final client = _client(log);
       await client.connectToUri(a.uri, useSSL: false);
@@ -209,8 +177,8 @@ void main() {
       expect(client.isConnected, isTrue);
       expect(log.skip(2), [ConnectionStatus.connecting, ConnectionStatus.connected]);
       await client.close();
-      await a.server.close();
-      await b.server.close();
+      await a.close();
+      await b.close();
     },
     timeout: const Timeout(Duration(seconds: 40)),
   );
@@ -218,15 +186,15 @@ void main() {
   test(
     "a connect superseded by a newer one does not install its late socket",
     () async {
-      final target = await _FakeServer.start();
+      final target = await FakeElectrumServer.start();
       final slowClosed = <Future<void>>[];
       final slowTor = await _fakeTor(
         connectReply: 0x00,
-        pipeToPort: target.server.port,
+        pipeToPort: target.port,
         replyDelay: const Duration(seconds: 2),
         closed: slowClosed,
       );
-      final fastTor = await _fakeTor(connectReply: 0x00, pipeToPort: target.server.port);
+      final fastTor = await _fakeTor(connectReply: 0x00, pipeToPort: target.port);
       final log = <ConnectionStatus>[];
       final client = _client(log);
 
@@ -249,7 +217,7 @@ void main() {
       await client.close();
       await slowTor.close();
       await fastTor.close();
-      await target.server.close();
+      await target.close();
     },
     timeout: const Timeout(Duration(seconds: 40)),
   );
@@ -257,10 +225,10 @@ void main() {
   test(
     "close() during a connect: the late socket is not installed",
     () async {
-      final target = await _FakeServer.start();
+      final target = await FakeElectrumServer.start();
       final tor = await _fakeTor(
         connectReply: 0x00,
-        pipeToPort: target.server.port,
+        pipeToPort: target.port,
         replyDelay: const Duration(seconds: 2),
       );
       CakeTor.instance = CakeTorSocks(tor.port);
@@ -273,7 +241,7 @@ void main() {
 
       expect(client.socket, isNull);
       await tor.close();
-      await target.server.close();
+      await target.close();
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );

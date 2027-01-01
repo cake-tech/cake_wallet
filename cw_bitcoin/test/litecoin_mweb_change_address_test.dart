@@ -1,43 +1,26 @@
 import "package:bitcoin_base/bitcoin_base.dart";
-import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
 import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_wallet_addresses.dart";
 import "package:cw_bitcoin/litecoin_wallet_addresses.dart";
 import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/db/sqlite.dart";
 import "package:cw_core/unspent_coin_type.dart";
-import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
-final _master = Bip32Slip10Secp256k1.fromSeed(List<int>.generate(64, (i) => i));
+import "helpers/fakes.dart";
+import "helpers/fixtures.dart";
 
-Bip32Slip10Secp256k1 _derive(String path) => _master.derivePath(path) as Bip32Slip10Secp256k1;
-
-final _accountHd = _derive("m/84'/2'/0'");
+final _accountHd = testHd("m/84'/2'/0'");
 
 const _mwebChange = "mweb_change";
-
-WalletInfo _walletInfo({BitcoinAddressType? addressPageType}) => WalletInfo.external(
-      id: "litecoin_mweb_change_test",
-      name: "litecoin_mweb_change_test",
-      type: WalletType.litecoin,
-      isRecovery: false,
-      restoreHeight: 0,
-      date: DateTime(2026),
-      dirPath: "",
-      path: "",
-      address: "",
-    )..addressPageType = addressPageType?.toString();
 
 ElectrumAccounts _accounts() => ElectrumAccounts(
   primaryTypes: LITECOIN_ADDRESS_TYPES,
   currency: CryptoCurrency.ltc,
   accountHd: _accountHd,
-  masterHd: _master,
+  masterHd: testMaster,
   coinType: 2,
 )..getOrCreate(0);
 
@@ -48,7 +31,11 @@ LitecoinWalletAddresses _addresses(
   List<BitcoinAddressRecord> initialAddresses = const [],
 }) {
   final addresses = LitecoinWalletAddresses(
-    _walletInfo(addressPageType: addressPageType),
+    testWalletInfo(
+      "litecoin_mweb_change_test",
+      type: WalletType.litecoin,
+      addressPageType: addressPageType,
+    ),
     accounts: accounts,
     network: LitecoinNetwork.mainnet,
     isHardwareWallet: false,
@@ -86,13 +73,7 @@ BitcoinAddressRecord _savedMwebChange() => BitcoinAddressRecord(
     );
 
 void main() {
-  setUpAll(() async {
-    sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
-    await db!.execute("CREATE TABLE walletInfoAddress "
-        "(walletInfoAddressId INTEGER PRIMARY KEY, walletInfoId INTEGER, type INTEGER, "
-        "address TEXT)");
-  });
+  setUpAll(openTestDatabase);
 
   test("standard MWEB change key does not map to the MWEB change address", () {
     final accounts = _accounts();

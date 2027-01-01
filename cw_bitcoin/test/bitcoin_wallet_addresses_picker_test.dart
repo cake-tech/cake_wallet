@@ -1,94 +1,28 @@
 import "package:bitcoin_base/bitcoin_base.dart";
-import "package:blockchain_utils/blockchain_utils.dart";
 import "package:cw_bitcoin/bitcoin_address_record.dart";
-import "package:cw_bitcoin/bitcoin_wallet_addresses.dart";
 import "package:cw_bitcoin/electrum_account.dart";
 import "package:cw_bitcoin/electrum_wallet_addresses.dart";
 import "package:cw_bitcoin/litecoin_wallet_addresses.dart";
-import "package:cw_bitcoin/payjoin/manager.dart";
-import "package:cw_bitcoin/utils.dart";
 import "package:cw_core/crypto_currency.dart";
-import "package:cw_core/db/sqlite.dart";
-import "package:cw_core/wallet_info.dart";
 import "package:cw_core/wallet_type.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sqflite_common_ffi/sqflite_ffi.dart";
 
-final _master = Bip32Slip10Secp256k1.fromSeed(List<int>.generate(64, (i) => i));
+import "helpers/fakes.dart";
+import "helpers/fixtures.dart";
 
-Bip32Slip10Secp256k1 _hd(String path) => _master.derivePath(path) as Bip32Slip10Secp256k1;
-
-final _receiveHd = _hd("m/84'/0'/0'/0");
-final _changeHd = _hd("m/84'/0'/0'/1");
-final _receive = [
-  for (var i = 0; i < 5; i++)
-    generateP2WPKHAddress(hd: _receiveHd, network: BitcoinNetwork.mainnet, index: i),
-];
-
-final _ltcReceiveHd = _hd("m/84'/2'/0'/0");
-final _ltcChangeHd = _hd("m/84'/2'/0'/1");
-final _ltcReceive = [
-  for (var i = 0; i < 5; i++)
-    generateP2WPKHAddress(hd: _ltcReceiveHd, network: LitecoinNetwork.mainnet, index: i),
-];
+final _receive = testP2wpkhAddresses("m/84'/0'/0'/0", 5);
+final _change = testP2wpkhAddresses("m/84'/0'/0'/1", 3);
+final _ltcReceive =
+    testP2wpkhAddresses("m/84'/2'/0'/0", 5, network: LitecoinNetwork.mainnet);
 const _mweb = "ltcmweb1-placeholder";
 
-List<BitcoinAddressRecord> _records(List<String> receive, BasedUtxoNetwork network) => [
-      for (var i = 0; i < receive.length; i++)
-        BitcoinAddressRecord(
-          receive[i],
-          index: i,
-          type: SegwitAddresType.p2wpkh,
-          network: network,
-        ),
-    ];
-
-class _NoPayjoin implements PayjoinManager {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-ElectrumAccounts _bitcoinAccounts() => ElectrumAccounts(
-  primaryTypes: [SegwitAddresType.p2wpkh],
-  currency: CryptoCurrency.btc,
-  accountHd: _hd("m/84'/0'/0'"),
-  masterHd: _master,
-  coinType: 0,
-)..getOrCreate(0);
-
 ElectrumAccounts _litecoinAccounts() => ElectrumAccounts(
-  primaryTypes: LITECOIN_ADDRESS_TYPES,
-  currency: CryptoCurrency.ltc,
-  accountHd: _hd("m/84'/2'/0'"),
-  masterHd: _master,
-  coinType: 2,
-)..getOrCreate(0);
-
-class _BitcoinAddresses extends BitcoinWalletAddresses {
-  _BitcoinAddresses(super.walletInfo)
-      : super(
-          accounts: _bitcoinAccounts(),
-          currentAccountIndex: 0,
-          network: BitcoinNetwork.mainnet,
-          isHardwareWallet: false,
-          payjoinManager: _NoPayjoin(),
-          masterHd: _master,
-          initialAddresses: [
-            ..._records(_receive, BitcoinNetwork.mainnet),
-            for (var i = 0; i < 3; i++)
-              BitcoinAddressRecord(
-                generateP2WPKHAddress(hd: _changeHd, network: BitcoinNetwork.mainnet, index: i),
-                index: i,
-                isHidden: true,
-                type: SegwitAddresType.p2wpkh,
-                network: BitcoinNetwork.mainnet,
-              ),
-          ],
-        );
-
-  @override
-  Future<void> saveAddressesInBox() async {}
-}
+      primaryTypes: LITECOIN_ADDRESS_TYPES,
+      currency: CryptoCurrency.ltc,
+      accountHd: testHd("m/84'/2'/0'"),
+      masterHd: testMaster,
+      coinType: 2,
+    )..getOrCreate(0);
 
 class _LitecoinAddresses extends LitecoinWalletAddresses {
   _LitecoinAddresses(super.walletInfo)
@@ -101,7 +35,7 @@ class _LitecoinAddresses extends LitecoinWalletAddresses {
           scanSecretOverride: null,
           spendPubkeyOverride: null,
           initialAddresses: [
-            ..._records(_ltcReceive, LitecoinNetwork.mainnet),
+            ...testRecords(_ltcReceive, network: LitecoinNetwork.mainnet),
             BitcoinAddressRecord(
               _mweb,
               index: 0,
@@ -115,40 +49,28 @@ class _LitecoinAddresses extends LitecoinWalletAddresses {
   Future<void> saveAddressesInBox() async {}
 }
 
-WalletInfo _walletInfo(WalletType type, BitcoinAddressType? addressPageType) => WalletInfo.external(
-      id: "picker_test",
-      name: "picker_test",
-      type: type,
-      isRecovery: false,
-      restoreHeight: 0,
-      date: DateTime(2026),
-      dirPath: "",
-      path: "",
-      address: "",
-    )..addressPageType = addressPageType?.toString();
-
 Future<T> _ready<T extends ElectrumWalletAddresses>(T addresses) async {
   // Lets the constructor's un-awaited used/hidden/manual loads land before the test edits them.
   await addresses.walletInfo.getManualAddresses();
   return addresses;
 }
 
-Future<_BitcoinAddresses> _bitcoin({BitcoinAddressType? addressPageType}) =>
-    _ready(_BitcoinAddresses(_walletInfo(WalletType.bitcoin, addressPageType)));
+Future<TestBitcoinAddresses> _bitcoin({BitcoinAddressType? addressPageType}) =>
+    _ready(TestBitcoinAddresses(
+      testWalletInfo("picker_test", addressPageType: addressPageType),
+      masterHd: testMaster,
+      records: [...testRecords(_receive), ...testRecords(_change, isHidden: true)],
+    ));
 
 Future<_LitecoinAddresses> _litecoin({BitcoinAddressType? addressPageType}) =>
-    _ready(_LitecoinAddresses(_walletInfo(WalletType.litecoin, addressPageType)));
+    _ready(_LitecoinAddresses(testWalletInfo(
+        "picker_test",
+        type: WalletType.litecoin,
+        addressPageType: addressPageType,
+      )));
 
 void main() {
-  setUpAll(() async {
-    sqfliteFfiInit();
-    db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
-    await db!.execute(
-      "CREATE TABLE walletInfoAddress "
-      "(walletInfoAddressId INTEGER PRIMARY KEY, walletInfoId INTEGER, type INTEGER, "
-      "address TEXT)",
-    );
-  });
+  setUpAll(openTestDatabase);
 
   test("addressForBuy skips hidden addresses", () async {
     final addresses = await _bitcoin();
