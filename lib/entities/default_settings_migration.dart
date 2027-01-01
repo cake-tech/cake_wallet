@@ -664,6 +664,9 @@ Future<void> defaultSettingsMigration(
         case 73:
           await _migrateLegacyCake2FAPreset(secureStorage);
           break;
+        case 74:
+          await _updateNanoAutoSwitchingNodes();
+          break;
         default:
           break;
       }
@@ -677,6 +680,28 @@ Future<void> defaultSettingsMigration(
   });
 
   await sharedPreferences.setInt(PreferencesKey.currentDefaultSettingsMigrationVersion, version);
+}
+
+// node.nautilus.io stopped answering (HTTP 530), so automatic switching
+// should not pick it; the public rainstorm.city and nanoslo.0x.no nodes
+// take its place. A node the user picked stays selected.
+Future<void> _updateNanoAutoSwitchingNodes() async {
+  const disable = {'node.nautilus.io'};
+  const enable = {'rainstorm.city', 'nanoslo.0x.no'};
+  final nodes = await Node.getAll();
+  for (final node in nodes) {
+    if (node.type != WalletType.nano) continue;
+    final autoSwitch = disable.contains(node.uriRaw)
+        ? false
+        : enable.contains(node.uriRaw)
+            ? true
+            : null;
+    if (autoSwitch == null || node.isEnabledForAutoSwitching == autoSwitch) {
+      continue;
+    }
+    node.isEnabledForAutoSwitching = autoSwitch;
+    await node.save();
+  }
 }
 
 Future<void> _migrateLegacyCake2FAPreset(SecureStorage secureStorage) async {
