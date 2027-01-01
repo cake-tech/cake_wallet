@@ -3,6 +3,7 @@ import "dart:io";
 
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/imported_nft.dart';
+import "package:cw_core/nft_visibility.dart";
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/spl_token.dart';
 import 'package:cw_core/tron_token.dart';
@@ -66,6 +67,11 @@ abstract class WalletService<N extends WalletCredentials, RFS extends WalletCred
     if (getType() == WalletType.solana) {
       await SPLToken.renameWallet(currentName, newName);
       await ImportedNFT.renameWallet(
+        currentName,
+        newName,
+        chains: const [ImportedNFT.solanaChain],
+      );
+      await NFTVisibility.renameWallet(
         currentName,
         newName,
         chains: const [ImportedNFT.solanaChain],

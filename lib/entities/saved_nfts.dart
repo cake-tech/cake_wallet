@@ -63,7 +63,7 @@ class SavedNFTs {
   }
 
   Future<void> addEvm(String walletName, String chain, NFTAssetModel asset) async {
-    final identifier = evmIdentifier(asset);
+    final identifier = asset.identifier;
 
     if (identifier == null) {
       return;
@@ -82,17 +82,6 @@ class SavedNFTs {
 
   Future<void> removeSolana(String walletName, String mint) =>
       ImportedNFT.deleteOne(walletName, ImportedNFT.solanaChain, mint);
-
-  static String? evmIdentifier(NFTAssetModel asset) {
-    final address = asset.tokenAddress;
-    final tokenId = asset.tokenId;
-
-    if (address == null || address.isEmpty) {
-      return null;
-    }
-
-    return "$address:${tokenId ?? ""}";
-  }
 
   ImportedNFT _rowForSolana(String walletName, String mint, SolanaNFTAssetModel asset) =>
       ImportedNFT(

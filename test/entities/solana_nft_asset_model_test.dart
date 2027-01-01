@@ -65,6 +65,22 @@ void main() {
       expect(asset.contract?.name, "Cont ract");
       expect(asset.contract?.symbol, "SY M");
     });
+
+    test("reads the traits the indexer sends, whatever type a value has", () {
+      final asset = SolanaNFTAssetModel.fromJson({
+        ...json(),
+        "attributes": [
+          {"traitType": "Background", "value": "Blue"},
+          {"traitType": "Level", "value": 5},
+          {"traitType": null, "value": "untitled"},
+        ],
+      });
+
+      expect(
+        {for (final trait in asset.traits) trait.type: trait.value},
+        {"Background": "Blue", "Level": "5"},
+      );
+    });
   });
 
   group("NFTAssetModel", () {
@@ -101,6 +117,28 @@ void main() {
             .normalizedMetadata
             ?.imageUrl,
         "https://example.com/ipfs/QmAbC",
+      );
+    });
+
+    test("reads the traits the indexer sends, skipping entries that are not traits", () {
+      final asset = NFTAssetModel.fromJson({
+        ...evmJson(),
+        "normalized_metadata": {
+          "name": "Punk",
+          "attributes": [
+            {"trait_type": "Background", "value": "Tangerine", "display_type": null},
+            {"trait_type": "Stamina", "value": 1.4},
+            {"trait_type": "Rare", "value": true},
+            {"trait_type": "Unset", "value": null},
+            null,
+            "Legendary",
+          ],
+        },
+      });
+
+      expect(
+        {for (final trait in asset.traits) trait.type: trait.value},
+        {"Background": "Tangerine", "Stamina": "1.4", "Rare": "true"},
       );
     });
   });

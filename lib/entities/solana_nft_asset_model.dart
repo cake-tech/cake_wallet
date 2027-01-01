@@ -1,12 +1,14 @@
+import "package:cake_wallet/entities/nft_asset.dart";
 import "package:cw_core/utils/ipfs_url.dart";
 import "package:cw_core/utils/nft_text.dart";
 
-class SolanaNFTAssetModel {
+class SolanaNFTAssetModel implements NFTAsset {
   String? address;
   String? mint;
   String? standard;
   String? name;
   String? symbol;
+  @override
   String? description;
   String? imageOriginalUrl;
   String? externalUrl;
@@ -16,6 +18,8 @@ class SolanaNFTAssetModel {
   Collection? collection;
   Contract? contract;
   bool? isOwned;
+  @override
+  List<NFTTrait> traits;
 
   SolanaNFTAssetModel({
     this.address,
@@ -32,6 +36,7 @@ class SolanaNFTAssetModel {
     this.collection,
     this.contract,
     this.isOwned,
+    this.traits = const [],
   })  : name = sanitizeNFTText(name),
         symbol = sanitizeNFTText(symbol),
         description = sanitizeNFTText(description),
@@ -58,7 +63,20 @@ class SolanaNFTAssetModel {
             ? Contract.fromJson(json["contract"] as Map<String, dynamic>)
             : null,
         isOwned: json["isOwned"] as bool?,
+        traits: NFTTrait.listFromJson(json["attributes"], typeKey: "traitType"),
       );
+
+  @override
+  String? get identifier => mint;
+
+  @override
+  String? get displayName => (name?.isNotEmpty ?? false) ? name : symbol;
+
+  @override
+  String? get imageUrl => imageOriginalUrl;
+
+  @override
+  String? get collectionName => collection?.name;
 }
 
 class Metaplex {

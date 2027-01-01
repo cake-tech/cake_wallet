@@ -4,6 +4,7 @@ import 'package:bip39/bip39.dart' as bip39;
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/balance.dart';
 import "package:cw_core/imported_nft.dart";
+import "package:cw_core/nft_visibility.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/pathForWallet.dart';
 import 'package:cw_core/spl_token.dart';
@@ -104,6 +105,7 @@ class SolanaWalletService extends WalletService<
     if (!nameStillUsed) {
       await SPLToken.deleteAllForWallet(wallet);
       await ImportedNFT.deleteAllForWallet(wallet, chains: const [ImportedNFT.solanaChain]);
+      await NFTVisibility.deleteAllForWallet(wallet, chains: const [ImportedNFT.solanaChain]);
     }
 
     final prefs = await SharedPreferences.getInstance();
