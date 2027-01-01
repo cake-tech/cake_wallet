@@ -20,18 +20,27 @@ Future<void> enableLedgerExchange(LedgerConnection connection) async {
   callable?.close();
 
   void callback(Pointer<UnsignedChar> request, int requestLength) async {
-    final ledgerRequest = request.cast<Uint8>().asTypedList(requestLength);
+    final ledgerRequest = Uint8List.fromList(request.cast<Uint8>().asTypedList(requestLength));
 
-    _logLedgerCommand(ledgerRequest, false);
-    final response = await exchange(connection, ledgerRequest);
-    _logLedgerCommand(response, true);
+    Uint8List response;
+    try {
+      _logLedgerCommand(ledgerRequest, false);
+      response = await exchange(connection, ledgerRequest);
+      _logLedgerCommand(response, true);
+    } catch (e) {
+      printV("Ledger exchange error: $e");
+      // Return ISO7816 general error (0x6F00) so monero_wallet2 never deadlocks waiting for a response
+      response = Uint8List.fromList([0x6F, 0x00]);
+    }
 
     final Pointer<Uint8> result = malloc<Uint8>(response.length);
     for (var i = 0; i < response.length; i++) {
       result.asTypedList(response.length)[i] = response[i];
     }
 
-    latestLedgerCommand = _ledgerMoneroCommands[ledgerRequest[1]];
+    if (ledgerRequest.length > 1) {
+      latestLedgerCommand = _ledgerMoneroCommands[ledgerRequest[1]];
+    }
 
     api.MoneroWallet.setDeviceReceivedData(result.cast<UnsignedChar>(), response.length);
     malloc.free(result);
