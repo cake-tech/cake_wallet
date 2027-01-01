@@ -26,7 +26,8 @@ abstract class TradeFilterStoreBase with Store {
         displaySwapXyz = true,
         displayNearIntents = true,
         displayJupiter = true,
-        displayFlashnet = true;
+        displayFlashnet = true,
+        displayOneInch = true;
 
   @observable
   bool displayXMRTO;
@@ -78,6 +79,9 @@ abstract class TradeFilterStoreBase with Store {
   @observable
   bool displayFlashnet;
 
+  @observable
+  bool displayOneInch;
+
   @computed
   int get enabledProvidersCount => [
         displayChangeNow,
@@ -94,7 +98,8 @@ abstract class TradeFilterStoreBase with Store {
         displaySwapXyz,
         displayNearIntents,
         displayJupiter,
-        displayFlashnet
+        displayFlashnet,
+        displayOneInch
       ].where((item) => item).length;
 
   @computed
@@ -113,7 +118,8 @@ abstract class TradeFilterStoreBase with Store {
       displaySwapXyz &&
       displayNearIntents &&
       displayJupiter &&
-      displayFlashnet;
+      displayFlashnet &&
+      displayOneInch;
 
   @action
   void toggleDisplayExchange(ExchangeProviderDescription provider) {
@@ -169,6 +175,9 @@ abstract class TradeFilterStoreBase with Store {
       case ExchangeProviderDescription.flashnet:
         displayFlashnet = !displayFlashnet;
         break;
+      case ExchangeProviderDescription.oneInch:
+        displayOneInch = !displayOneInch;
+        break;
       case ExchangeProviderDescription.all:
         if (displayAllTrades) {
           displayChangeNow = false;
@@ -188,6 +197,7 @@ abstract class TradeFilterStoreBase with Store {
           displayNearIntents = false;
           displayJupiter = false;
           displayFlashnet = false;
+          displayOneInch = false;
         } else {
           displayChangeNow = true;
           displaySideShift = true;
@@ -206,6 +216,7 @@ abstract class TradeFilterStoreBase with Store {
           displayNearIntents = true;
           displayJupiter = true;
           displayFlashnet = true;
+          displayOneInch = true;
         }
         break;
     }
@@ -246,7 +257,8 @@ abstract class TradeFilterStoreBase with Store {
                 (displayNearIntents &&
                     item.trade.provider == ExchangeProviderDescription.nearIntents) ||
                 (displayJupiter && item.trade.provider == ExchangeProviderDescription.jupiter) ||
-                (displayFlashnet && item.trade.provider == ExchangeProviderDescription.flashnet))
+                (displayFlashnet && item.trade.provider == ExchangeProviderDescription.flashnet) ||
+                (displayOneInch && item.trade.provider == ExchangeProviderDescription.oneInch))
             .toList()
         : _trades;
   }

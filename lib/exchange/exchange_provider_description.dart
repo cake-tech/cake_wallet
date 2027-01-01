@@ -116,7 +116,15 @@ enum ExchangeProviderDescription implements EnumerableItem<int> {
     raw: 17,
     supportsMemoOrDestinationTag: false,
     image: "assets/new-ui/trade_providers/flashnet.svg",
-    isCentralized: false
+    isCentralized: false,
+  ),
+  oneInch(
+    title: "1inch",
+    raw: 18,
+    supportsMemoOrDestinationTag: false,
+    image: "assets/new-ui/trade_providers/oneinch.svg",
+    supportsSwapAll: false,
+    isCentralized: false,
   );
 
   const ExchangeProviderDescription({

@@ -270,6 +270,11 @@ abstract class DashboardViewModelBase with Store {
           value: () => tradeFilterStore.displayFlashnet,
           onChanged: () =>
               tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.flashnet)),
+      SwapProviderFilterItem(
+          providerDescription: ExchangeProviderDescription.oneInch,
+          value: () => tradeFilterStore.displayOneInch,
+          onChanged: () =>
+              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.oneInch)),
     ];
     filterItems = [
       // FilterItem(

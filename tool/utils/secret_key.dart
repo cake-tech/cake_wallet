@@ -107,6 +107,7 @@ class SecretKey {
     SecretKey('nearIntentsAppFee', () => ''),
     SecretKey('nearIntentsAppFeeRecipient', () => ''),
     SecretKey("flashnetClientKey", () => ""),
+    SecretKey("oneInchApiKey", () => ""),
   ];
 
   static final evmChainsSecrets = [
