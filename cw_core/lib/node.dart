@@ -645,7 +645,8 @@ class DaemonRpc {
 
   /// Perform a JSON-RPC call with Digest Authentication.
   Future<Map<String, dynamic>> call(String method, Map<String, dynamic> params) async {
-    final client = ProxyWrapper().getHttpIOClient();
+    // Monero nodes use a self-signed certificate by default.
+    final client = ProxyWrapper().getHttpIOClient(allowMitmMoneroBypassSSLCheck: true);
     final DigestAuth digestAuth = DigestAuth(username, password);
 
     // Initial request to get the `WWW-Authenticate` header.
