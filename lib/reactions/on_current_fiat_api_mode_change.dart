@@ -16,9 +16,10 @@ void startCurrentFiatApiModeChangeReaction(
       return;
     }
 
-    fiatConversionStore.prices[appStore.wallet!.currency] = await FiatConversionService.fetchPrice(
-        crypto: appStore.wallet!.currency,
-        fiat: settingsStore.fiatCurrency,
-        torOnly: fiatApiMode == FiatApiMode.torOnly);
+    final cryptoCurrency = appStore.wallet!.currency;
+    final fiat = settingsStore.fiatCurrency;
+    final price = await FiatConversionService.fetchPrice(
+        crypto: cryptoCurrency, fiat: fiat, torOnly: fiatApiMode == FiatApiMode.torOnly);
+    fiatConversionStore.setPrice(cryptoCurrency, fiat, price);
   });
 }

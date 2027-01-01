@@ -128,11 +128,13 @@ void startCurrentWalletChangeReaction(
         return;
       }
 
-      fiatConversionStore.prices[wallet.currency] = 0;
-      fiatConversionStore.prices[wallet.currency] = await FiatConversionService.fetchPrice(
+      fiatConversionStore.prices.remove(wallet.currency);
+      final fiat = settingsStore.fiatCurrency;
+      final price = await FiatConversionService.fetchPrice(
           crypto: wallet.currency,
-          fiat: settingsStore.fiatCurrency,
+          fiat: fiat,
           torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly);
+      fiatConversionStore.setPrice(wallet.currency, fiat, price);
 
       Iterable<CryptoCurrency>? currencies;
       if (isEVMCompatibleChain(wallet.type)) {
@@ -150,10 +152,12 @@ void startCurrentWalletChangeReaction(
       if (currencies != null) {
         for (final currency in currencies) {
           () async {
-            fiatConversionStore.prices[currency] = await FiatConversionService.fetchPrice(
+            final fiat = settingsStore.fiatCurrency;
+            final price = await FiatConversionService.fetchPrice(
                 crypto: currency,
-                fiat: settingsStore.fiatCurrency,
+                fiat: fiat,
                 torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly);
+            fiatConversionStore.setPrice(currency, fiat, price);
           }.call();
         }
       }

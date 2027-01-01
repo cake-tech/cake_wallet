@@ -27,11 +27,13 @@ Future<void> startFiatRateUpdate(
         return;
       }
 
-      fiatConversionStore.prices[appStore.wallet!.currency] =
-          await FiatConversionService.fetchPrice(
-              crypto: appStore.wallet!.currency,
-              fiat: settingsStore.fiatCurrency,
-              torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly);
+      final walletCurrency = appStore.wallet!.currency;
+      final fiat = settingsStore.fiatCurrency;
+      final price = await FiatConversionService.fetchPrice(
+          crypto: walletCurrency,
+          fiat: fiat,
+          torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly);
+      fiatConversionStore.setPrice(walletCurrency, fiat, price);
 
       Iterable<CryptoCurrency>? currencies;
       if (isEVMCompatibleChain(appStore.wallet!.type)) {
@@ -55,10 +57,12 @@ Future<void> startFiatRateUpdate(
             continue;
           }
           () async {
-            fiatConversionStore.prices[currency] = await FiatConversionService.fetchPrice(
+            final fiat = settingsStore.fiatCurrency;
+            final price = await FiatConversionService.fetchPrice(
                 crypto: currency,
-                fiat: settingsStore.fiatCurrency,
+                fiat: fiat,
                 torOnly: settingsStore.fiatApiMode == FiatApiMode.torOnly);
+            fiatConversionStore.setPrice(currency, fiat, price);
           }.call();
         }
       }
