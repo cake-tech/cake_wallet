@@ -196,8 +196,12 @@ abstract class NanoWalletBase
   Future<void> connectToPowNode({required Node node}) async => _client.connectPow(node);
 
   @override
-  Future<PendingTransaction> createTransaction(Object credentials) async {
-    credentials = credentials as NanoTransactionCredentials;
+  Future<PendingTransaction> createTransaction(Object credentials) =>
+      // One task on the account chain for the balance read and every output, so no receive can
+      // move the frontier or the balance between the blocks of one send.
+      _client.onAccountChain(() => _createTransaction(credentials as NanoTransactionCredentials));
+
+  Future<PendingTransaction> _createTransaction(NanoTransactionCredentials credentials) async {
 
     BigInt runningAmount = BigInt.zero;
     await _updateBalance();

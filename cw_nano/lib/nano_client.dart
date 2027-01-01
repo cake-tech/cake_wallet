@@ -10,6 +10,8 @@ import 'package:cw_core/utils/proxy_wrapper.dart';
 import 'package:cw_nano/nano_block_info_response.dart';
 import 'package:cw_core/n2_node.dart';
 import 'package:cw_nano/nano_balance.dart';
+import 'package:cw_nano/nano_account_chain.dart';
+import 'package:cw_nano/nano_pow.dart';
 import "package:cw_nano/nano_exceptions.dart";
 import 'package:cw_nano/nano_transaction_model.dart';
 import 'package:cw_core/node.dart';
@@ -30,6 +32,21 @@ class NanoClient {
   }
 
   late SharedPreferences prefs;
+
+  /// Blocks of our own account are built one at a time, so a receive cannot move the frontier
+  /// while a send waits for its work (which can take a while when it is computed locally).
+  final NanoAccountChain _chain = NanoAccountChain();
+
+  /// The receive pass in flight, if any.
+  Future<int>? _receivePass;
+
+  /// Completed by [stop] to end any proof of work being computed on this device.
+  Completer<void> _workCancel = Completer<void>();
+
+  /// Runs [task] after every earlier task that builds blocks of this account; see
+  /// [NanoAccountChain.run].
+  Future<T> onAccountChain<T>(Future<T> Function() task) => _chain.run(task);
+
   Node? _node;
   Node? _powNode;
   static const String _defaultDefaultRepresentative =
@@ -177,8 +194,8 @@ class NanoClient {
     );
     final String signature = NanoSignatures.signBlock(hash, privateKey);
 
-    // get PoW for the send block:
-    final String work = await requestWork(accountInfo.frontier);
+    // get PoW for the change block:
+    final String work = await requestWork(accountInfo.frontier, NanoPow.sendThreshold);
 
     changeBlock["signature"] = signature;
     changeBlock["work"] = work;
@@ -190,7 +207,25 @@ class NanoClient {
     }
   }
 
-  Future<String> requestWork(String hash) async {
+  /// Proof of work for [hash] at [threshold] (NanoPow.sendThreshold or
+  /// NanoPow.receiveThreshold): asked of the PoW node first, computed on this device when the
+  /// node refuses, fails or returns work that does not reach the threshold.
+  Future<String> requestWork(String hash, String threshold) async {
+    // Taken before the node is asked, so a [stop] during that request also ends the local search.
+    final cancel = _workCancel.future;
+    final generation = _chain.generation;
+    try {
+      return await _requestRemoteWork(hash, threshold);
+    } catch (e) {
+      if (generation != _chain.generation) {
+        throw const NanoPowCancelled();
+      }
+      printV("PoW node gave no work ($e), computing it on this device");
+      return await NanoPow.compute(hash, threshold, cancel: cancel);
+    }
+  }
+
+  Future<String> _requestRemoteWork(String hash, String threshold) async {
     final response = await ProxyWrapper().post(
       clearnetUri: _powNode!.uri,
       headers: getHeaders(_powNode!.uri.host),
@@ -198,6 +233,7 @@ class NanoClient {
         {
           "action": "work_generate",
           "hash": hash,
+          "difficulty": threshold,
         },
       ),
     );
@@ -207,7 +243,11 @@ class NanoClient {
       if (decoded.containsKey("error")) {
         throw ServerResponseException("Received error ${decoded["error"]}");
       }
-      return decoded["work"] as String;
+      final work = decoded["work"];
+      if (work is! String || !NanoPow.isValid(hash, work, threshold)) {
+        throw ServerResponseException("Received work that does not reach the threshold");
+      }
+      return work;
     } else {
       throw ServerResponseException("Received work error ${response.body}");
     }
@@ -251,6 +291,21 @@ class NanoClient {
   }
 
   Future<Map<String, String>> constructSendBlock({
+    required String privateKey,
+    required String amountRaw,
+    required String destinationAddress,
+    BigInt? balanceAfterTx,
+    String? previousHash,
+  }) =>
+      onAccountChain(() => _constructSendBlock(
+            privateKey: privateKey,
+            amountRaw: amountRaw,
+            destinationAddress: destinationAddress,
+            balanceAfterTx: balanceAfterTx,
+            previousHash: previousHash,
+          ));
+
+  Future<Map<String, String>> _constructSendBlock({
     required String privateKey,
     required String amountRaw,
     required String destinationAddress,
@@ -306,7 +361,7 @@ class NanoClient {
     final String signature = NanoSignatures.signBlock(hash, privateKey);
 
     // get PoW for the send block:
-    final String work = await requestWork(frontier);
+    final String work = await requestWork(frontier, NanoPow.sendThreshold);
 
     sendBlock["link_as_account"] = linkAsAccount;
     sendBlock["signature"] = signature;
@@ -418,9 +473,10 @@ class NanoClient {
     // get PoW for the receive block:
     String? work;
     if (openBlock) {
-      work = await requestWork(NanoDerivations.addressToPublicKey(destinationAddress));
+      work = await requestWork(
+          NanoDerivations.addressToPublicKey(destinationAddress), NanoPow.receiveThreshold);
     } else {
-      work = await requestWork(frontier);
+      work = await requestWork(frontier, NanoPow.receiveThreshold);
     }
     receiveBlock["link_as_account"] = linkAsAccount;
     receiveBlock["signature"] = signature;
@@ -447,6 +503,29 @@ class NanoClient {
 
   // returns the number of blocks received:
   Future<int> confirmAllReceivable({
+    required String destinationAddress,
+    required String privateKey,
+  }) async {
+    // A pass is still running (its work may be computed locally and outlast the poll
+    // interval): it receives these blocks too, so do not start a second one.
+    if (_receivePass != null) {
+      return 0;
+    }
+    final pass = onAccountChain(() => _confirmAllReceivable(
+          destinationAddress: destinationAddress,
+          privateKey: privateKey,
+        ));
+    _receivePass = pass;
+    try {
+      return await pass;
+    } on NanoPowCancelled {
+      return 0;
+    } finally {
+      _receivePass = null;
+    }
+  }
+
+  Future<int> _confirmAllReceivable({
     required String destinationAddress,
     required String privateKey,
   }) async {
@@ -498,7 +577,13 @@ class NanoClient {
     }
   }
 
-  void stop() {}
+  void stop() {
+    _chain.cancelQueued();
+    if (!_workCancel.isCompleted) {
+      _workCancel.complete();
+    }
+    _workCancel = Completer<void>();
+  }
 
   Future<List<NanoTransactionModel>> fetchTransactions(String address) async {
     try {
