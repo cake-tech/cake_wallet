@@ -4,6 +4,8 @@ import IOKit.pwr_mgt
 
 @main
 class AppDelegate: FlutterAppDelegate {
+    private var concealedChangeCount: Int?
+
     override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return true
     }
@@ -47,6 +49,20 @@ class AppDelegate: FlutterAppDelegate {
                 showFilePanel(panel, on: self?.mainFlutterWindow, result: result)
             case "pickFile":
                 showFilePanel(NSOpenPanel(), on: self?.mainFlutterWindow, result: result)
+            case "copyConcealed":
+                let pasteboard = NSPasteboard.general
+                self?.concealedChangeCount = pasteboard.clearContents()
+                pasteboard.setString(call.arguments as? String ?? "", forType: .string)
+                pasteboard.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+                result(nil)
+            case "clearConcealed":
+                // Reading the clipboard to compare it can make macOS ask the user for permission.
+                if NSPasteboard.general.changeCount == self?.concealedChangeCount {
+                    NSPasteboard.general.clearContents()
+                }
+                result(nil)
+            case "isMinimizedOrHidden":
+                result(NSApp.isHidden || self?.mainFlutterWindow?.isMiniaturized == true)
             default:
                 result(FlutterMethodNotImplemented)
             }

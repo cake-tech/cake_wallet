@@ -241,6 +241,7 @@
   "clear_image_cache": "Görsel önbelleğini temizle",
   "clear_image_cache_confirmation": "Görsel önbelleğini temizlemek istediğinizden emin misiniz?",
   "clearnet_link": "Clearnet bağlantısı",
+  "clipboard_clears_in_seconds": "${seconds} saniye sonra silinecek",
   "close": "Kapat",
   "coin_control": "Coin kontrolü (isteğe bağlı)",
   "coin_control_desc": "Bu işlem için çıktıları filtreleyin. Burada yapacağınız değişiklikler yalnızca mevcut işleme yansıyacaktır.",

@@ -275,6 +275,7 @@
   "clear_image_cache": "Bild-Cache leeren",
   "clear_image_cache_confirmation": "Möchten Sie den Bild-Cache wirklich leeren?",
   "clearnet_link": "Clearnet-Link",
+  "clipboard_clears_in_seconds": "Wird in ${seconds} Sekunden gelöscht",
   "close": "Schließen",
   "coin_control": "Coin Control (optional)",
   "coin_control_desc": "Filtern Sie die Outputs für diese Transaktion. Die hier vorgenommenen Änderungen wirken sich nur auf die aktuelle Transaktion aus.",

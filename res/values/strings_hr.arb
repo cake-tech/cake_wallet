@@ -241,6 +241,7 @@
   "clear_image_cache": "Očisti predmemoriju slika",
   "clear_image_cache_confirmation": "Jeste li sigurni da želite očistiti predmemoriju slika?",
   "clearnet_link": "Clearnet poveznica",
+  "clipboard_clears_in_seconds": "Bit će izbrisano za ${seconds} sekundi",
   "close": "Zatvori",
   "coin_control": "Kontrola kovanica (nije obavezno)",
   "coin_control_desc": "Filtrirajte izlaze za ovu transakciju. Promjene koje ovdje napravite odrazit će se samo na trenutnu transakciju.",

@@ -1,8 +1,6 @@
 import 'package:cake_wallet/generated/i18n.dart';
 import 'package:cake_wallet/utils/clipboard_util.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class WCWalletCard extends StatelessWidget {
   const WCWalletCard({
@@ -37,15 +35,7 @@ class WCWalletCard extends StatelessWidget {
           WalletDetailEntry(
             label: S.of(context).address,
             value: _truncate(address),
-            onTap: address.isEmpty
-                ? null
-                : () async {
-                    await ClipboardUtil.setSensitiveDataToClipboard(
-                      ClipboardData(text: address),
-                    );
-                    if (!context.mounted) return;
-                    showBar<void>(context, S.of(context).copied_to_clipboard);
-                  },
+            onTap: address.isEmpty ? null : () => ClipboardUtil.copyToClipboard(context, address),
           ),
         ],
       ),

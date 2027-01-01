@@ -241,6 +241,7 @@
   "clear_image_cache": "Mopotĩ ta'ãnga caché",
   "clear_image_cache_confirmation": "¿Eñemoañete piko remopotĩse ta'ãnga caché?",
   "clearnet_link": "Joaju clearnet",
+  "clipboard_clears_in_seconds": "Oñemopotĩta ${seconds} segundo rire",
   "close": "Mboty",
   "coin_control": "Jehecha moneda (poravokuaá)",
   "coin_control_desc": "Embogua hag̃ua umi outputs ko transacción-pe guarã. Umi ñemoambue rejapóva ko’ápe ojehechaukáta pe transacción ko’ág̃aguáre añoite.",

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import "package:another_flushbar/flushbar_route.dart";
 import 'package:cake_wallet/core/generate_wallet_password.dart';
 import 'package:cake_wallet/core/key_service.dart';
 import 'package:cake_wallet/entities/preferences_key.dart';
@@ -8,6 +9,7 @@ import 'package:cake_wallet/main.dart';
 import 'package:cake_wallet/new-ui/widgets/wallet_deprecation_popup.dart';
 import 'package:cake_wallet/reactions/on_authentication_state_change.dart';
 import 'package:cake_wallet/src/widgets/alert_with_two_actions.dart';
+import "package:cake_wallet/utils/clipboard_util.dart";
 import 'package:cake_wallet/utils/exception_handler.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
@@ -20,7 +22,6 @@ import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_service.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class WalletLoadingService {
@@ -189,12 +190,11 @@ class WalletLoadingService {
             alertContent: message,
             leftButtonText: S.of(context).copy,
             rightButtonText: S.of(context).ok,
-            actionLeftButton: () async {
-              await Clipboard.setData(ClipboardData(text: message));
-            },
-            actionRightButton: () async {
-              Navigator.of(context).pop();
-            },
+            actionLeftButton: () =>
+                ClipboardUtil.copyToClipboard(context, message, isSensitive: true),
+            actionRightButton: () => Navigator.of(context)
+              ..popUntil((route) => route is! FlushbarRoute)
+              ..pop(),
           );
         });
   }

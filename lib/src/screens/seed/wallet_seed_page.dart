@@ -5,11 +5,9 @@ import 'package:cake_wallet/src/widgets/seedphrase_grid_widget.dart';
 import 'package:cake_wallet/src/widgets/warning_box_widget.dart';
 import 'package:cake_wallet/utils/clipboard_util.dart';
 import 'package:cake_wallet/utils/share_util.dart';
-import 'package:cake_wallet/utils/show_bar.dart';
 import 'package:cw_core/wallet_type.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import "package:file_picker/file_picker.dart";
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:cake_wallet/generated/i18n.dart';
@@ -33,12 +31,11 @@ class WalletSeedPage extends BasePage {
     return isNewWalletCreated
         ? TestId.merge("wallet_seed_page_copy_seeds_button_key", child: GestureDetector(
             key: ValueKey('wallet_seed_page_copy_seeds_button_key'),
-            onTap: () {
-              ClipboardUtil.setSensitiveDataToClipboard(
-                ClipboardData(text: walletSeedViewModel.seed),
-              );
-              showBar<void>(context, S.of(context).copied_to_clipboard);
-            },
+            onTap: () => ClipboardUtil.copyToClipboard(
+              context,
+              walletSeedViewModel.seed,
+              isSensitive: true,
+            ),
             child: Container(
               padding: EdgeInsets.all(8),
               width: 40,

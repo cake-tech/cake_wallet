@@ -15,6 +15,7 @@ import 'package:cake_wallet/src/screens/setup_2fa/setup_2fa_enter_code_page.dart
 import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_service.dart";
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
+import "package:cake_wallet/utils/clipboard_util.dart";
 import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/view_model/link_view_model.dart';
 import 'package:cw_core/utils/print_verbose.dart';
@@ -264,6 +265,7 @@ class RootState extends State<Root> with WidgetsBindingObserver {
       _postFrameCallback = true;
       _isUnlockRouteOpen = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(ClipboardUtil.clearSensitiveData());
         bool isTotpPageNext = false;
         final unlockRoute = widget.navigatorKey.currentState?.pushNamed(
           Routes.unlock,

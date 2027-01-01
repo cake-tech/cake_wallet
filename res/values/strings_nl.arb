@@ -241,6 +241,7 @@
   "clear_image_cache": "Afbeeldingscache wissen",
   "clear_image_cache_confirmation": "Weet je zeker dat je de afbeeldingscache wilt wissen?",
   "clearnet_link": "Clearnet-link",
+  "clipboard_clears_in_seconds": "Wordt over ${seconds} seconden gewist",
   "close": "Sluiten",
   "coin_control": "Coin Control (optioneel)",
   "coin_control_desc": "Filter de outputs voor deze transactie. De wijzigingen die je hier aanbrengt, worden alleen toegepast op de huidige transactie.",

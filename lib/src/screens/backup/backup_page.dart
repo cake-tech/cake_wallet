@@ -16,7 +16,6 @@ import 'package:cake_wallet/view_model/backup_view_model.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 
 class BackupPage extends BasePage {
@@ -47,15 +46,13 @@ class BackupPage extends BasePage {
                   padding: EdgeInsets.only(top: 20, bottom: 10),
                   child: Observer(
                     builder: (_) => GestureDetector(
-                      onTap: () {
-                        ClipboardUtil.setSensitiveDataToClipboard(
-                          ClipboardData(text: backupViewModelBase.backupPassword),
-                        );
-                        showBar<void>(
-                          context,
-                          S.of(context).transaction_details_copied(S.of(context).backup_password),
-                        );
-                      },
+                      onTap: () => ClipboardUtil.copyToClipboard(
+                        context,
+                        backupViewModelBase.backupPassword,
+                        message:
+                            S.of(context).transaction_details_copied(S.of(context).backup_password),
+                        isSensitive: true,
+                      ),
                       child: Text(
                         backupViewModelBase.backupPassword,
                         style: Theme.of(context).textTheme.titleLarge,

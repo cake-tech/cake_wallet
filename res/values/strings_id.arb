@@ -241,6 +241,7 @@
   "clear_image_cache": "Bersihkan cache gambar",
   "clear_image_cache_confirmation": "Apakah Anda yakin ingin membersihkan cache gambar?",
   "clearnet_link": "Tautan Clearnet",
+  "clipboard_clears_in_seconds": "Akan dihapus dalam ${seconds} detik",
   "close": "Tutup",
   "coin_control": "Kontrol koin (opsional)",
   "coin_control_desc": "Filter output untuk transaksi ini. Perubahan yang Anda buat di sini hanya akan berlaku pada transaksi saat ini.",

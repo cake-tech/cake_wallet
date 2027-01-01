@@ -241,6 +241,7 @@
   "clear_image_cache": "Share ma'ajiyar hotuna",
   "clear_image_cache_confirmation": "Shin ka tabbata kana so ka share ma'ajiyar hotuna?",
   "clearnet_link": "Hanyar haɗin Clearnet",
+  "clipboard_clears_in_seconds": "Za a share shi bayan daƙiƙa ${seconds}",
   "close": "Rufe",
   "coin_control": "Sarrafa tsabar kuɗi (na zaɓi)",
   "coin_control_desc": "Tace fitarwa (outputs) don wannan ma'amala. Canje-canjen da kuke yi a nan za su shafi ma'amalar yanzu kawai.",
