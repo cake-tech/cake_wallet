@@ -12,7 +12,7 @@ void startOnCurrentNodeChangeReaction(AppStore appStore) {
         await appStore.wallet!.connectToNode(node: change.newValue!);
       }
     } catch (e) {
-      printV(e.toString());
+      printV('Node change connect failed: ${e.runtimeType}');
     }
   });
   appStore.settingsStore.powNodes.observe((change) async {
@@ -21,7 +21,7 @@ void startOnCurrentNodeChangeReaction(AppStore appStore) {
         await appStore.wallet!.connectToPowNode(node: change.newValue!);
       }
     } catch (e) {
-      printV(e.toString());
+      printV('PoW node change connect failed: ${e.runtimeType}');
     }
   });
 }

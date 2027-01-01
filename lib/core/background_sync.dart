@@ -123,8 +123,8 @@ class BackgroundSync {
             .contains(info.type))
         .toList();
     moneroWallets.shuffle();
+    // Count and type only: wallet names and order stay out of the log.
     printV("Background sync wallet count: ${moneroWallets.length}");
-    printV("Background sync order: ${moneroWallets.map((info) => info.name).join(', ')}");
     final keyService = getIt.get<KeyService>();
     final deadline = DateTime.now().add(_maxSyncDuration);
     for (int i = 0; i < moneroWallets.length; i++) {
@@ -149,7 +149,7 @@ class BackgroundSync {
         inner:
         while (true) {
           if (!DateTime.now().isBefore(deadline)) {
-            printV("${wallet.name} reached 5 minute background sync limit, saving progress");
+            printV("Wallet $i (${wallet.type}) reached 5 minute background sync limit");
             timeLimitReached = true;
             break inner;
           }
@@ -161,14 +161,14 @@ class BackgroundSync {
               syncStatus is NotConnectedSyncStatus) {
             stuckTicks++;
             if (stuckTicks > 30) {
-              printV("${wallet.name} STUCK SYNCING");
+              printV("Wallet $i (${wallet.type}) STUCK SYNCING");
               break inner;
             }
           } else {
             stuckTicks = 0;
           }
           if (syncStatus is NotConnectedSyncStatus) {
-            printV("${wallet.name} NOT CONNECTED");
+            printV("Wallet $i (${wallet.type}) NOT CONNECTED");
 
             int? chainId;
             if (isEVMCompatibleChain(wallet.type)) {
@@ -191,7 +191,7 @@ class BackgroundSync {
                 await wallet.stopBackgroundSync(
                     (await keyService.getWalletPassword(walletName: wallet.name)));
               } catch (e) {
-                printV("error stopping sync: $e");
+                printV("error stopping sync: ${e.runtimeType}");
               }
               break inner;
             }
@@ -232,10 +232,7 @@ class BackgroundSync {
               sharedPreferences.getString(PreferencesKey.backgroundSyncLastTrigger(wallet.name));
           final lastTriggerDate =
               lastTriggerString != null ? DateTime.parse(lastTriggerString) : DateTime.now();
-          final keys = sharedPreferences.getKeys();
           if (tx.date.isBefore(lastTriggerDate)) {
-            printV(
-                "w: ${wallet.name}, tx: ${tx.date} is before $lastTriggerDate (lastTriggerString: $lastTriggerString) (k: ${keys.length})");
             continue;
           }
           await sharedPreferences.setString(PreferencesKey.backgroundSyncLastTrigger(wallet.name),
@@ -250,12 +247,10 @@ class BackgroundSync {
             await showNotification(
                 "$action ${wallet.currency.fullName} in ${wallet.name}", "${tx.amount.toString()}");
           }
-          printV(
-              "${wallet.currency.fullName} in ${wallet.name}: TX: ${tx.date} ${tx.amount} ${tx.direction}");
         }
         wallet.id;
       } catch (error) {
-        printV("Background sync failed for ${info.name} (${info.type}): ${error.runtimeType}");
+        printV("Background sync failed for wallet $i (${info.type}): ${error.runtimeType}");
       } finally {
         final wallet = opened;
         if (wallet != null) {
@@ -263,12 +258,12 @@ class BackgroundSync {
             await wallet
                 .stopBackgroundSync(await keyService.getWalletPassword(walletName: wallet.name));
           } catch (error) {
-            printV("Background sync failed to stop ${wallet.name}: ${error.runtimeType}");
+            printV("Background sync failed to stop wallet $i: ${error.runtimeType}");
           }
           try {
             await wallet.close(shouldCleanup: true);
           } catch (error) {
-            printV("Background sync failed to close ${wallet.name}: ${error.runtimeType}");
+            printV("Background sync failed to close wallet $i: ${error.runtimeType}");
           }
         }
       }

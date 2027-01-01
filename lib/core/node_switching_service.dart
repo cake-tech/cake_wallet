@@ -73,7 +73,7 @@ class NodeSwitchingService {
 
     // Check if we've exhausted all switching attempts
     if (_hasExhaustedAllNodes) {
-      printV('Node switching exhausted for wallet: $walletName. Skipping health check.');
+      printV('Node switching exhausted. Skipping health check.');
       return;
     }
 
@@ -105,7 +105,7 @@ class NodeSwitchingService {
         printV('Node health check passed. Current node is healthy.');
       }
     } catch (e) {
-      printV('Error during health check: $e');
+      printV('Error during health check: ${e.runtimeType}');
     }
   }
 
@@ -121,7 +121,7 @@ class NodeSwitchingService {
         if (isActive) {
           return node;
         } else {
-          printV('Node ${node.uriRaw} is not active. Marking as used.');
+          printV('Node ${node.id} is not active. Marking as used.');
           _usedNodeKeys[walletType]!.add(node.id);
         }
       }
@@ -202,7 +202,7 @@ class NodeSwitchingService {
       }
 
       printV(
-          'Switching from ${currentNode.uriRaw} to ${nextNode.uriRaw} (attempt $_switchingAttempts/$_maxNodeSwitchingAttempts)');
+          'Switching from node ${currentNode.id} to node ${nextNode.id} (attempt $_switchingAttempts/$_maxNodeSwitchingAttempts)');
       printV('Used nodes for ${nodeWalletType}: ${_usedNodeKeys[nodeWalletType]}');
 
       // Update the current node in settings
@@ -213,9 +213,9 @@ class NodeSwitchingService {
 
       await appStore.wallet!.startSync();
 
-      printV('Successfully switched to node: ${nextNode.uriRaw}');
+      printV('Successfully switched to node: ${nextNode.id}');
     } catch (e) {
-      printV('Error switching to next trusted node: $e');
+      printV('Error switching to next trusted node: ${e.runtimeType}');
     } finally {
       // Increment switching attempts counter on every attempt
       _switchingAttempts++;

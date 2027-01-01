@@ -670,9 +670,10 @@ Future<void> defaultSettingsMigration(
 
       await sharedPreferences.setInt(
           PreferencesKey.currentDefaultSettingsMigrationVersion, version);
-    } catch (e, s) {
-      printV('Migration error: ${e.toString()}');
-      printV('Migration error: ${s}');
+    } catch (e) {
+      // Runtime type only: this also runs on the background-sync route,
+      // and the raw error/stack can embed node URIs or wallet names.
+      printV('Migration error: ${e.runtimeType}');
     }
   });
 
@@ -1022,7 +1023,7 @@ Future<void> insecureStorageMigration({
     await secureStorage.write(
         key: SecureKey.lastAuthTimeMilliseconds, value: lastAuthTimeMilliseconds.toString());
   } catch (e) {
-    printV("Error migrating shared preferences to secure storage!: $e");
+    printV("Error migrating shared preferences to secure storage: ${e.runtimeType}");
     // this actually shouldn't be that big of a problem since we don't delete the old keys in this update
     // and we read and write to the new locations when loading storage, the migration is just for extra safety
   }
@@ -1087,7 +1088,7 @@ Future<void> addAddressesForMoneroWallets() async {
       info.address = addressText;
       await info.save();
     } catch (e) {
-      printV(e.toString());
+      printV('Monero address migration error: ${e.runtimeType}');
     }
   });
 }
@@ -1333,7 +1334,7 @@ Future<void> _addXautTokenToExistingEthereumWallets() async {
       ).save();
     }
   } catch (e) {
-    printV('Error in XAUT migration: $e');
+    printV('Error in XAUT migration: ${e.runtimeType}');
   }
 }
 
@@ -1361,7 +1362,7 @@ Future<void> _addXaut0TokenToExistingSolanaWallets() async {
       await SPLToken.copyWith(xaut0Token, walletName: walletInfo.name).save();
     }
   } catch (e) {
-    printV('Error in XAUT0 migration: $e');
+    printV('Error in XAUT0 migration: ${e.runtimeType}');
   }
 }
 
@@ -1397,6 +1398,6 @@ Future<void> _addTbbTokenToExistingSolanaWallets() async {
       await SPLToken.copyWith(tbbToken, walletName: walletInfo.name).save();
     }
   } catch (e) {
-    printV("Error in TBB migration: $e");
+    printV("Error in TBB migration: ${e.runtimeType}");
   }
 }
