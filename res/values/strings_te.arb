@@ -821,6 +821,8 @@
   "node_new": "కొత్త నోడ్",
   "node_port": "నోడ్ పోర్ట్",
   "node_reset_settings_title": "సెట్టింగ్లను రీసెట్ చేయండి",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "ఈ నోడ్ను దిగుమతి చేయడానికి స్కాన్ స్క్రీన్ నుండి ఈ QR కోడ్ను స్కాన్ చేయండి.",
   "node_test": "పరీక్షించండి",
   "nodes": "నోడ్లు",

@@ -781,6 +781,8 @@
   "node_new": "Nuovo nodo",
   "node_port": "Porta del nodo",
   "node_reset_settings_title": "Ripristina le impostazioni",
+  "node_reset_scope_message": "Ripristinare i nodi ${network}? I nodi ${network} personalizzati verranno rimossi e l'elenco integrato verrà ripristinato. Nomi utente e password salvati dei nodi verranno cancellati. Le impostazioni del proxy SOCKS dei nodi integrati verranno mantenute.",
+  "node_reset_failed": "Impossibile ripristinare i nodi. Riprova.",
   "node_share_desc": "Scansiona questo codice QR dalla schermata Scansione per importare questo nodo.",
   "node_test": "Test",
   "nodes": "Nodi",

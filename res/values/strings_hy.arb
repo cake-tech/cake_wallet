@@ -781,6 +781,8 @@
   "node_new": "Նոր հանգույց",
   "node_port": "Հանգույցի պորտ",
   "node_reset_settings_title": "Կարգավորումների վերակայում",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "Սկանավորեք այս QR կոդը Սկանավորման էկրանից՝ այս հանգույցը ներմուծելու համար։",
   "node_test": "Թեստ",
   "nodes": "Հանգույցներ",

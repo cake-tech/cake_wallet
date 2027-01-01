@@ -41,6 +41,7 @@ import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/package_info.dart';
 import 'package:cake_wallet/view_model/settings/sync_mode.dart';
 import 'package:cw_core/node.dart';
+import 'package:cw_core/node_list.dart' show powNodeWalletType;
 import 'package:cw_core/set_app_secure_native.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -834,12 +835,23 @@ abstract class SettingsStoreBase with Store {
 
     this.nodes.observe((change) {
       if (change.newValue != null && change.key != null) {
+        // setCurrentNode already wrote (and awaited) this preference before
+        // assigning the observable; writing it again here would be a second,
+        // unawaited write of the same value.
+        if (_suppressedNodePreferenceWrites
+            .contains(_nodePreferenceWriteKey(change.newValue!, change.key!, isPow: false))) {
+          return;
+        }
         _saveCurrentNode(change.newValue!, change.key!);
       }
     });
 
     this.powNodes.observe((change) {
       if (change.newValue != null && change.key != null) {
+        if (_suppressedNodePreferenceWrites
+            .contains(_nodePreferenceWriteKey(change.newValue!, change.key!, isPow: true))) {
+          return;
+        }
         _saveCurrentPowNode(change.newValue!, change.key!);
       }
     });
@@ -1174,6 +1186,11 @@ abstract class SettingsStoreBase with Store {
   ObservableMap<WalletType, Node> nodes;
   ObservableMap<WalletType, Node> powNodes;
 
+  /// Keys of observable node assignments whose preference was already
+  /// written by setCurrentNode, so the map observers above skip their
+  /// duplicate write. Entries live only for the synchronous assignment.
+  final Set<String> _suppressedNodePreferenceWrites = {};
+
   Node getCurrentNode(WalletType walletType, {int? chainId}) {
     if (chainId != null && isEVMCompatibleChain(walletType)) {
       final preferenceKey = _getEVMNodePreferenceKey(chainId);
@@ -1222,7 +1239,8 @@ abstract class SettingsStoreBase with Store {
   }
 
   Node getCurrentPowNode(WalletType walletType) {
-    final node = powNodes[walletType];
+    // Banano shares the Nano proof-of-work selection.
+    final node = powNodes[powNodeWalletType(walletType)];
 
     if (node == null) {
       throw NodeLookupException('No pow node found for wallet type: ${walletType.toString()}');
@@ -2302,7 +2320,7 @@ abstract class SettingsStoreBase with Store {
         false;
   }
 
-  Future<void> _saveCurrentNode(Node node, WalletType walletType) async {
+  Future<void> _writeCurrentNodePreference(Node node, WalletType walletType) async {
     switch (walletType) {
       case WalletType.bitcoin:
         await _sharedPreferences.setInt(PreferencesKey.currentBitcoinElectrumSererIdKey, node.id);
@@ -2325,7 +2343,6 @@ abstract class SettingsStoreBase with Store {
         final chainId = evm!.getChainIdByWalletType(node.type);
         final preferenceKey = _getEVMNodePreferenceKey(chainId);
         await _sharedPreferences.setInt(preferenceKey, node.id);
-        nodes[node.type] = node;
         break;
       case WalletType.bitcoinCash:
         await _sharedPreferences.setInt(PreferencesKey.currentBitcoinCashNodeIdKey, node.id);
@@ -2359,20 +2376,62 @@ abstract class SettingsStoreBase with Store {
       case WalletType.banano:
         throw UnimplementedError();
     }
-
-    nodes[walletType] = node;
   }
 
-  Future<void> _saveCurrentPowNode(Node node, WalletType walletType) async {
-    switch (walletType) {
+  String _nodePreferenceWriteKey(Node node, WalletType walletType, {required bool isPow}) =>
+      '$isPow:${walletType.index}:${node.id}';
+
+  /// Assigns the observable current node without the map observer writing
+  /// the preference again; the caller must have written it already.
+  void _assignCurrentNode(Node node, WalletType walletType, {required bool isPow}) {
+    final key = _nodePreferenceWriteKey(node, walletType, isPow: isPow);
+    _suppressedNodePreferenceWrites.add(key);
+    try {
+      if (isPow) {
+        powNodes[walletType] = node;
+      } else {
+        nodes[walletType] = node;
+      }
+    } finally {
+      _suppressedNodePreferenceWrites.remove(key);
+    }
+  }
+
+  Future<void> _saveCurrentNode(Node node, WalletType walletType) async {
+    // Only called from the nodes observer, which runs after the observable
+    // was already assigned; re-assigning here would be a no-op at best and
+    // would revert a newer selection made while the write was in flight.
+    await _writeCurrentNodePreference(node, walletType);
+  }
+
+  Future<void> _writeCurrentPowNodePreference(Node node, WalletType walletType) async {
+    switch (powNodeWalletType(walletType)) {
       case WalletType.nano:
         await _sharedPreferences.setInt(PreferencesKey.currentNanoPowNodeIdKey, node.id);
         break;
       default:
         break;
     }
+  }
 
-    powNodes[walletType] = node;
+  Future<void> _saveCurrentPowNode(Node node, WalletType walletType) async {
+    await _writeCurrentPowNodePreference(node, walletType);
+  }
+
+  /// Selects [node] as the current node for [walletType] (or its
+  /// proof-of-work node when [isPow]). The preference is written and awaited
+  /// before the observable map is updated, so listeners that reconnect on
+  /// change only run once the selection is persisted; if the write fails,
+  /// the in-memory selection is left untouched and the error propagates.
+  Future<void> setCurrentNode(Node node, WalletType walletType, {bool isPow = false}) async {
+    // Banano proof-of-work selection lives under Nano, like its stored list.
+    final effectiveType = isPow ? powNodeWalletType(walletType) : walletType;
+    if (isPow) {
+      await _writeCurrentPowNodePreference(node, effectiveType);
+    } else {
+      await _writeCurrentNodePreference(node, effectiveType);
+    }
+    _assignCurrentNode(node, effectiveType, isPow: isPow);
   }
 
   @action

@@ -855,6 +855,8 @@
   "node_new": "New Node",
   "node_port": "Node port",
   "node_reset_settings_title": "Reset settings",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "Scan this QR code from the Scan screen to import this node.",
   "node_test": "Test",
   "nodes": "Nodes",

@@ -780,6 +780,8 @@
   "node_new": "Nodo Pyahu",
   "node_port": "Nodo hag̃ua",
   "node_reset_settings_title": "Emoñepyrũjey ñemohenda",
+  "node_reset_scope_message": "Reset ${network} nodes? Custom ${network} nodes will be removed and the built-in list restored. Saved node usernames and passwords will be cleared. SOCKS proxy settings of built-in nodes will be kept.",
+  "node_reset_failed": "Could not reset the nodes. Please try again.",
   "node_share_desc": "Emoñe'ẽ ko QR código pe Scan kuatiarogue-gui egueru hag̃ua ko nodo.",
   "node_test": "Ñeha'ã",
   "nodes": "Nodo-kuéra",

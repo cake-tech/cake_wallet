@@ -781,6 +781,8 @@
   "node_new": "Nový uzel",
   "node_port": "Port uzlu",
   "node_reset_settings_title": "Obnovit nastavení",
+  "node_reset_scope_message": "Resetovat uzly ${network}? Vlastní uzly ${network} budou odstraněny a vestavěný seznam bude obnoven. Uložená uživatelská jména a hesla uzlů budou vymazána. Nastavení SOCKS proxy vestavěných uzlů bude zachováno.",
+  "node_reset_failed": "Uzly se nepodařilo resetovat. Zkuste to znovu.",
   "node_share_desc": "Naskenováním tohoto QR kódu na obrazovce skenování tento uzel importujete.",
   "node_test": "Test",
   "nodes": "Uzly",

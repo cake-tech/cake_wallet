@@ -781,6 +781,8 @@
   "node_new": "새 노드",
   "node_port": "노드 포트",
   "node_reset_settings_title": "설정 재설정",
+  "node_reset_scope_message": "${network} 노드를 재설정하시겠습니까? 사용자 지정 ${network} 노드가 제거되고 기본 목록이 복원됩니다. 저장된 노드 사용자 이름과 비밀번호가 지워집니다. 기본 노드의 SOCKS 프록시 설정은 유지됩니다.",
+  "node_reset_failed": "노드를 재설정할 수 없습니다. 다시 시도해 주세요.",
   "node_share_desc": "이 노드를 가져오려면 스캔 화면에서 이 QR 코드를 스캔하세요.",
   "node_test": "테스트",
   "nodes": "노드",

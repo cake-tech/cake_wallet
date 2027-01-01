@@ -781,6 +781,8 @@
   "node_new": "Nouveau nœud",
   "node_port": "Port du nœud",
   "node_reset_settings_title": "Réinitialiser les paramètres",
+  "node_reset_scope_message": "Réinitialiser les nœuds ${network} ? Les nœuds ${network} personnalisés seront supprimés et la liste intégrée restaurée. Les noms d'utilisateur et mots de passe de nœuds enregistrés seront effacés. Les réglages de proxy SOCKS des nœuds intégrés seront conservés.",
+  "node_reset_failed": "Impossible de réinitialiser les nœuds. Veuillez réessayer.",
   "node_share_desc": "Scannez ce code QR depuis l'écran Scan pour importer ce nœud.",
   "node_test": "Test",
   "nodes": "Nœuds",

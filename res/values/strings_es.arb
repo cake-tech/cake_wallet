@@ -781,6 +781,8 @@
   "node_new": "Nuevo nodo",
   "node_port": "Puerto del nodo",
   "node_reset_settings_title": "Restablecer configuración",
+  "node_reset_scope_message": "¿Restablecer los nodos de ${network}? Se eliminarán los nodos personalizados de ${network} y se restaurará la lista integrada. Se borrarán los usuarios y contraseñas guardados de los nodos. Se conservará la configuración de proxy SOCKS de los nodos integrados.",
+  "node_reset_failed": "No se pudieron restablecer los nodos. Inténtalo de nuevo.",
   "node_share_desc": "Escanea este código QR desde la pantalla Escanear para importar este nodo.",
   "node_test": "Prueba",
   "nodes": "Nodos",

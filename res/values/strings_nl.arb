@@ -781,6 +781,8 @@
   "node_new": "Nieuwe node",
   "node_port": "Node-poort",
   "node_reset_settings_title": "Reset instellingen",
+  "node_reset_scope_message": "${network}-nodes resetten? Aangepaste ${network}-nodes worden verwijderd en de ingebouwde lijst wordt hersteld. Opgeslagen gebruikersnamen en wachtwoorden van nodes worden gewist. SOCKS-proxyinstellingen van ingebouwde nodes blijven behouden.",
+  "node_reset_failed": "De nodes konden niet worden gereset. Probeer het opnieuw.",
   "node_share_desc": "Scan deze QR-code vanaf het Scan-scherm om deze node te importeren.",
   "node_test": "Test",
   "nodes": "Nodes",

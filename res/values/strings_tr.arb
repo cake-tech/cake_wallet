@@ -781,6 +781,8 @@
   "node_new": "Yeni düğüm",
   "node_port": "Düğüm bağlantı noktası",
   "node_reset_settings_title": "Ayarları sıfırla",
+  "node_reset_scope_message": "${network} düğümleri sıfırlansın mı? Özel ${network} düğümleri kaldırılacak ve yerleşik liste geri yüklenecek. Kaydedilmiş düğüm kullanıcı adları ve parolaları temizlenecek. Yerleşik düğümlerin SOCKS proxy ayarları korunacak.",
+  "node_reset_failed": "Düğümler sıfırlanamadı. Lütfen tekrar deneyin.",
   "node_share_desc": "Bu düğümü içe aktarmak için bu QR kodunu Tarama ekranından tarayın.",
   "node_test": "Test",
   "nodes": "Düğümler",
