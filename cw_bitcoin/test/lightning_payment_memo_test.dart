@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:breez_sdk_spark_flutter/breez_sdk_spark.dart";
 import "package:cw_bitcoin/electrum_transaction_info.dart";
+import "package:cw_bitcoin/lightning/breez_file_logger.dart";
 import "package:cw_bitcoin/lightning/utils.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
@@ -35,6 +36,8 @@ Payment _lightningPayment(
         ),
         lnurlPayInfo: lnurlPayInfo,
         lnurlReceiveMetadata: lnurlReceiveMetadata,
+        conversionInfo: null,
+        lnurlWithdrawInfo: null,
       ),
     );
 
@@ -66,7 +69,7 @@ void main() {
       final payment = _lightningPayment(
         PaymentType.send,
         description: "Pay to konsti@cake.cash",
-        lnurlPayInfo: const LnurlPayInfo(comment: "Thanks for dinner"),
+        lnurlPayInfo: LnurlPayInfo(comment: "Thanks for dinner"),
       );
 
       expect(lightningPaymentMemo(payment), "Thanks for dinner");
@@ -76,7 +79,7 @@ void main() {
       final payment = _lightningPayment(
         PaymentType.send,
         description: "Pay to konsti@cake.cash",
-        lnurlPayInfo: const LnurlPayInfo(),
+        lnurlPayInfo: LnurlPayInfo(),
       );
 
       expect(lightningPaymentMemo(payment), null);
@@ -91,7 +94,7 @@ void main() {
     test("returns the comment a sender attached to a received payment", () {
       final payment = _lightningPayment(
         PaymentType.receive,
-        lnurlReceiveMetadata: const LnurlReceiveMetadata(senderComment: "Happy birthday"),
+        lnurlReceiveMetadata: LnurlReceiveMetadata(senderComment: "Happy birthday"),
       );
 
       expect(lightningPaymentMemo(payment), "Happy birthday");
@@ -112,7 +115,7 @@ void main() {
         fees: BigInt.zero,
         timestamp: BigInt.zero,
         method: PaymentMethod.deposit,
-        details: const PaymentDetails.deposit(txId: "txid", vout: 0),
+        details: PaymentDetails.deposit(txId: "txid", vout: 0),
       );
 
       expect(lightningPaymentMemo(payment), null);

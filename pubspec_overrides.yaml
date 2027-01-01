@@ -120,7 +120,7 @@ dependency_overrides:
   breez_sdk_spark_flutter:
     git:
       url: https://github.com/breez/breez-sdk-spark-flutter
-      ref: 5943a3e773203f21728f87f1c0779040db8f2c28
+      ref: c0130624363d65c4ba29167e941572ce3c525c6f
   bs58:
     git:
       url: https://github.com/litaoh/base58

@@ -1214,9 +1214,11 @@ abstract class ElectrumWalletAddressesBase extends WalletAddresses with Store {
         printV(username);
         rethrow;
       }
-    } on SdkError_NetworkError catch (_) {
-    } on SdkError_SparkError catch (e) {
-      if (!e.field0.contains("dns") && !e.field0.contains("TimedOut")) rethrow;
+    } on NetworkExceptionSdkException catch (_) {
+    } on SparkExceptionSdkException catch (e) {
+      if (!e.v0.contains("dns") && !e.v0.contains("TimedOut")) {
+        rethrow;
+      }
     } finally {
       lightningAddress ??= lightningWallet!.cachedAddress;
     }

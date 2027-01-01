@@ -1,19 +1,3 @@
-import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart';
-import 'package:cw_bitcoin/bitcoin_transaction_priority.dart';
-import 'package:cw_bitcoin/electrum_transaction_info.dart';
-import "package:cw_bitcoin/exceptions.dart";
-import 'package:cw_bitcoin/lightning/pending_lightning_transaction.dart';
-import "package:cw_bitcoin/lightning/utils.dart";
-import 'package:cw_core/amount/money.dart';
-import 'package:cw_core/crypto_currency.dart';
-import 'package:cw_core/currency.dart';
-import 'package:cw_core/transaction_direction.dart';
-import 'package:cw_core/utils/print_verbose.dart';
-import 'package:cw_core/wallet_type.dart';
 import "dart:async";
 import "dart:io";
 import "dart:typed_data";
@@ -21,7 +5,10 @@ import "dart:typed_data";
 import "package:breez_sdk_spark_flutter/breez_sdk_spark.dart";
 import "package:cw_bitcoin/bitcoin_transaction_priority.dart";
 import "package:cw_bitcoin/electrum_transaction_info.dart";
+import "package:cw_bitcoin/exceptions.dart";
+import "package:cw_bitcoin/lightning/breez_file_logger.dart";
 import "package:cw_bitcoin/lightning/pending_lightning_transaction.dart";
+import "package:cw_bitcoin/lightning/utils.dart";
 import "package:cw_core/amount/money.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency.dart";
@@ -30,8 +17,17 @@ import "package:cw_core/transaction_direction.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_type.dart";
 
-bool _breezSdkSparkLibUninitialized = true;
-Stream<LogEntry>? _logStream;
+bool _loggingInitialized = false;
+
+
+class _SdkEventListener implements EventListener {
+  _SdkEventListener(this.handler);
+
+  final Future<void> Function(SdkEvent event) handler;
+
+  @override
+  Future<void> onEvent(SdkEvent event) => handler(event);
+}
 
 class LightningWallet {
   LightningWallet({
@@ -62,51 +58,12 @@ class LightningWallet {
 
   BreezSdk get sdk => _sdk!;
 
-  StreamSubscription<SdkEvent>? _eventSubscription;
-  Stream<SdkEvent>? _eventStream;
+  String? _eventListenerId;
 
-  StreamSubscription<LogEntry>? _logSubscription;
-
-  bool get isInitialized => _eventStream != null;
-
-  void _subscribeToLogStream(File logFile) {
-    _logSubscription = _logStream?.listen((logEntry) {
-      try {
-        // Check if file exists before writing (optional, but safer)
-        if (!logFile.existsSync()) {
-          logFile.createSync(recursive: true);
-        }
-        final line = redactPaymentComments(logEntry.line);
-        logFile.writeAsStringSync(
-          "${DateTime.now().toUtc().toIso8601String()} [${logEntry.level}] $line\n",
-          mode: FileMode.append,
-        );
-      } catch (e) {
-        // Silently fail or use printV(e) so it doesn't crash the app
-        printV("Failed to write to log: $e");
-      }
-    }, onError: (e) {
-      try {
-        if (!logFile.existsSync()) {
-          logFile.createSync(recursive: true);
-        }
-        logFile.writeAsStringSync(
-          "${DateTime.now().toUtc().toIso8601String()} [ERROR] $e\n",
-          mode: FileMode.append,
-        );
-      } catch (err) {
-        printV("Failed to write error to log: $err");
-      }
-    });
-  }
+  bool get isInitialized => _sdk != null;
 
   Future<bool> init(String appPath) async {
     try {
-      if (_breezSdkSparkLibUninitialized) {
-        await BreezSdkSparkLib.init();
-        _breezSdkSparkLibUninitialized = false;
-      }
-
       final seed = seedBytes != null
           ? Seed.entropy(seedBytes!)
           : Seed.mnemonic(mnemonic: mnemonic, passphrase: passphrase);
@@ -114,7 +71,7 @@ class LightningWallet {
         lnurlDomain: lnurlDomain,
         apiKey: apiKey,
         privateEnabledDefault: true,
-        maxDepositClaimFee: MaxFee.rate(satPerVbyte: BigInt.from(5)),
+        maxDepositClaimFee: MaxFee(onchain: MaxOnchainFee.rate(BigInt.from(5))),
       );
 
       final connectRequest = ConnectRequest(
@@ -125,17 +82,17 @@ class LightningWallet {
 
       _sdk = await connect(request: connectRequest);
 
-      _eventStream ??= sdk.addEventListener().asBroadcastStream();
-      _logStream ??= initLogging().asBroadcastStream();
-
       try {
         final logFile = File("$appPath/lightning.log")..createSync();
-        _subscribeToLogStream(logFile);
+        if (!_loggingInitialized) {
+          initLogging(logDir: null, appLogger: BreezFileLogger(logFile), logFilter: null);
+          _loggingInitialized = true;
+        }
       } catch (e) {
         printV(e);
       }
 
-      await sdk.syncWallet(request: const SyncWalletRequest());
+      await sdk.syncWallet(request: SyncWalletRequest());
 
       return true;
     } catch (e) {
@@ -145,11 +102,13 @@ class LightningWallet {
   }
 
   Future<void> close() async {
-    unawaited(_eventSubscription?.cancel());
     try {
+      if (_eventListenerId != null) {
+        await _sdk?.removeEventListener(id: _eventListenerId!);
+      }
+      _eventListenerId = null;
       await _sdk?.disconnect();
     } catch (_) {}
-    unawaited(_logSubscription?.cancel());
   }
 
   Future<String?> getAddress() async {
@@ -171,8 +130,8 @@ class LightningWallet {
   }
 
   Future<String> getDepositAddress() async => (await sdk.receivePayment(
-        request: const ReceivePaymentRequest(
-          paymentMethod: ReceivePaymentMethod.bitcoinAddress(newAddress: true),
+        request: ReceivePaymentRequest(
+          paymentMethod: ReceivePaymentMethod.bitcoinAddress(true),
         ),
       ))
           .paymentRequest;
@@ -180,11 +139,11 @@ class LightningWallet {
   Future<Money> getBalance() async {
     try {
       return Money(
-        (await sdk.getInfo(request: const GetInfoRequest(ensureSynced: true))).balanceSats,
+        (await sdk.getInfo(request: GetInfoRequest(ensureSynced: true))).balanceSats,
         CryptoCurrency.btcln,
       );
-    } on SdkError_Generic catch (_) {
-    } on SdkError_NetworkError catch (_) {}
+    } on GenericSdkException catch (_) {
+    } on NetworkExceptionSdkException catch (_) {}
 
     return Money.zero(CryptoCurrency.btcln);
   }
@@ -199,17 +158,21 @@ class LightningWallet {
       final response = await sdk.receivePayment(
         request: ReceivePaymentRequest(
           paymentMethod: ReceivePaymentMethod.bolt11Invoice(
-            description: description,
+            description: Bolt11InvoiceDescription.memo(description),
             amountSats: amount,
+            expirySecs: null,
+            paymentHash: null,
+            receiverIdentityPublicKey: null,
+            preimage: null,
           ),
         ),
       );
 
       return response.paymentRequest;
-    } on SdkError_NetworkError catch (_) {
+    } on NetworkExceptionSdkException catch (_) {
       return null;
-    } on SdkError_SparkError catch (e) {
-      if (!e.field0.contains("dns") && !e.field0.contains("TimedOut")) {
+    } on SparkExceptionSdkException catch (e) {
+      if (!e.v0.contains("dns") && !e.v0.contains("TimedOut")) {
         rethrow;
       }
       return null;
@@ -219,9 +182,9 @@ class LightningWallet {
   Future<bool> isCompatible(String input) async {
     try {
       final inputType = await sdk.parse(input: input);
-      return (inputType is InputType_Bolt11Invoice) ||
-          (inputType is InputType_LightningAddress) ||
-          (inputType is InputType_LnurlPay);
+      return (inputType is Bolt11InvoiceInputType) ||
+          (inputType is LightningAddressInputType) ||
+          (inputType is LnurlPayInputType);
     } catch (_) {
       return false;
     }
@@ -230,30 +193,30 @@ class LightningWallet {
   Future<PendingLightningTransaction> createTransaction(
     String address,
     BigInt? amountSats,
-    BitcoinTransactionPriority? priority,
-    bool feesIncluded, {
+    BitcoinTransactionPriority? priority, {
+    required bool feesIncluded,
     String? comment,
   }) async {
     final inputType = await sdk.parse(input: address);
 
     final feePolicy = feesIncluded ? FeePolicy.feesIncluded : FeePolicy.feesExcluded;
 
-    if (inputType is InputType_Bolt11Invoice) {
+    if (inputType is Bolt11InvoiceInputType) {
       final request = PrepareSendPaymentRequest(
-        paymentRequest: PaymentRequest.input(input: inputType.field0.invoice.bolt11),
+        paymentRequest: PaymentRequest.input(inputType.v0.invoice.bolt11),
         amount: amountSats,
         feePolicy: feePolicy,
       );
       final prepareResponse = await sdk.prepareSendPayment(request: request);
 
       final paymentMethod = prepareResponse.paymentMethod;
-      if (paymentMethod is SendPaymentMethod_Bolt11Invoice) {
+      if (paymentMethod is Bolt11InvoiceSendPaymentMethod) {
         final lightningFeeSats = paymentMethod.lightningFeeSats;
         final sparkTransferFeeSats = paymentMethod.sparkTransferFeeSats;
 
         final requiredAmount =
             prepareResponse.amount + (feesIncluded ? BigInt.zero : lightningFeeSats);
-        final balance = await sdk.getInfo(request: const GetInfoRequest(ensureSynced: true));
+        final balance = await sdk.getInfo(request: GetInfoRequest(ensureSynced: true));
         if (balance.balanceSats < requiredAmount) {
           throw BitcoinTransactionWrongBalanceException();
         }
@@ -275,8 +238,8 @@ class LightningWallet {
               );
               printV(res.payment.status.name);
               return res.payment.id;
-            } on SdkError_SparkError catch (e) {
-              if (e.field0.contains("AlreadyExists")) {
+            } on SparkExceptionSdkException catch (e) {
+              if (e.v0.contains("AlreadyExists")) {
                 throw const TransactionSendingException("Invoice already paid");
               }
               rethrow;
@@ -284,12 +247,12 @@ class LightningWallet {
           },
         );
       }
-    } else if (inputType is InputType_LightningAddress || inputType is InputType_LnurlPay) {
+    } else if (inputType is LightningAddressInputType || inputType is LnurlPayInputType) {
       const optionalValidateSuccessActionUrl = true;
 
-      final payRequest = inputType is InputType_LightningAddress
-          ? inputType.field0.payRequest
-          : (inputType as InputType_LnurlPay).field0;
+      final payRequest = inputType is LightningAddressInputType
+          ? inputType.v0.payRequest
+          : (inputType as LnurlPayInputType).v0;
 
       ensureCommentAccepted(comment, payRequest.commentAllowed);
 
@@ -314,16 +277,16 @@ class LightningWallet {
           return res.payment.id;
         },
       );
-    } else if (inputType is InputType_BitcoinAddress) {
+    } else if (inputType is BitcoinAddressInputType) {
       final request = PrepareSendPaymentRequest(
-        paymentRequest: PaymentRequest.input(input: inputType.field0.address),
+        paymentRequest: PaymentRequest.input(inputType.v0.address),
         amount: amountSats,
         feePolicy: feePolicy,
       );
       final prepareResponse = await sdk.prepareSendPayment(request: request);
 
       final paymentMethod = prepareResponse.paymentMethod;
-      if (paymentMethod is SendPaymentMethod_BitcoinAddress) {
+      if (paymentMethod is BitcoinAddressSendPaymentMethod) {
         final feeQuote = paymentMethod.feeQuote;
 
         OnchainConfirmationSpeed onchainConfirmationSpeed;
@@ -348,8 +311,7 @@ class LightningWallet {
           amount: Money(prepareResponse.amount, currency),
           fee: Money(fee, currency),
           commitOverride: () async {
-            final options =
-                SendPaymentOptions.bitcoinAddress(confirmationSpeed: onchainConfirmationSpeed);
+            final options = SendPaymentOptions.bitcoinAddress(onchainConfirmationSpeed);
             final res = await sdk.sendPayment(
               request: SendPaymentRequest(prepareResponse: prepareResponse, options: options),
             );
@@ -369,7 +331,7 @@ class LightningWallet {
       // statusFilter: [PaymentStatus.completed],
       fromTimestamp:
           fromDate != null ? BigInt.from((fromDate.millisecondsSinceEpoch / 1000).round()) : null,
-      assetFilter: const AssetFilter.bitcoin(),
+      assetFilter: AssetFilter.bitcoin(),
       offset: 0,
       limit: 50,
       sortAscending: false, // Sort order (true = oldest first, false = newest first)
@@ -400,7 +362,7 @@ class LightningWallet {
   ///
   Future<List<Map<String, dynamic>>> getUnclaimedDeposits() async {
     final unclaimedDeposits = <Map<String, dynamic>>[];
-    final response = await sdk.listUnclaimedDeposits(request: const ListUnclaimedDepositsRequest());
+    final response = await sdk.listUnclaimedDeposits(request: ListUnclaimedDepositsRequest());
     for (final deposit in response.deposits) {
       final unclaimedDeposit = {
         "txId": deposit.txid,
@@ -409,12 +371,12 @@ class LightningWallet {
       };
 
       final claimError = deposit.claimError;
-      if (claimError is DepositClaimError_MaxDepositClaimFeeExceeded) {
-        unclaimedDeposit["claimError"] = "DepositClaimError_MaxDepositClaimFeeExceeded";
+      if (claimError is MaxDepositClaimFeeExceededDepositClaimException) {
+        unclaimedDeposit["claimError"] = "MaxDepositClaimFeeExceededDepositClaimException";
         unclaimedDeposit["actualFee"] = claimError.requiredFeeSats;
-      } else if (claimError is DepositClaimError_MissingUtxo) {
+      } else if (claimError is MissingUtxoDepositClaimException) {
         unclaimedDeposit["claimError"] = "MissingUtxo";
-      } else if (claimError is DepositClaimError_Generic) {
+      } else if (claimError is GenericDepositClaimException) {
         unclaimedDeposit["claimError"] = "Generic";
         unclaimedDeposit["claimErrorMessage"] = claimError.message;
       }
@@ -428,14 +390,15 @@ class LightningWallet {
       request: ClaimDepositRequest(
         txid: txId,
         vout: vout,
-        maxFee: MaxFee.fixed(amount: newFee),
+        maxFee: MaxFee(onchain: MaxOnchainFee.fixed(newFee)),
       ),
     );
 
-    if (response.payment == null) {
-      return null;
+    final outcome = response.outcome;
+    if (outcome is SettledClaimDepositOutcome) {
+      return _getElectrumTransactionInfoFromPayment(outcome.payment);
     }
-    return _getElectrumTransactionInfoFromPayment(response.payment!);
+    return null;
   }
 
   Future<String> refundDeposit(
@@ -449,30 +412,30 @@ class LightningWallet {
         txid: txId,
         vout: vout,
         destinationAddress: destinationAddress,
-        fee: Fee.rate(satPerVbyte: feeRate),
+        fee: Fee.rate(feeRate),
       ),
     );
 
     return response.txHex;
   }
 
-  void setEventListener({
+  Future<void> setEventListener({
     required Function(ElectrumTransactionInfo) onTransactionEvent,
     required Function onBalanceChangedEvent,
     required Function(Map<String, ElectrumTransactionInfo>) onCreateDepositTransactionEvent,
     required Function(List<ElectrumTransactionInfo>) onUpdateDepositTransactionEvent,
-  }) {
-    _eventSubscription = _eventStream?.listen((sdkEvent) {
-      if (sdkEvent is SdkEvent_PaymentSucceeded) {
+  }) async {
+    Future<void> handler(SdkEvent sdkEvent) async {
+      if (sdkEvent is PaymentSucceededSdkEvent) {
         onTransactionEvent(_getElectrumTransactionInfoFromPayment(sdkEvent.payment));
-      } else if (sdkEvent is SdkEvent_PaymentPending) {
+      } else if (sdkEvent is PaymentPendingSdkEvent) {
         onTransactionEvent(_getElectrumTransactionInfoFromPayment(sdkEvent.payment));
-      } else if (sdkEvent is SdkEvent_ClaimedDeposits) {
+      } else if (sdkEvent is ClaimedDepositsSdkEvent) {
         onBalanceChangedEvent();
         onUpdateDepositTransactionEvent(
           sdkEvent.claimedDeposits.map(_getElectrumTransactionInfoFromDepositInfo).toList(),
         );
-      } else if (sdkEvent is SdkEvent_UnclaimedDeposits) {
+      } else if (sdkEvent is UnclaimedDepositsSdkEvent) {
         final unclaimedDeposits = <String, ElectrumTransactionInfo>{};
 
         for (final deposit in sdkEvent.unclaimedDeposits) {
@@ -481,7 +444,11 @@ class LightningWallet {
 
         onCreateDepositTransactionEvent(unclaimedDeposits);
       }
-    });
+    }
+
+    if (_sdk != null) {
+      _eventListenerId ??= await sdk.addEventListener(listener: _SdkEventListener(handler));
+    }
   }
 
   ElectrumTransactionInfo _getElectrumTransactionInfoFromPayment(Payment payment) {
@@ -495,7 +462,7 @@ class LightningWallet {
     }
 
     String? preimage;
-    if (payment.details case final PaymentDetails_Lightning details) {
+    if (payment.details case final LightningPaymentDetails details) {
       preimage = details.htlcDetails.preimage;
     }
 

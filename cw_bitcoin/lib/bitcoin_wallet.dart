@@ -375,7 +375,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
   @action
   Future<void> subscribeForUpdates() async {
     if (isLightningInitialized && lightningWallet != null) {
-      lightningWallet!.setEventListener(
+      await lightningWallet!.setEventListener(
         onTransactionEvent: (tx) async {
           if (transactionHistory.transactions[transactionHistory.keyFor(tx)]?.isPending !=
               tx.isPending) {
@@ -610,7 +610,7 @@ abstract class BitcoinWalletBase extends ElectrumWallet
         lnAddr,
         amount.amount > BigInt.zero ? amount.amount : null,
         credentials.priority,
-        credentials.outputs.first.sendAll,
+        feesIncluded: credentials.outputs.first.sendAll,
         comment: credentials.outputs.first.memo,
       );
     }

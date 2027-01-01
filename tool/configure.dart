@@ -167,7 +167,7 @@ import 'package:cw_bitcoin/hardware/trezor_service.dart';
 import 'package:cw_bitcoin/payjoin/payjoin_event_store.dart';
 import 'package:cw_bitcoin/payjoin/storage.dart';
 import 'package:mobx/mobx.dart';
-import "package:breez_sdk_spark_flutter/src/rust/errors.dart";
+import "package:breez_sdk_spark_flutter/breez_sdk_spark_dart.dart" hide BitcoinNetwork;
 """;
   const bitcoinCwPart = "part 'cw_bitcoin.dart';";
   const bitcoinContent = """
