@@ -13,24 +13,24 @@ class PayjoinTransactionsStore = PayjoinTransactionsStoreBase with _$PayjoinTran
 abstract class PayjoinTransactionsStoreBase with Store {
   PayjoinTransactionsStoreBase() : transactions = <PayjoinTransactionListItem>[] {
     storageChangesSubscription =
-        bitcoin!.getPayjoinSessionChanges().listen((_) => updateTransactionList());
+        bitcoin?.getPayjoinSessionChanges().listen((_) => updateTransactionList());
     updateTransactionList();
   }
 
   /// Fires after every payjoin session mutation, for any wallet.
-  late final StreamSubscription<void> storageChangesSubscription;
+  late final StreamSubscription<void>? storageChangesSubscription;
 
   @observable
   List<PayjoinTransactionListItem> transactions;
 
   Future<void> dispose() async {
-    await storageChangesSubscription.cancel();
+    await storageChangesSubscription?.cancel();
   }
 
   @action
   Future<void> updateTransactionList() async {
     final updatedTransactions = <PayjoinTransactionListItem>[];
-    final sessions = await bitcoin!.getAllPayjoinSessionsWithKeys();
+    final sessions = await bitcoin?.getAllPayjoinSessionsWithKeys() ?? [];
     for (final entry in sessions) {
       final key = entry.key;
       final session = entry.value;
