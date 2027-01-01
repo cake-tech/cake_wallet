@@ -1,5 +1,4 @@
 <svg width="375" height="304" viewBox="0 0 375 304" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect x="-40" width="475" height="304" fill="url(#paint0_linear_4656_21674)"/>
 <g filter="url(#filter0_df_4656_21674)">
 <circle cx="298.5" cy="121.5" r="2.5" fill="#E0E7FA"/>
 </g>
@@ -170,11 +169,6 @@
 <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
 <feGaussianBlur stdDeviation="6.7" result="effect1_foregroundBlur_4656_21674"/>
 </filter>
-<linearGradient id="paint0_linear_4656_21674" x1="198" y1="22.9607" x2="198" y2="268.181" gradientUnits="userSpaceOnUse">
-<stop stop-color="#142040"/>
-<stop offset="0.644231" stop-color="#14234B"/>
-<stop offset="1" stop-color="#1B284A" stop-opacity="0"/>
-</linearGradient>
 <linearGradient id="paint1_linear_4656_21674" x1="315.5" y1="161" x2="315.5" y2="207" gradientUnits="userSpaceOnUse">
 <stop stop-color="#D7E2F7" stop-opacity="0"/>
 <stop offset="0.466346" stop-color="#D7E2F7"/>

@@ -101,122 +101,191 @@ class CreatePinWelcomePage extends BasePage {
         bottom: Platform.isAndroid,
         child: ScrollableWithBottomSection(
           contentPadding: EdgeInsets.zero,
-          content: Container(
-            alignment: Alignment.center,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: imageMaxWidth),
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  AspectRatio(
-                    aspectRatio: imageAspectRatio,
-                    child: FittedBox(
-                      child: CakeImageWidget(
-                        imageUrl: welcomeImage,
-                        fit: BoxFit.contain,
-                      ),
-                      fit: BoxFit.contain,
-                    ),
+          content: LayoutBuilder(
+            builder: (context, constraints) {
+              final availableWidth = constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : MediaQuery.sizeOf(context).width;
+              final isWide = availableWidth > imageMaxWidth;
+              final heroWidth = availableWidth.clamp(0.0, imageMaxWidth);
+              final heroHeight = heroWidth / imageAspectRatio;
+
+              Widget heroImage = AspectRatio(
+                aspectRatio: imageAspectRatio,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: CakeImageWidget(
+                    imageUrl: welcomeImage,
+                    fit: BoxFit.contain,
                   ),
-                  Positioned(
-                    top: (imageMaxWidth / imageAspectRatio) * 0.57,
-                    // Positioned with only `top` gets unbounded width; `width`
-                    // keeps the headline inside the screen.
-                    width: headlineWidth,
-                    child: Column(
-                      children: <Widget>[
-                        // A single long word (Tamil "வரவேற்கிறோம்") cannot wrap:
-                        // the Text keeps the box width and paints the glyphs
-                        // past it, so the word is cut off at both screen
-                        // edges without any overflow report. Shrink instead.
-                        AutoSizeText(
-                          S.current.welcome,
-                          maxLines: 1,
-                          minFontSize: 24,
-                          wrapWords: false,
-                          style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 60,
-                                letterSpacing: 2.5,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(height: 16),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              S.current.to.toLowerCase(),
-                              style: Theme.of(context).textTheme.titleMedium,
-                              textAlign: TextAlign.center,
-                            ),
-                            SizedBox(width: 8),
-                            if (!isMoneroOnly) ...[
-                              SizedBox(width: 8),
-                              CakeImageWidget(
-                                height: 40,
-                                imageUrl: cakeLogoThemed,
-                                fit: BoxFit.contain,
-                              ),
-                              SizedBox(width: 8),
-                            ],
-                            Text(
-                              appTitle(context),
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 48),
-                        if (isMoneroOnly)
-                          Text(
-                            appDescription(context),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(fontWeight: FontWeight.w500),
-                            textAlign: TextAlign.center,
+                ),
+              );
+
+              if (isWide && !currentTheme.isDark) {
+                // In light theme the clouds extend to the SVG's horizontal edges,
+                // so feather them gently when centered on wide desktop windows.
+                heroImage = ShaderMask(
+                  shaderCallback: (bounds) => const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Colors.transparent,
+                      Colors.white,
+                      Colors.white,
+                      Colors.transparent,
+                    ],
+                    stops: [0.0, 0.12, 0.88, 1.0],
+                  ).createShader(bounds),
+                  blendMode: BlendMode.dstIn,
+                  child: heroImage,
+                );
+              }
+
+              return SizedBox(
+                width: double.infinity,
+                child: Stack(
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: heroHeight,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: currentTheme.isDark
+                                ? const [
+                                    Color(0xFF142040),
+                                    Color(0xFF14234B),
+                                    Color(0x001B284A),
+                                  ]
+                                : const [
+                                    Color(0xFF68BEEF),
+                                    Color(0x00FFFFFF),
+                                  ],
+                            stops:
+                                currentTheme.isDark ? const [0.0, 0.64, 1.0] : const [0.0, 1.0],
                           ),
-                        // The headline above is width-bounded; keep this
-                        // row inside the same box (Tamil "பெறுநர்").
-                        if (!isMoneroOnly)
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AnimatedTypingText(
-                                  words: [S.current.payments, S.current.privacy, S.current.security],
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                        fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: imageMaxWidth),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          heroImage,
+                          Positioned(
+                            top: heroHeight * 0.57,
+                            // Positioned with only `top` gets unbounded width; `width`
+                            // keeps the headline inside the screen.
+                            width: headlineWidth,
+                            child: Column(
+                              children: <Widget>[
+                                // A single long word (Tamil "வரவேற்கிறோம்") cannot wrap:
+                                // the Text keeps the box width and paints the glyphs
+                                // past it, so the word is cut off at both screen
+                                // edges without any overflow report. Shrink instead.
+                                AutoSizeText(
+                                  S.current.welcome,
+                                  maxLines: 1,
+                                  minFontSize: 24,
+                                  wrapWords: false,
+                                  style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 60,
+                                        letterSpacing: 2.5,
                                         color: Theme.of(context).colorScheme.primary,
                                       ),
-                                  cursorColor: Theme.of(context).colorScheme.primary,
-                                  cursorHeight: 28,
-                                  cursorWidth: 4,
+                                  textAlign: TextAlign.center,
                                 ),
-                                SizedBox(width: 4),
-                                Text(
-                                  S.current.made_easy,
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                        fontWeight: FontWeight.w600,
+                                SizedBox(height: 16),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      S.current.to.toLowerCase(),
+                                      style: Theme.of(context).textTheme.titleMedium,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    SizedBox(width: 8),
+                                    if (!isMoneroOnly) ...[
+                                      SizedBox(width: 8),
+                                      CakeImageWidget(
+                                        height: 40,
+                                        imageUrl: cakeLogoThemed,
+                                        fit: BoxFit.contain,
                                       ),
+                                      SizedBox(width: 8),
+                                    ],
+                                    Text(
+                                      appTitle(context),
+                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
                                 ),
+                                SizedBox(height: 48),
+                                if (isMoneroOnly)
+                                  Text(
+                                    appDescription(context),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.copyWith(fontWeight: FontWeight.w500),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                // The headline above is width-bounded; keep this
+                                // row inside the same box (Tamil "பெறுநர்").
+                                if (!isMoneroOnly)
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        AnimatedTypingText(
+                                          words: [
+                                            S.current.payments,
+                                            S.current.privacy,
+                                            S.current.security,
+                                          ],
+                                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: Theme.of(context).colorScheme.primary,
+                                              ),
+                                          cursorColor: Theme.of(context).colorScheme.primary,
+                                          cursorHeight: 28,
+                                          cursorWidth: 4,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          S.current.made_easy,
+                                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
+                  ],
+                ),
+              );
+            },
           ),
           bottomSection: Column(
             children: [
