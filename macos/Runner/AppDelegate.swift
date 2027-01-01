@@ -4,12 +4,18 @@ import IOKit.pwr_mgt
 
 @main
 class AppDelegate: FlutterAppDelegate {
+    private var ledgerUsbHandler: MacosLedgerUsbHandler?
+
     override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return true
     }
 
     override func applicationDidFinishLaunching(_ notification: Notification) {
         let controller : FlutterViewController = mainFlutterWindow?.contentViewController as! FlutterViewController
+
+        let usbHandler = MacosLedgerUsbHandler()
+        usbHandler.register(binaryMessenger: controller.engine.binaryMessenger)
+        self.ledgerUsbHandler = usbHandler
 
         let utilsChannel = FlutterMethodChannel(
             name: "com.cake_wallet/native_utils",
