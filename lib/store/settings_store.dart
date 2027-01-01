@@ -1251,6 +1251,20 @@ abstract class SettingsStoreBase with Store {
   Future<void> setShouldShowReceiveWarning(bool value) async =>
       _sharedPreferences.setBool(PreferencesKey.shouldShowReceiveWarning, value);
 
+  bool _boolPref(String key, {required bool fallback}) {
+    final value = _sharedPreferences.get(key);
+    return value is bool ? value : fallback;
+  }
+
+  bool get cakePayDisplayPrepaidCards =>
+      _boolPref(PreferencesKey.cakePayDisplayPrepaidCards, fallback: true);
+  Future<void> setCakePayDisplayPrepaidCards(bool value) =>
+      _sharedPreferences.setBool(PreferencesKey.cakePayDisplayPrepaidCards, value);
+  bool get cakePayDisplayGiftCards =>
+      _boolPref(PreferencesKey.cakePayDisplayGiftCards, fallback: true);
+  Future<void> setCakePayDisplayGiftCards(bool value) =>
+      _sharedPreferences.setBool(PreferencesKey.cakePayDisplayGiftCards, value);
+
   bool isEducationDismissed(String educationId) =>
       _sharedPreferences.getBool(PreferencesKey.educationDismissed(educationId)) ?? false;
 

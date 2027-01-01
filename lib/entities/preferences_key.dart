@@ -24,6 +24,8 @@ class PreferencesKey {
   static const currentBananoPowNodeIdKey = 'current_node_id_banano_pow';
   static const currentFiatCurrencyKey = 'current_fiat_currency';
   static const currentCakePayCountry = 'current_cake_pay_country';
+  static const cakePayDisplayPrepaidCards = 'cake_pay_display_prepaid_cards';
+  static const cakePayDisplayGiftCards = 'cake_pay_display_gift_cards';
   static const currentBitcoinCashNodeIdKey = 'current_node_id_bch';
   static const currentSolanaNodeIdKey = 'current_node_id_sol';
   static const currentTronNodeIdKey = 'current_node_id_trx';

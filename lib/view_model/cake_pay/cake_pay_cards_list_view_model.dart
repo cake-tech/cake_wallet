@@ -19,13 +19,14 @@ class CakePayCardsListViewModel = CakePayCardsListViewModelBase with _$CakePayCa
 abstract class CakePayCardsListViewModelBase with Store {
   CakePayCardsListViewModelBase({
     required this.cakePayService,
-    required this.settingsStore,
-  })  : cakePayVendors = [],
+    required SettingsStore settingsStore,
+  })  : settingsStore = settingsStore,
+        cakePayVendors = [],
         userCards = [],
         availableCountries = ObservableList<Country>.of(Country.allForCakePay),
         page = 1,
-        displayPrepaidCards = true,
-        displayGiftCards = true,
+        displayPrepaidCards = settingsStore.cakePayDisplayPrepaidCards,
+        displayGiftCards = settingsStore.cakePayDisplayGiftCards,
         displayDenominationsCards = true,
         displayCustomValueCards = true,
         scrollOffsetFromTop = 0.0,
@@ -34,6 +35,15 @@ abstract class CakePayCardsListViewModelBase with Store {
         userCardState = UserCakePayCardsStateInitial(),
         searchString = '',
         searchMyCardsString = '' {
+    // A restored/corrupted state with both filters off must not leave the
+    // store empty. Persist the repair so a later toggle is not lost when
+    // the view model is recreated.
+    if (!displayPrepaidCards && !displayGiftCards) {
+      displayPrepaidCards = true;
+      displayGiftCards = true;
+      unawaited(settingsStore.setCakePayDisplayPrepaidCards(true));
+      unawaited(settingsStore.setCakePayDisplayGiftCards(true));
+    }
     checkAuth();
     checkMaintenance();
     initialization();
@@ -295,10 +305,18 @@ abstract class CakePayCardsListViewModelBase with Store {
   void setMyCardsQuery(String text) => searchMyCardsString = text;
 
   @action
-  void togglePrepaidCards() => displayPrepaidCards = !displayPrepaidCards;
+  void togglePrepaidCards() {
+    if (displayPrepaidCards && !displayGiftCards) return; // last one enabled
+    displayPrepaidCards = !displayPrepaidCards;
+    unawaited(settingsStore.setCakePayDisplayPrepaidCards(displayPrepaidCards));
+  }
 
   @action
-  void toggleGiftCards() => displayGiftCards = !displayGiftCards;
+  void toggleGiftCards() {
+    if (displayGiftCards && !displayPrepaidCards) return;
+    displayGiftCards = !displayGiftCards;
+    unawaited(settingsStore.setCakePayDisplayGiftCards(displayGiftCards));
+  }
 
   @action
   void toggleDenominationsCards() => displayDenominationsCards = !displayDenominationsCards;
