@@ -13,7 +13,6 @@
   uri: node.nautilus.io
   path: /api
   useSSL: true
-  isEnabledForAutoSwitching: true
   label: "Nautilus"
 -
   uri: app.natrium.io
@@ -24,6 +23,7 @@
   uri: rainstorm.city
   path: /api
   useSSL: true
+  isEnabledForAutoSwitching: true
   label: "Rainstorm City"
 -
   uri: node.somenano.com
@@ -34,4 +34,5 @@
   uri: nanoslo.0x.no
   path: /proxy
   useSSL: true
+  isEnabledForAutoSwitching: true
   label: "0x.no"
