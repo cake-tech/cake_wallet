@@ -16,13 +16,15 @@ class TronFeeEstimate {
     required bool isBandwidthBurned,
     required int bandwidthPrice,
     int memoFee = 0,
+    int activationFee = 0,
   }) {
     final energyToBurn = energyUsed > availableEnergy ? energyUsed - availableEnergy : 0;
     final bandwidthToBurn = isBandwidthBurned ? bandwidthUsed : 0;
 
     return TronFeeEstimate(
       feeLimit: energyUsed * energyPrice * 120 ~/ 100, // the 20% covers any dynamic energy increase that can happen
-      estimatedBurn: energyToBurn * energyPrice + bandwidthToBurn * bandwidthPrice + memoFee,
+      estimatedBurn:
+          energyToBurn * energyPrice + bandwidthToBurn * bandwidthPrice + memoFee + activationFee,
     );
   }
 

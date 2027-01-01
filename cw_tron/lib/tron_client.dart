@@ -26,8 +26,6 @@ class TronClient {
   late final client = ProxyWrapper().getHttpIOClient();
 
   TronProvider? _provider;
-  // This is an internal tracker, so we don't have to "refetch".
-  int _nativeTxEstimatedFee = 0;
 
   static const _historyRequestTimeout = Duration(seconds: 30);
 
@@ -98,6 +96,7 @@ class TronClient {
     TronAddress receiverAddress, {
     int energyUsed = 0,
     bool isEstimatedFeeFlow = false,
+    bool isActivation = false,
     bool throwOnError = false,
   }) async {
     try {
@@ -130,16 +129,29 @@ class TronClient {
       final availableEnergy = accountResource.howManyEnergy.toInt();
       log("Account resource energy: $availableEnergy");
 
-      final BigInt accountBandWidth = accountResource.howManyBandwIth;
-      log("Account resource bandwidth: ${accountBandWidth.toInt()}");
+      // The network takes the bandwidth from one pool that covers the whole transaction.
+      // It does not add staked and free bandwidth together.
+      final stakedBandwidth = (accountResource.netLimit - accountResource.netUsed).toInt();
+      final freeBandwidth = (accountResource.freeNetLimit - accountResource.freeNetUsed).toInt();
+      log("Account resource bandwidth: staked $stakedBandwidth, free $freeBandwidth");
+
+      final isCoveredByStake = stakedBandwidth >= neededBandWidth;
+      final isBandwidthCovered = isCoveredByStake || freeBandwidth >= neededBandWidth;
+
+      // Creating the receiver's account has its own bandwidth fee, and free bandwidth cannot pay it.
+      final activationFee = isActivation
+          ? chainParams.getCreateNewAccountFeeInSystemContract! +
+              (isCoveredByStake ? 0 : chainParams.getCreateAccountFee!)
+          : 0;
 
       final feeEstimate = TronFeeEstimate.calculate(
         energyUsed: energyUsed,
         availableEnergy: availableEnergy,
         energyPrice: energyInSun.toInt(),
         bandwidthUsed: neededBandWidth,
-        isBandwidthBurned: isEstimatedFeeFlow || accountBandWidth < BigInt.from(neededBandWidth),
+        isBandwidthBurned: !isActivation && (isEstimatedFeeFlow || !isBandwidthCovered),
         bandwidthPrice: bandWidthInSun,
+        activationFee: activationFee,
         memoFee: rawTransaction.data != null ? chainParams.getMemoFee! : 0,
       );
 
@@ -154,6 +166,19 @@ class TronClient {
       }
       return const TronFeeEstimate.zero();
     }
+  }
+
+  /// The node answers `{}` for an address that never received TRX. Sending TRX creates the account.
+  Future<bool> _isAccountActive(TronAddress address) async {
+    // TronAccountModel cannot parse the account of a contract, so this reads the plain answer.
+    final account = await _provider!.rpc.post(TronRequestGetAccount(address: address).toRequest(0));
+
+    // An error body also arrives as JSON, and must not pass for an existing account.
+    if (account.isNotEmpty && account["address"] == null) {
+      throw const ServerResponseException("Tron account lookup failed");
+    }
+
+    return account.isNotEmpty;
   }
 
   Future<int> getEstimatedFee(TronAddress ownerAddress) async {
@@ -194,8 +219,6 @@ class TronClient {
       isEstimatedFeeFlow: true,
     );
     final estimatedFee = feeEstimate.estimatedBurn;
-
-    _nativeTxEstimatedFee = estimatedFee;
 
     return estimatedFee;
   }
@@ -249,31 +272,14 @@ class TronClient {
     Money totalAmount;
     _PreparedTronTransaction preparedTransaction;
     if (isNativeTransaction) {
-      if (sendAll) {
-        final accountResource =
-            await _provider!.request(TronRequestGetAccountResource(address: ownerAddress));
-
-        final availableBandWidth = accountResource.howManyBandwIth.toInt();
-
-        // 269 is the current middle ground for bandwidth per transaction
-        if (availableBandWidth >= 269) {
-          totalAmount = amount;
-        } else {
-          // 5000 added here is a buffer since we're working with "estimated" value of the fee.
-          final result = amount.amount - BigInt.from(_nativeTxEstimatedFee + 5000);
-
-          totalAmount = amount.copyWith(amount: result);
-        }
-      } else {
-        totalAmount = amount;
-      }
       preparedTransaction = await _signNativeTransaction(
         ownerAddress,
         receiverAddress,
-        totalAmount,
+        amount,
         tronBalance,
         sendAll,
       );
+      totalAmount = amount.copyWith(amount: preparedTransaction.amount);
     } else {
       final tokenAddress = (amount.currency as TronToken).contractAddress;
       totalAmount = amount;
@@ -314,37 +320,48 @@ class TronClient {
     int defaultFeeLimit = 269000;
 
     final block = await _provider!.request(TronRequestGetNowBlock());
-    // Create the transfer contract
-    final contract = TransferContract(
-      amount: amount.amount,
-      ownerAddress: ownerAddress,
-      toAddress: receiverAddress,
-    );
-
-    // Prepare the contract parameter for the transaction.
-    final parameter = Any(typeUrl: contract.typeURL, value: contract);
-
-    // Create a TransactionContract object with the contract type and parameter.
-    final transactionContract =
-        TransactionContract(type: contract.contractType, parameter: parameter);
-
     // Set the transaction expiration time (maximum 24 hours)
     final expireTime = DateTime.now().add(const Duration(minutes: 30));
 
-    final rawTransaction = TransactionRaw(
-      refBlockBytes: block.blockHeader.rawData.refBlockBytes,
-      refBlockHash: block.blockHeader.rawData.refBlockHash,
-      expiration: BigInt.from(expireTime.millisecondsSinceEpoch),
-      contract: [transactionContract],
-      timestamp: block.blockHeader.rawData.timestamp,
-    );
+    TransactionRaw buildRawTransaction(BigInt amountInSun, int feeLimit) {
+      // Create the transfer contract
+      final contract = TransferContract(
+        amount: amountInSun,
+        ownerAddress: ownerAddress,
+        toAddress: receiverAddress,
+      );
 
-    final feeEstimate = await getFeeEstimate(rawTransaction, ownerAddress, receiverAddress);
+      // Prepare the contract parameter for the transaction.
+      final parameter = Any(typeUrl: contract.typeURL, value: contract);
+
+      // Create a TransactionContract object with the contract type and parameter.
+      final transactionContract =
+          TransactionContract(type: contract.contractType, parameter: parameter);
+
+      return TransactionRaw(
+        refBlockBytes: block.blockHeader.rawData.refBlockBytes,
+        refBlockHash: block.blockHeader.rawData.refBlockHash,
+        expiration: BigInt.from(expireTime.millisecondsSinceEpoch),
+        contract: [transactionContract],
+        timestamp: block.blockHeader.rawData.timestamp,
+        feeLimit: BigInt.from(feeLimit),
+      );
+    }
+
+    final isActivation = !await _isAccountActive(receiverAddress);
+    final feeEstimate = await getFeeEstimate(
+      buildRawTransaction(amount.amount, defaultFeeLimit),
+      ownerAddress,
+      receiverAddress,
+      isActivation: isActivation,
+      // Without the estimate the confirm screen would show 0.269 TRX for a fee of 1.1.
+      throwOnError: sendAll || isActivation,
+    );
     final feeLimit = feeEstimate.estimatedBurn;
     final feeLimitToUse = feeLimit != 0 ? feeLimit : defaultFeeLimit;
-    final tronBalanceInt = tronBalance.toInt();
+    final amountToSend = sendAll ? tronBalance - BigInt.from(feeLimit) : amount.amount;
 
-    if (feeLimit > tronBalanceInt) {
+    if (amountToSend <= BigInt.zero || amountToSend + BigInt.from(feeLimit) > tronBalance) {
       final feeInTrx = TronHelper.fromSun(BigInt.parse(feeLimit.toString()));
       throw TransactionGenerationException(
         'You don\'t have enough TRX to cover the transaction fee for this transaction. Please top up.\nTransaction fee: $feeInTrx TRX',
@@ -352,8 +369,9 @@ class TronClient {
     }
 
     return _PreparedTronTransaction(
-      rawTransaction: rawTransaction.copyWith(feeLimit: BigInt.from(feeLimitToUse)),
+      rawTransaction: buildRawTransaction(amountToSend, feeLimitToUse),
       estimatedFee: feeLimitToUse,
+      amount: amountToSend,
     );
   }
 
@@ -526,8 +544,10 @@ class _PreparedTronTransaction {
   const _PreparedTronTransaction({
     required this.rawTransaction,
     required this.estimatedFee,
+    this.amount,
   });
 
   final TransactionRaw rawTransaction;
   final int estimatedFee;
+  final BigInt? amount;
 }
