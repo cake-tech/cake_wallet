@@ -44,6 +44,17 @@ const doNotTranslate = [
   "Monero",
   "Wownero",
   "Tor",
+  "USD",
+  "Flashnet",
+  "Ethereum",
+  "EVM",
+  "Solana",
+  "Dogecoin",
+  "DOGE",
+  "Trezor",
+  "iOS",
+  "macOS",
+  "Linux",
 ];
 
 final _doNotTranslatePattern =

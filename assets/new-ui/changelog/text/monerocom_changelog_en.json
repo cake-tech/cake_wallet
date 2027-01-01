@@ -1,10 +1,18 @@
 [
   {
+    "title": "Currency Symbols",
+    "description": "Amounts in your local currency now show symbols like $ and €, and you can switch back to codes like USD in the Display settings"
+  },
+  {
+    "title": "More Reliable Coin Control",
+    "description": "Coin Control has been rebuilt to be more reliable, and the coins you pick now apply only to the current transaction"
+  },
+  {
     "title": "Tor Fix",
     "description": "Monero no longer connects through Tor after you turn Tor off"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "A clearer display of very small crypto amounts, bigger buttons on the PIN screen in small windows, a fix for the CSV export dialog on Android and more"
+    "description": "More reliable Trezor connections over Bluetooth, a fix for the macOS app closing when you save or open a file, a clearer display of very small crypto amounts, bigger buttons on the PIN screen in small windows and more"
   }
 ]
