@@ -153,20 +153,23 @@ class PinCodeState<T extends PinCodeWidget> extends State<T> {
       color: Theme.of(context).colorScheme.primary,
     );
 
-    return KeyboardListener(
+    return Focus(
       focusNode: _focusNode,
-      autofocus: false,
-      onKeyEvent: (keyEvent) {
-        if (keyEvent is KeyDownEvent) {
-          if (keyEvent.logicalKey.keyLabel == "Backspace") {
+      autofocus: true,
+      onKeyEvent: (_, keyEvent) {
+        if (keyEvent is KeyDownEvent || keyEvent is KeyRepeatEvent) {
+          if (keyEvent.logicalKey == LogicalKeyboardKey.backspace ||
+              keyEvent.logicalKey.keyLabel == "Backspace") {
             _pop();
-            return;
+            return KeyEventResult.handled;
           }
-          int? number = int.tryParse(keyEvent.character ?? '');
+          final int? number = int.tryParse(keyEvent.character ?? '');
           if (number != null) {
             _push(number);
+            return KeyEventResult.handled;
           }
         }
+        return KeyEventResult.ignored;
       },
       child: Container(
         color: Theme.of(context).colorScheme.surface,
