@@ -5,6 +5,7 @@ import 'package:bitcoin_base/bitcoin_base.dart';
 import 'package:cw_bitcoin/bitcoin_wallet_creation_credentials.dart';
 import 'package:cw_bitcoin/bitcoin_mnemonics_bip39.dart';
 import 'package:cw_bitcoin_cash/cw_bitcoin_cash.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import "package:cw_core/coin_control/coin_notes_store.dart";
 import "package:cw_core/coin_control/frozen_coins_store.dart";
 import 'package:cw_core/encryption_file_utils.dart';
@@ -85,6 +86,7 @@ class BitcoinCashWalletService extends WalletService<
       throw WalletNotFoundException(name: wallet, type: getType());
     }
     await WalletInfo.delete(walletInfo);
+    await BitcoinCashToken.deleteAllForWallet(wallet);
 
     await FrozenCoinsStore.instance.deleteWallet(walletInfo.internalId);
     await CoinNotesStore.instance.deleteWallet(walletInfo.internalId);

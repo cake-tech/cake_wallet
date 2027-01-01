@@ -14,6 +14,7 @@ import 'package:cake_wallet/src/widgets/warning_box_widget.dart';
 import 'package:cake_wallet/themes/core/theme_extension.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
 import 'package:cake_wallet/view_model/dashboard/home_settings_view_model.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/utils/homoglyph_normalizer.dart';
 import 'package:cw_core/wallet_type.dart';
@@ -451,9 +452,12 @@ class _EditTokenPageBodyState extends State<EditTokenPageBody> {
             placeholder: S.of(context).contract_address,
             copyImagePath: 'assets/images/copy.png',
             options: [AddressTextFieldOption.paste],
-            validator: widget.homeSettingsViewModel.walletType == WalletType.zano
-                ? null
-                : AddressValidator(type: widget.homeSettingsViewModel.nativeToken).call,
+            validator: switch (widget.homeSettingsViewModel.walletType) {
+              WalletType.zano => null,
+              WalletType.bitcoinCash => (text) =>
+                  BitcoinCashToken.isValidCategory(text ?? "") ? null : S.current.invalid_input,
+              _ => AddressValidator(type: widget.homeSettingsViewModel.nativeToken).call,
+            },
             onPushPasteButton: (_) {
               _pasteText();
             },
@@ -526,7 +530,10 @@ class _EditTokenPageBodyState extends State<EditTokenPageBody> {
                 return S.of(context).invalid_input;
               }
 
-              if (decimals == 0) {
+              // Many CashTokens can't be divided
+              final canBeZero =
+                  widget.homeSettingsViewModel.walletType == WalletType.bitcoinCash;
+              if (decimals == 0 && !canBeZero) {
                 return S.current.decimals_cannot_be_zero;
               }
 

@@ -1,5 +1,6 @@
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/history_tile_base.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/coins_page/token_initials_widget.dart";
 import 'package:cake_wallet/src/widgets/cake_image_widget.dart';
 import "package:cake_wallet/themes/core/theme_extension.dart";
 import 'package:cw_core/crypto_currency.dart';
@@ -117,6 +118,9 @@ class HistoryTile extends StatelessWidget {
             child: TokenImageWidget(
               imageUrl: asset?.iconPath ?? "",
               size: 34,
+              errorWidget: asset != null
+                  ? TokenInitialsWidget(name: asset!.name, size: 34, fontSize: 19)
+                  : null,
             ),
           ),
           Align(

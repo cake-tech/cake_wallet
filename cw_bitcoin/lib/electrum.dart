@@ -43,6 +43,9 @@ class ElectrumClient {
   static const connectionTimeout = Duration(seconds: 5);
   static const aliveTimerDuration = Duration(seconds: 5);
 
+  /// Token filter of Bitcoin Cash servers. Without a filter they leave out coins that carry tokens.
+  static const tokensOnlyFilter = "tokens_only";
+
   bool get isConnected => socket != null && socket?.isClosed == false;
   ProxySocket? socket;
   void Function(ConnectionStatus)? onConnectionStatusChange;
@@ -275,8 +278,15 @@ class ElectrumClient {
         return [];
       });
 
-  Future<List<Map<String, dynamic>>?> getListUnspent(String scriptHash) async {
-    final result = await call(method: 'blockchain.scripthash.listunspent', params: [scriptHash]);
+  /// [tokenFilter] only works with Bitcoin Cash servers, see [tokensOnlyFilter]
+  Future<List<Map<String, dynamic>>?> getListUnspent(
+    String scriptHash, {
+    String? tokenFilter,
+  }) async {
+    final result = await call(
+      method: 'blockchain.scripthash.listunspent',
+      params: [scriptHash, if (tokenFilter != null) tokenFilter],
+    );
 
     if (result is List) {
       return result.map((dynamic val) {
@@ -378,8 +388,11 @@ class ElectrumClient {
   Future<Map<String, List<Map<String, dynamic>>>> getBatchUnspent(
     List<String> scriptHashes, {
     int timeout = 10000,
+    String? tokenFilter,
   }) async {
-    final paramsList = scriptHashes.map((h) => <Object>[h]).toList(growable: false);
+    final paramsList = scriptHashes
+        .map((h) => <Object>[h, if (tokenFilter != null) tokenFilter])
+        .toList(growable: false);
 
     final batchResults = await callBatchWithTimeout(
       method: 'blockchain.scripthash.listunspent',

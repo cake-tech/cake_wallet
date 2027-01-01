@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:bitcoin_base/bitcoin_base.dart';
+import "package:collection/collection.dart";
 import 'package:cw_bitcoin/address_from_output.dart';
 import 'package:cw_bitcoin/bitcoin_address_record.dart';
 import 'package:cw_bitcoin/bitcoin_amount_format.dart';
 import 'package:cw_bitcoin/bitcoin_unspent.dart';
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/currency_for_wallet_type.dart';
 import 'package:cw_core/transaction_direction.dart';
@@ -128,7 +130,7 @@ class ElectrumTransactionInfo extends TransactionInfo {
 
   factory ElectrumTransactionInfo.fromElectrumBundle(
       ElectrumTransactionBundle bundle, WalletType type, BasedUtxoNetwork network,
-      {required Set<String> addresses, int? height}) {
+      {required Set<String> addresses, int? height, List<BitcoinCashToken> tokens = const []}) {
     final date = bundle.time != null
         ? DateTime.fromMillisecondsSinceEpoch(bundle.time! * 1000)
         : DateTime.now();
@@ -246,6 +248,26 @@ class ElectrumTransactionInfo extends TransactionInfo {
     final fee = hasMissingInputTx ? null : inputAmount - totalOutAmount;
     final walletCurrency = walletTypeToCryptoCurrency(type);
     final feeMoney = fee != null ? Money.fromInt(fee, walletCurrency) : null;
+
+    // A token output only holds a few satoshis, what matters to the user is the token amount
+    final tokenFlows = hasMissingInputTx || tokens.isEmpty
+        ? const <String, BigInt>{}
+        : _tokenNetFlows(bundle, network, addresses);
+    final token = tokens.firstWhereOrNull((token) => tokenFlows.containsKey(token.category));
+    final tokenFlow = token != null ? Money(tokenFlows[token.category]!, token) : null;
+    final hiddenTokens = {
+      for (final category in tokenFlows.keys)
+        if (!tokens.any((token) => token.category == category)) category,
+      // Without all inputs the token amount is unknown until the payment is loaded again
+      if (hasMissingInputTx && tokens.isNotEmpty)
+        for (final output in bundle.originalTransaction.outputs)
+          if (output.cashToken case final token? when token.hasAmount) token.category,
+    };
+    if (tokenFlow != null) {
+      direction =
+          tokenFlow.isNegative ? TransactionDirection.outgoing : TransactionDirection.incoming;
+    }
+
     return ElectrumTransactionInfo(type,
         id: bundle.originalTransaction.txId(),
         height: height,
@@ -255,19 +277,50 @@ class ElectrumTransactionInfo extends TransactionInfo {
         outputAddresses: outputAddresses,
         fee: feeMoney,
         direction: direction,
-        amount: Money.fromInt(amount, walletCurrency),
+        amount: tokenFlow?.abs() ?? Money.fromInt(amount, walletCurrency),
         date: date,
         isHogEx: isHogEx,
         additionalInfo: {
           'hasMissingInputTx': hasMissingInputTx,
-          if (isPayjoin) 'isPayjoin': true,
-          if (isPayjoin) 'payjoinDirection': direction.name,
-          if (isPayjoin) 'pjWalletInput': walletInputAmount,
-          if (isPayjoin) 'pjReceived': receivedSum,
-          if (isPayjoin) 'pjNetFlow': netFlow,
+          // A swap of tokens has inputs of others too, but its amount is not in satoshis
+          if (isPayjoin && tokenFlow == null) ...{
+            'isPayjoin': true,
+            'payjoinDirection': direction.name,
+            'pjWalletInput': walletInputAmount,
+            'pjReceived': receivedSum,
+            'pjNetFlow': netFlow,
+          },
           if (isSelfSend) "isSelfSend": true,
+          if (hiddenTokens.isNotEmpty) "hiddenTokens": hiddenTokens.toList(),
         },
         confirmations: bundle.confirmations);
+  }
+
+  /// What the transaction adds to or takes from the wallet, by the category of the token
+  static Map<String, BigInt> _tokenNetFlows(
+      ElectrumTransactionBundle bundle, BasedUtxoNetwork network, Set<String> addresses) {
+    final netFlow = <String, BigInt>{};
+
+    void count(TxOutput output, {required bool isSpent}) {
+      final token = output.cashToken;
+      // The balance leaves out coins that hold an NFT too
+      if (token == null || !token.hasAmount || token.hasNFT) return;
+      if (!addresses.contains(addressFromOutputScript(output.scriptPubKey, network))) return;
+
+      final amount = isSpent ? -token.amount : token.amount;
+      netFlow[token.category] = (netFlow[token.category] ?? BigInt.zero) + amount;
+    }
+
+    for (var i = 0; i < bundle.originalTransaction.inputs.length; i++) {
+      final input = bundle.originalTransaction.inputs[i];
+      count(bundle.ins[i]!.outputs[input.txIndex], isSpent: true);
+    }
+
+    for (final output in bundle.originalTransaction.outputs) {
+      count(output, isSpent: false);
+    }
+
+    return netFlow..removeWhere((_, amount) => amount == BigInt.zero);
   }
 
   factory ElectrumTransactionInfo.fromJson(Map<String, dynamic> data, WalletType type) {
@@ -278,12 +331,14 @@ class ElectrumTransactionInfo extends TransactionInfo {
     final isLightning = (additionalInfo?['isLightning'] as bool?) == true;
 
     final currency = isLightning ? CryptoCurrency.btcln : walletTypeToCryptoCurrency(type);
+    final token = data['cashToken'] as Map<String, dynamic>?;
 
     return ElectrumTransactionInfo(
       type,
       id: data['id'] as String,
       height: data['height'] as int?,
-      amount: Money.fromInt(data['amount'] as int, currency),
+      amount: Money.fromInt(
+          data['amount'] as int, token != null ? BitcoinCashToken.fromMap(token) : currency),
       fee: data['fee'] != null ? Money.fromInt(data['fee'] as int, currency) : null,
       direction: parseTransactionDirectionFromInt(data['direction'] as int),
       date: DateTime.fromMillisecondsSinceEpoch(data['date'] as int),
@@ -342,6 +397,7 @@ class ElectrumTransactionInfo extends TransactionInfo {
     m['outputAddresses'] = outputAddresses;
     m['isReceivedSilentPayment'] = isReceivedSilentPayment;
     m['additionalInfo'] = additionalInfo;
+    if (amount.currency case final BitcoinCashToken token) m['cashToken'] = token.toMap();
     return m;
   }
 

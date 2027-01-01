@@ -1,7 +1,6 @@
-import 'dart:math' show min;
-
 import 'package:cake_wallet/new-ui/widgets/coins_page/assets_history/asset_details_modal.dart';
 import 'package:cake_wallet/new-ui/widgets/coins_page/token_image_widget.dart';
+import "package:cake_wallet/new-ui/widgets/coins_page/token_initials_widget.dart";
 import "package:cake_wallet/new-ui/widgets/money/money_text.dart";
 import 'package:cake_wallet/view_model/dashboard/balance_view_model.dart';
 import 'package:cw_core/wallet_base.dart';
@@ -97,23 +96,10 @@ class AssetTile extends StatelessWidget {
                                     imageUrl: iconPath,
                                     size: 36,
                                   )
-                                : Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.primary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        balance.asset.name
-                                            .substring(0, min(2, balance.asset.name.length)),
-                                        style: TextStyle(
-                                          fontSize: 20,
-                                          color: Theme.of(context).colorScheme.onPrimary,
-                                        ),
-                                      ),
-                                    ),
+                                : TokenInitialsWidget(
+                                    name: balance.asset.name,
+                                    size: 36,
+                                    fontSize: 20,
                                   ),
                           ),
                           SizedBox(width: 12.0),

@@ -3,6 +3,7 @@ import "dart:developer" as dev;
 import "dart:math";
 
 import "package:cake_wallet/bitcoin/bitcoin.dart";
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import "package:cake_wallet/core/amount_parsing_proxy.dart";
 import "package:cake_wallet/core/fiat_conversion_service.dart";
 import "package:cake_wallet/core/wallet_change_listener_view_model.dart";
@@ -29,6 +30,7 @@ import "package:cake_wallet/view_model/wallet_address_list/wallet_address_util.d
 import "package:cake_wallet/wownero/wownero.dart";
 import "package:cake_wallet/zano/zano.dart";
 import "package:cake_wallet/zcash/zcash.dart";
+import "package:cw_core/bitcoin_cash_token.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/currency.dart";
 import "package:cw_core/currency_for_wallet_type.dart";
@@ -239,6 +241,13 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
         amount: _amount,
         address: wallet.walletAddresses.address,
         contractAddress: (tokenCurrency! as SPLToken).mintAddress,
+      );
+    }
+    if (tokenCurrency is BitcoinCashToken && wallet.type == WalletType.bitcoinCash) {
+      return BitcoinCashURI(
+        // The amount of a Bitcoin Cash URI is always in BCH, there is no way to ask for a token
+        amount: "",
+        address: bitcoinCash!.getTokenReceiveAddress(wallet.walletAddresses.address),
       );
     }
     if (isLightning && _lnPaymentRequest != null) {
@@ -477,7 +486,9 @@ abstract class WalletAddressListViewModelBase extends WalletChangeListenerViewMo
 
 
   @computed
-  bool get hasTokensList => hasTokens(type);
+  bool get hasTokensList =>
+      hasTokens(type) &&
+      (type != WalletType.bitcoinCash || bitcoinCash!.hasTokenSupport(wallet));
 
   @computed
   String get walletTypeName => walletTypeToString(type);

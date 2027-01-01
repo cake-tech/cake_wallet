@@ -37,6 +37,11 @@ Future<Currency> currencyFromSerialized(String serialized) async {
         walletType: WalletType.tron,
         address: parts[1],
       ))!;
+    case "bch":
+      return (await TokenUtilities.findTokenByAddress(
+        walletType: WalletType.bitcoinCash,
+        address: parts[1],
+      ))!;
     default:
       throw ArgumentError("bad serialize string for currency");
   }

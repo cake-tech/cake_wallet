@@ -1,4 +1,5 @@
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/calculate_fiat_amount.dart';
@@ -13,6 +14,7 @@ import 'package:cake_wallet/zano/zano.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
 import "package:cw_core/amount/exchange_rate.dart";
 import 'package:cw_core/amount/money.dart';
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/currency.dart';
 import "package:cw_core/exceptions/cake_exception.dart";
 import 'package:cw_core/transaction_history.dart';
@@ -121,7 +123,8 @@ abstract class BalanceViewModelBase with Store {
   @computed
   bool get isHomeScreenSettingsEnabled =>
       isEVMCompatibleChain(wallet.type) ||
-      [WalletType.solana, WalletType.tron, WalletType.zano].contains(wallet.type);
+      [WalletType.solana, WalletType.tron, WalletType.zano].contains(wallet.type) ||
+      (wallet.type == WalletType.bitcoinCash && bitcoinCash!.hasTokenSupport(wallet));
 
   @computed
   bool get isEVMCompatible => isEVMCompatibleChain(wallet.type);
@@ -224,11 +227,14 @@ abstract class BalanceViewModelBase with Store {
         if (a.asset == wallet.currency) return -1;
       }
 
-      final isTokenWallet = isEVMCompatibleChain(wallet.type) || wallet.type == WalletType.solana;
+      final isTokenWallet = isEVMCompatibleChain(wallet.type) ||
+          [WalletType.solana, WalletType.bitcoinCash].contains(wallet.type);
 
       if (isTokenWallet) {
-        final aIsToken = a.asset is Erc20Token || a.asset is SPLToken;
-        final bIsToken = b.asset is Erc20Token || b.asset is SPLToken;
+        final aIsToken =
+            a.asset is Erc20Token || a.asset is SPLToken || a.asset is BitcoinCashToken;
+        final bIsToken =
+            b.asset is Erc20Token || b.asset is SPLToken || b.asset is BitcoinCashToken;
 
         final aHasBalance = !a.raw.available.isZero;
         final bHasBalance = !b.raw.available.isZero;
@@ -286,6 +292,10 @@ abstract class BalanceViewModelBase with Store {
 
     if (wallet.type == WalletType.zano && asset is ZanoAsset) {
       return zano!.getZanoAssetAddress(asset);
+    }
+
+    if (wallet.type == WalletType.bitcoinCash && asset is BitcoinCashToken) {
+      return bitcoinCash!.getTokenAddress(asset);
     }
 
     return null;

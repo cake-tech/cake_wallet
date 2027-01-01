@@ -1,6 +1,7 @@
 import "dart:convert";
 import "dart:io";
 
+import "package:cw_core/bitcoin_cash_token.dart";
 import 'package:cw_core/encryption_file_utils.dart';
 import 'package:cw_core/imported_nft.dart';
 import 'package:cw_core/pathForWallet.dart';
@@ -74,6 +75,10 @@ abstract class WalletService<N extends WalletCredentials, RFS extends WalletCred
 
     if (getType() == WalletType.tron) {
       await TronToken.renameWallet(currentName, newName);
+    }
+
+    if (getType() == WalletType.bitcoinCash) {
+      await BitcoinCashToken.renameWallet(currentName, newName);
     }
   }
 

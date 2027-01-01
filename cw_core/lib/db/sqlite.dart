@@ -78,7 +78,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 18,
+    version: 19,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -223,6 +223,10 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
       if (oldVersion <= 17) {
         await _createCoinControlTables(db);
       }
+
+      if (oldVersion <= 18) {
+        await _createBitcoinCashTokenTable(db);
+      }
     },
     onCreate: (Database db, int version) async {
       await db.execute('''
@@ -328,6 +332,7 @@ CREATE TABLE BalanceCardStyleSettings (
       await _createErc20TokenTable(db);
       await _createSplTokenTable(db);
       await _createTronTokenTable(db);
+      await _createBitcoinCashTokenTable(db);
       await _createImportedNFTTable(db);
       await _createWalletInfoAccountTable(db);
       await _createPayjoinTables(db);
@@ -710,6 +715,27 @@ CREATE TABLE IF NOT EXISTS TronToken (
   await db.execute("""
 CREATE UNIQUE INDEX IF NOT EXISTS idx_trontoken_wallet_contract
 ON TronToken (walletName, contractAddress);
+""");
+}
+
+Future<void> _createBitcoinCashTokenTable(Database db) async {
+  await db.execute("""
+CREATE TABLE IF NOT EXISTS BitcoinCashToken (
+  BitcoinCashTokenId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  walletName TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  symbol TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL,
+  decimal INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  iconPath TEXT,
+  tag TEXT,
+  isPotentialScam INTEGER NOT NULL DEFAULT 0
+);
+""");
+  await db.execute("""
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bitcoincashtoken_wallet_category
+ON BitcoinCashToken (walletName, category);
 """);
 }
 

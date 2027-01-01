@@ -1,4 +1,5 @@
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
+import "package:cake_wallet/bitcoin_cash/bitcoin_cash.dart";
 import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/auto_generate_subaddress_status.dart';
 import 'package:cake_wallet/entities/fiat_api_mode.dart';
@@ -145,6 +146,10 @@ void startCurrentWalletChangeReaction(
       if (wallet.type == WalletType.tron) {
         currencies =
             tron!.getTronTokenCurrencies(appStore.wallet!).where((element) => element.enabled);
+      }
+      if (wallet.type == WalletType.bitcoinCash) {
+        currencies =
+            bitcoinCash!.getTokenCurrencies(appStore.wallet!).where((element) => element.enabled);
       }
 
       if (currencies != null) {
