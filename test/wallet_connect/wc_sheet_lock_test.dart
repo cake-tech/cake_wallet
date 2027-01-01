@@ -111,6 +111,7 @@ void main() {
 
     when(() => authService.requireAuth()).thenAnswer((_) async => isPinDue);
     when(() => authService.authenticate(any())).thenAnswer((_) async => true);
+    when(() => authService.saveLastAuthTime()).thenAnswer((_) async {});
     when(() => settingsStore.pinCodeLength).thenReturn(4);
     when(() => settingsStore.allowBiometricalAuthentication).thenReturn(false);
     when(() => settingsStore.useTOTP2FA).thenReturn(false);

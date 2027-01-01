@@ -73,6 +73,37 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   bool _requestAuth;
   bool _isUnlockRouteOpen = false;
 
+  /// A resume happened while the unlock route was open, so its requireAuth
+  /// result could not be applied then (applying a "no PIN due" would
+  /// release the dashboard under the unlock route). The check is re-run
+  /// when the route closes, unless the user authenticated in the meantime
+  /// ([_authenticatedWhileUnlockOpen]): dropping the result outright would
+  /// lose a resume that requires the PIN if the route closes without a
+  /// successful authentication.
+  bool _resumedWhileUnlockOpen = false;
+  bool _authenticatedWhileUnlockOpen = false;
+
+  /// The app really backgrounded (hidden/paused) while the unlock route
+  /// was still open after a successful authentication cleared
+  /// [_isInactive] in [_reset] -- the route closing animation, or the
+  /// TOTP page that follows it. That backgrounding arms the lock like
+  /// any other, and this flag forces a re-check when the route closes
+  /// if the app already came back to visible by then: checks that run
+  /// while the route is open are dropped after an authentication, so
+  /// without it a PIN that became due during that backgrounding would
+  /// never lock. Cleared by a later successful authentication (the
+  /// anchor was refreshed after the backgrounding) and on close; if
+  /// the route closes while still hidden/paused the armed
+  /// [_isInactive] alone carries the lock to the return check.
+  bool _backgroundedWhileUnlockOpen = false;
+
+  /// Generation of the latest requireAuth() check whose result may still be
+  /// applied. Bumped whenever a newer check starts and whenever the app
+  /// leaves the foreground or the unlock flow changes state, so a slow
+  /// result from an earlier resume can never unlock (or re-lock) the app
+  /// after a newer check has already decided.
+  int _requireAuthGeneration = 0;
+
   StreamSubscription<Uri?>? stream;
   ReactionDisposer? _walletReactionDisposer;
   ReactionDisposer? _deepLinksReactionDisposer;
@@ -81,9 +112,15 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   void initState() {
     WidgetsBinding.instance.addObserver(this);
 
+    final generation = ++_requireAuthGeneration;
     widget.authService.requireAuth().then((value) {
+      if (generation != _requireAuthGeneration) {
+        return;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        setState(() => _requestAuth = value);
+        if (mounted && generation == _requireAuthGeneration) {
+          setState(() => _requestAuth = value);
+        }
       });
     });
     _isInactiveController = StreamController<bool>.broadcast();
@@ -161,24 +198,43 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.inactive:
         unawaited(widget.appStore.wallet?.resumeUpdates());
+        // Inactive is visible without input focus. Reached from resumed
+        // it is the notification shade, a system dialog or focus loss
+        // and must never lock; reached from hidden it is a desktop
+        // window restored (or a tab visible again) without focus, which
+        // stays inactive until it gains focus and may never pass
+        // through resumed while already on screen. Only the second
+        // case has the lock armed by the hidden/paused handlers, so
+        // running the PIN check whenever [_isInactive] is set locks a
+        // due PIN as soon as the dashboard becomes visible again,
+        // focused or not, while a shade/dialog/focus cycle -- never
+        // armed -- still cannot lock. A check that lands while the
+        // unlock route is open is deferred to its close, exactly as on
+        // resumed.
+        if (_isInactive) {
+          if (_isUnlockRouteOpen && !_authenticatedWhileUnlockOpen) {
+            _resumedWhileUnlockOpen = true;
+          }
+          _checkRequireAuth();
+        }
         break;
       case AppLifecycleState.hidden:
+        _requireAuthGeneration++;
         widget.appStore.wallet?.pauseUpdates();
+        // Hidden is real backgrounding, not a shade/focus change: on
+        // desktop it is a minimized or fully occluded window and on web
+        // a hidden tab, and neither ever reaches paused (paused is
+        // iOS/Android only). On mobile hidden is synthesized just
+        // before paused, so arming here covers every platform.
+        _armLockOnBackground();
         break;
       case AppLifecycleState.paused:
+        _requireAuthGeneration++;
         if (isQrScannerShown) {
           return;
         }
 
-        if (!_isInactive &&
-            (widget.authenticationStore.state == AuthenticationState.allowed ||
-                widget.authenticationStore.state == AuthenticationState.allowedCreate)) {
-          setState(() {
-            _requestAuth = false;
-            _setInactive(true);
-          });
-          _updateBottomSheetHold();
-        }
+        _armLockOnBackground();
 
         if (widget.appStore.wallet?.type == WalletType.bitcoin) {
           bitcoin!.stopPayjoinSessions(widget.appStore.wallet!);
@@ -188,17 +244,10 @@ class RootState extends State<Root> with WidgetsBindingObserver {
 
         break;
       case AppLifecycleState.resumed:
-        widget.authService.requireAuth().then((value) {
-          if (mounted) {
-            setState(() {
-              _requestAuth = value;
-              if (!value && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-                _setInactive(false);
-              }
-            });
-            _updateBottomSheetHold();
-          }
-        });
+        if (_isUnlockRouteOpen && !_authenticatedWhileUnlockOpen) {
+          _resumedWhileUnlockOpen = true;
+        }
+        _checkRequireAuth();
         if (widget.appStore.wallet?.type == WalletType.bitcoin &&
             widget.appStore.settingsStore.usePayjoin) {
           bitcoin!.resumePayjoinSessions(widget.appStore.wallet!);
@@ -256,6 +305,91 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     }
   }
 
+  /// Arms the resume lock when the app really leaves the foreground
+  /// (hidden or paused). Inactive alone never arms it: the notification
+  /// shade, a system dialog and focus loss are inactive -> resumed with
+  /// the app visible throughout. Arming only records that the next
+  /// resume must re-check; whether it locks is decided by that check's
+  /// result in [_checkRequireAuth]. The QR scanner is exempt, mirroring
+  /// the paused handler. An open unlock route normally needs no arming
+  /// -- it opened because the lock was armed, so [_isInactive] is
+  /// already set -- but after a successful authentication [_reset]
+  /// clears [_isInactive] while the route is still closing (or the
+  /// TOTP page is up), and backgrounding in that window must arm like
+  /// any other or a PIN that becomes due during it is lost: the close
+  /// handler skips its re-check after an authentication and a later
+  /// resume would find nothing armed. [_backgroundedWhileUnlockOpen]
+  /// records that case so the close handler re-checks when the app
+  /// already returned to visible before the route finished closing.
+  void _armLockOnBackground() {
+    if (isQrScannerShown || _isInactive) {
+      return;
+    }
+    if (widget.authenticationStore.state == AuthenticationState.allowed ||
+        widget.authenticationStore.state == AuthenticationState.allowedCreate) {
+      if (_isUnlockRouteOpen) {
+        _backgroundedWhileUnlockOpen = true;
+      }
+      setState(() {
+        _requestAuth = false;
+        _setInactive(true);
+      });
+      _updateBottomSheetHold();
+    }
+  }
+
+  /// Runs a requireAuth check and applies its result unless a newer check
+  /// or lifecycle/unlock transition superseded it. A result that arrives
+  /// while the unlock route is open is not applied (a "no PIN due" must
+  /// never release the dashboard under the unlock route, and a "PIN due"
+  /// is already what the open route enforces); instead the check is
+  /// re-run when the route closes, see [_onUnlockRouteClosed].
+  void _checkRequireAuth() {
+    final generation = ++_requireAuthGeneration;
+    widget.authService.requireAuth().then((value) {
+      if (!mounted || generation != _requireAuthGeneration) {
+        return;
+      }
+      if (_isUnlockRouteOpen) {
+        if (!_authenticatedWhileUnlockOpen) {
+          _resumedWhileUnlockOpen = true;
+        }
+        return;
+      }
+      setState(() {
+        _requestAuth = value;
+        if (value) {
+          // A due PIN only locks when the app really went to the
+          // background: _isInactive is armed by the hidden/paused
+          // handlers (and cleared by a successful authentication or a
+          // "no PIN due" result), never by inactive. Returning from the
+          // notification shade, a system dialog or a focus change is
+          // inactive -> resumed with no hidden/paused in between, so it
+          // must not lock, not even with the "always" timeout, while a
+          // minimized desktop window or hidden tab (hidden, never
+          // paused) does. The deferred re-check after
+          // the unlock route closes without authentication still locks:
+          // _isInactive stayed true while the route was open. Only lock
+          // in the allowed state, mirroring the paused handler.
+          if (_isInactive &&
+              (widget.authenticationStore.state == AuthenticationState.allowed ||
+                  widget.authenticationStore.state == AuthenticationState.allowedCreate)) {
+            // Allow build() to push the unlock route again.
+            _postFrameCallback = false;
+            _setInactive(true);
+          }
+        } else if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          // A "no PIN due" result while only visible-but-unfocused
+          // (inactive, after hidden) shows the dashboard but keeps the
+          // lock armed until a focused resume confirms it, so a PIN
+          // that becomes due in between still locks on focus gain.
+          _setInactive(false);
+        }
+      });
+      _updateBottomSheetHold();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     // this only happens when the app has been in the background for some time
@@ -263,6 +397,10 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     if (_isInactive && !_postFrameCallback && _requestAuth) {
       _postFrameCallback = true;
       _isUnlockRouteOpen = true;
+      _resumedWhileUnlockOpen = false;
+      _authenticatedWhileUnlockOpen = false;
+      _backgroundedWhileUnlockOpen = false;
+      _requireAuthGeneration++;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         bool isTotpPageNext = false;
         final unlockRoute = widget.navigatorKey.currentState?.pushNamed(
@@ -323,6 +461,16 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   }
 
   void _reset() {
+    // Successful authentication: any resume check deferred while the
+    // unlock route was open is moot, the anchor was just refreshed. (With
+    // the "always" timeout a re-check on close would re-lock immediately.)
+    // A backgrounding recorded before this authentication is moot for
+    // the same reason; only one after it, while the route is still
+    // closing, arms the lock again.
+    _authenticatedWhileUnlockOpen = true;
+    _resumedWhileUnlockOpen = false;
+    _backgroundedWhileUnlockOpen = false;
+    _requireAuthGeneration++;
     setState(() {
       _postFrameCallback = false;
       _setInactive(false);
@@ -345,8 +493,32 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   }
 
   void _onUnlockRouteClosed() {
+    _requireAuthGeneration++;
     _isUnlockRouteOpen = false;
     _updateBottomSheetHold();
+    // A resume while the route was open had its requireAuth result
+    // deferred; re-run it now so a PIN that became due is not lost when
+    // the route closed without a successful authentication. After a
+    // successful authentication there is nothing to re-check -- unless
+    // the app backgrounded again while the route was still closing
+    // and already came back to visible (inactive or resumed) before
+    // the close finished: the checks from that return were dropped
+    // because of the authentication, so re-run one now or a PIN that
+    // became due during that backgrounding never locks. If it is
+    // still hidden/paused, do not check (or push the unlock route)
+    // in the background; the armed _isInactive carries the lock to
+    // the inactive/resumed check on return.
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    final recheck = (_resumedWhileUnlockOpen && !_authenticatedWhileUnlockOpen) ||
+        (_backgroundedWhileUnlockOpen &&
+            (lifecycleState == AppLifecycleState.inactive ||
+                lifecycleState == AppLifecycleState.resumed));
+    _resumedWhileUnlockOpen = false;
+    _authenticatedWhileUnlockOpen = false;
+    _backgroundedWhileUnlockOpen = false;
+    if (recheck && mounted) {
+      _checkRequireAuth();
+    }
   }
 
   void _updateBottomSheetHold() {

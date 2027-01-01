@@ -30,7 +30,6 @@ abstract class Setup2FAViewModelBase with Store {
           if (selectedCake2FAPreset != Cake2FAPresetsOptions.custom) {
             selectCakePreset(selectedCake2FAPreset);
           }
-        reaction((_) => state, _saveLastAuthTime);
         }
 
   static const maxFailedTrials = 3;
@@ -160,6 +159,9 @@ abstract class Setup2FAViewModelBase with Store {
     isForSetup ? setUseTOTP2FA(result) : null;
 
     if (result) {
+      // A verified code refreshes the PIN-timeout anchor; persist it before
+      // the success state is reported through success().
+      await _authService.saveLastAuthTime();
       return true;
     } else {
       final value = _settingsStore.numberOfFailedTokenTrials + 1;
@@ -190,12 +192,6 @@ abstract class Setup2FAViewModelBase with Store {
   void adjustTokenTrialNumber(int value) {
     _failureCounter = value;
     _settingsStore.numberOfFailedTokenTrials = value;
-  }
-
-  void _saveLastAuthTime(ExecutionState state) {
-    if (state is ExecutedSuccessfullyState) {
-      _authService.saveLastAuthTime();
-    }
   }
 
   @computed
