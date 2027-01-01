@@ -130,17 +130,19 @@ class CWSolana extends Solana {
 
   @override
   CryptoCurrency assetOfTransaction(WalletBase wallet, TransactionInfo transaction) {
-    if (transaction.amount.currency.symbol == CryptoCurrency.sol.symbol) {
+    final solanaWallet = wallet as SolanaWallet;
+    final mint = (transaction as SolanaTransactionInfo).tokenMintAddress;
+    final currency = transaction.amount.currency as CryptoCurrency;
+
+    if (mint != null) {
+      return solanaWallet.splTokenByMint(mint) ?? currency;
+    }
+
+    if (currency.symbol == CryptoCurrency.sol.symbol) {
       return CryptoCurrency.sol;
     }
 
-    final token = (wallet as SolanaWallet).splTokenBySymbol(transaction.amount.currency.symbol);
-
-    if (token != null) {
-      return token;
-    }
-
-    return transaction.amount.currency as CryptoCurrency;
+    return solanaWallet.splTokenBySymbol(currency.symbol) ?? currency;
   }
 
   @override
@@ -487,15 +489,19 @@ class CWSolana extends Solana {
     required Money amount,
     required bool isPending,
     required Money fee,
-  }) =>
-      SolanaTransactionInfo(
-        id: id,
-        date: blockTime,
-        to: to,
-        from: from,
-        direction: direction,
-        amount: amount,
-        isPending: isPending,
-        fee: fee,
-      );
+  }) {
+    final currency = amount.currency;
+
+    return SolanaTransactionInfo(
+      id: id,
+      date: blockTime,
+      to: to,
+      from: from,
+      direction: direction,
+      amount: amount,
+      isPending: isPending,
+      fee: fee,
+      tokenMintAddress: currency is SPLToken ? currency.mintAddress : null,
+    );
+  }
 }

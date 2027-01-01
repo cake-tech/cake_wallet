@@ -193,6 +193,14 @@ class CryptoCurrency extends EnumerableItem<int> with Serializable<int> implemen
     CryptoCurrency.usdcXlm,
   ];
 
+  static final Set<String> _stablecoinSymbols = {
+    for (final currency in all)
+      if (currency.groups.contains(CurrencyGroups.stablecoin)) currency.title.toUpperCase(),
+  };
+
+  static bool isStablecoinSymbol(String symbol) =>
+      _stablecoinSymbols.contains(symbol.toUpperCase());
+
   static const havenCurrencies = [
     xag,
     xau,

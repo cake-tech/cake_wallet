@@ -18,6 +18,10 @@ class SolanaTransactionModel {
 
   final Money fee;
 
+  final String? tokenMintAddress;
+
+  final bool isSignedByWallet;
+
   SolanaTransactionModel({
     required this.id,
     required this.to,
@@ -25,7 +29,9 @@ class SolanaTransactionModel {
     required this.amount,
     required this.programId,
     required int blockTimeInInt,
+    required this.isSignedByWallet,
     this.isOutgoingTx = false,
     required this.fee,
+    this.tokenMintAddress,
   }) : blockTime = DateTime.fromMillisecondsSinceEpoch(blockTimeInInt * 1000);
 }

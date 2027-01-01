@@ -26,9 +26,10 @@ abstract class SolanaTransactionHistoryBase extends TransactionHistoryBase<Solan
   final EncryptionFileUtils encryptionFileUtils;
   String _password;
 
-  Future<void> init() async {
+  Future<bool> init() {
     clear();
-    await _load();
+
+    return _load();
   }
 
   Future<void> _saveQueue = Future.value();
@@ -80,7 +81,7 @@ abstract class SolanaTransactionHistoryBase extends TransactionHistoryBase<Solan
     return json.decode(content) as Map<String, dynamic>;
   }
 
-  Future<void> _load() async {
+  Future<bool> _load() async {
     try {
       final content = await _read();
       final txs = content['transactions'] as Map<String, dynamic>? ?? {};
@@ -98,8 +99,12 @@ abstract class SolanaTransactionHistoryBase extends TransactionHistoryBase<Solan
           printV("Skipping unreadable solana transaction ${entry.key}: ${e.toString()}");
         }
       });
+
+      return true;
     } catch (e) {
       printV(e);
+
+      return false;
     }
   }
 

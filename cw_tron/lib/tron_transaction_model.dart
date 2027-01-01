@@ -9,6 +9,8 @@ class TronTRC20TransactionModel extends TronTransactionModel {
 
   int? decimals;
 
+  String? tokenContractAddress;
+
   CryptoCurrency get currency => CryptoCurrency(
       name: tokenSymbol ?? "TRX", title: tokenSymbol ?? "TRX", decimals: decimals ?? 6);
 
@@ -47,6 +49,8 @@ class TronTRC20TransactionModel extends TronTransactionModel {
     transactionId = json['transaction_id'] as String?;
     tokenSymbol = json['token_info'] != null ? json['token_info']['symbol'] as String? : null;
     decimals = json['token_info'] != null ? json['token_info']['decimals'] as int? : null;
+    tokenContractAddress =
+        json["token_info"] != null ? json["token_info"]["address"] as String? : null;
     timestamp = json['block_timestamp'] as int?;
     from = json['from'] as String?;
     to = json['to'] as String?;
