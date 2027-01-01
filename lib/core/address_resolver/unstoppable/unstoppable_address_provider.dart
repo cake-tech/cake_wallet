@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:cake_wallet/core/address_resolver/address_lookup_provider.dart';
 import "package:cake_wallet/core/address_resolver/address_resolver_exceptions.dart";
 import 'package:cake_wallet/core/address_resolver/address_sources.dart';
-import 'package:cake_wallet/core/address_resolver/openalias/openalias_record.dart';
 import 'package:cake_wallet/core/address_resolver/parsed_address.dart';
 import 'package:cake_wallet/store/settings_store.dart';
 import 'package:cw_core/crypto_currency.dart';
@@ -24,6 +23,7 @@ class UnstoppableAddressProvider extends AddressLookupProvider {
     "benji",
     "bet",
     "binanceus",
+    "bio",
     "bitcoin",
     "bitget",
     "bitscrunch",
@@ -50,6 +50,7 @@ class UnstoppableAddressProvider extends AddressLookupProvider {
     "dream",
     "email",
     "emir",
+    "energy",
     "eth",
     "ethermail",
     "family",
@@ -60,6 +61,7 @@ class UnstoppableAddressProvider extends AddressLookupProvider {
     "games",
     "global",
     "go",
+    "gold",
     "group",
     "guru",
     "hi",
@@ -120,6 +122,7 @@ class UnstoppableAddressProvider extends AddressLookupProvider {
     "stepn",
     "store",
     "studio",
+    "support",
     "systems",
     "tball",
     "tea",
@@ -127,6 +130,7 @@ class UnstoppableAddressProvider extends AddressLookupProvider {
     "tech",
     "technology",
     "today",
+    "town",
     "tribe",
     "u",
     "ubu",
@@ -159,16 +163,21 @@ class UnstoppableAddressProvider extends AddressLookupProvider {
   @override
   bool isEnabled(SettingsStore settingsStore) => settingsStore.lookupsUnstoppableDomains;
 
+  static String normalizeDomain(String query) => query.trim().toLowerCase();
+
   @override
   bool canHandle(String query) {
     // Unstoppable Domains handle example: name.crypto
-    final formattedName = OpenaliasRecord.formatDomainName(query);
-    final domainParts = formattedName.split('.');
-    final name = domainParts.last;
-    return domainParts.length > 1 &&
-        domainParts.first.isNotEmpty &&
-        name.isNotEmpty &&
-        unstoppableDomains.any((domain) => name.trim() == domain);
+    // Queries with '@' are OpenAlias/BIP-353 handles, not UD domains:
+    // converting them would send emails/handles to the UD API.
+    final normalized = normalizeDomain(query);
+    if (normalized.contains('@') || normalized.contains(RegExp(r'\s'))) {
+      return false;
+    }
+    final parts = normalized.split('.');
+    return parts.length > 1 &&
+        parts.every((part) => part.isNotEmpty) &&
+        unstoppableDomains.contains(parts.last);
   }
 
   @override
@@ -178,7 +187,7 @@ class UnstoppableAddressProvider extends AddressLookupProvider {
     required WalletBase wallet,
   }) async {
     try {
-      final formattedName = OpenaliasRecord.formatDomainName(query);
+      final formattedName = normalizeDomain(query);
       final result = <CryptoCurrency, String>{};
 
       for (final currency in currencies) {
