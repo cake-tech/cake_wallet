@@ -44,6 +44,8 @@ class AssetsHistorySection extends StatefulWidget {
 class _AssetsHistorySectionState extends State<AssetsHistorySection> {
   List<AssetsHistorySectionTab> tabs = [];
   int _selectedTab = 0;
+  late final ReactionDisposer _balancesReaction;
+  late final ReactionDisposer _mwebReaction;
   late final ReactionDisposer _nftsTabReaction;
 
   void reloadTabs() {
@@ -59,11 +61,11 @@ class _AssetsHistorySectionState extends State<AssetsHistorySection> {
     tabs = [
       if (hasAssetsTab)
         AssetsHistorySectionTab(
-            S.current.assets,
+            S.of(context).assets,
             AssetsSection(
               dashboardViewModel: widget.dashboardViewModel,
             ),
-           hasAssetsButton ? AssetsHistorySectionActionButton(S.current.tokens, "assets/new-ui/options_slider.svg",
+           hasAssetsButton ? AssetsHistorySectionActionButton(S.of(context).tokens, "assets/new-ui/options_slider.svg",
 
               () {Navigator.of(context).pushNamed(
                 Routes.homeSettings,
@@ -71,19 +73,19 @@ class _AssetsHistorySectionState extends State<AssetsHistorySection> {
               );
             }): null),
       AssetsHistorySectionTab(
-          S.current.history,
+          S.of(context).history,
           HistorySection(
             roundedTopSection: hasAssetsTab || hasNftTab,
             dashboardViewModel: widget.dashboardViewModel,
             short: true,
           ),
           AssetsHistorySectionActionButton(
-              S.current.all_pascal_case, "assets/new-ui/arrow_right.svg", () {
+              S.of(context).all_pascal_case, "assets/new-ui/arrow_right.svg", () {
             openHistoryModal(context);
           })),
       if (hasNftTab)
         AssetsHistorySectionTab(
-            S.current.nfts, NFTListingPage(nftViewModel: widget.nftViewModel), null)
+            S.of(context).nfts, NFTListingPage(nftViewModel: widget.nftViewModel), null)
     ];
     if (oldTabLength != tabs.length) {
       setState(() {
@@ -95,17 +97,25 @@ class _AssetsHistorySectionState extends State<AssetsHistorySection> {
   @override
   void initState() {
     super.initState();
-    reloadTabs();
 
-    reaction((_) => widget.dashboardViewModel.balanceViewModel.formattedBalances, (value) {
+    _balancesReaction =
+        reaction((_) => widget.dashboardViewModel.balanceViewModel.formattedBalances, (value) {
       reloadTabs();
     });
-    reaction((_) => widget.dashboardViewModel.mwebEnabled, (_) => reloadTabs());
+    _mwebReaction = reaction((_) => widget.dashboardViewModel.mwebEnabled, (_) => reloadTabs());
     _nftsTabReaction = reaction((_) => widget.dashboardViewModel.showNftsTab, (_) => reloadTabs());
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    reloadTabs();
+  }
+
+  @override
   void dispose() {
+    _balancesReaction();
+    _mwebReaction();
     _nftsTabReaction();
     super.dispose();
   }
