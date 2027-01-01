@@ -476,13 +476,13 @@ class AddressValidator extends TextValidator {
             '|(W[0-9a-zA-Z]{96})'
             '|([0-9a-zA-Z]{106})';
       case CryptoCurrency.btc:
-        pattern =
-            '${P2pkhAddress.regex.pattern}|${P2shAddress.regex.pattern}|${P2wpkhAddress.regex.pattern}|${P2trAddress.regex.pattern}|${P2wshAddress.regex.pattern}|${SilentPaymentAddress.regex.pattern}';
+        // These patterns also match Litecoin addresses, which start with L, M or ltc1.
+        pattern = r'\b(?![LM]|ltc1)'
+            '(?:${P2pkhAddress.regex.pattern}|${P2shAddress.regex.pattern}|${P2wpkhAddress.regex.pattern}|${P2trAddress.regex.pattern}|${P2wshAddress.regex.pattern}|${SilentPaymentAddress.regex.pattern})\\b';
       case CryptoCurrency.ltc:
-        pattern = '([^0-9a-zA-Z]|^)^L[a-zA-Z0-9]{26,33}([^0-9a-zA-Z]|\$)'
-            '|([^0-9a-zA-Z]|^)[LM][a-km-zA-HJ-NP-Z1-9]{26,33}([^0-9a-zA-Z]|\$)'
-            '|([^0-9a-zA-Z]|^)ltc[a-zA-Z0-9]{26,45}([^0-9a-zA-Z]|\$)'
-            '|([^0-9a-zA-Z]|^)((ltc|t)mweb1q[ac-hj-np-z02-9]{90,120})([^0-9a-zA-Z]|\$)';
+        pattern = r'\b(?:[LM][a-km-zA-HJ-NP-Z1-9]{26,33}'
+            r'|ltc[a-zA-Z0-9]{26,45}'
+            r'|(?:ltc|t)mweb1q[ac-hj-np-z02-9]{90,120})\b';
       case CryptoCurrency.eth:
       case CryptoCurrency.maticpoly:
       case CryptoCurrency.baseEth:
@@ -497,7 +497,7 @@ class AddressValidator extends TextValidator {
       case CryptoCurrency.bch:
         pattern = '(bitcoincash:)?q[0-9a-zA-Z]{41,42}';
       case CryptoCurrency.sol:
-        pattern = '[1-9A-HJ-NP-Za-km-z]+';
+        pattern = r'\b[1-9A-HJ-NP-Za-km-z]{43,44}\b';
       case CryptoCurrency.trx:
         pattern = '(T|t)[1-9A-HJ-NP-Za-km-z]{33}';
       case CryptoCurrency.zano:
