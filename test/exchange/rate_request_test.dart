@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
 import "package:cw_core/amount/money.dart";
@@ -138,6 +139,8 @@ void main() {
           "payoutCurrency": CryptoCurrency.xmr.serialized,
           "amount": twoBtc.serialized,
           "isFixedRate": false,
+          "isExternalSend": false,
+          "isSwapAll": false,
         },
       );
     });
@@ -150,6 +153,8 @@ void main() {
           "payoutCurrency": CryptoCurrency.xmr.serialized,
           "amount": fiveHundredXmr.serialized,
           "isFixedRate": true,
+          "isExternalSend": false,
+          "isSwapAll": false,
         },
       );
     });
@@ -206,6 +211,313 @@ void main() {
       );
 
       expect(request.toAddressExtraId, "memo");
+    });
+  });
+
+  group("isExternalSend", () {
+    test("isSameQuery includes the external-send flag", () {
+      final internal = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+      );
+      final external = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        isExternalSend: true,
+      );
+
+      expect(internal.isSameQuery(external), isFalse);
+      expect(external.isSameQuery(internal), isFalse);
+      expect(
+        external.isSameQuery(
+          FloatingRateRequest(
+            depositAmount: Money.parse("0.5", CryptoCurrency.btc),
+            payoutCurrency: CryptoCurrency.xmr,
+            isExternalSend: true,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test("equality and hashCode include the external-send flag", () {
+      final internal = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+      );
+      final external = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        isExternalSend: true,
+      );
+      final externalAgain = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        isExternalSend: true,
+      );
+
+      expect(internal, isNot(external));
+      expect(internal.hashCode, isNot(external.hashCode));
+      expect(external, externalAgain);
+      expect(external.hashCode, externalAgain.hashCode);
+    });
+
+    test("a different refund address is a different query", () {
+      FloatingRateRequest external(String refundAddress) => FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        isExternalSend: true,
+        refundAddress: refundAddress,
+      );
+
+      expect(external("refund-a"), external("refund-a"));
+      expect(external("refund-a"), isNot(external("refund-b")));
+      expect(external("refund-a").isSameQuery(external("refund-b")), isFalse);
+    });
+
+    test("TradeRequest passes the refund address on only for external sends", () {
+      RateRequest rateRequest({required bool isFixedRate, required bool isExternalSend}) =>
+          TradeRequest(
+            refundAddress: "refund-address",
+            payoutAddress: "payout-address",
+            depositAmount: twoBtc,
+            payoutAmount: fiveHundredXmr,
+            isFixedRate: isFixedRate,
+            isExternalSend: isExternalSend,
+          ).rateRequest;
+
+      for (final isFixedRate in [false, true]) {
+        final external = rateRequest(isFixedRate: isFixedRate, isExternalSend: true);
+        final internal = rateRequest(isFixedRate: isFixedRate, isExternalSend: false);
+
+        expect(external.refundAddress, "refund-address");
+        expect(internal.refundAddress, isNull);
+        expect(internal.toJson().containsKey("refundAddress"), isFalse);
+      }
+    });
+
+    test("toJson includes the external-send flag", () {
+      expect(
+        FloatingRateRequest(
+          depositAmount: twoBtc,
+          payoutCurrency: CryptoCurrency.xmr,
+          isExternalSend: true,
+        ).toJson()["isExternalSend"],
+        isTrue,
+      );
+      expect(
+        FixedRateRequest(
+          depositCurrency: CryptoCurrency.btc,
+          payoutAmount: fiveHundredXmr,
+          isExternalSend: true,
+        ).toJson()["isExternalSend"],
+        isTrue,
+      );
+    });
+
+    test("TradeRequest carries isExternalSend into its rateRequest and JSON", () {
+      final request = TradeRequest(
+        refundAddress: "refund-address",
+        payoutAddress: "payout-address",
+        depositAmount: twoBtc,
+        payoutAmount: fiveHundredXmr,
+        isFixedRate: false,
+        isExternalSend: true,
+      );
+
+      expect(request.isExternalSend, isTrue);
+      expect(request.rateRequest.isExternalSend, isTrue);
+      expect(request.toJson()["isExternalSend"], isTrue);
+    });
+  });
+
+  group("isSwapAll", () {
+    test("isSameQuery includes the swap-all flag", () {
+      final normal = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+      );
+      final swapAll = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        isSwapAll: true,
+      );
+
+      expect(normal.isSameQuery(swapAll), isFalse);
+      expect(swapAll.isSameQuery(normal), isFalse);
+      expect(
+        swapAll.isSameQuery(
+          FloatingRateRequest(
+            depositAmount: Money.parse("0.5", CryptoCurrency.btc),
+            payoutCurrency: CryptoCurrency.xmr,
+            isSwapAll: true,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test("equality and hashCode include the swap-all flag", () {
+      final normal = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+      );
+      final swapAll = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        isSwapAll: true,
+      );
+      final swapAllAgain = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        isSwapAll: true,
+      );
+
+      expect(normal, isNot(swapAll));
+      expect(normal.hashCode, isNot(swapAll.hashCode));
+      expect(swapAll, swapAllAgain);
+      expect(swapAll.hashCode, swapAllAgain.hashCode);
+    });
+
+    test("toJson includes the swap-all flag", () {
+      expect(
+        FloatingRateRequest(
+          depositAmount: twoBtc,
+          payoutCurrency: CryptoCurrency.xmr,
+          isSwapAll: true,
+        ).toJson()["isSwapAll"],
+        isTrue,
+      );
+      expect(
+        FixedRateRequest(
+          depositCurrency: CryptoCurrency.btc,
+          payoutAmount: fiveHundredXmr,
+          isSwapAll: true,
+        ).toJson()["isSwapAll"],
+        isTrue,
+      );
+    });
+
+    test("TradeRequest carries isSwapAll into its rateRequest and JSON", () {
+      final request = TradeRequest(
+        refundAddress: "refund-address",
+        payoutAddress: "payout-address",
+        depositAmount: twoBtc,
+        payoutAmount: fiveHundredXmr,
+        isFixedRate: false,
+        isSwapAll: true,
+      );
+
+      expect(request.isSwapAll, isTrue);
+      expect(request.rateRequest.isSwapAll, isTrue);
+      expect(request.toJson()["isSwapAll"], isTrue);
+    });
+  });
+
+  group("confidentialMode", () {
+    test("isSameQuery includes the confidential mode", () {
+      final standard = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+      );
+      final private = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+      final zk = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        confidentialMode: ConfidentialMode.zk,
+      );
+
+      expect(standard.confidentialMode, ConfidentialMode.standard);
+      expect(standard.isSameQuery(private), isFalse);
+      expect(private.isSameQuery(standard), isFalse);
+      expect(private.isSameQuery(zk), isFalse);
+      expect(
+        private.isSameQuery(
+          FloatingRateRequest(
+            depositAmount: Money.parse("0.5", CryptoCurrency.btc),
+            payoutCurrency: CryptoCurrency.xmr,
+            confidentialMode: ConfidentialMode.private,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test("equality and hashCode include the confidential mode", () {
+      final standard = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+      );
+      final private = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+      final privateAgain = FixedRateRequest(
+        depositCurrency: CryptoCurrency.btc,
+        payoutAmount: fiveHundredXmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+
+      expect(standard, isNot(private));
+      expect(standard.hashCode, isNot(private.hashCode));
+      expect(private, privateAgain);
+      expect(private.hashCode, privateAgain.hashCode);
+    });
+
+    test("standard JSON logging is unchanged and a private mode is included", () {
+      final standard = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+      );
+      final private = FloatingRateRequest(
+        depositAmount: twoBtc,
+        payoutCurrency: CryptoCurrency.xmr,
+        confidentialMode: ConfidentialMode.private,
+      );
+
+      expect(standard.toJson().containsKey("confidentialMode"), isFalse);
+      expect(
+        private.toJson(),
+        {
+          "depositCurrency": CryptoCurrency.btc.serialized,
+          "payoutCurrency": CryptoCurrency.xmr.serialized,
+          "amount": twoBtc.serialized,
+          "isFixedRate": false,
+          "isExternalSend": false,
+          "isSwapAll": false,
+          "confidentialMode": "private",
+        },
+      );
+    });
+
+    test("TradeRequest carries the confidential mode into its rateRequest and JSON", () {
+      final request = TradeRequest(
+        refundAddress: "refund-address",
+        payoutAddress: "payout-address",
+        depositAmount: twoBtc,
+        payoutAmount: fiveHundredXmr,
+        isFixedRate: false,
+        confidentialMode: ConfidentialMode.zk,
+      );
+
+      expect(request.confidentialMode, ConfidentialMode.zk);
+      expect(request.rateRequest.confidentialMode, ConfidentialMode.zk);
+      expect(request.toJson()["confidentialMode"], "zk");
+      expect(
+        TradeRequest(
+          refundAddress: "refund-address",
+          payoutAddress: "payout-address",
+          depositAmount: twoBtc,
+          payoutAmount: fiveHundredXmr,
+          isFixedRate: false,
+        ).toJson().containsKey("confidentialMode"),
+        isFalse,
+      );
     });
   });
 }

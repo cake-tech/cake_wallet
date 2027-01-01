@@ -257,6 +257,8 @@
   "compatible_networks": "الشبكات المتوافقة",
   "compatible_services": "الخدمات المتوافقة",
   "compatible_services_desc": "استخدم أداة المسح لقراءة الأنواع التالية من رموز QR المدعومة في Cake Wallet:",
+  "confidentiality": "السرية",
+  "confidentiality_private": "خاص",
   "configure": "تهيئة",
   "confirm": "تأكيد",
   "confirm_delete_template": "سيؤدي هذا الإجراء إلى حذف هذا القالب. هل ترغب في المتابعة؟",

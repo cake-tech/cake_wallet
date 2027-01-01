@@ -14,7 +14,8 @@ class PendingSolanaTransaction with PendingTransaction {
     required this.destinationAddress,
     required this.sendTransaction,
     this.additionalCost,
-  });
+    String? id,
+  }) : _sig = id;
 
   @override
   final Money amount;

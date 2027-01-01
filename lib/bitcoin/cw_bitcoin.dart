@@ -184,6 +184,27 @@ class CWBitcoin extends Bitcoin {
   }
 
   @override
+  Future<PendingTransaction> signAndPrepareExternalPsbt(
+    Object wallet,
+    String psbt, {
+    String? expectedAddress,
+    required Money expectedAmount,
+    CoinSelection coinSelection = const AllCoinSelection(),
+  }) {
+    if (wallet is! BitcoinWalletBase) {
+      throw const TransactionGenerationException(
+        "External PSBT signing is only supported on Bitcoin wallets",
+      );
+    }
+    return wallet.signAndPrepareExternalPsbt(
+      psbt,
+      expectedAddress: expectedAddress,
+      expectedAmount: expectedAmount,
+      coinSelection: coinSelection,
+    );
+  }
+
+  @override
   @computed
   List<ElectrumSubAddress> getSubAddresses(Object wallet) {
     final electrumWallet = wallet as ElectrumWallet;

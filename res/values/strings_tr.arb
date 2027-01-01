@@ -257,6 +257,8 @@
   "compatible_networks": "Uyumlu Ağlar",
   "compatible_services": "Uyumlu Hizmetler",
   "compatible_services_desc": "Cake Wallet'ta desteklenen aşağıdaki QR kodu türlerini okumak için Tarama aracını kullanın:",
+  "confidentiality": "Gizlilik",
+  "confidentiality_private": "Özel",
   "configure": "Yapılandır",
   "confirm": "Onayla",
   "confirm_delete_template": "Bu işlem bu şablonu silecek. Devam etmek istiyor musunuz?",

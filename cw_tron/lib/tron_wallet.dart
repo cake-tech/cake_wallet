@@ -373,6 +373,7 @@ abstract class TronWalletBase
       amount: totalAmount,
       tronBalance: tronBalance.amount,
       sendAll: shouldSendAll,
+      memo: tronCredentials.outputs.first.memo,
     );
 
     return pendingTransaction;

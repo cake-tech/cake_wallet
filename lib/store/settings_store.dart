@@ -14,6 +14,8 @@ import 'package:cake_wallet/entities/auto_generate_subaddress_status.dart';
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/entities/bitcoin_amount_display_mode.dart';
 import 'package:cake_wallet/entities/cake_2fa_preset_options.dart';
+import 'package:cake_wallet/entities/confidential_mode.dart';
+import 'package:cake_wallet/exchange/provider/pegaroute/pegaroute_route_settings.dart';
 import 'package:cake_wallet/entities/country.dart';
 import 'package:cake_wallet/entities/default_settings_migration.dart';
 import 'package:cake_wallet/entities/exchange_api_mode.dart';
@@ -240,6 +242,8 @@ abstract class SettingsStoreBase with Store {
         backgroundImage = initialBackgroundImage,
         evmHiddenChainIds = ObservableSet.of(initialEvmHiddenChainIds),
         trocadorProviderStates = ObservableMap.of(initialTrocadorProviderStates),
+        pegarouteProviderStates = ObservableMap.of(_savedPegarouteProviderStates(sharedPreferences)),
+        confidentialMode = _savedConfidentialMode(sharedPreferences),
         priority = ObservableMap<WalletType, TransactionPriority>() {
     //this.nodes = ObservableMap<WalletType, Node>.of(nodes);
 
@@ -1019,6 +1023,12 @@ abstract class SettingsStoreBase with Store {
 
   @observable
   ObservableMap<String, bool> trocadorProviderStates;
+
+  @observable
+  ObservableMap<String, bool> pegarouteProviderStates;
+
+  @observable
+  ConfidentialMode confidentialMode;
 
   @observable
   SortBalanceBy sortBalanceBy;
@@ -2065,6 +2075,10 @@ abstract class SettingsStoreBase with Store {
     trocadorProviderStates
       ..clear()
       ..addAll(_savedTrocadorProviderStates(sharedPreferences));
+    pegarouteProviderStates
+      ..clear()
+      ..addAll(_savedPegarouteProviderStates(sharedPreferences));
+    confidentialMode = _savedConfidentialMode(sharedPreferences);
     defaultNanoRep = sharedPreferences.getString(PreferencesKey.defaultNanoRep) ?? "";
     defaultBananoRep = sharedPreferences.getString(PreferencesKey.defaultBananoRep) ?? "";
     lookupsTwitter = sharedPreferences.getBool(PreferencesKey.lookupsTwitter) ?? true;
@@ -2400,6 +2414,18 @@ abstract class SettingsStoreBase with Store {
     await saveMapToString(PreferencesKey.trocadorProviderStatesKey, trocadorProviderStates);
   }
 
+  @action
+  Future<void> setPegarouteProviderState(String providerName, bool state) async {
+    pegarouteProviderStates[providerName] = state;
+    await saveMapToString(PreferencesKey.pegarouteProviderStatesKey, pegarouteProviderStates);
+  }
+
+  @action
+  Future<void> setConfidentialMode(ConfidentialMode mode) async {
+    confidentialMode = mode;
+    await _sharedPreferences.setString(PreferencesKey.confidentialModeKey, mode.name);
+  }
+
   Future<void> saveMapToString(String key, Map<String, bool> map) async {
     String serializedData = json.encode(map);
     await _sharedPreferences.setString(key, serializedData);
@@ -2410,6 +2436,21 @@ abstract class SettingsStoreBase with Store {
 
   Future<void> setExplainerViewed(String preferencesKey) =>
       _sharedPreferences.setBool(preferencesKey, true);
+
+  static Map<String, bool> _savedPegarouteProviderStates(SharedPreferences sharedPreferences) {
+    final serializedData = sharedPreferences.getString(PreferencesKey.pegarouteProviderStatesKey);
+    final saved = serializedData == null
+        ? const <String, bool>{}
+        : (json.decode(serializedData) as Map<String, dynamic>)
+            .map((provider, state) => MapEntry(provider, state == true));
+    return {
+      for (final provider in pegarouteAllRouteProviders) provider: saved[provider] ?? true,
+    };
+  }
+
+  static ConfidentialMode _savedConfidentialMode(SharedPreferences sharedPreferences) =>
+      ConfidentialMode.deserialize(
+          sharedPreferences.getString(PreferencesKey.confidentialModeKey));
 
   static Map<String, bool> _savedTrocadorProviderStates(SharedPreferences sharedPreferences) {
     final serializedData = sharedPreferences.getString(PreferencesKey.trocadorProviderStatesKey);

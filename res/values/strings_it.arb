@@ -257,6 +257,8 @@
   "compatible_networks": "Reti compatibili",
   "compatible_services": "Servizi compatibili",
   "compatible_services_desc": "Usa lo strumento Scansione per leggere i seguenti tipi di codici QR supportati su Cake Wallet:",
+  "confidentiality": "Riservatezza",
+  "confidentiality_private": "Privato",
   "configure": "Configura",
   "confirm": "Conferma",
   "confirm_delete_template": "Questa azione eliminerà questo modello. Desideri continuare?",

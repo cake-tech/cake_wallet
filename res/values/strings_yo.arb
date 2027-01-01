@@ -257,6 +257,8 @@
   "compatible_networks": "Awọn nẹtiwọki ibaramu",
   "compatible_services": "Àwọn Iṣẹ́ Tó Bámu",
   "compatible_services_desc": "Lo irinṣẹ́ Scan láti ka àwọn irú kóòdù QR wọ̀nyí tí a ṣe àtìlẹ́yìn fún lórí Cake Wallet:",
+  "confidentiality": "Àṣírí",
+  "confidentiality_private": "Àdáni",
   "configure": "Ṣètò",
   "confirm": "Jẹ́risí",
   "confirm_delete_template": "Ìṣe yìí máa pa àwòṣe yìí rẹ́. Ṣé o fẹ́ tẹ̀síwájú?",

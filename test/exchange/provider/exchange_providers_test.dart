@@ -12,6 +12,7 @@ import "mocks/exolix_mock.dart";
 import "mocks/flashnet_mock.dart";
 import "mocks/jupiter_mock.dart";
 import "mocks/near_intents_mock.dart";
+import "mocks/pegaroute_mock.dart";
 import "mocks/stealthex_mock.dart";
 import "mocks/swapsxyz_mock.dart";
 import "mocks/swaptrade_mock.dart";
@@ -36,6 +37,7 @@ void main() {
     flashnetFixedScenario(),
     jupiterScenario(),
     nearIntentsScenario(),
+    pegarouteScenario(),
     stealthExScenario(),
     swapsXyzScenario(),
     swapTradeScenario(),

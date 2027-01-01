@@ -80,13 +80,30 @@ class _PostThing extends ApiRequest<List<dynamic>> {
   List<dynamic> decode(Object json) => json as List<dynamic>;
 }
 
+class _PostWithQuery extends ApiRequest<List<dynamic>> {
+  const _PostWithQuery(this.payload, {super.queryParameters}) : super.post();
+
+  final Map<String, dynamic> payload;
+
+  @override
+  String path() => "/v1/things";
+
+  @override
+  Map<String, dynamic> toJson() => payload;
+
+  @override
+  List<dynamic> decode(Object json) => json as List<dynamic>;
+}
+
 void main() {
   ProviderApi api(
     _RecordingProxy proxy, {
+    String scheme = "https",
     String? Function(Map<String, dynamic> json)? errorMessage,
   }) => ProviderApi(
     proxy,
     authority: "api.example.com",
+    scheme: scheme,
     headers: {"x-api-key": "key"},
     errorMessage: errorMessage,
   );
@@ -113,6 +130,28 @@ void main() {
       expect(proxy.calls.single.method, "POST");
       expect(proxy.calls.single.uri, Uri.https("api.example.com", "/v1/things"));
       expect(json.decode(proxy.calls.single.body!), {"amount": "2", "fixed": true});
+    });
+
+    test("a post can send query parameters next to its body", () async {
+      final proxy = _RecordingProxy(Response("[]", 200));
+
+      await api(proxy).send(
+        const _PostWithQuery({"amount": "2"}, queryParameters: {"mode": "fast"}),
+      );
+
+      expect(proxy.calls.single.uri, Uri.https("api.example.com", "/v1/things", {"mode": "fast"}));
+      expect(json.decode(proxy.calls.single.body!), {"amount": "2"});
+    });
+
+    test("the http scheme is used for gets and posts when a provider asks for it", () async {
+      final proxy = _RecordingProxy(Response("[]", 200));
+
+      await api(proxy, scheme: "http").send(const _PostThing({}));
+      expect(proxy.calls.last.uri, Uri.http("api.example.com", "/v1/things"));
+
+      final getProxy = _RecordingProxy(Response("{}", 200));
+      await api(getProxy, scheme: "http").send(const _GetThing({"from": "btc"}));
+      expect(getProxy.calls.last.uri, Uri.http("api.example.com", "/v1/thing", {"from": "btc"}));
     });
 
     test("a post adds a json content type on top of the provider's headers", () async {

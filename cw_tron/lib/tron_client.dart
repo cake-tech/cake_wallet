@@ -23,6 +23,8 @@ import '.secrets.g.dart' as secrets;
 import 'package:on_chain/on_chain.dart';
 
 class TronClient {
+  TronClient({TronProvider? provider}) : _provider = provider;
+
   late final client = ProxyWrapper().getHttpIOClient();
 
   TronProvider? _provider;
@@ -237,6 +239,7 @@ class TronClient {
     required Money amount,
     required BigInt tronBalance,
     required bool sendAll,
+    String? memo,
   }) async {
     // Get the owner tron address from the key
     final ownerAddress = ownerPrivKey.publicKey().toAddress();
@@ -273,6 +276,7 @@ class TronClient {
         totalAmount,
         tronBalance,
         sendAll,
+        memo: memo,
       );
     } else {
       final tokenAddress = (amount.currency as TronToken).contractAddress;
@@ -283,6 +287,7 @@ class TronClient {
         totalAmount,
         tokenAddress,
         tronBalance,
+        memo: memo,
       );
     }
 
@@ -302,18 +307,16 @@ class TronClient {
         id: rawTransaction.txID);
   }
 
-  Future<_PreparedTronTransaction> _signNativeTransaction(
-    TronAddress ownerAddress,
-    TronAddress receiverAddress,
-    Money amount,
-    BigInt tronBalance,
-    bool sendAll,
-  ) async {
-    // This is introduce to server as a limit in cases where feeLimit is 0
-    // The transaction signing will fail if the feeLimit is explicitly 0.
-    int defaultFeeLimit = 269000;
-
-    final block = await _provider!.request(TronRequestGetNowBlock());
+  TransactionRaw buildNativeTransactionRaw({
+    required TronAddress ownerAddress,
+    required TronAddress receiverAddress,
+    required Money amount,
+    required List<int> refBlockBytes,
+    required List<int> refBlockHash,
+    required BigInt expiration,
+    required BigInt timestamp,
+    String? memo,
+  }) {
     // Create the transfer contract
     final contract = TransferContract(
       amount: amount.amount,
@@ -328,15 +331,41 @@ class TronClient {
     final transactionContract =
         TransactionContract(type: contract.contractType, parameter: parameter);
 
+    return TransactionRaw(
+      refBlockBytes: refBlockBytes,
+      refBlockHash: refBlockHash,
+      expiration: expiration,
+      contract: [transactionContract],
+      timestamp: timestamp,
+      data: memo != null && memo.isNotEmpty ? utf8.encode(memo) : null,
+    );
+  }
+
+  Future<_PreparedTronTransaction> _signNativeTransaction(
+    TronAddress ownerAddress,
+    TronAddress receiverAddress,
+    Money amount,
+    BigInt tronBalance,
+    bool sendAll, {
+    String? memo,
+  }) async {
+    // This is introduce to server as a limit in cases where feeLimit is 0
+    // The transaction signing will fail if the feeLimit is explicitly 0.
+    int defaultFeeLimit = 269000;
+
+    final block = await _provider!.request(TronRequestGetNowBlock());
     // Set the transaction expiration time (maximum 24 hours)
     final expireTime = DateTime.now().add(const Duration(minutes: 30));
 
-    final rawTransaction = TransactionRaw(
+    final rawTransaction = buildNativeTransactionRaw(
+      ownerAddress: ownerAddress,
+      receiverAddress: receiverAddress,
+      amount: amount,
       refBlockBytes: block.blockHeader.rawData.refBlockBytes,
       refBlockHash: block.blockHeader.rawData.refBlockHash,
       expiration: BigInt.from(expireTime.millisecondsSinceEpoch),
-      contract: [transactionContract],
       timestamp: block.blockHeader.rawData.timestamp,
+      memo: memo,
     );
 
     final feeEstimate = await getFeeEstimate(rawTransaction, ownerAddress, receiverAddress);
@@ -362,8 +391,9 @@ class TronClient {
     TronAddress receiverAddress,
     Money amount,
     String contractAddress,
-    BigInt tronBalance,
-  ) async {
+    BigInt tronBalance, {
+    String? memo,
+  }) async {
     final contract = ContractABI.fromJson(trc20Abi, isTron: true);
 
     final function = contract.functionFromName("transfer");
@@ -389,8 +419,13 @@ class TronClient {
       );
     }
 
+    final rawTransaction = request.transactionRaw!;
+    final transactionWithMemo = memo != null && memo.isNotEmpty
+        ? rawTransaction.copyWith(data: utf8.encode(memo))
+        : rawTransaction;
+
     final feeEstimate = await getFeeEstimate(
-      request.transactionRaw!,
+      transactionWithMemo,
       ownerAddress,
       receiverAddress,
       energyUsed: energyUsed,
@@ -405,7 +440,7 @@ class TronClient {
     }
 
     return _PreparedTronTransaction(
-      rawTransaction: request.transactionRaw!.copyWith(feeLimit: BigInt.from(feeEstimate.feeLimit)),
+      rawTransaction: transactionWithMemo.copyWith(feeLimit: BigInt.from(feeEstimate.feeLimit)),
       estimatedFee: feeEstimate.estimatedBurn,
     );
   }

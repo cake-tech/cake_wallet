@@ -14,6 +14,7 @@ import "package:cake_wallet/solana/solana.dart";
 import "package:cake_wallet/utils/exchange_provider_logger.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/wallet_base.dart";
@@ -225,7 +226,11 @@ class JupiterExchangeProvider extends ExchangeProvider
   }
 
   @override
-  Future<PendingTransaction> createTransaction(WalletBase wallet, Trade trade) {
+  Future<PendingTransaction> createTransaction(
+    WalletBase wallet,
+    Trade trade, {
+    CoinSelection coinSelection = const AllCoinSelection(),
+  }) {
     trade as JupiterTrade;
 
     return solana!.signAndPrepareJupiterSwapTransaction(

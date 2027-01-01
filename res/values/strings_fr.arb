@@ -257,6 +257,8 @@
   "compatible_networks": "Réseaux compatibles",
   "compatible_services": "Services compatibles",
   "compatible_services_desc": "Utilisez l'outil Scan pour lire les types de codes QR suivants pris en charge par Cake Wallet :",
+  "confidentiality": "Confidentialité",
+  "confidentiality_private": "Privé",
   "configure": "Configurer",
   "confirm": "Confirmer",
   "confirm_delete_template": "Cette action supprimera ce modèle. Souhaitez-vous continuer ?",

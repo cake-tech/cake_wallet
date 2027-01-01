@@ -117,6 +117,22 @@ enum ExchangeProviderDescription implements EnumerableItem<int> {
     supportsMemoOrDestinationTag: false,
     image: "assets/new-ui/trade_providers/flashnet.svg",
     isCentralized: false
+  ),
+  pegaroute(
+    title: "Pegaroute",
+    raw: 18,
+    image: "assets/new-ui/trade_providers/pegaroute.svg",
+    supportsSwapAll: true,
+    supportsMemoOrDestinationTag: true,
+    isCentralized: false,
+  ),
+  pegarouteCex(
+    title: "Pegaroute CEX",
+    raw: 19,
+    image: "assets/new-ui/trade_providers/pegaroute.svg",
+    supportsSwapAll: true,
+    supportsMemoOrDestinationTag: true,
+    isCentralized: true,
   );
 
   const ExchangeProviderDescription({

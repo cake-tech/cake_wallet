@@ -257,6 +257,8 @@
   "compatible_networks": "Jaringan yang Kompatibel",
   "compatible_services": "Layanan yang Kompatibel",
   "compatible_services_desc": "Gunakan alat Pindai untuk membaca jenis kode QR berikut yang didukung di Cake Wallet:",
+  "confidentiality": "Kerahasiaan",
+  "confidentiality_private": "Privat",
   "configure": "Konfigurasi",
   "confirm": "Konfirmasi",
   "confirm_delete_template": "Tindakan ini akan menghapus templat ini. Apakah Anda ingin melanjutkan?",

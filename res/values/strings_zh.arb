@@ -257,6 +257,8 @@
   "compatible_networks": "兼容网络",
   "compatible_services": "兼容的服务",
   "compatible_services_desc": "使用扫描工具读取 Cake Wallet 支持的以下类型二维码：",
+  "confidentiality": "保密性",
+  "confidentiality_private": "私密",
   "configure": "配置",
   "confirm": "确认",
   "confirm_delete_template": "此操作将删除此模板。是否继续？",

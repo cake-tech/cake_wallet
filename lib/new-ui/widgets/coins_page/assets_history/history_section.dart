@@ -170,6 +170,7 @@ class HistorySection extends StatelessWidget {
                                 from: trade.depositAmount.currency as CryptoCurrency,
                                 to: trade.payoutAmount.currency as CryptoCurrency,
                                 provider: trade.provider,
+                                providerName: trade.providerName,
                                 date: _formatTransactionDate(
                                     item.trade.createdAt ?? DateTime.now(), localeName),
                                 amount: dashboardViewModel.balanceDisplayMode ==

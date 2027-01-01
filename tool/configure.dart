@@ -109,6 +109,7 @@ import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cw_core/amount/money.dart';
 import 'package:cw_core/hardware/hardware_account_data.dart';
 import 'package:cw_core/hardware/hardware_wallet_service.dart';
+import 'package:cw_core/exceptions/cake_exception.dart';
 import 'package:cw_core/node.dart';
 import 'package:cw_core/output_info.dart';
 import 'package:cw_core/payjoin_session.dart';
@@ -219,6 +220,15 @@ abstract class Bitcoin {
   Future<void> generateNewAddress(Object wallet, String label);
   Future<void> updateAddress(Object wallet,String address, String label);
   Object createBitcoinTransactionCredentials(List<Output> outputs, {required TransactionPriority priority, int? feeRate, UnspentCoinType coinTypeToSpendFrom = UnspentCoinType.any, CoinSelection coinSelection = const AllCoinSelection(), String? payjoinUri, bool shouldSaveRecipientAddress = false});
+
+  // Checks and signs a PSBT that was built elsewhere: one deposit of expectedAmount, the rest is change
+  Future<PendingTransaction> signAndPrepareExternalPsbt(
+    Object wallet,
+    String psbt, {
+    String? expectedAddress,
+    required Money expectedAmount,
+    CoinSelection coinSelection = const AllCoinSelection(),
+  });
 
   String getAddress(Object wallet);
   List<ElectrumSubAddress> getSilentPaymentAddresses(Object wallet);
@@ -1000,6 +1010,14 @@ abstract class Solana {
   bool isTokenAlreadyAdded(WalletBase wallet, String contractAddress);
   Future<bool?> isTokenVerifiedOnJupiter(WalletBase wallet, String mintAddress);
   
+  // Signs a complete transaction that was built elsewhere and prepares it for sending
+  Future<PendingTransaction> signAndPrepareSerializedTransaction(
+    WalletBase wallet,
+    List<int> bytes, {
+    required Money amount,
+    required String destinationAddress,
+  });
+
   // Jupiter swap transaction handling
   // Signs and prepares a base64-encoded unsigned transaction for sending
   Future<PendingTransaction> signAndPrepareJupiterSwapTransaction(

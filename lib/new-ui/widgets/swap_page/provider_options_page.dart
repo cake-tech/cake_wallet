@@ -1,15 +1,19 @@
 import 'package:cake_wallet/core/utilities.dart';
 import 'package:cake_wallet/di.dart';
+import 'package:cake_wallet/entities/confidential_mode.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_Item_checkbox.dart';
-import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
+import 'package:cake_wallet/exchange/exchange_provider_description.dart';
 import 'package:cake_wallet/exchange/provider/exchange_provider.dart';
+import 'package:cake_wallet/exchange/provider/pegaroute/pegaroute_route_settings.dart';
 import 'package:cake_wallet/generated/i18n.dart';
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
+import 'package:cake_wallet/new-ui/widgets/swap_page/pegaroute_providers_settings.dart';
 import 'package:cake_wallet/new-ui/widgets/swap_page/trocador_providers_settings.dart';
 import 'package:cake_wallet/src/widgets/alert_with_one_action.dart';
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
 import 'package:cake_wallet/utils/show_pop_up.dart';
+import 'package:cake_wallet/view_model/settings/pegaroute_providers_view_model.dart';
 import 'package:cake_wallet/view_model/settings/trocador_providers_view_model.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -27,12 +31,18 @@ class ProviderOptionsPage extends StatelessWidget {
       bloc: bloc,
       builder: (context, state) {
         if(state case final SwapInputState s) {
+          bool supportsMode(ExchangeProviderDescription provider) =>
+              bloc.rateCubit.supportsConfidentialMode(provider, s.confidentialMode);
           final decentralizedProviders = s.availableProviders
-              .where((provider) => !provider.isCentralized)
+              .where((provider) => !provider.isCentralized && supportsMode(provider))
               .toList();
-          final centralizedProviders =s.availableProviders
-              .where((provider) => provider.isCentralized)
+          final centralizedProviders = s.availableProviders
+              .where((provider) => provider.isCentralized && supportsMode(provider))
               .toList();
+          final showDecentralized = s.confidentialMode == ConfidentialMode.standard ||
+              decentralizedProviders.isNotEmpty;
+          final showCentralized = s.confidentialMode == ConfidentialMode.standard ||
+              centralizedProviders.isNotEmpty;
           return Column(
             children: [
               ModalTopBar(
@@ -49,20 +59,9 @@ class ProviderOptionsPage extends StatelessWidget {
                         MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
                     child: Column(
                       children: [
-                        NewListSections(sections: {
-                          "": [
-                            ListItemSelector(
-                                options: [
-                                  s.forceDecentralizedProviders
-                                      ? S.of(context).decentralized_only
-                                      : S.of(context).best_rate
-                                ],
-                                keyValue: "pref",
-                                label: S.of(context).preference,
-                                onTap: ()=>bloc.add(ForceDecentralizedExchangesToggled()))
-                          ]
-                        }),
-                        SizedBox(height: 24),
+                        if (showDecentralized || showCentralized)
+                          SizedBox(height: 24),
+                        if (showDecentralized)
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Text(
                             S.of(context).decentralized,
@@ -100,7 +99,9 @@ class ProviderOptionsPage extends StatelessWidget {
                             ],
                           )
                         ]),
-                        SizedBox(height: 12),
+                        if (showDecentralized)
+                          SizedBox(height: 12),
+                        if (showDecentralized)
                         NewListSections(
                             getCheckboxValue: (key) =>
                             s.enabledProviders
@@ -108,16 +109,28 @@ class ProviderOptionsPage extends StatelessWidget {
                                 null,
                             updateCheckboxValue: (key, val) {},
                             sections: {
-                              S.of(context).decentralized: decentralizedProviders.map((item) => ListItemCheckbox(
+                              S.of(context).decentralized: decentralizedProviders.map((item) {
+                                final settingsPageBuilder = providerSettingsPageBuilder(item);
+                                return ListItemCheckbox(
                                     iconPath: item.image,
                                     keyValue: item.title,
                                     label: item.title,
+                                    showArrow: settingsPageBuilder != null,
                                     value: s.enabledProviders.contains(item),
+                                    subtitle: settingsPageBuilder != null
+                                        ? S.of(context).manage_providers
+                                        : null,
+                                    onTap: settingsPageBuilder != null
+                                        ? () => _openSettingsPage(context, settingsPageBuilder)
+                                        : null,
                                     onChanged: (val) {
                                       bloc.add(ProviderToggled(item));
-                                    })).toList(),
+                                    });
+                              }).toList(),
                             }),
-                        SizedBox(height: 24),
+                        if (showDecentralized && showCentralized)
+                          SizedBox(height: 24),
+                        if (showCentralized)
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Text(S.of(context).centralized,
                               style: TextStyle(
@@ -152,7 +165,9 @@ class ProviderOptionsPage extends StatelessWidget {
                             ],
                           )
                         ]),
-                        SizedBox(height: 12),
+                        if (showCentralized)
+                          SizedBox(height: 12),
+                        if (showCentralized)
                         Stack(
                           children: [
                             NewListSections(
@@ -162,23 +177,24 @@ class ProviderOptionsPage extends StatelessWidget {
                                     null,
                                 updateCheckboxValue: (key, val) {},
                                 sections: {
-                                  S.of(context).centralized: centralizedProviders.map((item) => ListItemCheckbox(
+                                  S.of(context).centralized: centralizedProviders.map((item) {
+                                    final settingsPageBuilder = providerSettingsPageBuilder(item);
+                                    return ListItemCheckbox(
                                         iconPath: item.image,
                                         keyValue: item.title,
                                         label: item.title,
-                                        showArrow: item.title == "Trocador",
+                                        showArrow: settingsPageBuilder != null,
                                         value: s.enabledProviders.contains(item),
-                                        subtitle: item.title == "Trocador"
+                                        subtitle: settingsPageBuilder != null
                                             ? S.of(context).manage_providers
                                             : null,
-                                        onTap: item.title == "Trocador"
-                                            ? () {
-                                          _openTrocadorProvidersPage(context);
-                                        }
+                                        onTap: settingsPageBuilder != null
+                                            ? () => _openSettingsPage(context, settingsPageBuilder)
                                             : null,
                                         onChanged: (val) {
                                           bloc.add(ProviderToggled(item));
-                                        })).toList(),
+                                        });
+                                  }).toList(),
                                 }),
                             if (s.forceDecentralizedProviders)
                               Positioned.fill(
@@ -201,12 +217,29 @@ class ProviderOptionsPage extends StatelessWidget {
       },
     );
 
-  void _openTrocadorProvidersPage(BuildContext context) {
-    final vm = getIt.get<TrocadorProvidersViewModel>();
-    Navigator.of(context).push(CupertinoPageRoute(
-        builder: (context) => Material(
-                child: TrocadorProvidersSettings(
-              trocadorProvidersViewModel: vm,
-            ))));
+  void _openSettingsPage(BuildContext context, WidgetBuilder builder) {
+    // build the page once, a rebuild of the route must not create a new view model
+    final page = builder(context);
+    Navigator.of(context).push(CupertinoPageRoute(builder: (_) => page));
   }
 }
+
+/// Returns the settings page for providers that have one, or null otherwise.
+WidgetBuilder? providerSettingsPageBuilder(ExchangeProviderDescription provider) => switch (provider) {
+      ExchangeProviderDescription.trocador => (context) {
+          final vm = getIt.get<TrocadorProvidersViewModel>();
+          return Material(child: TrocadorProvidersSettings(trocadorProvidersViewModel: vm));
+        },
+      ExchangeProviderDescription.pegaroute => (context) {
+          final vm = getIt.get<PegarouteProvidersViewModel>();
+          return Material(child: PegarouteProvidersSettings(pegarouteProvidersViewModel: vm));
+        },
+      ExchangeProviderDescription.pegarouteCex => (context) {
+          final vm = getIt.get<PegarouteProvidersViewModel>();
+          return Material(
+              child: PegarouteProvidersSettings(
+                  pegarouteProvidersViewModel: vm,
+                  providerLabels: pegarouteCexProviderLabels));
+        },
+      _ => null,
+    };

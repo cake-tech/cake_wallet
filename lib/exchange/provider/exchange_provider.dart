@@ -1,3 +1,4 @@
+import "package:cake_wallet/entities/confidential_mode.dart";
 import "package:cake_wallet/exchange/exchange_provider_description.dart";
 import "package:cake_wallet/exchange/limits.dart";
 import "package:cake_wallet/exchange/rate_request.dart";
@@ -5,6 +6,7 @@ import "package:cake_wallet/exchange/trade.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/exchange_limits.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/provider_rate.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/pending_transaction.dart";
 import "package:cw_core/utils/proxy_wrapper.dart";
@@ -22,6 +24,8 @@ abstract class ExchangeProvider {
   bool get supportsFixedRate;
 
   bool get supportsOnionAddress => false;
+
+  bool supportsConfidentialMode(ConfidentialMode mode) => mode == ConfidentialMode.standard;
 
   @override
   String toString() => title;
@@ -68,7 +72,11 @@ abstract class LimitsCacheExchangeProvider extends ExchangeProvider {
 }
 
 abstract interface class TransactionCreationExchangeProvider {
-  Future<PendingTransaction?> createTransaction(WalletBase wallet, Trade trade);
+  Future<PendingTransaction?> createTransaction(
+    WalletBase wallet,
+    Trade trade, {
+    CoinSelection coinSelection = const AllCoinSelection(),
+  });
 }
 
 abstract interface class TransactionRegistrationExchangeProvider {

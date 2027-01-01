@@ -257,6 +257,8 @@
   "compatible_networks": "شبکه های سازگار",
   "compatible_services": "سرویس‌های سازگار",
   "compatible_services_desc": "از ابزار اسکن برای خواندن انواع کدهای QR زیر که در Cake Wallet پشتیبانی می‌شوند استفاده کنید:",
+  "confidentiality": "محرمانگی",
+  "confidentiality_private": "خصوصی",
   "configure": "پیکربندی",
   "confirm": "تأیید",
   "confirm_delete_template": "این اقدام این قالب را حذف می‌کند.\nآیا مایلید ادامه دهید؟",

@@ -257,6 +257,8 @@
   "compatible_networks": "Mạng tương thích",
   "compatible_services": "Dịch vụ tương thích",
   "compatible_services_desc": "Sử dụng công cụ Quét để đọc các loại mã QR sau được hỗ trợ trên Cake Wallet:",
+  "confidentiality": "Tính bảo mật",
+  "confidentiality_private": "Riêng tư",
   "configure": "Cấu hình",
   "confirm": "Xác nhận",
   "confirm_delete_template": "Thao tác này sẽ xóa mẫu này. Bạn có muốn tiếp tục không?",

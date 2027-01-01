@@ -257,6 +257,8 @@
   "compatible_networks": "เครือข่ายที่เข้ากันได้",
   "compatible_services": "บริการที่รองรับ",
   "compatible_services_desc": "ใช้เครื่องมือสแกนเพื่ออ่าน QR Code ประเภทต่อไปนี้ที่ Cake Wallet รองรับ:",
+  "confidentiality": "การรักษาความลับ",
+  "confidentiality_private": "ส่วนตัว",
   "configure": "ตั้งค่า",
   "confirm": "ยืนยัน",
   "confirm_delete_template": "การดำเนินการนี้จะลบเทมเพลตนี้ คุณต้องการดำเนินการต่อหรือไม่?",

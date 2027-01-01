@@ -289,6 +289,8 @@
   "compatible_networks": "সামঞ্জস্যপূর্ণ নেটওয়ার্ক",
   "compatible_services": "সামঞ্জস্যপূর্ণ পরিষেবা",
   "compatible_services_desc": "Cake Wallet-এ সমর্থিত নিম্নলিখিত ধরনের কিউআর কোড পড়তে স্ক্যান টুল ব্যবহার করুন:",
+  "confidentiality": "গোপনীয়তা",
+  "confidentiality_private": "প্রাইভেট",
   "configure": "কনফিগার করুন",
   "confirm": "নিশ্চিত করুন",
   "confirm_delete_template": "এই ক্রিয়াটি এই টেমপ্লেটটি মুছে ফেলবে। আপনি কি চালিয়ে যেতে চান?",

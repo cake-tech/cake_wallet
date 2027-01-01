@@ -11,6 +11,7 @@ import "package:cake_wallet/exchange/provider/flashnet/flashnet_exchange_provide
 import "package:cake_wallet/exchange/provider/jupiter/jupiter_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/whynot/whynot_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/near_intents/near_intents_exchange_provider.dart";
+import "package:cake_wallet/exchange/provider/pegaroute/pegaroute_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/stealthex/stealthex_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/swapsxyz/swapsxyz_exchange_provider.dart";
 import "package:cake_wallet/exchange/provider/swaptrade/swaptrade_exchange_provider.dart";
@@ -21,12 +22,15 @@ import "package:shared_preferences/shared_preferences.dart";
 
 class ExchangeProviderRegistry {
   ExchangeProviderRegistry(
-      {required SharedPreferences sharedPreferences, required SettingsStore settingsStore})
+      {required SharedPreferences sharedPreferences, required SettingsStore settingsStore,
+      bool Function()? isHardwareWallet})
       : _sharedPreferences = sharedPreferences,
-        _settingsStore = settingsStore;
+        _settingsStore = settingsStore,
+        _isHardwareWallet = isHardwareWallet;
 
   final SettingsStore _settingsStore;
   final SharedPreferences _sharedPreferences;
+  final bool Function()? _isHardwareWallet;
 
   late final Map<ExchangeProviderDescription, ExchangeProvider> _providers = {
     ExchangeProviderDescription.changeNow: ChangeNowExchangeProvider(settingsStore: _settingsStore),
@@ -44,6 +48,18 @@ class ExchangeProviderRegistry {
       providerStates: _settingsStore.trocadorProviderStates,
     ),
     ExchangeProviderDescription.flashnet: FlashnetExchangeProvider(),
+    ExchangeProviderDescription.pegaroute: PegarouteExchangeProvider(
+      description: ExchangeProviderDescription.pegaroute,
+      routeProviders: PegarouteExchangeProvider.decentralisedRouteProviders,
+      settingsStore: _settingsStore,
+      isHardwareWallet: _isHardwareWallet,
+    ),
+    ExchangeProviderDescription.pegarouteCex: PegarouteExchangeProvider(
+      description: ExchangeProviderDescription.pegarouteCex,
+      routeProviders: PegarouteExchangeProvider.cexRouteProviders,
+      settingsStore: _settingsStore,
+      isHardwareWallet: _isHardwareWallet,
+    ),
   };
 
   ExchangeProvider getProvider(ExchangeProviderDescription description) => _providers[description]!;

@@ -257,6 +257,8 @@
   "compatible_networks": "Redes Compatíveis",
   "compatible_services": "Serviços compatíveis",
   "compatible_services_desc": "Use a ferramenta de digitalização para ler os seguintes tipos de códigos QR suportados na Cake Wallet:",
+  "confidentiality": "Confidencialidade",
+  "confidentiality_private": "Privado",
   "configure": "Configurar",
   "confirm": "Confirmar",
   "confirm_delete_template": "Esta ação excluirá este modelo. Deseja continuar?",

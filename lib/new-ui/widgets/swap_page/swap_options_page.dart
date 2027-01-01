@@ -1,4 +1,5 @@
 import "package:cake_wallet/di.dart";
+import 'package:cake_wallet/entities/confidential_mode.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_regular_row.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_selector.dart';
 import 'package:cake_wallet/entities/new_ui_entities/list_item/list_item_toggle.dart';
@@ -14,8 +15,10 @@ import 'package:cake_wallet/new-ui/widgets/swap_page/provider_options_page.dart'
 import 'package:cake_wallet/new-ui/widgets/swap_page/refund_address_modal.dart';
 import "package:cake_wallet/src/screens/exchange/widgets/currency_picker.dart";
 import 'package:cake_wallet/src/widgets/new_list_row/new_list_section.dart';
+import 'package:cake_wallet/src/widgets/picker.dart';
 import "package:cake_wallet/utils/exchange_provider_logger.dart";
 import "package:cake_wallet/utils/share_util.dart";
+import "package:cake_wallet/utils/show_pop_up.dart";
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -40,9 +43,12 @@ class SwapOptionsPage extends StatelessWidget {
           leadingSemanticLabel: S.of(context).seed_alert_back,
           onLeadingPressed: Navigator.of(context).pop,
         ),
-        Padding(
+        Expanded(
+          child: SingleChildScrollView(
+          controller: ModalScrollController.of(context),
+          child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0) +
-              MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0),
+              MediaQuery.paddingOf(context).copyWith(top: 0),
           child: Column(
             spacing: 24,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,6 +88,20 @@ class SwapOptionsPage extends StatelessWidget {
                           onChanged: (val) {
                             bloc.add(FixedRateToggled());
                           }),
+                      if (state is SwapInputState)
+                        ListItemToggle(
+                            keyValue: "decentralized only",
+                            label: S.of(context).decentralized_only,
+                            value: state.forceDecentralizedProviders,
+                            onChanged: (val) {
+                              bloc.add(ForceDecentralizedExchangesToggled());
+                            }),
+                      if (state is SwapInputState && _selectableModes(state).length > 1)
+                        ListItemSelector(
+                            keyValue: "confidential_mode",
+                            label: S.of(context).confidentiality,
+                            options: [_modeLabel(state.confidentialMode)],
+                            onTap: () => _showModePicker(context, state)),
                       ListItemRegularRow(
                           keyValue: "refund",
                           label: S.of(context).set_refund_address,
@@ -151,8 +171,42 @@ class SwapOptionsPage extends StatelessWidget {
                   })
             ],
           ),
+          ),
+          ),
         )
       ],
     ),
 );
+
+  /// The modes that an available provider supports. The current one is always included, so that
+  /// a saved mode can be changed back when its provider is gone.
+  List<ConfidentialMode> _selectableModes(SwapInputState state) => ConfidentialMode.values
+      .where(
+        (mode) =>
+            mode == ConfidentialMode.standard ||
+            mode == state.confidentialMode ||
+            state.availableProviders
+                .any((provider) => bloc.rateCubit.supportsConfidentialMode(provider, mode)),
+      )
+      .toList();
+
+  Future<void> _showModePicker(BuildContext context, SwapInputState state) {
+    final modes = _selectableModes(state);
+    return showPopUp<void>(
+      context: context,
+      builder: (_) => Picker<ConfidentialMode>(
+        items: modes,
+        selectedAtIndex: modes.indexOf(state.confidentialMode),
+        onItemSelected: (mode) => bloc.add(ConfidentialModeChanged(mode)),
+        displayItem: _modeLabel,
+        isSeparated: false,
+      ),
+    );
+  }
+
+  String _modeLabel(ConfidentialMode mode) => switch (mode) {
+    ConfidentialMode.standard => S.current.standard,
+    ConfidentialMode.private => S.current.confidentiality_private,
+    ConfidentialMode.zk => "ZK",
+  };
 }

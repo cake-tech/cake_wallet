@@ -257,6 +257,8 @@
   "compatible_networks": "호환 가능한 네트워크",
   "compatible_services": "호환 서비스",
   "compatible_services_desc": "스캔 도구를 사용하여 Cake Wallet에서 지원하는 다음 유형의 QR 코드를 읽으세요:",
+  "confidentiality": "기밀성",
+  "confidentiality_private": "비공개",
   "configure": "설정",
   "confirm": "확인",
   "confirm_delete_template": "이 작업을 수행하면 이 템플릿이 삭제됩니다. 계속하시겠습니까?",

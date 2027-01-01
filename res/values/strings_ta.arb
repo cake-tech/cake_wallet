@@ -289,6 +289,8 @@
   "compatible_networks": "இணக்கமான நெட்வொர்க்குகள்",
   "compatible_services": "இணக்கமான சேவைகள்",
   "compatible_services_desc": "Cake Wallet இல் ஆதரிக்கப்படும் பின்வரும் வகையான க்யூஆர் குறியீடுகளைப் படிக்க ஸ்கேன் கருவியைப் பயன்படுத்தவும்:",
+  "confidentiality": "இரகசியத்தன்மை",
+  "confidentiality_private": "தனிப்பட்ட",
   "configure": "கட்டமை",
   "confirm": "உறுதிசெய்",
   "confirm_delete_template": "இந்தச் செயல் இந்த டெம்ப்ளேட்டை நீக்கும். தொடர விரும்புகிறீர்களா?",

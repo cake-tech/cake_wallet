@@ -270,6 +270,16 @@ abstract class DashboardViewModelBase with Store {
           value: () => tradeFilterStore.displayFlashnet,
           onChanged: () =>
               tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.flashnet)),
+      SwapProviderFilterItem(
+          providerDescription: ExchangeProviderDescription.pegaroute,
+          value: () => tradeFilterStore.displayPegaroute,
+          onChanged: () =>
+              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.pegaroute)),
+      SwapProviderFilterItem(
+          providerDescription: ExchangeProviderDescription.pegarouteCex,
+          value: () => tradeFilterStore.displayPegarouteCex,
+          onChanged: () =>
+              tradeFilterStore.toggleDisplayExchange(ExchangeProviderDescription.pegarouteCex)),
     ];
     filterItems = [
       // FilterItem(

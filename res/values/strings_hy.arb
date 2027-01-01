@@ -257,6 +257,8 @@
   "compatible_networks": "Համատեղելի ցանցեր",
   "compatible_services": "Համատեղելի ծառայություններ",
   "compatible_services_desc": "Օգտագործեք Սկանավորման գործիքը՝ Cake Wallet-ի կողմից աջակցվող QR կոդերի հետևյալ տեսակները կարդալու համար՝",
+  "confidentiality": "Գաղտնիություն",
+  "confidentiality_private": "Մասնավոր",
   "configure": "Կարգավորել",
   "confirm": "Հաստատել",
   "confirm_delete_template": "Այս գործողությունը կջնջի այս ձևանմուշը։ Ցանկանու՞մ եք շարունակել։",

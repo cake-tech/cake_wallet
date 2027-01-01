@@ -257,6 +257,8 @@
   "compatible_networks": "Hanyoyin sadarwa masu jituwa",
   "compatible_services": "Sabis masu jituwa",
   "compatible_services_desc": "Yi amfani da kayan aikin Scan don karanta nau'ikan QR code masu zuwa da Cake Wallet ke goyon baya:",
+  "confidentiality": "Sirri",
+  "confidentiality_private": "Na sirri",
   "configure": "Saita",
   "confirm": "Tabbatar",
   "confirm_delete_template": "Wannan aikin zai goge wannan samfuri. Kuna so ku ci gaba?",

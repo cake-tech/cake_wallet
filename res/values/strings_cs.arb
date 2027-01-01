@@ -257,6 +257,8 @@
   "compatible_networks": "Kompatibilní sítě",
   "compatible_services": "Kompatibilní služby",
   "compatible_services_desc": "Pomocí nástroje pro skenování načtěte následující typy QR kódů podporované v Cake Wallet:",
+  "confidentiality": "Důvěrnost",
+  "confidentiality_private": "Soukromé",
   "configure": "Konfigurovat",
   "confirm": "Potvrdit",
   "confirm_delete_template": "Tato akce odstraní tuto šablonu. Přejete si pokračovat?",

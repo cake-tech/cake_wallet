@@ -980,6 +980,8 @@ abstract class EVMChainWalletBase
     String? sourceTokenAddress,
     BigInt? sourceTokenAmount, {
     bool useBlinkProtection = true,
+    // Fallback gas limit; without it a failed estimate refuses the transaction.
+    int? fallbackGasLimit,
   }) async {
     // Define Native Currency
     final nativeCurrency = switch (selectedChainId) {
@@ -1002,13 +1004,17 @@ abstract class EVMChainWalletBase
         data: _client.hexToBytes(dataHex),
       );
     } catch (_) {
-      // If estimation fails, we proceed but will use a safe gas limit below.
-      // This is common for complex swaps that depend on block state.
+      // A failed estimate is handled below.
       gas = GasParamsHandler.zero();
     }
 
+    // The estimate can rise before the transaction is mined, so add 25%, rounded up.
+    final hasEstimate = gas.estimatedGasUnits > 0;
+    final gasUnits = hasEstimate ? (gas.estimatedGasUnits * 5 + 3) ~/ 4 : fallbackGasLimit;
+    final gasFee = hasEstimate ? gasUnits! * gas.gasPrice : gas.estimatedGasFee;
+
     final nativeBal = balance[nativeCurrency]?.available ?? Money.zero(nativeCurrency);
-    var requiredNative = Money.fromInt(gas.estimatedGasFee, nativeCurrency);
+    var requiredNative = Money.fromInt(gasFee, nativeCurrency);
 
     if (valueWei.currency == nativeCurrency) {
       requiredNative += valueWei;
@@ -1040,16 +1046,16 @@ abstract class EVMChainWalletBase
       }
     }
 
-    // Final Safe Gas Limit
-    // If estimation failed (0), use 300,000 as a safe default for swaps.
-    final gasUnits = gas.estimatedGasUnits == 0 ? 300000 : gas.estimatedGasUnits;
+    if (gasUnits == null) {
+      throw const TransactionGenerationException("Failed to estimate gas for this transaction.");
+    }
 
     try {
       return _client.signTransaction(
         privateKey: _evmChainPrivateKey,
         toAddress: to,
         amount: valueWei,
-        gasFee: Money.fromInt(gas.estimatedGasFee, currency),
+        gasFee: Money.fromInt(gasFee, currency),
         estimatedGasUnits: gasUnits,
         maxFeePerGas: gas.maxFeePerGas,
         priority: priority,

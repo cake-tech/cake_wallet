@@ -21,6 +21,7 @@ import 'package:cw_core/wallet_base.dart';
 import 'package:cw_core/wallet_info.dart';
 import 'package:cw_core/wallet_keys_file.dart';
 import 'package:cw_solana/default_spl_tokens.dart';
+import 'package:cw_solana/prepare_serialized_transaction.dart';
 import 'package:cw_solana/solana_balance.dart';
 import 'package:cw_solana/solana_client.dart';
 import 'package:cw_solana/solana_exceptions.dart';
@@ -252,6 +253,25 @@ abstract class SolanaWalletBase
     }
   }
 
+  Future<PendingTransaction> signAndPrepareSerializedTransaction(
+    List<int> transactionBytes, {
+    required Money amount,
+    required String destinationAddress,
+  }) async {
+    final provider = solanaProvider;
+    if (provider == null) {
+      throw const TransactionGenerationException('Solana provider not available');
+    }
+    return prepareSerializedSolanaTransaction(
+      transactionBytes: transactionBytes,
+      privateKey: _solanaPrivateKey,
+      provider: provider,
+      amount: amount,
+      destinationAddress: destinationAddress,
+      isCurrentProvider: () => identical(solanaProvider, provider),
+    );
+  }
+
   @override
   Future<PendingTransaction> createTransaction(Object credentials) async {
     final solCredentials = credentials as SolanaTransactionCredentials;
@@ -304,6 +324,7 @@ abstract class SolanaWalletBase
           : solCredentials.outputs.first.address,
       isSendAll: isSendAll,
       solBalance: solBalance,
+      memo: solCredentials.outputs.first.memo,
     );
   }
 

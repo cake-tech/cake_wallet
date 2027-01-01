@@ -89,6 +89,8 @@ class ExchangeProviderLogEntry {
       ExchangeProviderDescription.swapsXyz,
       ExchangeProviderDescription.nearIntents,
       ExchangeProviderDescription.jupiter,
+      ExchangeProviderDescription.pegaroute,
+      ExchangeProviderDescription.pegarouteCex,
     ];
 
     return ExchangeProviderLogEntry(

@@ -257,6 +257,8 @@
   "compatible_networks": "Сумісні мережі",
   "compatible_services": "Сумісні сервіси",
   "compatible_services_desc": "Скористайтеся інструментом сканування, щоб зчитати такі типи QR-кодів, які підтримує Cake Wallet:",
+  "confidentiality": "Конфіденційність",
+  "confidentiality_private": "Приватний",
   "configure": "Налаштувати",
   "confirm": "Підтвердити",
   "confirm_delete_template": "Ця дія видалить цей шаблон. Бажаєте продовжити?",

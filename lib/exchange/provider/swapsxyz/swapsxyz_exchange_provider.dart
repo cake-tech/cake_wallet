@@ -8,6 +8,7 @@ import "package:cake_wallet/exchange/rate_request.dart";
 import "package:cake_wallet/exchange/trade.dart";
 import "package:cake_wallet/exchange/trade_request.dart";
 import "package:cake_wallet/exchange/trade_state.dart";
+import "package:cake_wallet/exchange/utils/evm_approval.dart";
 import "package:cake_wallet/exchange/utils/provider_api.dart";
 import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/exchange_limits.dart";
@@ -17,11 +18,11 @@ import "package:cake_wallet/store/settings_store.dart";
 import "package:cake_wallet/utils/token_utilities.dart";
 import "package:cw_core/amount/exchange_rate.dart";
 import "package:cw_core/amount/money.dart";
+import "package:cw_core/coin_control/coin_selection.dart";
 import "package:cw_core/crypto_currency.dart";
 import "package:cw_core/erc20_token.dart";
 import "package:cw_core/exceptions/cake_exception.dart";
 import "package:cw_core/pending_transaction.dart";
-import "package:cw_core/transaction_priority.dart";
 import "package:cw_core/utils/print_verbose.dart";
 import "package:cw_core/wallet_base.dart";
 import "package:meta/meta.dart";
@@ -685,7 +686,11 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
       (s.startsWith("0x") && s.length >= 10) ? s.substring(0, 10) : "";
 
   @override
-  Future<PendingTransaction?> createTransaction(WalletBase wallet, Trade trade) async {
+  Future<PendingTransaction?> createTransaction(
+    WalletBase wallet,
+    Trade trade, {
+    CoinSelection coinSelection = const AllCoinSelection(),
+  }) async {
     trade as SwapsXyzTrade;
 
     final routerTo = trade.fundingAddress;
@@ -745,85 +750,18 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
         );
       }
 
-      final needsApproval = tokenContract.isNotEmpty && requiredAmount > BigInt.zero
-          ? await evm!.isApprovalRequired(wallet, tokenContract, routerTo, requiredAmount)
-          : false;
-
-      printV(
-        "[Swaps.xyz sending flow] Approval required: $needsApproval for token ${trade.depositAmount.serialized} with amount $requiredAmount",
+      return buildApproveThenSwap(
+        wallet: wallet,
+        spender: routerTo,
+        tokenContract: tokenContract,
+        requiredAmount: requiredAmount,
+        sourceTokenDecimals: trade.sourceTokenDecimals,
+        priority: priority,
+        useBlinkProtection: canSupportBlinkProtection(wallet.chainId)
+            ? _settingsStore.useBlinkProtection
+            : false,
+        buildSwap: buildSwap,
       );
-
-      if (!needsApproval) {
-        return buildSwap();
-      }
-
-      // USDT Approval Flow (Special Case). We must reset allowance to 0 first.
-      final isUSDTMainnet =
-          wallet.chainId == 1 &&
-          tokenContract.toLowerCase() == "0xdac17f958d2ee523a2206206994597c13d831ec7";
-      final currentAllowance =
-          isUSDTMainnet ? await evm!.getAllowance(wallet, tokenContract, routerTo) : null;
-      final needsReset = currentAllowance != null && currentAllowance > BigInt.zero;
-
-      if (needsReset) {
-        printV(
-          "[Swaps.xyz sending flow] currentAllowance USDT: $currentAllowance. Resetting to 0 before setting new allowance.",
-        );
-      }
-
-      Future<PendingTransaction> buildApproval(BigInt amount) async {
-        final approvalTx = await buildApprovalNeeded(
-          wallet: wallet,
-          spender: routerTo,
-          tokenContract: tokenContract,
-          requiredAmount: amount,
-          sourceTokenDecimals: trade.sourceTokenDecimals,
-          priority: priority,
-        );
-
-        if (approvalTx == null) {
-          throw Exception("Failed to build approval transaction");
-        }
-        return approvalTx;
-      }
-
-      Future<void> sendApproval(PendingTransaction approvalTx, BigInt amount) async {
-        printV(
-          "[Swaps.xyz sending flow] Submitting approval transaction for token ${trade.depositAmount.serialized} with amount $amount",
-        );
-        await approvalTx.commit();
-
-        final isReset = amount == BigInt.zero;
-        final isApproved = await _waitForApprovalUpdate(
-          wallet: wallet,
-          tokenContract: tokenContract,
-          spender: routerTo,
-          requiredAmount: amount,
-          waitForExactMatch: isReset,
-        );
-
-        if (!isApproved) {
-          throw Exception(
-            isReset
-                ? "Failed to reset USDT allowance. Please try again."
-                : "Approval transaction failed or timed out on-chain. Try again.",
-          );
-        }
-        printV("[Swaps.xyz sending flow] Approval to $amount confirmed on-chain.");
-      }
-
-      final firstApproval = await buildApproval(needsReset ? BigInt.zero : requiredAmount);
-
-      return _ApproveThenSwapTransaction(firstApproval, () async {
-        await sendApproval(firstApproval, needsReset ? BigInt.zero : requiredAmount);
-        if (needsReset) {
-          await sendApproval(await buildApproval(requiredAmount), requiredAmount);
-        }
-
-        final swapTx = await buildSwap();
-        await swapTx.commit();
-        return swapTx;
-      });
     }
 
     throw Exception("invalid selector");
@@ -860,125 +798,6 @@ class SwapsXyzExchangeProvider extends LimitsCacheExchangeProvider
       );
     }
   }
-
-  Future<PendingTransaction?> buildApprovalNeeded({
-    required WalletBase wallet,
-    required String spender,
-    required String tokenContract,
-    required BigInt requiredAmount,
-    required TransactionPriority? priority,
-    int? sourceTokenDecimals,
-  }) {
-    final erc20Token = wallet.balance.keys.whereType<Erc20Token>().firstWhere(
-      (t) => t.contractAddress.toLowerCase() == tokenContract.toLowerCase(),
-      orElse: () => Erc20Token(
-        name: "",
-        symbol: "",
-        contractAddress: tokenContract,
-        decimal: sourceTokenDecimals ?? 18,
-        enabled: true,
-      ),
-    );
-
-    return evm!.createTokenApproval(
-      wallet,
-      Money(requiredAmount, erc20Token),
-      spender,
-      priority,
-      useBlinkProtection: canSupportBlinkProtection(wallet.chainId)
-          ? _settingsStore.useBlinkProtection
-          : false,
-    );
-  }
-
-  Future<bool> _waitForApprovalUpdate({
-    required WalletBase wallet,
-    required String tokenContract,
-    required String spender,
-    required BigInt requiredAmount,
-    bool waitForExactMatch = false,
-  }) async {
-    int attempts = 0;
-    const int maxAttempts = 30; // ~60 seconds
-
-    printV(
-      "[Swaps.xyz sending flow] Starting allowance check. Target: $requiredAmount (Exact match: $waitForExactMatch)",
-    );
-
-    while (attempts < maxAttempts) {
-      try {
-        final currentAllowance = await evm!.getAllowance(wallet, tokenContract, spender);
-
-        if (currentAllowance != null) {
-          printV(
-            "[Swaps.xyz sending flow] Current Allowance: $currentAllowance / Target: $requiredAmount",
-          );
-
-          if (waitForExactMatch) {
-            // For Reset (Target 0): We need it to be exactly 0 (or less, though it can't be negative)
-            if (currentAllowance <= requiredAmount) {
-              printV("[Swaps.xyz sending flow] Allowance reset verified!");
-              return true;
-            }
-          } else {
-            // For Approval: We need it to be at least the required amount
-            if (currentAllowance >= requiredAmount) {
-              printV("[Swaps.xyz sending flow] Allowance verified!");
-              return true;
-            }
-          }
-        }
-      } catch (e) {
-        printV("[Swaps.xyz sending flow] Allowance check error: $e");
-      }
-
-      await Future.delayed(const Duration(seconds: 1));
-      attempts++;
-    }
-
-    printV("[Swaps.xyz sending flow] Allowance check timed out.");
-    return false;
-  }
-}
-
-class _ApproveThenSwapTransaction with PendingTransaction {
-  _ApproveThenSwapTransaction(this._firstApproval, this._send);
-
-  final PendingTransaction _firstApproval;
-  final Future<PendingTransaction> Function() _send;
-  PendingTransaction? _swap;
-
-  PendingTransaction get _current => _swap ?? _firstApproval;
-
-  @override
-  String get id => _current.id;
-
-  @override
-  Money get amount => _current.amount;
-
-  @override
-  Money get fee => _current.fee;
-
-  @override
-  String get amountFormatted => _current.amountFormatted;
-
-  @override
-  String get feeFormatted => _current.feeFormatted;
-
-  @override
-  String get feeFormattedValue => _current.feeFormattedValue;
-
-  @override
-  String get hex => _current.hex;
-
-  @override
-  String? get evmTxHashFromRawHex => _current.evmTxHashFromRawHex;
-
-  @override
-  Future<void> commit() async => _swap = await _send();
-
-  @override
-  Future<Map<String, String>> commitUR() => throw UnimplementedError();
 }
 
 class TokenPathInfo {

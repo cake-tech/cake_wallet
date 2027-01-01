@@ -292,6 +292,8 @@
   "compatible_networks": "संगत नेटवर्क",
   "compatible_services": "संगत सेवाएँ",
   "compatible_services_desc": "Cake Wallet पर समर्थित निम्न प्रकार के QR कोड पढ़ने के लिए स्कैन टूल का उपयोग करें:",
+  "confidentiality": "गोपनीयता",
+  "confidentiality_private": "निजी",
   "configure": "कॉन्फ़िगर करें",
   "confirm": "पुष्टि करें",
   "confirm_delete_template": "यह कार्रवाई इस टेम्पलेट को हटा देगी। क्या आप जारी रखना चाहते हैं?",

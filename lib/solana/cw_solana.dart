@@ -69,6 +69,7 @@ class CWSolana extends Solana {
                   sendAll: out.sendAll,
                   extractedAddress: out.extractedAddress,
                   isParsedAddress: out.isParsedAddress,
+                  memo: out.memo.isNotEmpty ? out.memo : null,
                 ))
             .toList(),
         currency: currency,
@@ -198,6 +199,19 @@ class CWSolana extends Solana {
     final solanaWallet = wallet as SolanaWallet;
     return solanaWallet.splTokenCurrencies.any((element) => element.mintAddress == contractAddress);
   }
+
+  @override
+  Future<PendingTransaction> signAndPrepareSerializedTransaction(
+    WalletBase wallet,
+    List<int> bytes, {
+    required Money amount,
+    required String destinationAddress,
+  }) =>
+      (wallet as SolanaWallet).signAndPrepareSerializedTransaction(
+        bytes,
+        amount: amount,
+        destinationAddress: destinationAddress,
+      );
 
   @override
   Future<PendingTransaction> signAndPrepareJupiterSwapTransaction(

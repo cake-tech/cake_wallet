@@ -64,6 +64,7 @@ class CWTron extends Tron {
                 sendAll: out.sendAll,
                 extractedAddress: out.extractedAddress,
                 isParsedAddress: out.isParsedAddress,
+                memo: out.memo.isNotEmpty ? out.memo : null,
               ),
             )
             .toList(),
