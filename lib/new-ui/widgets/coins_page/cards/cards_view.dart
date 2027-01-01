@@ -4,6 +4,8 @@ import 'package:cw_core/balance_card_layout.dart';
 
 import 'package:cake_wallet/entities/balance_display_mode.dart';
 import 'package:cake_wallet/generated/i18n.dart';
+import 'package:cake_wallet/new-ui/widgets/coins_page/cards/balance_card_width.dart';
+import 'package:cake_wallet/utils/device_info.dart';
 import 'package:cake_wallet/utils/responsive_layout_util.dart';
 import 'package:cake_wallet/view_model/dashboard/dashboard_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
@@ -209,8 +211,15 @@ class _CardsViewState extends State<CardsView> {
     );
   }
 
-  double get effectiveCardWidth => min(MediaQuery.sizeOf(context).width * 0.878,
-      responsiveLayoutUtil.shouldRenderMobileUI ? 768 : 512);
+  double get effectiveCardWidth {
+    final size = MediaQuery.sizeOf(context);
+    return balanceCardWidth(
+      screenWidth: size.width,
+      screenHeight: size.height,
+      isDesktop: DeviceInfo.instance.isDesktop,
+      mobileLayout: responsiveLayoutUtil.shouldRenderMobileUI,
+    );
+  }
 
   double _getBoxHeight(int numCards, double overlapAmount) {
     return
