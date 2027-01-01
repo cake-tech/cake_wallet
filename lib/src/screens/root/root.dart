@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui';
 
 import "package:app_links/app_links.dart";
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
@@ -7,6 +8,7 @@ import 'package:cake_wallet/core/auth_service.dart';
 import 'package:cake_wallet/core/node_switching_service.dart';
 import 'package:cake_wallet/core/totp_request_details.dart';
 import 'package:cake_wallet/core/trade_monitor.dart';
+import 'package:cake_wallet/di.dart';
 import 'package:cake_wallet/entities/qr_scanner.dart';
 import 'package:cake_wallet/reactions/wallet_utils.dart';
 import 'package:cake_wallet/routes.dart';
@@ -16,6 +18,9 @@ import "package:cake_wallet/src/screens/wallet_connect/services/bottom_sheet_ser
 import 'package:cake_wallet/store/app_store.dart';
 import 'package:cake_wallet/store/authentication_store.dart';
 import 'package:cake_wallet/utils/device_info.dart';
+import 'package:cake_wallet/view_model/hardware_wallet/bitbox_view_model.dart';
+import 'package:cake_wallet/view_model/hardware_wallet/ledger_view_model.dart';
+import 'package:cake_wallet/view_model/hardware_wallet/trezor_connect_view_model.dart';
 import 'package:cake_wallet/view_model/link_view_model.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/utils/socket_health_logger.dart';
@@ -76,10 +81,14 @@ class RootState extends State<Root> with WidgetsBindingObserver {
   StreamSubscription<Uri?>? stream;
   ReactionDisposer? _walletReactionDisposer;
   ReactionDisposer? _deepLinksReactionDisposer;
+  late final AppLifecycleListener _appLifecycleListener;
 
   @override
   void initState() {
     WidgetsBinding.instance.addObserver(this);
+    _appLifecycleListener = AppLifecycleListener(
+      onExitRequested: _onExitRequested,
+    );
 
     widget.authService.requireAuth().then((value) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -95,8 +104,24 @@ class RootState extends State<Root> with WidgetsBindingObserver {
     }
   }
 
+  Future<AppExitResponse> _onExitRequested() async {
+    try {
+      await Future.wait([
+        if (getIt.isRegistered<LedgerViewModel>()) getIt.get<LedgerViewModel>().close(),
+        if (getIt.isRegistered<TrezorConnectViewModel>())
+          getIt.get<TrezorConnectViewModel>().close(),
+        if (getIt.isRegistered<BitboxViewModel>()) getIt.get<BitboxViewModel>().close(),
+      ]).timeout(const Duration(seconds: 2));
+    } catch (e) {
+      printV("Error closing hardware wallet connections on exit: $e");
+    }
+    return AppExitResponse.exit;
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _appLifecycleListener.dispose();
     stream?.cancel();
     _walletReactionDisposer?.call();
     _deepLinksReactionDisposer?.call();

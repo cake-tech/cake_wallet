@@ -125,7 +125,7 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
         widget.hardwareWalletVM.updateBleState();
 
         _longWaitTimer = Timer(const Duration(seconds: 10), () {
-          if (widget.hardwareWalletVM.isBleEnabled && bleDevices.isEmpty) {
+          if (mounted && widget.hardwareWalletVM.isBleEnabled && bleDevices.isEmpty) {
             setState(() => longWait = true);
           }
         });
@@ -185,12 +185,23 @@ class ConnectDevicePageBodyState extends State<ConnectDevicePageBody> {
     try {
       if (widget.hardwareWalletVM.isBleEnabled) {
         _bleRefresh = widget.hardwareWalletVM.scanForBleDevices().listen(
-              (device) => setState(() {
-                bleDevices.add(device);
-                if (longWait) {
-                  longWait = false;
+              (device) {
+                if (!mounted) {
+                  return;
                 }
-              }),
+                final alreadyAdded = bleDevices.any(
+                  (d) => d.name == device.name && d.connectionType == device.connectionType,
+                );
+                if (alreadyAdded) {
+                  return;
+                }
+                setState(() {
+                  bleDevices.add(device);
+                  if (longWait) {
+                    longWait = false;
+                  }
+                });
+              },
             )..onError((e) {
             printV(e);
           });

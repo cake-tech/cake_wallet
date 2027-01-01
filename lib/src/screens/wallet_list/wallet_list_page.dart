@@ -533,13 +533,11 @@ class WalletListBodyState extends State<WalletListBody> {
           // only pop the wallets route in mobile as it will go back to dashboard page
           // in desktop platforms the navigation tree is different
           unawaited(hideProgressText());
+          if (!this.mounted || !context.mounted) return;
+          if (requireHardwareWalletConnection) {
+            Navigator.of(context).pop();
+          }
           if (responsiveLayoutUtil.shouldRenderMobileUI) {
-            // await Future.delayed(Duration(seconds: 1));
-            if (!this.mounted) return;
-            if (!context.mounted) return;
-            if (requireHardwareWalletConnection) {
-              Navigator.of(context).pop();
-            }
             await widget.onWalletLoaded.call(context);
           }
         } catch (e) {
