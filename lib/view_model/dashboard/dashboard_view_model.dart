@@ -5,6 +5,8 @@ import 'dart:io' show Platform;
 import 'package:cake_wallet/.secrets.g.dart' as secrets;
 import 'package:cake_wallet/bitcoin/bitcoin.dart';
 import 'package:cake_wallet/core/key_service.dart';
+import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/wallet_display_name.dart";
 import "package:cake_wallet/view_model/wallet_account_list/wallet_account_label.dart";
 import 'package:cake_wallet/view_model/wallet_account_list/wallet_account_list_view_model.dart';
 import 'package:cake_wallet/view_model/wallet_account_list/account_list_item.dart';
@@ -109,7 +111,6 @@ abstract class DashboardViewModelBase with Store {
         filterItems = [],
         exchangeFilterItems = [],
         subname = '',
-        name = appStore.wallet!.name,
         type = appStore.wallet!.type,
         transactions = ObservableList<TransactionListItem>(),
         cardDesigns = ObservableList<CardDesign>(),
@@ -120,7 +121,8 @@ abstract class DashboardViewModelBase with Store {
     showSeedBackupReminder = wallet.walletInfo.showSeedBackupReminder;
     isMultiAccountsEnabled =
         wallet.hasNativeAccounts || wallet.walletInfo.isMultiAccountsEnabled == true;
-    name = wallet.name;
+    _updateName();
+    _namesSub = getIt.get<WalletDisplayNames>().changes.listen((_) => _updateName());
     type = wallet.type;
     isShowFirstYatIntroduction = false;
     isShowSecondYatIntroduction = false;
@@ -338,6 +340,13 @@ abstract class DashboardViewModelBase with Store {
   bool get isMigratingToIronwood =>
       wallet.type == WalletType.zcash && (zcash?.hasOrchardMigratableBalance(wallet) ?? false);
 
+  @observable
+  String name = "";
+
+  StreamSubscription<void>? _namesSub;
+
+  void _updateName() => runInAction(() => name = appStore.currentWalletGroupName);
+
   @computed
   bool get requiresKeyImageSync =>
       wallet.type == WalletType.monero &&
@@ -541,9 +550,6 @@ abstract class DashboardViewModelBase with Store {
 
   @observable
   WalletType type;
-
-  @observable
-  String name;
 
   @observable
   ObservableList<TransactionListItem> transactions;
@@ -1349,13 +1355,13 @@ abstract class DashboardViewModelBase with Store {
   @action
   void _onWalletChange(
       WalletBase<Balance, TransactionHistoryBase<TransactionInfo>, TransactionInfo>? wallet) {
+    _updateName();
     if (wallet == null) {
       return;
     }
 
     this.wallet = wallet;
     type = wallet.type;
-    name = wallet.name;
     isMultiAccountsEnabled =
         wallet.hasNativeAccounts || wallet.walletInfo.isMultiAccountsEnabled == true;
 
@@ -1498,8 +1504,8 @@ abstract class DashboardViewModelBase with Store {
       final walletInfos = await WalletInfo.getAll();
       for (var walletInfo in walletInfos) {
         if (walletInfo.type == WalletType.bitcoin) {
-          final password = await keyService.getWalletPassword(walletName: walletInfo.name);
-          final path = await pathForWallet(name: walletInfo.name, type: walletInfo.type);
+          final password = await keyService.getWalletPasswordForWallet(walletInfo);
+          final path = await walletFilePathOf(walletInfo);
           final encryption = encryptionFileUtilsFor(SettingsStoreBase.walletPasswordDirectInput);
           final jsonSource = await encryption.read(path: path, password: password);
           final data = json.decode(jsonSource) as Map;

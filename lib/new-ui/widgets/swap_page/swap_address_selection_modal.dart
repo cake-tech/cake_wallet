@@ -1,10 +1,12 @@
+import "package:cake_wallet/di.dart";
+import "package:cake_wallet/entities/wallet_display_name.dart";
+import 'package:cake_wallet/generated/i18n.dart';
+import 'package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart';
 import "package:cake_wallet/entities/contact_base.dart";
-import "package:cake_wallet/generated/i18n.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/bloc/swap_bloc.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/swap_wallet_list_service.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_address.dart";
 import "package:cake_wallet/new-ui/viewmodels/swap/util/swap_source.dart";
-import "package:cake_wallet/new-ui/widgets/receive_page/receive_top_bar.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/l2_action_wallet_selector.dart";
 import "package:cake_wallet/new-ui/widgets/send_page/send_address_input.dart";
 import "package:cake_wallet/src/widgets/cake_image_widget.dart";
@@ -132,13 +134,13 @@ class _SwapAddressSelectionModalState extends State<SwapAddressSelectionModal> {
                                   padding: const EdgeInsets.symmetric(vertical: 6.0),
                                   child: TestId.merge("swap_wallet_picker_wallet_${index}_key",
                                       child: WalletRow(
-                                    currencyIconPath: currencyIconPath,
-                                    walletName: item.name,
-                                    onTap: () {
-                                      widget.bloc.add(SourceChanged(InternalSwapSource(item)));
-                                      Navigator.of(context).pop();
-                                    },
-                                  )),
+                                        currencyIconPath: currencyIconPath,
+                                        walletName: getIt.get<WalletDisplayNames>().groupName(item),
+                                        onTap: () {
+                                          widget.bloc.add(SourceChanged(InternalSwapSource(item)));
+                                          Navigator.of(context).pop();
+                                        },
+                                      )),
                                 );
                               }
 
@@ -156,7 +158,11 @@ class _SwapAddressSelectionModalState extends State<SwapAddressSelectionModal> {
                                     if(accountName == null) {
                                       widget.bloc.add(PayoutAddressChanged(InternalWalletSwapAddress(item)));
                                     } else {
-                                      widget.bloc.add(PayoutAddressChanged(InternalAccountSwapAddress(address: address, accountName: accountName, walletName: item.name)));
+                                      widget.bloc.add(PayoutAddressChanged(InternalAccountSwapAddress(
+                                        address: address,
+                                        accountName: accountName,
+                                        walletName: getIt.get<WalletDisplayNames>().groupName(item),
+                                      )));
 
                                     }
                                     Navigator.of(context).pop();
@@ -314,7 +320,11 @@ class _SwapAddressSelectionModalRowState extends State<SwapAddressSelectionModal
                       spacing: 12,
                       children: [
                         CakeImageWidget(imageUrl: widget.iconPath, width: 24, height: 24),
-                        Text(widget.wallet.name)
+                        Text(getIt.get<WalletDisplayNames>().groupName(widget.wallet),
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                                color: Theme.of(context).colorScheme.onSurface)),
                       ],
                     ),
                     widget.accounts != null

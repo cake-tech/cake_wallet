@@ -1,5 +1,4 @@
 import "package:bloc_presentation/bloc_presentation.dart";
-import "package:cake_wallet/core/address_resolver/address_resolver_service.dart";
 import "package:cake_wallet/core/address_resolver/parsed_address.dart";
 import "package:cake_wallet/core/auth_service.dart";
 import "package:cake_wallet/di.dart";
@@ -50,7 +49,7 @@ class NewSwapPage extends StatefulWidget {
     this.bloc,
     this.authService,
     this.initialPaymentRequest, {
-      this.fromSend,
+    this.fromSend,
     CryptoCurrency? initialCurrency,
   }) {
     if (initialCurrency != null) {
@@ -167,10 +166,10 @@ class _NewSwapPageState extends State<NewSwapPage> {
                                 controller: ModalScrollController.of(context),
                                 child: Column(
                                   children: [
-                                    if(widget.fromSend != null)
+                                    if (widget.fromSend != null)
                                       SwapSourceSelector(bloc: widget.bloc)
                                     else
-                                    SwapAmountBox(isReceiverCard: false, bloc: widget.bloc),
+                                      SwapAmountBox(isReceiverCard: false, bloc: widget.bloc),
                                     SwapLimitPopup(bloc: widget.bloc),
                                     if (widget.fromSend != null)
                                       Padding(
@@ -182,30 +181,30 @@ class _NewSwapPageState extends State<NewSwapPage> {
                                         ),
                                       )
                                     else
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 12),
-                                      child: Stack(
-                                        alignment: Alignment.center,
-                                        children: [
-                                          Container(
-                                            height: 1,
-                                            width: double.infinity,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.surfaceContainerHigh,
-                                          ),
-                                          ModernButton.svg(
-                                            testId: "swap_page_reverse_button_key",
-                                            size: 36,
-                                            iconSize: 24,
-                                            svgPath: "assets/new-ui/swap_amounts.svg",
-                                            semanticLabel: S.of(context).swap_reverse_direction,
-                                            onPressed: () =>
-                                                widget.bloc.add(SwapDirectionReversed()),
-                                          ),
-                                        ],
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            Container(
+                                              height: 1,
+                                              width: double.infinity,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.surfaceContainerHigh,
+                                            ),
+                                            ModernButton.svg(
+                                              testId: "swap_page_reverse_button_key",
+                                              size: 36,
+                                              iconSize: 24,
+                                              svgPath: "assets/new-ui/swap_amounts.svg",
+                                              semanticLabel: S.of(context).swap_reverse_direction,
+                                              onPressed: () =>
+                                                  widget.bloc.add(SwapDirectionReversed()),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
                                     SwapAmountBox(
                                       isReceiverCard: true,
                                       bloc: widget.bloc,
@@ -223,13 +222,18 @@ class _NewSwapPageState extends State<NewSwapPage> {
                           spacing: 12,
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            Observer(builder:(context){
-              if (widget.bloc.wallet.syncStatus is! SyncedSyncStatus) {
-                return SendSyncingIndicator(status: widget.bloc.wallet.syncStatus);
-              }return const SizedBox.shrink();
-
-                            }),
-                            if (widget.fromSend == null && widget.bloc.state is SwapStateWithInputs &&
+                            Observer(
+                              builder: (context) {
+                                if (widget.bloc.wallet.syncStatus is! SyncedSyncStatus) {
+                                  return SendSyncingIndicator(
+                                    status: widget.bloc.wallet.syncStatus,
+                                  );
+                                }
+                                return const SizedBox.shrink();
+                              },
+                            ),
+                            if (widget.fromSend == null &&
+                                widget.bloc.state is SwapStateWithInputs &&
                                 (widget.bloc.state as SwapStateWithInputs).isFixedRate)
                               Text(
                                 S.of(context).exchange_rate_is_fixed,
@@ -238,10 +242,8 @@ class _NewSwapPageState extends State<NewSwapPage> {
                                   fontSize: 12,
                                 ),
                               ),
-                            if(widget.fromSend != null)
-                              AnyPaySwapFooter(bloc: widget.bloc),
-                            if(widget.fromSend == null)
-                            SwapProviderPreview(bloc: widget.bloc),
+                            if (widget.fromSend != null) AnyPaySwapFooter(bloc: widget.bloc),
+                            if (widget.fromSend == null) SwapProviderPreview(bloc: widget.bloc),
                             BlocBuilder<RateCubit, RateState>(
                               bloc: widget.bloc.rateCubit,
                               builder: (context, rateState) => NewPrimaryButton(
@@ -282,24 +284,18 @@ class _NewSwapPageState extends State<NewSwapPage> {
 
   Future<void> _showFeeAlert() async {
     if (mounted) {
-      final confirmed = await showPopUp<bool>(
-          context: context,
-          builder: (dialogContext) =>
-              AlertWithTwoActions(
-                  alertTitle: S
-                      .of(context)
-                      .low_fee,
-                  alertContent: S
-                      .of(context)
-                      .low_fee_alert,
-                  leftButtonText: S
-                      .of(context)
-                      .ignor,
-                  rightButtonText: S
-                      .of(context)
-                      .use_suggested,
-                  actionLeftButton: () => Navigator.of(dialogContext).pop(false),
-                  actionRightButton: () => Navigator.of(dialogContext).pop(true))) ??
+      final confirmed =
+          await showPopUp<bool>(
+            context: context,
+            builder: (dialogContext) => AlertWithTwoActions(
+              alertTitle: S.of(context).low_fee,
+              alertContent: S.of(context).low_fee_alert,
+              leftButtonText: S.of(context).ignor,
+              rightButtonText: S.of(context).use_suggested,
+              actionLeftButton: () => Navigator.of(dialogContext).pop(false),
+              actionRightButton: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ) ??
           false;
       if (confirmed) {
         widget.bloc.add(DefaultFeeSelected());
@@ -307,9 +303,10 @@ class _NewSwapPageState extends State<NewSwapPage> {
     }
   }
 
-
   bool get _requiresTotp => switch (widget.bloc.state) {
-    SwapStateWithInputs(payoutAddress: InternalWalletSwapAddress() || InternalAccountSwapAddress()) =>
+    SwapStateWithInputs(
+      payoutAddress: InternalWalletSwapAddress() || InternalAccountSwapAddress(),
+    ) =>
       widget.authService.settingsStore.shouldRequireTOTP2FAForExchangesToInternalWallets,
     _ => widget.authService.settingsStore.shouldRequireTOTP2FAForExchangesToExternalWallets,
   };
@@ -393,15 +390,15 @@ class _NewSwapPageState extends State<NewSwapPage> {
   }
 
   Future<void> _showSwapAllNotReadyPopup() async {
-      await showPopUp(
-        context: context,
-        builder: (context) => AlertWithOneAction(
-          alertTitle: S.of(context).syncing_wallet_alert_title,
-          alertContent: S.of(context).sync_before_swap_all,
-          buttonText: S.of(context).ok,
-          buttonAction: Navigator.of(context).pop,
-        ),
-      );
+    await showPopUp(
+      context: context,
+      builder: (context) => AlertWithOneAction(
+        alertTitle: S.of(context).syncing_wallet_alert_title,
+        alertContent: S.of(context).sync_before_swap_all,
+        buttonText: S.of(context).ok,
+        buttonAction: Navigator.of(context).pop,
+      ),
+    );
   }
 
   Future<void> _showParsedAddressPopup(ParsedAddress address) async {
@@ -504,121 +501,126 @@ class SwapProviderPreview extends StatelessWidget {
           forcedProvider = state.forcedProvider;
         }
 
-        return TestId.merge("swap_page_provider_row_key", child: GestureDetector(
-          onTap: () {
-            if (forcedProvider != null) {
-              bloc.add(const ForcedProviderSelected(null));
-              return;
-            }
-            if (rate != null) {
-              Navigator.of(context).push(
-                CupertinoPageRoute(
-                  builder: (context) => Material(child: ProviderSelectorPage(bloc: bloc)),
-                ),
-              );
-            }
-          },
-          child: Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (rateState is RatesNotFound)
-                    Flexible(
-                      child: Row(
-                        crossAxisAlignment: .center,
-                        spacing: 12,
-                        children: [
-                          CakeImageWidget(
-                            imageUrl: forcedProvider?.image ?? "assets/new-ui/warning.svg",
-                            width: 28,
-                            height: 28,
-                            colorFilter: forcedProvider != null ? null : ColorFilter.mode(Theme
-                                .of(context)
-                                .colorScheme
-                                .error, BlendMode.srcIn),
-                          ),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: .start,
-                              mainAxisAlignment: .center,
-                              children: [
-                                Text(
-                                  forcedProvider == null
-                                      ? S.of(context).no_rates_found
-                                      : S.of(context).no_rate_from_provider(forcedProvider.title),
-                                ),
-                                Wrap(
-                                  children: [
-                                    Text(
-                                      forcedProvider == null
-                                          ? S.of(context).no_rates_found_desc
-                                          : S.of(context).no_rate_from_provider_desc,
-                                      style: TextStyle(fontSize: 12, color: Theme
-                                          .of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant),
+        return TestId.merge(
+          "swap_page_provider_row_key",
+          child: GestureDetector(
+            onTap: () {
+              if (forcedProvider != null) {
+                bloc.add(const ForcedProviderSelected(null));
+                return;
+              }
+              if (rate != null) {
+                Navigator.of(context).push(
+                  CupertinoPageRoute(
+                    builder: (context) => Material(child: ProviderSelectorPage(bloc: bloc)),
+                  ),
+                );
+              }
+            },
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (rateState is RatesNotFound)
+                      Flexible(
+                        child: Row(
+                          crossAxisAlignment: .center,
+                          spacing: 12,
+                          children: [
+                            CakeImageWidget(
+                              imageUrl: forcedProvider?.image ?? "assets/new-ui/warning.svg",
+                              width: 28,
+                              height: 28,
+                              colorFilter: forcedProvider != null
+                                  ? null
+                                  : ColorFilter.mode(
+                                      Theme.of(context).colorScheme.error,
+                                      BlendMode.srcIn,
                                     ),
-                                  ],
-                                ),
-                              ],
+                            ),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: .start,
+                                mainAxisAlignment: .center,
+                                children: [
+                                  Text(
+                                    forcedProvider == null
+                                        ? S.of(context).no_rates_found
+                                        : S.of(context).no_rate_from_provider(forcedProvider.title),
+                                  ),
+                                  Wrap(
+                                    children: [
+                                      Text(
+                                        forcedProvider == null
+                                            ? S.of(context).no_rates_found_desc
+                                            : S.of(context).no_rate_from_provider_desc,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    Row(
+                      spacing: 12,
+                      children: [
+                        if (rate != null)
+                          CakeImageWidget(imageUrl: rate.provider.image, width: 28, height: 28),
+                        if (rateState is RatesLoading) const CupertinoActivityIndicator(),
+                        if ([RatesLoading, RatesLoaded].contains(rateState.runtimeType))
+                          Text(
+                            rate?.provider.title ?? "${S.of(context).finding_provider}...",
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                              color: rate == null
+                                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                                  : Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (rate != null)
+                      Row(
+                        spacing: 4,
+                        children: [
+                          Text(
+                            "1 ${rate.rate.base.symbol} ≈ ${rate.rate.quote.toStringWithPrecision(fractionalDigits: 6)} ${rate.rate.quote.currency.symbol}",
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          CakeImageWidget(
+                            imageUrl: "assets/new-ui/chooser.svg",
+                            colorFilter: ColorFilter.mode(
+                              Theme.of(context).colorScheme.onSurfaceVariant,
+                              BlendMode.srcIn,
                             ),
                           ),
                         ],
                       ),
-                    ),
-
-                  Row(
-                    spacing: 12,
-                    children: [
-                      if (rate != null)
-                        CakeImageWidget(imageUrl: rate.provider.image, width: 28, height: 28),
-                      if (rateState is RatesLoading) const CupertinoActivityIndicator(),
-                      if ([RatesLoading, RatesLoaded].contains(rateState.runtimeType))
-                        Text(
-                          rate?.provider.title ?? "${S.of(context).finding_provider}...",
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w400,
-                            color: rate == null
-                                ? Theme.of(context).colorScheme.onSurfaceVariant
-                                : Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (rate != null)
-                    Row(
-                      spacing: 4,
-                      children: [
-                        Text(
-                          "1 ${rate.rate.base.symbol} ≈ ${rate.rate.quote.toStringWithPrecision(fractionalDigits: 6)} ${rate.rate.quote.currency.symbol}",
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w400,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        CakeImageWidget(
-                          imageUrl: "assets/new-ui/chooser.svg",
-                          colorFilter: ColorFilter.mode(
-                            Theme.of(context).colorScheme.onSurfaceVariant,
-                            BlendMode.srcIn,
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ));
+        );
       },
     ),
   );

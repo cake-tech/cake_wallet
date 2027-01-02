@@ -1,21 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:cw_core/amount/money.dart';
 import "package:cw_core/exceptions/cake_exception.dart" show BadMnemonicException;
-import 'package:path/path.dart' as p;
 import "package:cw_core/coin_control/coin_control_wallet.dart";
 import 'package:cw_core/exceptions.dart';
 import 'package:cw_core/transaction_direction.dart';
 import 'package:cw_core/utils/print_verbose.dart';
 import 'package:cw_core/pathForWallet.dart';
-import 'package:cw_core/wallet_type.dart';
 import 'package:cw_decred/pending_transaction.dart';
 import 'package:cw_decred/transaction_credentials.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mobx/mobx.dart';
-import 'package:hive/hive.dart';
-
 import 'package:cw_decred/api/libdcrwallet.dart';
 import 'package:cw_decred/transaction_history.dart';
 import 'package:cw_decred/wallet_addresses.dart';
@@ -75,6 +70,7 @@ abstract class DecredWalletBase
   final syncIntervalSynced = 30; // seconds
   static final defaultFeeRate = 10000;
   final String _password;
+  // TODO(wallet-id): libdcrwallet is keyed by walletInfo.name; switch to walletInfo.id (with data migration) before names can repeat.
   final Libwallet _libwallet;
   final Function() _closeLibwallet;
   final idPrefix = "decred_";
@@ -320,7 +316,7 @@ abstract class DecredWalletBase
       persistantPeer = addr;
       await _libwallet.closeWallet(walletInfo.name);
       final network = isTestnet ? "testnet" : "mainnet";
-      final dirPath = await pathForWalletDir(name: walletInfo.name, type: WalletType.decred);
+      final dirPath = await pathForWalletDirOf(walletInfo);
       final config = {
         "name": walletInfo.name,
         "datadir": dirPath,
@@ -614,43 +610,6 @@ abstract class DecredWalletBase
 
   @override
   void setExceptionHandler(void Function(FlutterErrorDetails) onError) => onError;
-
-  Future<void> renameWalletFiles(String newWalletName) async {
-    final currentDirPath = await pathForWalletDir(name: walletInfo.name, type: type);
-
-    final newDirPath = await pathForWalletDir(name: newWalletName, type: type);
-
-    if (File(newDirPath).existsSync()) {
-      throw "wallet already exists at $newDirPath";
-    }
-
-    final sourceDir = Directory(currentDirPath);
-    final targetDir = Directory(newDirPath);
-
-    if (!targetDir.existsSync()) {
-      await targetDir.create(recursive: true);
-    }
-
-    await for (final entity in sourceDir.list(recursive: true)) {
-      final relativePath = entity.path.substring(sourceDir.path.length + 1);
-      final targetPath = p.join(targetDir.path, relativePath);
-
-      if (entity is File) {
-        await entity.rename(targetPath);
-      } else if (entity is Directory) {
-        await Directory(targetPath).create(recursive: true);
-      }
-    }
-
-    await sourceDir.delete(recursive: true);
-
-    for (final suffix in const ['.keys', '.keys.backup']) {
-      final file = File(p.join(newDirPath, '${walletInfo.name}$suffix'));
-      if (file.existsSync()) {
-        await file.rename(p.join(newDirPath, '$newWalletName$suffix'));
-      }
-    }
-  }
 
   @override
   Future<String> signMessage(String message, {String? address = null}) async {

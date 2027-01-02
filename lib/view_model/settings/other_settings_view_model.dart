@@ -210,7 +210,7 @@ abstract class OtherSettingsViewModelBase with Store {
   bool get hasLightning => _wallet.hasLightningSupport;
 
   Future<File?> getLightningLog() async {
-    final path = await pathForWalletDir(name: _wallet.name, type: walletType);
+    final path = await walletDirPathOf(_wallet.walletInfo);
     final logFile = File("$path/lightning.log");
 
     return logFile.existsSync() ? logFile : null;
@@ -231,5 +231,4 @@ abstract class OtherSettingsViewModelBase with Store {
     }
     return unit == 0 ? "$bytes B" : "${size.toStringAsFixed(1)} ${units[unit]}";
   }
-
 }

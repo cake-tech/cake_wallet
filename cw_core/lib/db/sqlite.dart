@@ -8,13 +8,7 @@ import "package:cw_core/wallet_type.dart";
 import "package:flutter/foundation.dart";
 import "package:path/path.dart" as p;
 import "package:sqflite_common_ffi/sqflite_ffi.dart";
-import "package:cw_core/db/sqlite_debug.dart";
 import "package:cw_core/db/trade_migration.dart";
-import "package:cw_core/root_dir.dart";
-import "package:cw_core/utils/print_verbose.dart";
-import "package:flutter/foundation.dart";
-import "package:sqflite_common_ffi/sqflite_ffi.dart";
-import "package:path/path.dart" as p;
 
 Database? db;
 
@@ -78,7 +72,7 @@ Future<void> _initDb({String? pathOverride}) async {
   await db?.close();
   db = await openDatabase(
     dbFile.path,
-    version: 18,
+    version: 19,
     onUpgrade: (db, oldVersion, newVersion) async {
       printV("migrating: $oldVersion, $newVersion");
       if (oldVersion <= 1) {
@@ -223,6 +217,15 @@ CREATE TABLE IF NOT EXISTS BalanceCardStyleSettings (
       if (oldVersion <= 17) {
         await _createCoinControlTables(db);
       }
+      if (oldVersion <= 18){
+        await _addColumnIfNotExists(
+          db,
+          table: "WalletInfo",
+          column: "groupId",
+          definition: "TEXT DEFAULT NULL",
+        );
+        await _createWalletGroupTable(db);
+      }
     },
     onCreate: (Database db, int version) async {
       await db.execute('''
@@ -254,7 +257,8 @@ CREATE TABLE WalletInfo (
   favoriteTokenAddress TEXT DEFAULT NULL,
   accountDiscoveryLimit INTEGER DEFAULT NULL,
   isMultiAccountsEnabled INTEGER DEFAULT NULL,
-  showSeedBackupReminder BOOLEAN DEFAULT FALSE
+  showSeedBackupReminder BOOLEAN DEFAULT FALSE,
+  groupId TEXT DEFAULT NULL
 );
 ''');
 
@@ -331,8 +335,8 @@ CREATE TABLE BalanceCardStyleSettings (
       await _createImportedNFTTable(db);
       await _createWalletInfoAccountTable(db);
       await _createPayjoinTables(db);
-    await _createCoinControlTables(db);
-
+      await _createCoinControlTables(db);
+      await _createWalletGroupTable(db);
     },
   );
 }
@@ -710,6 +714,19 @@ CREATE TABLE IF NOT EXISTS TronToken (
   await db.execute("""
 CREATE UNIQUE INDEX IF NOT EXISTS idx_trontoken_wallet_contract
 ON TronToken (walletName, contractAddress);
+""");
+}
+
+Future<void> _createWalletGroupTable(Database db) async {
+  await db.execute("""
+CREATE TABLE IF NOT EXISTS walletGroup (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT,
+  iconType TEXT,
+  iconValue TEXT,
+  iconColor TEXT,
+  iconBg TEXT
+);
 """);
 }
 

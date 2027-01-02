@@ -52,11 +52,7 @@ class BackgroundSync {
     if (Platform.isIOS || Platform.isMacOS) {
       return await _notificationsPlugin
               .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
-              ?.requestPermissions(
-                alert: true,
-                badge: true,
-                sound: true,
-              ) ??
+              ?.requestPermissions(alert: true, badge: true, sound: true) ??
           false;
     } else if (Platform.isAndroid) {
       return await _notificationsPlugin
@@ -86,10 +82,7 @@ class BackgroundSync {
 
     const iosDetails = DarwinNotificationDetails();
 
-    const notificationDetails = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
+    const notificationDetails = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
     await _notificationsPlugin.show(
       DateTime.now().millisecondsSinceEpoch.hashCode,
@@ -119,8 +112,14 @@ class BackgroundSync {
 
     final moneroWallets = (await WalletInfo.getAll())
         .where((info) => !info.isHardwareWallet)
-        .where((info) => ![WalletType.haven, WalletType.decred, WalletType.wownero, WalletType.zano]
-            .contains(info.type))
+        .where(
+          (info) => ![
+            WalletType.haven,
+            WalletType.decred,
+            WalletType.wownero,
+            WalletType.zano,
+          ].contains(info.type),
+        )
         .toList();
     moneroWallets.shuffle();
     printV("Background sync wallet count: ${moneroWallets.length}");
@@ -136,11 +135,7 @@ class BackgroundSync {
       WalletBase? opened;
       var timeLimitReached = false;
       try {
-        final wallet = await walletLoadingService.load(
-          info.type,
-          info.name,
-          isBackground: true,
-        );
+        final wallet = await walletLoadingService.load(info, isBackground: true);
         opened = wallet;
         int syncedTicks = 0;
 
@@ -189,7 +184,8 @@ class BackgroundSync {
               printV("WALLET $i SYNCED");
               try {
                 await wallet.stopBackgroundSync(
-                    (await keyService.getWalletPassword(walletName: wallet.name)));
+                  await keyService.getWalletPasswordForWallet(wallet.walletInfo),
+                );
               } catch (e) {
                 printV("error stopping sync: $e");
               }
@@ -228,40 +224,48 @@ class BackgroundSync {
           ..sort((a, b) => a.date.compareTo(b.date));
         final sharedPreferences = await SharedPreferences.getInstance();
         for (final tx in sortedTxs) {
-          final lastTriggerString =
-              sharedPreferences.getString(PreferencesKey.backgroundSyncLastTrigger(wallet.name));
-          final lastTriggerDate =
-              lastTriggerString != null ? DateTime.parse(lastTriggerString) : DateTime.now();
+          final lastTriggerString = sharedPreferences.getString(
+            PreferencesKey.backgroundSyncLastTrigger(wallet.name),
+          );
+          final lastTriggerDate = lastTriggerString != null
+              ? DateTime.parse(lastTriggerString)
+              : DateTime.now();
           final keys = sharedPreferences.getKeys();
           if (tx.date.isBefore(lastTriggerDate)) {
             printV(
-                "w: ${wallet.name}, tx: ${tx.date} is before $lastTriggerDate (lastTriggerString: $lastTriggerString) (k: ${keys.length})");
+              "w: ${wallet.name}, tx: ${tx.date} is before $lastTriggerDate (lastTriggerString: $lastTriggerString) (k: ${keys.length})",
+            );
             continue;
           }
-          await sharedPreferences.setString(PreferencesKey.backgroundSyncLastTrigger(wallet.name),
-              tx.date.add(Duration(minutes: 1)).toIso8601String());
+          await sharedPreferences.setString(
+            PreferencesKey.backgroundSyncLastTrigger(wallet.name),
+            tx.date.add(Duration(minutes: 1)).toIso8601String(),
+          );
           final action = tx.additionalInfo['isAutoShield'] == true
               ? "Autoshield"
               : tx.direction == TransactionDirection.incoming
-                  ? "Received"
-                  : "Sent";
+              ? "Received"
+              : "Sent";
           if (sharedPreferences.getBool(PreferencesKey.backgroundSyncNotificationsEnabled) ??
               false) {
             await showNotification(
-                "$action ${wallet.currency.fullName} in ${wallet.name}", "${tx.amount.toString()}");
+              "$action ${wallet.currency.fullName} in ${wallet.name}",
+              "${tx.amount.toString()}",
+            );
           }
           printV(
-              "${wallet.currency.fullName} in ${wallet.name}: TX: ${tx.date} ${tx.amount} ${tx.direction}");
+            "${wallet.currency.fullName} in ${wallet.name}: TX: ${tx.date} ${tx.amount} ${tx.direction}",
+          );
         }
-        wallet.id;
       } catch (error) {
         printV("Background sync failed for ${info.name} (${info.type}): ${error.runtimeType}");
       } finally {
         final wallet = opened;
         if (wallet != null) {
           try {
-            await wallet
-                .stopBackgroundSync(await keyService.getWalletPassword(walletName: wallet.name));
+            await wallet.stopBackgroundSync(
+              await keyService.getWalletPasswordForWallet(wallet.walletInfo),
+            );
           } catch (error) {
             printV("Background sync failed to stop ${wallet.name}: ${error.runtimeType}");
           }

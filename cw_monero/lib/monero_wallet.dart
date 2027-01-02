@@ -1,6 +1,5 @@
-import 'dart:async';
+import "dart:async";
 import 'dart:ffi';
-import 'dart:io';
 import "dart:math" show max;
 
 import "package:collection/collection.dart";
@@ -324,33 +323,22 @@ abstract class MoneroWalletBase
 
     if (isHardwareWallet) {
       disableLedgerExchange();
-      final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-      if (openedWalletsByPath["$currentWalletDirPath/$name"] != null) {
-        printV("closing wallet");
-        final wmaddr = wmPtr.ffiAddress();
-        final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
-        openedWalletsByPath.remove("$currentWalletDirPath/$name");
-        monero_wallet.forgetWallet(waddr);
-        releaseWalletListener(waddr);
-        await monero_wallet.closeWalletSync(wmaddr, waddr);
-        printV("wallet closed");
-      }
+    } else if (!shouldCleanup) {
       return;
     }
 
-    if (!shouldCleanup) return;
-
-    final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-    final opened = openedWalletsByPath["$currentWalletDirPath/$name"];
+    final walletPath = await walletFilePathOf(walletInfo);
+    final opened = openedWalletsByPath[walletPath];
     if (opened == null) return;
 
     printV("closing wallet");
     final wmaddr = wmPtr.ffiAddress();
     final waddr = opened.ffiAddress();
-    openedWalletsByPath.remove("$currentWalletDirPath/$name");
+    openedWalletsByPath.remove(walletPath);
     monero_wallet.forgetWallet(waddr);
     releaseWalletListener(waddr);
     await monero_wallet.closeWalletSync(wmaddr, waddr);
+    if (currentWallet?.ffiAddress() == waddr) currentWallet = null;
     printV("wallet closed");
   }
 
@@ -438,7 +426,7 @@ abstract class MoneroWalletBase
     } catch (_) {
       // our restore height wasn't correct, so lets see if using the backup works:
       try {
-        await resetCache(name); // Resetting the cache removes the TX Keys and Polyseed
+        await resetCache(walletInfo); // Resetting the cache removes the TX Keys and Polyseed
         _assertInitialHeight();
       } catch (e) {
         // we still couldn't get a valid height from the backup?!:
@@ -668,81 +656,10 @@ abstract class MoneroWalletBase
     await walletAddresses.updateAddressesInBox();
     await monero_wallet.store();
     try {
-      await backupWalletFiles(name);
+      await backupWalletFiles(walletInfo);
     } catch (e) {
       printV("¯\\_(ツ)_/¯");
       printV(e);
-    }
-  }
-
-  @override
-  Future<void> renameWalletFiles(String newWalletName) async {
-    final currentWalletDirPath = await pathForWalletDir(name: name, type: type);
-    if (openedWalletsByPath["$currentWalletDirPath/$name"] != null) {
-      // NOTE: this is realistically only required on windows.
-      // That's why we await it only on that platform - other platforms actually understand
-      // the concept of a file properly...
-      printV("closing wallet");
-      final wmaddr = wmPtr.ffiAddress();
-      final waddr = openedWalletsByPath["$currentWalletDirPath/$name"]!.ffiAddress();
-      openedWalletsByPath.remove("$currentWalletDirPath/$name");
-      await monero_wallet.closeWalletSync(wmaddr, waddr);
-      printV("wallet closed");
-    }
-    try {
-      // -- rename the waller folder --
-      final currentWalletDir = Directory(await pathForWalletDir(name: name, type: type));
-      final newWalletDirPath = await pathForWalletDir(name: newWalletName, type: type);
-
-      // Create new directory if it doesn't exist
-      await Directory(newWalletDirPath).create(recursive: true);
-
-      // -- use new waller folder to copy files with old names still --
-      final currentWalletPath = currentWalletDir.path + '/$name';
-
-      final currentCacheFile = File(currentWalletPath);
-      final currentKeysFile = File('$currentWalletPath.keys');
-      final currentAddressListFile = File('$currentWalletPath.address.txt');
-      final backgroundSyncFile = File('$currentWalletPath.background');
-
-      if (currentCacheFile.existsSync()) {
-        await currentCacheFile.copy("${newWalletDirPath}/$newWalletName");
-      }
-      if (currentKeysFile.existsSync()) {
-        await currentKeysFile.copy("${newWalletDirPath}/$newWalletName.keys");
-      }
-      if (currentAddressListFile.existsSync()) {
-        await currentAddressListFile.copy("${newWalletDirPath}/$newWalletName.address.txt");
-      }
-      if (backgroundSyncFile.existsSync()) {
-        await backgroundSyncFile.copy("${newWalletDirPath}/$newWalletName.background");
-      }
-
-      await currentWalletDir.delete(recursive: true);
-
-      await backupWalletFiles(newWalletName);
-    } catch (e) {
-      final currentWalletPath = await pathForWallet(name: name, type: type);
-
-      final currentCacheFile = File(currentWalletPath);
-      final currentKeysFile = File('$currentWalletPath.keys');
-      final currentAddressListFile = File('$currentWalletPath.address.txt');
-
-      final newWalletPath = await pathForWallet(name: newWalletName, type: type);
-
-      // Copies current wallet files into new wallet name's dir and files
-      if (currentCacheFile.existsSync()) {
-        await currentCacheFile.copy(newWalletPath);
-      }
-      if (currentKeysFile.existsSync()) {
-        await currentKeysFile.copy('$newWalletPath.keys');
-      }
-      if (currentAddressListFile.existsSync()) {
-        await currentAddressListFile.copy('$newWalletPath.address.txt');
-      }
-
-      // Delete old name's dir and files
-      await Directory(currentWalletDirPath).delete(recursive: true);
     }
   }
 

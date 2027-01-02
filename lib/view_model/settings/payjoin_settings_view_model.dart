@@ -33,7 +33,7 @@ abstract class PayjoinSettingsViewModelBase with Store {
   }
 
   Future<String> getAbbreviatedLogs() async {
-    final path = await pathForWalletDir(name: _walletName, type: _walletType);
+    final path = await walletDirPathOf(_wallet.walletInfo);
     final logFile = File("$path/payjoin.log");
     final buf = StringBuffer();
 
@@ -90,7 +90,7 @@ abstract class PayjoinSettingsViewModelBase with Store {
   }
 
   Future<File> getPayjoinLogFile() async {
-    final path = await pathForWalletDir(name: _walletName, type: _walletType);
+    final path = await walletDirPathOf(_wallet.walletInfo);
     final logFile = File("$path/payjoin.log");
     final buf = StringBuffer();
 
