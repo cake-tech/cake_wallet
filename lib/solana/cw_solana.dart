@@ -92,16 +92,18 @@ class CWSolana extends Solana {
     CryptoCurrency token,
     String contractAddress,
   ) async {
-    final splToken = SPLToken(
-      name: token.name,
-      symbol: token.title,
-      mintAddress: contractAddress,
-      decimal: token.decimals,
-      mint: token.name.toUpperCase(),
-      enabled: token.enabled,
-      iconPath: token.iconPath,
-      isPotentialScam: token.isPotentialScam,
-    );
+    final splToken = token is SPLToken
+        ? token
+        : SPLToken(
+            name: token.name,
+            symbol: token.title,
+            mintAddress: contractAddress,
+            decimal: token.decimals,
+            mint: token.name.toUpperCase(),
+            enabled: token.enabled,
+            iconPath: token.iconPath,
+            isPotentialScam: token.isPotentialScam,
+          );
 
     await (wallet as SolanaWallet).addSPLToken(splToken);
   }
@@ -449,7 +451,8 @@ class CWSolana extends Solana {
           final token = item.token;
 
           final usdValue = await _getTokenUsdValue(token, item.balance);
-          if (token.isPotentialScam && usdValue < _minTokenUsdValue) {
+          if ((token.id != 0 && !token.isPotentialScam) ||
+              (token.isPotentialScam && usdValue < _minTokenUsdValue)) {
             return;
           }
 

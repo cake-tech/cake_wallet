@@ -400,16 +400,14 @@ abstract class BalanceViewModelBase with Store {
       return formattedBalances.where((item) => item.asset == CryptoCurrency.btcln).firstOrNull;
     }
 
-    final knownBalances = formattedBalances.where((item) => !item.raw.isUnknown);
-    final favorite = wallet.walletInfo.favoriteTokenAddress;
-    if (favorite != null) {
-      return knownBalances.firstWhereOrNull(
-            (item) => getTokenAddressBasedOnWallet(item.asset) == favorite,
-          ) ??
-          knownBalances.firstOrNull;
+    if (wallet.walletInfo.favoriteTokenAddress != null) {
+      return formattedBalances.firstWhereOrNull((item) =>
+              (getTokenAddressBasedOnWallet(item.asset) ==
+                  wallet.walletInfo.favoriteTokenAddress)) ??
+          formattedBalances.elementAtOrNull(0);
     }
 
-    return knownBalances.firstOrNull;
+    return formattedBalances.elementAtOrNull(0);
   }
 
   String? getTokenAddressBasedOnWallet(CryptoCurrency asset) {

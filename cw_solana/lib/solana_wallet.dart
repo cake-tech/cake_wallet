@@ -795,7 +795,7 @@ abstract class SolanaWalletBase
 
     final previous = balance[token];
     final fetched = await _client.getSplTokenBalance(token, solanaAddress);
-    if (!identical(_findCachedToken(token.mintAddress), token)) {
+    if (!token.enabled || !identical(_findCachedToken(token.mintAddress), token)) {
       return;
     }
 
@@ -1020,8 +1020,14 @@ abstract class SolanaWalletBase
   }
 
   Future<void> addSPLToken(SPLToken token, {bool fromDiscovery = false}) async {
-    final isSuspicious = isTokenPropertiesSuspicious(token);
-    token.isPotentialScam = token.isPotentialScam || isSuspicious;
+    final current = _findCachedToken(token.mintAddress);
+    if (fromDiscovery && current != null && !identical(current, token)) {
+      return;
+    }
+
+    final manuallyHidden = !fromDiscovery && current != null && !token.enabled;
+    token.isPotentialScam =
+        isTokenPropertiesSuspicious(token) || (token.isPotentialScam && !manuallyHidden);
 
     token.walletName = walletInfo.name;
     if (!fromDiscovery || token.id != 0 || token.enabled || token.isPotentialScam) {

@@ -196,6 +196,9 @@ class _CardsViewState extends State<CardsView> {
                 designSwitchDuration: Duration(milliseconds: 150),
                 asset: asset,
                 balance: walletBalance,
+                isBalanceUnknown: walletBalanceRecord?.raw.isUnknown == true &&
+                    widget.dashboardViewModel.balanceViewModel.displayMode !=
+                        BalanceDisplayMode.hiddenBalance,
                 fiatFirst: widget.dashboardViewModel.balanceViewModel.showCombinedBalance,
                 fiatBalance: _hideFiatBalance ? null : walletFiatBalance,
                 selected: _selectedIndex == visualIndex,
