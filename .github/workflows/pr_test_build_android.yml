@@ -22,6 +22,7 @@ jobs:
     with:
       ref: ${{ github.event.pull_request.head.sha }}
       pr_number: ${{ github.head_ref || github.ref_name }}
+      build_monero_com: ${{ endsWith(github.head_ref, '-rc') || endsWith(github.head_ref, '-release-candidate') || contains(github.event.pull_request.title, 'release candidate') || endsWith(github.event.pull_request.title, ' rc') || contains(github.event.pull_request.labels.*.name, 'monero.com') || contains(github.event.pull_request.labels.*.name, 'rc') }}
     secrets: inherit
 
 #  # -----------------------------------------
