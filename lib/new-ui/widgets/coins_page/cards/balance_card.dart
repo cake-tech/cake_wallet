@@ -21,6 +21,7 @@ class BalanceCard extends StatelessWidget {
       this.accountName = "",
       this.accountBalance,
       this.balance,
+      this.isBalanceUnknown = false,
       this.fiatBalance,
       this.designSwitchDuration = const Duration(),
       this.onCustomizeTapped,
@@ -35,6 +36,7 @@ class BalanceCard extends StatelessWidget {
   final bool excludeAccountName;
   final String accountName;
   final Money? balance;
+  final bool isBalanceUnknown;
   final Money? fiatBalance;
   final CryptoCurrency asset;
   final bool fiatFirst;
@@ -183,17 +185,19 @@ class BalanceCard extends StatelessWidget {
                                       fontSize: 28,
                                       fontWeight: FontWeight.w500,
                                       letterSpacing: -0.4),
-                                  child: !fiatFirst && balance == null
-                                      ? MoneyText.optional(
-                                          accountBalance,
-                                          fractionalDigits: accountBalance?.decimals ?? 8,
-                                          showSymbol: false,
-                                        )
-                                      : MoneyText.optional(
-                                          fiatFirst ? fiatBalance : balance,
-                                          trimZeros: !fiatFirst,
-                                          showSymbol: fiatFirst,
-                                        ),
+                                  child: !fiatFirst && isBalanceUnknown
+                                      ? const Text("—")
+                                      : !fiatFirst && balance == null
+                                          ? MoneyText.optional(
+                                              accountBalance,
+                                              fractionalDigits: accountBalance?.decimals ?? 8,
+                                              showSymbol: false,
+                                            )
+                                          : MoneyText.optional(
+                                              fiatFirst ? fiatBalance : balance,
+                                              trimZeros: !fiatFirst,
+                                              showSymbol: fiatFirst,
+                                            ),
                                 ),
                                 if (!fiatFirst)
                                   AnimatedDefaultTextStyle(

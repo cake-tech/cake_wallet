@@ -333,7 +333,7 @@ class _NewHomePageState extends State<NewHomePage> with RouteAware {
   }
 
   bool _checkReadyToManage() {
-    if (widget.dashboardViewModel.status is! SyncedSyncStatus) {
+    if (widget.dashboardViewModel.wallet.syncStatus is! SyncedSyncStatus) {
       showDialog(
         context: context,
         builder: (context) => AlertWithOneAction(

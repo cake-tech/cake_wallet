@@ -125,8 +125,11 @@ abstract class HomeSettingsViewModelBase with Store {
 
   Balance? _balance(CryptoCurrency token) {
     final balances = _balanceViewModel.wallet.balance;
-    return balances[_balanceKey(token, balances.keys)] ??
-        _tokenBalances[_balanceKey(token, _tokenBalances.keys)];
+    final balance = balances[_balanceKey(token, balances.keys)];
+    if (balance != null && !balance.isUnknown) {
+      return balance;
+    }
+    return _tokenBalances[_balanceKey(token, _tokenBalances.keys)];
   }
 
   bool _isDefaultToken(CryptoCurrency token) =>
@@ -551,29 +554,33 @@ abstract class HomeSettingsViewModelBase with Store {
   @action
   Future<void> _loadTokenBalances() async {
     final wallet = _balanceViewModel.wallet;
-    if (wallet != _balancesWallet || wallet.chainId != _balancesChainId) {
+    final walletChanged = wallet != _balancesWallet || wallet.chainId != _balancesChainId;
+    if (walletChanged) {
       _balancesWallet = wallet;
       _balancesChainId = wallet.chainId;
       _tokenBalances.clear();
     }
     final requestId = ++_balanceRequestId;
     final missing = tokens.where((token) => _balance(token) == null).toList();
-    isLoadingTokenBalances = missing.isNotEmpty;
-    if (walletType == WalletType.solana && missing.isNotEmpty) {
+    isLoadingTokenBalances = missing.isNotEmpty || (walletType == WalletType.tron && walletChanged);
+    if (isLoadingTokenBalances &&
+        (walletType == WalletType.solana || walletType == WalletType.tron)) {
       Map<CryptoCurrency, Balance>? held;
       try {
-        held = await solana!.getHeldTokenBalances(wallet);
+        held = walletType == WalletType.solana
+            ? await solana!.getHeldTokenBalances(wallet)
+            : await tron!.discoverTokenBalances(wallet);
       } catch (e) {
         printV("Error fetching held token balances: $e");
       }
       if (requestId != _balanceRequestId) {
         return;
       }
-      for (final token in missing) {
-        _storeIfMissing(token, held?[token]);
+      held?.forEach(_storeIfMissing);
+      // fall back to rpc if trongrid is unavailable
+      if (held != null || walletType == WalletType.solana) {
+        missing.clear();
       }
-      // No per-token fallback: it hits the same rate-limited RPC
-      missing.clear();
     }
     for (final batch in missing.slices(5)) {
       final balances = await Future.wait(batch.map(_fetchTokenBalance));

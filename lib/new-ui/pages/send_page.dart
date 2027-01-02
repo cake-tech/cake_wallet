@@ -1063,10 +1063,11 @@ class _NewSendPageState extends State<NewSendPage> {
     final isFiatDisabled = widget.sendViewModel.isFiatDisabled;
     final balanceByAsset = <CryptoCurrency, CurrencyPickerBalance>{
       for (final r in widget.sendViewModel.balanceViewModel.formattedBalances)
-        r.asset: CurrencyPickerBalance(
-          amount: r.raw.available,
-          fiatValue: isFiatDisabled ? null : r.fiatAvailableBalanceRaw,
-        ),
+        if (!r.raw.isUnknown)
+          r.asset: CurrencyPickerBalance(
+            amount: r.raw.available,
+            fiatValue: isFiatDisabled ? null : r.fiatAvailableBalanceRaw,
+          ),
     };
 
     CurrencyPickerSheet.show(

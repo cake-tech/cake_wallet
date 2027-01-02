@@ -585,7 +585,14 @@ abstract class DashboardViewModelBase with Store {
   bool get isTorEnabled => settingsStore.currentBuiltinTor;
 
   @computed
-  SyncStatus get status => wallet.syncStatus;
+  SyncStatus get status {
+    final status = wallet.syncStatus;
+    if (status is SyncedSyncStatus &&
+        wallet.balance.values.any((balance) => balance.status != BalanceStatus.current)) {
+      return FailedSyncStatus(error: S.current.error);
+    }
+    return status;
+  }
 
   @computed
   bool get shouldShowMwebAd {

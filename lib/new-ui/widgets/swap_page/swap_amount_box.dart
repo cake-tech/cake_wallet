@@ -91,7 +91,8 @@ class SwapAmountBoxState extends State<SwapAmountBox> {
       }
 
       final amount = widget.isReceiverCard ? state.payoutAmount : state.depositAmount;
-      final hasSwapAll = state is SwapInputState && state.hasSwapAll && !widget.bloc.spendingBalance.isZero;
+      final hasSwapAll =
+          state is SwapInputState && state.hasSwapAll && widget.bloc.spendingBalance?.isZero == false;
       final isDepositSwapAll = !widget.isReceiverCard && state.isSwapAll;
       final swapAllLabel = Text(
         S.of(context).all,

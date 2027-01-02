@@ -1113,6 +1113,7 @@ Future<void> generateTron(bool hasImplementation) async {
   const tronCommonHeaders = """
 import 'package:cake_wallet/view_model/send/output.dart';
 import 'package:cw_core/amount/money.dart';
+import 'package:cw_core/balance.dart';
 import 'package:cw_core/crypto_currency.dart';
 import 'package:cw_core/pending_transaction.dart';
 import 'package:cw_core/output_info.dart';
@@ -1153,6 +1154,7 @@ abstract class Tron {
   });
 
   List<CryptoCurrency> getTronTokenCurrencies(WalletBase wallet);
+  Future<Map<CryptoCurrency, Balance>?> discoverTokenBalances(WalletBase wallet);
   Future<void> addTronToken(WalletBase wallet, CryptoCurrency token, String contractAddress);
   Future<void> deleteTronToken(WalletBase wallet, CryptoCurrency token);
   Future<CryptoCurrency?> getTronToken(WalletBase wallet, String contractAddress);

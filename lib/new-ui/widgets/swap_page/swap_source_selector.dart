@@ -20,7 +20,7 @@ CurrencyPickerArgs walletAssetsPickerArgs(
   filterByNetwork: cryptoCurrencyOrTokenToWalletType(bloc.wallet.currency) ?? bloc.wallet.type,
   balanceByAsset: {
     for (final MapEntry(:key, :value) in bloc.wallet.balance.entries)
-      key: CurrencyPickerBalance(amount: value.available),
+      if (!value.isUnknown) key: CurrencyPickerBalance(amount: value.available),
   },
   useSingleNetworkLayout: true,
   walletName: bloc.wallet.name,
@@ -130,16 +130,14 @@ class SwapSourceSelector extends StatelessWidget {
                   const SizedBox(width: 8),
                   Observer(
                     builder: (_) => Text(
-                      S
-                          .of(context)
-                          .available_balance_short(
-                            bloc.spendingBalance.toStringWithSymbol(
-                              useBaseUnit: BaseUnit.useBaseUnitOf(
-                                context,
-                                bloc.spendingBalance.currency,
-                              ),
-                            ),
+                      S.of(context).available_balance_short(
+                        switch (bloc.spendingBalance) {
+                          final balance? => balance.toStringWithSymbol(
+                            useBaseUnit: BaseUnit.useBaseUnitOf(context, balance.currency),
                           ),
+                          null => "—",
+                        },
+                      ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w500,
                         letterSpacing: -0.06,
