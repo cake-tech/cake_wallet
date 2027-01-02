@@ -10,6 +10,9 @@
   useSSL: true
   isEnabledForAutoSwitching: true
   label: "Zec.rocks"
+- uri: rpc.fastz.cash:443
+  useSSL: true
+  label: "Fastz.cash"
 -
   uri: cakezecgh6enylxz3yya52pu4rq3bojy7zfhvnegqkq4qbbpzderjiqd.onion:9067
   useSSL: false
