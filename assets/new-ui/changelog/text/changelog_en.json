@@ -1,22 +1,26 @@
 [
   {
-    "title": "Zcash Update",
-    "description": "Zcash network fees are now 5 times lower, and Zcash wallets are ready for the upcoming NU8 network upgrade"
+    "title": "Currency Symbols",
+    "description": "Amounts in your local currency now show symbols like $ and €, and you can switch back to codes like USD in the Display settings"
   },
   {
-    "title": "Payjoin Upgrade",
-    "description": "Bitcoin Payjoin now uses the latest Payjoin version and new servers, for even more reliable private payments"
+    "title": "More Reliable Coin Control",
+    "description": "Coin Control has been rebuilt to be more reliable, and the coins you pick now apply only to the current transaction"
   },
   {
-    "title": "Clearer WalletConnect Requests",
-    "description": "See the tokens, amounts and recipients of a WalletConnect request before you approve it, and get warnings about risky requests"
+    "title": "Shielded Zcash Swaps",
+    "description": "Swaps from Zcash through Flashnet now use shielded deposits, so they go through more reliably"
   },
   {
-    "title": "Nano Passphrases",
-    "description": "Add an optional passphrase when you create or restore a Nano wallet with a BIP39 recovery phrase"
+    "title": "Faster Token Balances",
+    "description": "Token balances on Ethereum, Arbitrum and other EVM networks now load all at once, so they update faster"
+  },
+  {
+    "title": "Desktop Improvements",
+    "description": "The macOS app no longer closes unexpectedly when you save or open a file, and the Linux app runs more smoothly while an Ethereum, Solana or Tron wallet is open"
   },
   {
     "title": "Bug fixes & improvements",
-    "description": "A fix that stops Monero and Wownero from using Tor after Tor is turned off, a clearer display of very small crypto amounts, bigger buttons on the PIN screen in small windows and more"
+    "description": "Support for Dogecoin payments under 1 DOGE, a fix for Bitcoin wallets showing as synced while disconnected, more reliable Trezor connections over Bluetooth, a Payjoin fix for iOS 27 and macOS 27 and more"
   }
 ]

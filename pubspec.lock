@@ -2494,11 +2494,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "1a8280ac2b6f01d202d8bff71527fe1ce498c4ed"
-      resolved-ref: "1a8280ac2b6f01d202d8bff71527fe1ce498c4ed"
+      ref: ef9270eaaf3f0d0484de9076038d7cc599d14003
+      resolved-ref: ef9270eaaf3f0d0484de9076038d7cc599d14003
       url: "https://github.com/cake-tech/polyseed_dart"
     source: git
-    version: "0.0.7"
+    version: "0.0.8"
   pool:
     dependency: "direct overridden"
     description:
