@@ -21,10 +21,17 @@ on:
         required: false
         type: boolean
         default: false
+      build_monero_com:
+        required: false
+        type: boolean
+        default: false
     outputs:
       arm64_artifact:
         description: "Name of the uploaded arm64 APK artifact"
         value: ${{ jobs.app.outputs.arm64_artifact }}
+      monerocom_arm64_artifact:
+        description: "Name of the uploaded Monero.com arm64 APK artifact"
+        value: ${{ jobs.app_monerocom.outputs.monerocom_arm64_artifact }}
 
 defaults:
   run:
@@ -482,3 +489,152 @@ jobs:
             echo "::warning::Slack rejected the build post: $error"
             exit 0
           fi
+
+  app_monerocom:
+    if: ${{ inputs.build_monero_com }}
+    needs: final
+    outputs:
+      monerocom_arm64_artifact: monerocom-arm64-apk
+    runs-on: puzl-ubuntu-latest
+    timeout-minutes: 360
+    container:
+      image: ghcr.io/cake-tech/cake_wallet:debian13-flutter3.41.9-ndkr28-go1.24.1-rust1.100
+      env:
+        STORE_PASS: test@cake_wallet
+        KEY_PASS: test@cake_wallet
+        BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+    steps:
+      - name: Fix github actions messing up $HOME...
+        run: "echo HOME=/root | sudo tee -a $GITHUB_ENV"
+      - uses: actions/checkout@v4
+        if: ${{ env.ACT != 'true' }}
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Docker sock permissions
+        run: sudo chmod 666 /var/run/docker.sock || true
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add secrets
+        run: |
+          touch cw_bitcoin/lib/.secrets.g.dart
+          touch cw_evm/lib/.secrets.g.dart
+          touch cw_solana/lib/.secrets.g.dart
+          touch cw_core/lib/.secrets.g.dart
+          touch cw_nano/lib/.secrets.g.dart
+          touch cw_tron/lib/.secrets.g.dart
+
+          echo "const polygonScanApiKey = '${{ secrets.POLYGON_SCAN_API_KEY }}';" >> cw_evm/lib/.secrets.g.dart
+          echo "const etherScanApiKey = '${{ secrets.ETHER_SCAN_API_KEY }}';" >> cw_evm/lib/.secrets.g.dart
+          echo "const moralisApiKey = '${{ secrets.MORALIS_API_KEY }}';" >> cw_evm/lib/.secrets.g.dart
+          echo "const nowNodesApiKey = '${{ secrets.EVM_NOWNODES_API_KEY }}';" >> cw_evm/lib/.secrets.g.dart
+          echo "const blinkApiKey = '${{ secrets.BLINK_API_KEY }}';" >> cw_evm/lib/.secrets.g.dart
+          echo "const alchemyApiKey = '${{ secrets.ALCHEMY_API_KEY }}';" >> cw_evm/lib/.secrets.g.dart
+          echo "const ankrApiKey = '${{ secrets.ANKR_API_KEY }}';" >> cw_solana/lib/.secrets.g.dart
+          echo "const chainStackApiKey = '${{ secrets.CHAIN_STACK_API_KEY }}';" >> cw_solana/lib/.secrets.g.dart
+          echo "const moralisApiKey = '${{ secrets.MORALIS_API_KEY }}';" >> cw_solana/lib/.secrets.g.dart
+
+          echo "const nano2ApiKey = '${{ secrets.NANO2_API_KEY }}';" >> cw_nano/lib/.secrets.g.dart
+          echo "const nanoNowNodesApiKey = '${{ secrets.NANO_NOW_NODES_API_KEY }}';" >> cw_nano/lib/.secrets.g.dart
+
+          echo "const tronGridApiKey = '${{ secrets.TRON_GRID_API_KEY }}';" >> cw_tron/lib/.secrets.g.dart
+          echo "const tronNowNodesApiKey = '${{ secrets.TRON_NOW_NODES_API_KEY }}';" >> cw_tron/lib/.secrets.g.dart
+
+          echo "const breezApiKey = '${{ secrets.BREEZ_API_KEY }}';" >> cw_bitcoin/lib/.secrets.g.dart
+
+          echo "${{ secrets.MAIN_SECRETS_FILE }}" | base64 --decode > lib/.secrets.g.dart
+
+      - name: Generate KeyStore
+        run: |
+          ./scripts/android/generate_dev_keystore.sh android/app/key.jks
+
+      - name: Extract native dependencies
+        run: ./scripts/android/docker/build.sh --extract
+
+      - name: Authenticate git for GitHub clones
+        run: |
+          git config --global --unset-all credential.helper || true
+          git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
+
+      - name: Patch missing git sources
+        run: ./scripts/patch_git_sources.sh
+
+      - name: Configure Monero.com flavor
+        run: |
+          pushd scripts/android
+            source ./app_env.sh monero.com
+            ./app_config.sh
+          popd
+
+      - name: Install Flutter dependencies
+        run: |
+          flutter pub get
+
+      - name: Build generated code
+        run: |
+          ./model_generator.sh -j 8
+
+      - name: Generate key properties
+        run: |
+          dart run tool/generate_android_key_properties.dart keyAlias=testKey storeFile=key.jks storePassword=$STORE_PASS keyPassword=$KEY_PASS
+
+      - name: Generate localization
+        run: |
+          dart run tool/generate_localization.dart
+
+      - name: Compile graphics
+        run: |
+          ./compile_graphics.sh
+
+      - name: Rename app to Monero.com test package
+        run: |
+          sanitized_branch_name=${BRANCH_NAME#origin/}
+          sanitized_branch_name=${sanitized_branch_name:0:16}
+          sanitized_branch_name=$(echo "$sanitized_branch_name" | tr '[:upper:]' '[:lower:]')
+          sanitized_branch_name=$(echo "$sanitized_branch_name" | sed 's/[^a-z0-9]//g')
+          if [ -z "$sanitized_branch_name" ]; then
+            sanitized_branch_name="dev"
+          fi
+          echo -e "id=com.monero.test_${sanitized_branch_name}\nname=Monero.com ${BRANCH_NAME}" > android/app.properties
+
+      - name: Replace email address
+        run: |
+          PATTERN1="support@cakewallet.com"
+          PATTERN1REP="dev.testflight.cakewallet@mrcyjanek.net"
+          echo lib/utils/exception_handler.dart \
+            lib/view_model/support_view_model.dart \
+            | while IFS= read -r -d '' file; do
+              sed -i.bak \
+                  -e "s|$PATTERN1|$PATTERN1REP|g" \
+                  "$file"
+          done
+
+      - name: Build Monero.com arm64 APK
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/$ANDROID_NDK_VERSION"
+          export ANDROID_NDK="$ANDROID_NDK_HOME"
+          pushd $ANDROID_SDK_ROOT/ndk
+            ln -sf 28.2.13676358 25.1.8937393
+          popd
+          flutter build apk --dart-define=hasDevOptions=true \
+            --dart-define=CI_COMMIT="$(git rev-parse HEAD)" \
+            --dart-define=CI_BRANCH="$BRANCH_NAME" \
+            --release --target-platform android-arm64 --split-per-abi
+
+      - name: 16KB align (Monero.com arm64)
+        run: |
+          cd build/app/outputs/flutter-apk
+          ../../../../scripts/android/check_16kb_align.sh app-arm64-v8a-release.apk
+
+      - name: Upload Monero.com arm64 apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: monerocom-arm64-apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error

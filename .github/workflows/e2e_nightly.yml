@@ -22,7 +22,7 @@ on:
         type: string
         default: ""
       android_suites:
-        description: "comma-separated Android deep test files (empty = all 5 zero-secret deep suites)"
+        description: "comma-separated Android deep test files (empty = all 5 zero-secret deep suites + Monero.com smoke)"
         type: string
         default: ""
       ios_suites:
@@ -56,13 +56,18 @@ jobs:
     outputs:
       valid: ${{ steps.resolve.outputs.valid }}
       has_apk: ${{ steps.resolve.outputs.has_apk }}
+      has_cake_suites: ${{ steps.resolve.outputs.has_cake_suites }}
+      run_monerocom: ${{ steps.resolve.outputs.run_monerocom }}
+      has_monerocom_apk: ${{ steps.resolve.outputs.has_monerocom_apk }}
+      monerocom_source_run_id: ${{ steps.resolve.outputs.monerocom_source_run_id }}
+      monerocom_source_artifact: ${{ steps.resolve.outputs.monerocom_source_artifact }}
       run_id: ${{ steps.resolve.outputs.run_id }}
       source_run_id: ${{ steps.resolve.outputs.source_run_id }}
       source_artifact: ${{ steps.resolve.outputs.source_artifact }}
       sha: ${{ steps.resolve.outputs.sha }}
       head_branch: ${{ steps.resolve.outputs.head_branch }}
-      suites: ${{ steps.validate_suites.outputs.suites_json }}
-      expected_shards: ${{ steps.validate_suites.outputs.expected_shards }}
+      suites: ${{ steps.resolve.outputs.suites }}
+      expected_shards: ${{ steps.resolve.outputs.expected_shards }}
     steps:
       - name: Checkout QA actions
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -86,51 +91,116 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_BUILD_RUN: ${{ inputs.android_build_run }}
+          INPUT_ANDROID_SUITES: ${{ inputs.android_suites }}
+          VALIDATED_SUITES_JSON: ${{ steps.validate_suites.outputs.suites_json }}
         run: |
           set -euo pipefail
+          PLAN_JSON=$(python3 - <<'PY'
+          import json, os
+          raw = json.loads(os.environ.get("VALIDATED_SUITES_JSON", "[]") or "[]")
+          explicit = os.environ.get("INPUT_ANDROID_SUITES", "").strip()
+          cake_suites = [s for s in raw if s.get("file") != "tests/shadow/monerocom-smoke.e2e.ts"]
+          has_explicit_monero = any(s.get("file") == "tests/shadow/monerocom-smoke.e2e.ts" for s in raw)
+          run_monerocom = (not explicit) or has_explicit_monero
+          expected = [s["id"] for s in cake_suites]
+          if run_monerocom:
+              expected.append("monerocom-smoke")
+          print(json.dumps({
+              "cake_suites": cake_suites,
+              "has_cake_suites": bool(cake_suites),
+              "run_monerocom": run_monerocom,
+              "expected_shards": expected,
+          }))
+          PY
+          )
+          CAKE_SUITES_JSON=$(PLAN_JSON="$PLAN_JSON" python3 -c 'import json,os; print(json.dumps(json.loads(os.environ["PLAN_JSON"])["cake_suites"]))')
+          HAS_CAKE_SUITES=$(PLAN_JSON="$PLAN_JSON" python3 -c 'import json,os; print("true" if json.loads(os.environ["PLAN_JSON"])["has_cake_suites"] else "false")')
+          RUN_MONEROCOM=$(PLAN_JSON="$PLAN_JSON" python3 -c 'import json,os; print("true" if json.loads(os.environ["PLAN_JSON"])["run_monerocom"] else "false")')
+          EXPECTED_SHARDS_JSON=$(PLAN_JSON="$PLAN_JSON" python3 -c 'import json,os; print(json.dumps(json.loads(os.environ["PLAN_JSON"])["expected_shards"]))')
+
           JQ_FILTER='[.artifacts[] | select(.expired == false) | .name | select(endswith(".apk") and (endswith("_x86.apk") | not) and (endswith("_v7a.apk") | not))][0] // empty'
+          MONERO_JQ_FILTER='[.artifacts[] | select(.expired == false) | .name | select(. == "monerocom-arm64-apk")][0] // empty'
           RUN_ID="$GITHUB_RUN_ID"
           SOURCE_RUN_ID=""
           SOURCE_ARTIFACT=""
+          MONERO_SOURCE_RUN_ID=""
+          MONERO_SOURCE_ARTIFACT=""
           BUILD_SHA="$GITHUB_SHA"
           HEAD_BRANCH="$GITHUB_REF_NAME"
           HAS_APK="false"
+          HAS_MONEROCOM_APK="false"
           if [ -n "$INPUT_BUILD_RUN" ]; then
             [[ "$INPUT_BUILD_RUN" =~ ^[0-9]+$ ]] || { echo "::error::invalid android_build_run input"; exit 1; }
             RUN_META=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN")
             [ "$(jq -r '.head_repository.full_name // empty' <<< "$RUN_META")" = "$GITHUB_REPOSITORY" ] || { echo "::error::refusing build run $INPUT_BUILD_RUN: not built from $GITHUB_REPOSITORY"; exit 1; }
-            ART=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN/artifacts" --jq "$JQ_FILTER")
-            [ -n "$ART" ] || { echo "::error::run $INPUT_BUILD_RUN has no unexpired arm64 APK artifact"; exit 1; }
+            ARTS_JSON=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$INPUT_BUILD_RUN/artifacts")
+            ART=$(jq -r "$JQ_FILTER" <<< "$ARTS_JSON")
+            MONERO_ART=$(jq -r "$MONERO_JQ_FILTER" <<< "$ARTS_JSON")
+            if [ "$HAS_CAKE_SUITES" = "true" ]; then
+              [ -n "$ART" ] || { echo "::error::run $INPUT_BUILD_RUN has no unexpired arm64 APK artifact"; exit 1; }
+              SOURCE_RUN_ID="$INPUT_BUILD_RUN"
+              SOURCE_ARTIFACT="$ART"
+              HAS_APK="true"
+            fi
+            if [ "$RUN_MONEROCOM" = "true" ]; then
+              if [ -n "$MONERO_ART" ]; then
+                MONERO_SOURCE_RUN_ID="$INPUT_BUILD_RUN"
+                MONERO_SOURCE_ARTIFACT="$MONERO_ART"
+                HAS_MONEROCOM_APK="true"
+              elif [ "$HAS_CAKE_SUITES" != "true" ]; then
+                echo "::error::run $INPUT_BUILD_RUN has no unexpired monerocom-arm64-apk artifact"
+                exit 1
+              else
+                echo "::warning::run $INPUT_BUILD_RUN has no monerocom-arm64-apk artifact; monerocom-smoke shard will report missing"
+              fi
+            fi
             RUN_ID="$INPUT_BUILD_RUN"
-            SOURCE_RUN_ID="$INPUT_BUILD_RUN"
-            SOURCE_ARTIFACT="$ART"
             BUILD_SHA=$(jq -r '.head_sha // empty' <<< "$RUN_META")
             HEAD_BRANCH=$(jq -r '.head_branch // empty' <<< "$RUN_META")
-            HAS_APK="true"
           else
             for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e_nightly.yml/runs?head_sha=${GITHUB_SHA}&per_page=5" --jq '.workflow_runs[] | select(.head_repository.full_name == env.GITHUB_REPOSITORY) | .id' 2>/dev/null || true); do
               [ "$id" = "$GITHUB_RUN_ID" ] && continue
-              cand_art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${id}/artifacts" --jq "$JQ_FILTER")
-              if [ -n "$cand_art" ]; then
+              ARTS_JSON=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${id}/artifacts")
+              cand_art=$(jq -r "$JQ_FILTER" <<< "$ARTS_JSON")
+              cand_monero=$(jq -r "$MONERO_JQ_FILTER" <<< "$ARTS_JSON")
+              if [ "$HAS_APK" != "true" ] && [ -n "$cand_art" ]; then
                 RUN_ID="$id"
                 SOURCE_RUN_ID="$id"
                 SOURCE_ARTIFACT="$cand_art"
                 HAS_APK="true"
+              fi
+              if [ "$HAS_MONEROCOM_APK" != "true" ] && [ -n "$cand_monero" ]; then
+                MONERO_SOURCE_RUN_ID="$id"
+                MONERO_SOURCE_ARTIFACT="$cand_monero"
+                HAS_MONEROCOM_APK="true"
+              fi
+              if { [ "$HAS_CAKE_SUITES" != "true" ] || [ "$HAS_APK" = "true" ]; } && { [ "$RUN_MONEROCOM" != "true" ] || [ "$HAS_MONEROCOM_APK" = "true" ]; }; then
                 break
               fi
             done
           fi
           echo "valid=true" >> "$GITHUB_OUTPUT"
           echo "has_apk=$HAS_APK" >> "$GITHUB_OUTPUT"
+          echo "has_cake_suites=$HAS_CAKE_SUITES" >> "$GITHUB_OUTPUT"
+          echo "run_monerocom=$RUN_MONEROCOM" >> "$GITHUB_OUTPUT"
+          echo "has_monerocom_apk=$HAS_MONEROCOM_APK" >> "$GITHUB_OUTPUT"
+          echo "monerocom_source_run_id=$MONERO_SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "monerocom_source_artifact=$MONERO_SOURCE_ARTIFACT" >> "$GITHUB_OUTPUT"
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "source_run_id=$SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
           echo "source_artifact=$SOURCE_ARTIFACT" >> "$GITHUB_OUTPUT"
           echo "sha=${BUILD_SHA:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
           echo "head_branch=${HEAD_BRANCH:-$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          echo "suites=$CAKE_SUITES_JSON" >> "$GITHUB_OUTPUT"
+          echo "expected_shards=$EXPECTED_SHARDS_JSON" >> "$GITHUB_OUTPUT"
 
   build-android:
     needs: resolve-android
-    if: needs.resolve-android.outputs.valid == 'true' && needs.resolve-android.outputs.has_apk != 'true' && inputs.android_build_run == ''
+    if: >-
+      needs.resolve-android.outputs.valid == 'true' &&
+      inputs.android_build_run == '' &&
+      ((needs.resolve-android.outputs.has_cake_suites == 'true' && needs.resolve-android.outputs.has_apk != 'true') ||
+       (needs.resolve-android.outputs.run_monerocom == 'true' && needs.resolve-android.outputs.has_monerocom_apk != 'true'))
     permissions:
       contents: read
       packages: write
@@ -141,6 +211,7 @@ jobs:
       pr_number: dev-nightly
       skip_slack: true
       skip_integration_tests: true
+      build_monero_com: ${{ needs.resolve-android.outputs.run_monerocom == 'true' }}
     secrets: inherit
 
   android-deep:
@@ -151,6 +222,7 @@ jobs:
       needs.resolve-android.result != 'cancelled' &&
       needs.build-android.result != 'cancelled' &&
       needs.resolve-android.outputs.valid == 'true' &&
+      needs.resolve-android.outputs.has_cake_suites == 'true' &&
       (needs.resolve-android.outputs.has_apk == 'true' || needs.build-android.result == 'success')
     runs-on: [self-hosted, Linux, ARM64, cake-ultra-android-qa]
     environment: qa
@@ -277,6 +349,136 @@ jobs:
           trace_entries: report.json junit.xml results artifacts infra-retry
           output_filename: e2e-trace.tgz.gpg
           artifact_name: e2e-nightly-trace-android-${{ matrix.suite.id }}
+
+  android-monerocom:
+    name: e2e android (monerocom-smoke)
+    needs: [resolve-android, build-android]
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-android.result != 'cancelled' &&
+      needs.build-android.result != 'cancelled' &&
+      needs.resolve-android.outputs.valid == 'true' &&
+      needs.resolve-android.outputs.run_monerocom == 'true' &&
+      (needs.resolve-android.outputs.has_monerocom_apk == 'true' || needs.build-android.result == 'success')
+    runs-on: [self-hosted, Linux, ARM64, cake-ultra-android-qa]
+    environment: qa
+    permissions:
+      contents: read
+      actions: read
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - name: Checkout QA actions
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup QA environment
+        id: setup_qa
+        uses: ./.github/actions/qa-setup-env
+        with:
+          qa_ref: ${{ inputs.qa_ref || 'main' }}
+          deploy_key: ${{ secrets.QA_DEPLOY_KEY }}
+          use_npm_cache: "true"
+
+      - name: Check LLM router health
+        id: llm_health
+        uses: ./.github/actions/qa-llm-health
+        with:
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+
+      - name: Download Monero.com arm64 APK (fresh build)
+        if: needs.resolve-android.outputs.has_monerocom_apk != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build-android.outputs.monerocom_arm64_artifact || 'monerocom-arm64-apk' }}
+          path: apk-dl
+
+      - name: Download Monero.com arm64 APK (reused build)
+        if: needs.resolve-android.outputs.has_monerocom_apk == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.resolve-android.outputs.monerocom_source_artifact }}
+          run-id: ${{ needs.resolve-android.outputs.monerocom_source_run_id }}
+          github-token: ${{ github.token }}
+          path: apk-dl
+
+      - name: Prepare Monero.com APK
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          APK_SRC=$([ -f apk-dl/app-arm64-v8a-release.apk ] && echo apk-dl/app-arm64-v8a-release.apk || (find apk-dl -maxdepth 2 -name '*.apk' | head -n 1 || true))
+          [ -n "$APK_SRC" ] && [ -f "$APK_SRC" ] || { echo "::error::Monero.com arm64 APK missing from downloaded artifact"; exit 1; }
+          mv "$APK_SRC" apk/app-release.apk
+
+      - name: Run e2e monerocom-smoke (Redroid)
+        uses: ./.github/actions/qa-redroid-run
+        with:
+          apk_path: apk/app-release.apk
+          suite: tests/shadow/monerocom-smoke.e2e.ts
+          shard: "1/1"
+          session: qa-nightly-monerocom-smoke
+          base_port: "5560"
+          shadow_build: run-${{ github.run_id }}
+          llm_api_key: ${{ secrets.LLM_API_KEY || secrets.DSPARK_API_KEY }}
+
+      - name: Redact seed-like word runs from the results
+        id: redact
+        if: always()
+        run: |
+          if [ -d cake-qa/.e2e ]; then
+            node cake-qa/tools/qa/redact.mjs cake-qa/.e2e
+          fi
+
+      - name: Extract summary
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success' && steps.llm_health.outcome == 'success'
+        env:
+          PLATFORM: android
+          LANE: shadow
+          SHARD: monerocom-smoke
+          RUNNER_LABEL: cake-ultra-android-qa
+          BUILD_RUN_ID: ${{ needs.resolve-android.outputs.run_id || github.run_id }}
+          HEAD_BRANCH: ${{ needs.resolve-android.outputs.head_branch || github.ref_name }}
+          HEAD_SHA: ${{ needs.resolve-android.outputs.sha || github.sha }}
+          PR_NUMBER: ""
+          RUN_ID: ${{ github.run_id }}
+          TRACE_ARTIFACT: e2e-nightly-trace-android-monerocom-smoke
+          WORKFLOW_FILE: e2e_android.yml
+          TEST_FILE: tests/shadow/monerocom-smoke.e2e.ts
+          GREP: ""
+          REPO: ${{ github.repository }}
+          MARKER: "<!-- qa-e2e-nightly-android -->"
+        run: |
+          set -euo pipefail
+          [ -d cake-qa ] || exit 0
+          mkdir -p cake-qa/.e2e
+          git -C cake-qa rev-parse HEAD > cake-qa/.e2e/qa-sha.txt || true
+          node cake-qa/tools/qa/format-pr-comment.mjs extract \
+            --e2e-dir cake-qa/.e2e \
+            --out cake-qa/.e2e/pr-summary.json
+
+      - name: Upload results
+        if: always() && steps.redact.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-nightly-results-android-monerocom-smoke
+          path: |
+            cake-qa/.e2e/pr-summary.json
+            cake-qa/.e2e/qa-sha.txt
+          include-hidden-files: true
+          if-no-files-found: warn
+
+      - name: Encrypt and upload trace
+        if: always() && steps.redact.outcome == 'success' && steps.setup_qa.outcome == 'success'
+        uses: ./.github/actions/qa-encrypt-trace
+        with:
+          pgp_keys: ${{ vars.QA_ARTIFACT_PGP_KEYS }}
+          trace_entries: report.json junit.xml results artifacts infra-retry
+          output_filename: e2e-trace.tgz.gpg
+          artifact_name: e2e-nightly-trace-android-monerocom-smoke
 
   resolve-ios:
     if: (inputs.platforms || 'both') != 'android'
@@ -571,7 +773,7 @@ jobs:
           install_gpg_macos: "true"
 
   summary:
-    needs: [resolve-android, build-android, android-deep, resolve-ios, build-ios, ios-e2e]
+    needs: [resolve-android, build-android, android-deep, android-monerocom, resolve-ios, build-ios, ios-e2e]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     environment: qa
@@ -669,7 +871,7 @@ jobs:
       - name: Publish GitHub Actions step summary
         env:
           PLATFORMS: ${{ inputs.platforms || 'both' }}
-          ANDROID_READY: ${{ needs.resolve-android.outputs.has_apk == 'true' || needs.build-android.result == 'success' }}
+          ANDROID_READY: ${{ needs.resolve-android.outputs.has_apk == 'true' || needs.resolve-android.outputs.has_monerocom_apk == 'true' || needs.build-android.result == 'success' }}
           ANDROID_BUILD_RUN: ${{ needs.resolve-android.outputs.run_id || github.run_id }}
           ANDROID_SHA: ${{ needs.resolve-android.outputs.sha || github.sha }}
           ANDROID_BRANCH: ${{ needs.resolve-android.outputs.head_branch || github.ref_name }}
